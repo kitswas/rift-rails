@@ -9,6 +9,8 @@
 
 ## Documentation
 
+- [Glossary](Glossary.md) - canonical domain terms.
+- [Domain narrative](docs/domain-narrative.md) - each term in an X-verb-Y chain.
 - [Design.md](Design.md) - core UI design rules.
 - [Artwork-rules.md](Artwork-rules.md) - SVG and diorama art rules.
 - [Audio-rules.md](Audio-rules.md) - sound rules.
