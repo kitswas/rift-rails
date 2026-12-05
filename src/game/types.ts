@@ -276,6 +276,11 @@ export interface TextStrings {
   formatResVal: (val: number, resName: string) => string;
   formatChance: (pct: number) => string;
   formatFail: (strs: string[]) => string;
+  wreckTitleDead: string;
+  wreckTitleStranded: string;
+  btnNewVoyage: string;
+  formatWreckBuild: (engineTier: number, weaponTier: number, gear: string[]) => string;
+  formatWreckResources: (hull: number, fuel: number, flux: number, rep: number) => string;
 }
 
 export interface GameData {

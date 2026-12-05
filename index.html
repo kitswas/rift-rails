@@ -230,8 +230,8 @@
                     margin-top: 6px;
                   "
                 >
-                  Catastrophic breaches or void-stranding automatically clear
-                  the archive for subsequent journeys.
+                  A wreck or stranding ends the voyage; the archive clears
+                  when you acknowledge the loss.
                 </p>
                 <button
                   id="btn-reset-save"
@@ -407,6 +407,37 @@
         <button class="nav-tab" id="tab-manual">Manual</button>
       </nav>
     </div>
+
+    <!-- WRECK SCREEN -->
+    <section
+      id="wreck-screen"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="wreck-title"
+      aria-describedby="wreck-cause"
+      hidden
+    >
+      <div class="wreck-panel">
+        <p class="wreck-kicker">AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED</p>
+        <h1 id="wreck-title"></h1>
+        <p id="wreck-cause"></p>
+        <dl class="wreck-ledger">
+          <div>
+            <dt>Waypoint</dt>
+            <dd id="wreck-waypoint"></dd>
+          </div>
+          <div>
+            <dt>Build</dt>
+            <dd id="wreck-build"></dd>
+          </div>
+          <div>
+            <dt>Resources</dt>
+            <dd id="wreck-resources"></dd>
+          </div>
+        </dl>
+        <button id="btn-new-voyage" class="btn-start" type="button"></button>
+      </div>
+    </section>
 
     <!-- CUTSCENE OVERLAY CONTAINER -->
     <div

@@ -33,6 +33,7 @@ export interface EngineDeps {
   syncSensors: () => void;
   syncSettings: () => void;
   disableAllButtons: () => void;
+  showWreck?: (logMessage: string) => void;
   setChoices: (choices: Trajectory[]) => void;
   resetNav: () => void;
   appendLog?: (msg: string, cls: string) => void;
@@ -387,10 +388,12 @@ export class EngineService {
   }
 
   lockdownGameOver(logMessage: string): void {
-    this.save?.clear();
+    // Keep the archive until the player acknowledges the wreck; the New Voyage
+    // action clears it. A reload resumes into the same terminal screen.
     this.sound?.silenceOnDeath();
     this.deps.disableAllButtons();
     this.deps.lockUI?.();
+    this.deps.showWreck?.(logMessage);
     this.log(logMessage, this.logClasses.logDamage);
   }
 
@@ -425,6 +428,8 @@ export class EngineService {
       this.voyage.resetState();
     }
     this.transitionTo(this.phaseOf("idle", "IDLE"));
+    // A resumed save may already be terminal (wrecked or stranded).
+    this.evaluateSurvival();
     if (this.deps.schedule) {
       this.deps.schedule(() => {
         this.deps.scrollStarted?.();
@@ -435,6 +440,7 @@ export class EngineService {
     const snap = this.voyage.getSnapshot();
     const firstId = this.cutscene?.firstCutscene();
     if (
+      this.voyage.getPhase() === this.phaseOf("idle", "IDLE") &&
       snap.jumpCount === 1 &&
       firstId &&
       !this.cutscene?.hasSeen(firstId, snap.seenCutscenes ?? [])

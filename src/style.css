@@ -899,6 +899,99 @@ h2 {
   outline-offset: 2px;
 }
 
+/* ================= WRECK SCREEN ================= */
+#wreck-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-route-selection);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--overlay-bg);
+}
+
+#wreck-screen[hidden] {
+  display: none;
+}
+
+.wreck-panel {
+  width: min(100%, 560px);
+  padding: 24px;
+  border: 2px solid var(--action);
+  border-radius: 5px;
+  background: var(--panel-bg);
+  color: var(--paper-ink);
+  box-shadow: 8px 10px 0 rgb(0 0 0 / 45%);
+}
+
+.wreck-kicker {
+  margin: 0 0 6px;
+  font-size: 0.7em;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+#wreck-title {
+  margin: 0 0 6px;
+  color: var(--danger);
+  letter-spacing: 2px;
+}
+
+#wreck-cause {
+  margin: 0 0 16px;
+}
+
+.wreck-ledger {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 12px;
+  border: 1px dashed var(--border-bright);
+  background: var(--panel-sub-bg);
+}
+
+.wreck-ledger div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px;
+}
+
+.wreck-ledger dt {
+  font-size: 0.72em;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.wreck-ledger dd {
+  margin: 0;
+}
+
+#btn-new-voyage {
+  width: 100%;
+}
+
+#btn-new-voyage:focus-visible {
+  outline: 2px solid rgb(var(--action-rgb) / 0.45);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  #wreck-screen {
+    padding: 10px;
+  }
+
+  .wreck-panel {
+    padding: 18px;
+  }
+
+  .wreck-ledger div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
 .tutorial-highlight,
 .contextual-cue {
   border-color: var(--action) !important;

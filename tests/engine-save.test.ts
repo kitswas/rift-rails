@@ -56,4 +56,62 @@ describe("EngineService corrupt save recovery", () => {
     expect(voyage.getPhase()).toBe("IDLE");
     expect(logs).toContain("Auto-save unreadable; starting a new voyage.");
   });
+
+  it("keeps the archive and resumes a terminal save into the terminal phase", () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    };
+    const registry = new Registry();
+    const conduit = new ConduitDeck({
+      runway: GAME_DATA.runway,
+      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
+      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: GAME_DATA.procedural.adjectives,
+      nouns: GAME_DATA.procedural.nouns,
+      random: () => 0.5,
+    });
+    conduit.init();
+    const voyage = new Voyage(registry, GAME_DATA.config, conduit);
+    const save = new SaveSystem({ storage, voyage });
+    const wrecks: string[] = [];
+    const engine = new EngineService({
+      registry,
+      config: GAME_DATA.config,
+      voyage,
+      deps: {
+        syncUI: () => {},
+        addMenuItem: () => "",
+        clearMenu: () => {},
+        syncActiveMenu: () => {},
+        syncSensors: () => {},
+        syncSettings: () => {},
+        disableAllButtons: () => {},
+        showWreck: (message) => wrecks.push(message),
+        setChoices: () => {},
+        resetNav: () => {},
+        appendLog: () => {},
+      },
+      save,
+      phases: GAME_DATA.phases,
+      transitions: GAME_DATA.transitions,
+    });
+
+    voyage.state.hull = 0;
+    save.save();
+
+    engine.lockdownGameOver("TRAIN WRECKED.");
+
+    expect(storage.getItem(SaveSystem.STORAGE_KEY)).not.toBeNull();
+    expect(wrecks).toEqual(["TRAIN WRECKED."]);
+
+    engine.ignite();
+
+    // Resuming must not hand back a playable wreck; the phase machine reopens
+    // the wreck screen from here in the app.
+    expect(voyage.getPhase()).toBe("DEAD");
+    expect(storage.getItem(SaveSystem.STORAGE_KEY)).not.toBeNull();
+  });
 });

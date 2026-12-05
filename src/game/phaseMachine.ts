@@ -245,13 +245,11 @@ export class PhaseMachine {
         },
       },
       [phases.dead]: {
-        onEnter: () => deps.lockdownGameOver(text?.logDead ?? "TRAIN WRECKED. Refresh to restart."),
+        onEnter: () => deps.lockdownGameOver(text?.logDead ?? "TRAIN WRECKED."),
       },
       [phases.stranded]: {
         onEnter: () =>
-          deps.lockdownGameOver(
-            text?.logStranded ?? "STUCK. No Fuel, Hull, or Energy. Refresh to start over.",
-          ),
+          deps.lockdownGameOver(text?.logStranded ?? "STRANDED. No Fuel, Hull, or Energy."),
       },
     };
   }

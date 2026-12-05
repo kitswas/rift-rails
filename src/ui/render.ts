@@ -34,6 +34,21 @@ function el(key: string): HTMLElement | null {
   return id ? document.getElementById(id) : null;
 }
 
+/** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
+export function renderWreck(s: SaveState, stranded: boolean, cause: string): void {
+  const set = (key: string, v: string) => {
+    const e = el(key);
+    if (e) e.textContent = v;
+  };
+  set("wreckTitle", stranded ? GAME_DATA.text.wreckTitleStranded : GAME_DATA.text.wreckTitleDead);
+  set("wreckCause", cause);
+  set("wreckWaypoint", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
+  const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== GAME_DATA.text.noneState);
+  set("wreckBuild", GAME_DATA.text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
+  set("wreckResources", GAME_DATA.text.formatWreckResources(s.hull, s.fuel, s.flux, s.rep));
+  set("btnNewVoyage", GAME_DATA.text.btnNewVoyage);
+}
+
 export function renderVitals(s: SaveState, deps?: RenderDeps): void {
   const loc = el("locationName");
   if (loc) loc.textContent = GAME_DATA.text.formatDimName(s.dimName);

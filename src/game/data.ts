@@ -171,6 +171,13 @@ export const GAME_DATA: GameData = {
     },
     ids: {
       startScreen: "start-screen",
+      wreckScreen: "wreck-screen",
+      wreckTitle: "wreck-title",
+      wreckCause: "wreck-cause",
+      wreckWaypoint: "wreck-waypoint",
+      wreckBuild: "wreck-build",
+      wreckResources: "wreck-resources",
+      btnNewVoyage: "btn-new-voyage",
       navScreen: "nav-screen",
       navChoices: "nav-choices",
       lblNavTitle: "lbl-nav-title",
@@ -291,8 +298,8 @@ export const GAME_DATA: GameData = {
     logGreenhouse: (yieldAmount) => `Greenhouse made +${yieldAmount} Fuel.`,
     logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull.`,
     logDesperate: "DESPERATE MEASURE: Turned Hull into Fuel.",
-    logDead: "TRAIN WRECKED. Refresh to restart.",
-    logStranded: "STUCK. No Fuel, Hull, or Energy. Refresh to start over.",
+    logDead: "TRAIN WRECKED. The voyage ends here.",
+    logStranded: "STRANDED. No Fuel, Hull, or Energy.",
     formatActionBtn: (label, costStrs, prodStrs, reqStrs = [], noteStrs = []) => {
       const costs = costStrs.length ? `-${costStrs.join(", -")}` : "";
       const prods = prodStrs.length ? `+${prodStrs.join(", +")}` : "";
@@ -305,6 +312,13 @@ export const GAME_DATA: GameData = {
     formatResVal: (val, resName) => `${val} ${resName}`,
     formatChance: (pct) => `${pct}% WIN`,
     formatFail: (strs) => `FAIL: -${strs.join(", -")}`,
+    wreckTitleDead: "TRAIN WRECKED",
+    wreckTitleStranded: "STRANDED",
+    btnNewVoyage: "NEW VOYAGE",
+    formatWreckBuild: (engineTier, weaponTier, gear) =>
+      `Engine Tier ${engineTier} · Weapon Tier ${weaponTier}${gear.length ? ` · ${gear.join(" · ")}` : ""}`,
+    formatWreckResources: (hull, fuel, flux, rep) =>
+      `Hull ${hull}% · Fuel ${fuel} · Flux ${flux} · Rep ${rep}`,
   },
 
   procedural: {

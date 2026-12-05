@@ -29,7 +29,13 @@ import { CutsceneEngine } from "./game/cutscene";
 import { StorylineService } from "./game/storyline";
 import type { StoryEvent } from "./game/storyline";
 import { RiftMotionService } from "./game/motion";
-import { appendLog, renderActionButtons, renderForge, renderVitals } from "./ui/render";
+import {
+  appendLog,
+  renderActionButtons,
+  renderForge,
+  renderVitals,
+  renderWreck,
+} from "./ui/render";
 import { loadRegistryPlugins, mountPluginsPanel, readEnabled } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 
@@ -493,7 +499,8 @@ const syncSettings = (): void => {
 };
 const disableAllButtons = (): void => {
   document.querySelectorAll("button").forEach((b) => {
-    (b as HTMLButtonElement).disabled = true;
+    // The wreck screen stays operable so the player can acknowledge the loss.
+    if (!b.closest("#wreck-screen")) (b as HTMLButtonElement).disabled = true;
   });
 };
 let navReturnFocus: HTMLElement | null = null;
@@ -552,6 +559,15 @@ const deps: EngineDeps = {
   syncSensors,
   syncSettings,
   disableAllButtons,
+  showWreck: (message) => {
+    const snap = voyage.getSnapshot();
+    const stranded = voyage.getPhase() === (GAME_DATA.phases.stranded ?? "STRANDED");
+    renderWreck(snap, stranded, message);
+    const screen = el("wreck-screen");
+    if (screen) screen.hidden = false;
+    el("game-container")?.setAttribute("inert", "");
+    btn("btn-new-voyage")?.focus();
+  },
   setChoices,
   resetNav,
   appendLog: (msg, cls) => appendLog(msg, cls),
@@ -768,6 +784,10 @@ function bind(): void {
         if (error) error.textContent = err instanceof Error ? err.message : String(err);
         if (fresh) fresh.disabled = false;
       });
+  });
+  btn("btn-new-voyage")?.addEventListener("click", () => {
+    contextualCues.reset();
+    engine.resetGame(false);
   });
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
   btn("cutscene-btn-b")?.addEventListener("click", () => cutscene.advance(1));
