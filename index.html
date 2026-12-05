@@ -24,7 +24,7 @@
     DEVELOPER NOTES: THE ENERGY & SECTOR ECONOMY
     *** DO NOT REMOVE THIS COMMENT BLOCK ***
     ========================================================
-    1. ENGINE TIER = MAX ENERGY & TRAVEL COST
+    1. ENGINE TIER = MAX ENERGY & RIFT JUMP COST
        - A larger engine increases the max Energy capacity of the train, 
          allowing for more explorations and actions per dimension.
        - However, a heavier engine increases the Fuel cost to initiate a Rift Jump.
@@ -40,7 +40,7 @@
        - Sector Cadence: Hubs are fixed at recurring waypoints to provide reliable
          tension-relief harbors. Deep-void nodes between Hubs are drawn from a 
          balanced bag shuffle to eliminate dry streaks.
-       - Tier-Scaled Station Economy: Hub refueling scales with engine tier so
+       - Tier-Scaled Mission Hub Economy: refueling scales with Engine Tier so
          that heavier industrial trains can replenish proportional jump fuel.
        - Biofuel Coherence: Solitary voidbeasts yield Energy Crystals (fuel + flux)
          so combat-oriented conductors do not face sudden fuel dead-ends.
@@ -99,7 +99,7 @@
           <h1 id="start-title">Rift Rails</h1>
           <p class="ticket-sub">The Infinite Express</p>
           <p class="ticket-copy">
-            A crossing of infinite Ley-Rails. Keep the train fueled. Keep the crew together.
+            A crossing of infinite rails. Keep the Train fueled. Keep the Crew together.
           </p>
           <label class="start-option" for="enable-tutorial">
             <input id="enable-tutorial" type="checkbox" checked />
@@ -137,23 +137,23 @@
     <div id="game-container">
       <div id="hud-bar">
         <button type="button" class="hud-cell" data-inspect="hull">
-          <span>Hull [HP]</span>
+          <span>Hull</span>
           <span id="stat-hull"></span>
         </button>
         <button type="button" class="hud-cell" data-inspect="fuel">
-          <span>Fuel [Jump]</span>
+          <span>Fuel</span>
           <span id="stat-fuel"></span>
         </button>
         <button type="button" class="hud-cell" data-inspect="energy">
-          <span>Energy [Turn]</span>
+          <span>Energy</span>
           <span id="stat-energy"></span>
         </button>
         <button type="button" class="hud-cell" data-inspect="flux">
-          <span>Flux [Cred]</span>
+          <span>Flux</span>
           <span id="stat-flux"></span>
         </button>
-        <button type="button" class="hud-cell" data-inspect="sector">
-          <span>Sector</span>
+        <button type="button" class="hud-cell" data-inspect="waypoint">
+          <span>Waypoint</span>
           <span id="stat-sector"></span>
         </button>
       </div>
@@ -253,11 +253,11 @@
             </div>
             <h2>Atmospheric Reading</h2>
             <div class="telemetry-grid">
-              <button type="button" class="hud-cell" data-inspect="rep">
+              <button type="button" class="hud-cell" data-inspect="reputation">
                 <span>Reputation</span>
                 <span id="stat-rep"></span>
               </button>
-              <button type="button" class="hud-cell" data-inspect="node">
+              <button type="button" class="hud-cell" data-inspect="sector-node">
                 <span>Sector Node</span>
                 <span id="dim-type-codex"></span>
               </button>
@@ -287,17 +287,17 @@
           </div>
         </div>
 
-        <!-- PANE 3: WORKSHOP & FORGE -->
+        <!-- PANE 3: WORKSHOP -->
         <div class="pane" id="pane-forge">
           <div class="panel-card" id="right-panel">
             <h2>Train Configuration</h2>
             <div class="train-setup-grid">
-              <button type="button" class="hud-cell" data-inspect="engine">
-                <span>Engine</span>
+              <button type="button" class="hud-cell" data-inspect="crucible-engine">
+                <span>Crucible Engine</span>
                 <span id="equip-engine"></span>
               </button>
-              <button type="button" class="hud-cell" data-inspect="weapon">
-                <span>Weapon</span>
+              <button type="button" class="hud-cell" data-inspect="weapon-tier">
+                <span>Weapon Tier</span>
                 <span id="equip-weapon"></span>
               </button>
               <button type="button" class="hud-cell" data-inspect="module">
@@ -314,7 +314,7 @@
                 style="grid-column: span 2"
                 data-inspect="crew"
               >
-                <span>Crew Member</span>
+                <span>Crew</span>
                 <span id="equip-crew"></span>
               </button>
             </div>
@@ -331,64 +331,59 @@
             <h2>Operations Manual</h2>
             <div class="manual-content">
               <div class="manual-section">
-                <h3>[1] Operational Cycle</h3>
+                <h3>[1] How a Turn Goes</h3>
                 <p>
-                  1. <b>EXPLORE:</b> Spends Energy (EN) on the Bridge to survey
-                  the local realm and open station gates.
+                  1. <b>SURVEY:</b> Spend Energy to see what you can do here.
                 </p>
                 <p>
-                  2. <b>RESOLVE:</b> Execute revealed rites (Siphon Fuel,
-                  Harvest Flux, Hunt Voidbeasts, or Trade at Hubs).
+                  2. <b>RESOLVE:</b> Get Fuel, collect Flux, hunt beasts, or
+                  trade at a Mission Hub.
                 </p>
                 <p>
-                  3. <b>UPGRADE:</b> Access the Workshop to mutate train
-                  components.
+                  3. <b>IMPROVE:</b> Spend Flux to improve the Train.
                 </p>
                 <p>
-                  4. <b>RIFT JUMP:</b> When EN is exhausted, initiate a Jump to
-                  advance. EN replenishes completely upon realm breach.
+                  4. <b>RIFT JUMP:</b> When Energy runs out, spend Fuel to
+                  travel to a new Realm. Energy refills after each jump.
                 </p>
               </div>
 
               <div class="manual-section">
-                <h3>[2] Telemetry Matrix</h3>
+                <h3>[2] What the Gauges Mean</h3>
                 <p>
-                  • <b>Hull:</b> Warded iron plating. Reaching 0% causes
-                  catastrophic destruction.
+                  • <b>Hull:</b> The Train's outer shell. At zero, the Train is
+                  wrecked.
                 </p>
                 <p>
-                  • <b>Fuel:</b> Inter-realm propulsion reserves. Does not
-                  auto-recharge. Must be siphoned or bought.
+                  • <b>Fuel:</b> What the Train spends to travel. It does not
+                  refill on its own.
                 </p>
                 <p>
-                  • <b>Energy:</b> Dimension-local operational capacity. Fully
-                  resets to engine maximum after every jump.
+                  • <b>Energy:</b> Points you spend on actions. They refill after
+                  every Rift Jump.
                 </p>
                 <p>
-                  • <b>Flux:</b> Catalytic alchemical currency for Workshop
-                  mutations and Hub bazaar items.
-                </p>
-              </div>
-
-              <div class="manual-section">
-                <h3>[3] Engine Mass Tradeoff</h3>
-                <p>
-                  • Mutating the <b>Crucible Engine</b> increases Max EN per
-                  sector.
-                </p>
-                <p>
-                  • Increased engine mass raises the
-                  <b>Fuel cost per Rift Jump</b>. Ensure you secure fuel before
-                  upgrading.
+                  • <b>Flux:</b> The game's currency. Earn it from Encounters.
+                  Spend it on improvements, repairs, and Fuel.
                 </p>
               </div>
 
               <div class="manual-section">
-                <h3>[4] Contingency Protocol</h3>
+                <h3>[3] Improving the Crucible Engine</h3>
                 <p>
-                  • If Fuel drops below the jump threshold, use
-                  <b>Strip Plating</b> on the Bridge to convert Hull into
-                  emergency Fuel.
+                  • A stronger <b>Crucible Engine</b> gives you more Energy.
+                </p>
+                <p>
+                  • It also makes every <b>Rift Jump</b> cost more Fuel. Save
+                  Fuel before improving it.
+                </p>
+              </div>
+
+              <div class="manual-section">
+                <h3>[4] When You Are Stuck</h3>
+                <p>
+                  • If you cannot pay for a Rift Jump, use a
+                  <b>Desperate Measure</b> to turn Hull into Fuel.
                 </p>
               </div>
 
@@ -408,7 +403,7 @@
         <button class="nav-tab" id="tab-settings">Settings</button>
         <button class="nav-tab" id="tab-sensors">Sensors</button>
         <button class="nav-tab active" id="tab-bridge" aria-current="page">Bridge</button>
-        <button class="nav-tab" id="tab-forge">Workshop</button>
+        <button class="nav-tab" id="tab-forge">Improve</button>
         <button class="nav-tab" id="tab-manual">Manual</button>
       </nav>
     </div>

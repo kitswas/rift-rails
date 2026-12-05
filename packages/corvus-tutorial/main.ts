@@ -9,34 +9,34 @@ const plugin: PluginLifecycle = {
       id: "wp1",
       beats: [
         {
-          text: "The Crucible fire drinks refined fuel, Conductor. Mind the draft gauges, or the cold between realms will breach the iron ribs before nightfall.",
+          text: "The Crucible needs Fuel, Conductor. Watch the gauges, or the cold between Realms will crack the Train.",
           choiceA: "I know how to tend a mystic furnace, Scholar.",
           choiceB: "The wards will hold against the cold.",
         },
         {
-          text: "Hardly inspiring. Expend a spark of your locomotive's Energy to unlatch the station gates and survey the merchant yard. We need provisions before we breach the veil again.",
+          text: "Hardly inspiring. Spend a little Energy to open the depot and see what the merchants have. We need supplies before the next jump.",
           choiceA: "I will see what the scavengers are selling.",
-          choiceB: "Unlatching the gates now.",
+          choiceB: "Opening the depot now.",
         },
         {
-          text: "Do make haste. And remember: when the locomotive's local Energy runs dry, only a Rift Jump into the void will rekindle your reserves.",
-          choiceA: "Understood. The engine is primed.",
+          text: "Do make haste. And remember: when your Energy runs out, only a Rift Jump will refill it.",
+          choiceA: "Understood. The Crucible Engine is primed.",
           choiceB: "I'll keep the boiler fed.",
         },
       ],
-      logSummary: "Corvus adjusted his veil and demanded the gates be unlatched.",
+      logSummary: "Corvus adjusted his veil and demanded the depot be opened.",
     });
 
     api.registerCutscene({
       id: "wp2",
       beats: [
         {
-          text: "Smell that sulfurous stench? The air is thick with raw ether and condensed Flux. A novice burns out their boiler trying to harvest everything at once.",
-          choiceA: "We need fuel for the next jump more than shiny dust.",
+          text: "Smell that stench? The air is thick with Flux. Do not try to take everything at once.",
+          choiceA: "We need Fuel for the next Rift Jump more than shiny dust.",
           choiceB: "Flux is worth a fortune to the blacksmiths.",
         },
         {
-          text: "Ignorance is rampant in this cab. Siphon the volatile gases to fill our propulsion tanks, or harvest the rift crystals to line your pockets with Flux for the forge. Never leave a node without replenishing our stores.",
+          text: "Ignorance is rampant in this cab. Siphon the vapors for Fuel, or harvest crystals for Flux to spend on improvements. Do not leave a Sector Node empty-handed.",
           choiceA: "Starting the siphoning pumps.",
           choiceB: "Securing the mineral harvesters.",
         },
@@ -48,34 +48,34 @@ const plugin: PluginLifecycle = {
       id: "wp3",
       beats: [
         {
-          text: "Listen to that rattling rod. If you expect this locomotive to carry us through deeper realms, you would do well to visit the Workshop.",
+          text: "Listen to that rattling rod. If you want this Train to last, improve it at the depot.",
           choiceA: "The Aethelgard has held together this far.",
-          choiceB: "I can hammer extra plating onto the hull.",
+          choiceB: "I can hammer extra plating onto the Hull.",
         },
         {
-          text: "Primitive thinking. Transmuting the Crucible engine grants you greater Energy capacity per realm, but the added bulk demands a heavier toll of fuel for every rift breach. Mutate your ballistas if you wish to survive the hunting expanses.",
+          text: "Primitive thinking. Improving the Crucible Engine gives you more Energy, but each Rift Jump costs more Fuel. Improve the weapons if you want to survive the wilds.",
           choiceA: "I'll balance the boiler and weapons carefully.",
-          choiceB: "We will forge what we can afford.",
+          choiceB: "We will improve what we can afford.",
         },
       ],
-      logSummary: "Corvus grumbled about boiler stress and the Workshop anvil.",
+      logSummary: "Corvus grumbled about boiler stress and hammering.",
     });
 
     api.registerCutscene({
       id: "wp4",
       beats: [
         {
-          text: "Shadows stirring beyond the glass. Voidbeasts have nested along the iron tracks. They thirst for the furnace glow.",
+          text: "Shadows stirring beyond the glass. Beasts are nesting near the rails. They hunt by the furnace light.",
           choiceA: "Man the harpoons. We fight.",
           choiceB: "Can we douse the furnace and drift past?",
         },
         {
-          text: "Do not speak of stealth to a predator of the deep void. If you strike them down, their glowing heart-crystals will feed both your fuel tanks and your coin pouch. Hesitate, and their talons will shred the outer hull.",
+          text: "Do not speak of stealth to a predator of the deep void. Their crystals give you Fuel and Flux. Hesitate, and they will tear up the Hull.",
           choiceA: "Rally the stokers. Ready weapons.",
           choiceB: "Targeting the alphas.",
         },
       ],
-      logSummary: "Corvus prepared his talismans as voidbeasts surrounded the train.",
+      logSummary: "Corvus prepared his talismans as beasts surrounded the Train.",
     });
 
     api.registerCutscene({
@@ -87,8 +87,8 @@ const plugin: PluginLifecycle = {
           choiceB: "Good riddance to an unhelpful passenger.",
         },
         {
-          text: "Take this final counsel, Conductor, for the void beyond this hub has no mercy for the blind: visit the Yard Master and buy an Astrolabe before you depart. Without it, you cannot steer when the Ley-Rails fork, and you will drift helpless into whatever nightmare lies ahead. May the wards endure.",
-          choiceA: "I will find the Yard Master immediately.",
+          text: "Take this final counsel, Conductor, for the void beyond this Mission Hub has no mercy for the blind. Visit the depot master and buy an Astrolabe. Without it, you cannot steer when the rails split.",
+          choiceA: "I will find the depot master immediately.",
           choiceB: "The Astrolabe will be mounted.",
         },
       ],

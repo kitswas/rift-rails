@@ -56,7 +56,7 @@ const plugin: PluginLifecycle = {
           verb: "siphons",
           target: "the vapor vent",
           outcome: "the vent clears and Halden keeps his watch",
-          text: "Halden couples the siphon to the vapor vent and draws off the trapped gas. The pressure hiss fades. 'Better than a burst line,' he says. 'I'll keep watch from here.'",
+          text: "Halden couples the siphon to the vapor vent and draws off the trapped vapor. The pressure hiss fades. 'Better than a burst line,' he says. 'I'll keep watch from here.'",
           trigger: { event: "afterAction", actionId: "res_siphon", success: true },
           choices: [{ id: "keep-watch", label: "Let him keep watch", next: null }],
         },

@@ -238,18 +238,18 @@ export const GAME_DATA: GameData = {
   cutscenes: {},
 
   text: {
-    initLog: "The Crucible Engine hums to life. The Ley-Rails stretch into infinity.",
-    lblForge: "Crucible Mutations (Workshop)",
-    lblNavTitle: "Select Dimensional Trajectory",
+    initLog: "The Crucible Engine hums to life. The rails stretch into infinity.",
+    lblForge: "Train Improvements",
+    lblNavTitle: "Choose your path",
     btnIgnite: "Begin Voyage",
     btnContinue: (jump) => `Continue Voyage (Waypoint ${jump})`,
     btnNewGame: "New Game",
-    cueExplore: "EXPLORE: Spend Energy on the Bridge to reveal local actions.",
-    cueScout: "SCOUT: Open Sensors to read realm telemetry before acting.",
-    cueTravel: "TRAVEL: Spend Fuel on a Rift Jump when Energy runs dry.",
-    cueForge: "FORGE: Spend Flux in the Workshop to mutate train components.",
-    cueYard: "YARD: At a Mission Hub, visit the Yard Master to outfit the train.",
-    cueInspect: "INSPECT: Select a HUD stat to read its glossary entry.",
+    cueExplore: "SURVEY: Spend Energy to see what you can do here.",
+    cueScout: "SCOUT: Check Sensors before you act.",
+    cueTravel: "RIFT JUMP: Spend Fuel to leave this Realm when Energy runs out.",
+    cueForge: "IMPROVE: Spend Flux to improve the Train.",
+    cueYard: "DEPOT: Visit the depot master at a Mission Hub to outfit the Train.",
+    cueInspect: "INSPECT: Select a HUD stat to learn what it means.",
     noneState: "None",
     formatTier: (val) => `Tier ${val}`,
     formatPct: (val) => `${val}%`,
@@ -257,44 +257,42 @@ export const GAME_DATA: GameData = {
     formatDimName: (name) => `Realm: The ${name}`,
     formatDimType: (type) => `Type: ${type}`,
     formatSectorWaypoint: (jump) => `Waypoint ${jump}`,
-    exploreName: (isHub) => (isHub ? "Open Docking Bay" : "Survey Realm"),
+    exploreName: (isHub) => (isHub ? "Open the depot" : "Survey Realm"),
     btnExploreClosed: (cost) => `${GAME_DATA.text.exploreName(false)} (-${cost} EN)`,
     btnExploreHub: (cost) => `${GAME_DATA.text.exploreName(true)} (-${cost} EN)`,
     formatCutsceneProgress: (beat, total) => `Beat ${beat} of ${total}`,
     formatChainLine: (actor, verb, target, outcome) => `${actor} ${verb} ${target}: ${outcome}`,
     btnJump: (cost) => `Rift Jump (-${cost} Fuel)`,
-    btnDesperate: (cost, yieldAmount) =>
-      `Strip Plating for Fuel (-${cost}% Hull, +${yieldAmount} Fuel)`,
+    btnDesperate: (cost, yieldAmount) => `Desperate Measure (-${cost}% Hull, +${yieldAmount} Fuel)`,
     btnForgeEngine: (cost, tierMult, nextJumpCost, curFuel) => {
-      let label = `Mutate Engine (${cost} Flux)\n[+1 Max EN, +${tierMult} Jump Cost]`;
+      let label = `Improve Crucible Engine (${cost} Flux)\n[+1 Max Energy, +${tierMult} jump cost]`;
       if (curFuel < nextJumpCost) {
         label += `\n[LOW FUEL WARNING: Jump will cost ${nextJumpCost}]`;
       }
       return label;
     },
-    btnForgeWeapon: (cost) => `Mutate Weapon (${cost} Flux)\n[+20% Combat Win Odds]`,
-    btnApexEngine: "Apex Engine (Max Tier)",
-    btnApexWeapon: "Apex Weapon (Max Tier)",
+    btnForgeWeapon: (cost) => `Improve Weapon Tier (${cost} Flux)\n[+20% chance to win fights]`,
+    btnApexEngine: "Crucible Engine maxed",
+    btnApexWeapon: "Weapon Tier maxed",
 
     btnYardModules: "Browse Modules",
     btnYardCarriages: "Browse Carriages",
     btnYardCrew: "Browse Crew",
-    btnYardLeave: "Leave Train Yard",
+    btnYardLeave: "Leave the depot",
     btnYardBack: "Back to Categories",
     yardItemLabelMenu: (name, desc, cost) => `${name} - ${cost} Flux\n(${desc})`,
     yardReplaceWarning: (currentEq) => `[WARNING: Replaces ${currentEq}]`,
     yardOwned: `[ALREADY INSTALLED]`,
-    logYardPurchase: (name) => `Procured and mounted: ${name}.`,
+    logYardPurchase: (name) => `Installed: ${name}.`,
 
     logLocEnter: (name, label, jump) =>
       `Rift Jump #${jump} complete. Arrived at The ${name}: ${label}`,
     logEncounterTitle: (label, desc) => `<b>${label}:</b> ${desc}`,
-    logGreenhouse: (yieldAmount) => `Greenhouse alchemical beds generated +${yieldAmount} Fuel.`,
-    logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull structure.`,
-    logDesperate: "DESPERATE MEASURE: Sacrificed hull plates to feed the Crucible.",
-    logDead: "CRITICAL BREACH. The train is destroyed. Refresh to restart.",
-    logStranded:
-      "STRANDED IN VOID. Zero fuel, depleted hull reserves, engine dead. Refresh to re-initialize.",
+    logGreenhouse: (yieldAmount) => `Greenhouse made +${yieldAmount} Fuel.`,
+    logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull.`,
+    logDesperate: "DESPERATE MEASURE: Turned Hull into Fuel.",
+    logDead: "TRAIN WRECKED. Refresh to restart.",
+    logStranded: "STUCK. No Fuel, Hull, or Energy. Refresh to start over.",
     formatActionBtn: (label, costStrs, prodStrs, reqStrs = []) => {
       const costs = costStrs.length ? `-${costStrs.join(", -")}` : "";
       const prods = prodStrs.length ? `+${prodStrs.join(", +")}` : "";
@@ -305,23 +303,6 @@ export const GAME_DATA: GameData = {
     },
     formatResVal: (val, resName) => `${val} ${resName}`,
     formatChance: (pct) => `${pct}% Win Odds`,
-  },
-
-  glossary: {
-    hull: "HULL: Structural armor. Drops from hazardous drilling or failed combat. Reaching 0% destroys the train.",
-    fuel: "FUEL: Inter-realm travel reserve. Required to initiate Rift Jumps. Does not auto-recharge.",
-    energy:
-      "ENERGY: Turn-based local action points. Used to Survey and perform actions. Resets to full on every jump.",
-    flux: "FLUX: Catalytic currency. Procured from resource nodes and hunts. Spends on Workshop train mutations.",
-    sector: "SECTOR: Realm Waypoint counter. Major Outposts arrive at every 10th jump.",
-    rep: "REPUTATION: Station standing. Gained via Hub courier deliveries to unlock lucrative VIP contracts.",
-    node: "SECTOR NODE: Classification dictates what resources, threats, or facilities are present.",
-    engine: "ENGINE: Crucible core determining locomotive Max Energy and jump fuel expenditure.",
-    weapon:
-      "WEAPON: Train armaments increasing combat win odds against voidbeasts and apex titans.",
-    module: "MODULE: Auxiliary installations providing specialized exploration and survival perks.",
-    carriage: "CARRIAGE: Train cars providing passive inter-dimensional resource generation.",
-    crew: "CREW: Specialist personnel providing passive repairs or combat bonuses.",
   },
 
   procedural: {
@@ -337,7 +318,7 @@ export const GAME_DATA: GameData = {
       "Rusting",
     ],
     nouns: {
-      hub: ["Station", "Bazaar", "Outpost", "Nexus", "Sanctuary"],
+      hub: ["Depot", "Bazaar", "Nexus", "Sanctuary", "Haven"],
       hunt: ["Wilds", "Expanse", "Tundra", "Jungle", "Dominion"],
       res: ["Wastes", "Quarry", "Nebula", "Crags", "Fields"],
       maze: ["Catacombs", "Labyrinth", "Spire", "Ruins", "Abyss"],
@@ -410,31 +391,31 @@ export const GAME_DATA: GameData = {
     hub: {
       id: "hub",
       label: "Mission Hub",
-      desc: "A fortified neutral trading depot. Open docking bay to trade or recruit.",
+      desc: "A safe depot. Open it to trade, hire crew, or take contracts.",
       exploreCost: 1,
       isHub: true,
       actions: ["hub_yard", "hub_rest", "hub_fuel", "hub_quest_easy", "hub_quest_hard"],
     },
     hunt: {
       id: "hunt",
-      label: "Hunting Grounds",
-      desc: "Spotted movement in the mist. Voidbeasts have nested near the rails.",
+      label: "Wilds",
+      desc: "Movement in the mist. Beasts are nesting near the rails.",
       exploreCost: 1,
       isHub: false,
       actions: ["hunt_solitary", "hunt_pack", "hunt_deep"],
     },
     res: {
       id: "res",
-      label: "Resource Node",
-      desc: "Volatile vapors and concentrated flux seams detected in the rock crust.",
+      label: "Supply Site",
+      desc: "Vapors and veins of Flux in the rock.",
       exploreCost: 1,
       isHub: false,
       actions: ["res_siphon", "res_harvest", "res_drill"],
     },
     maze: {
       id: "maze",
-      label: "Derelict Anomaly",
-      desc: "Ancient carriages and spatial tears detected. High risk, rich salvage.",
+      label: "Ruins",
+      desc: "Old Train cars and spatial tears. Dangerous, but full of salvage.",
       exploreCost: 1,
       isHub: false,
       actions: ["maze_blast", "maze_map_fuel", "maze_map_flux"],
@@ -446,37 +427,37 @@ export const GAME_DATA: GameData = {
       name: "Astrolabe",
       type: "module",
       cost: 50,
-      desc: "Enables dimensional route selection when the Ley-Rails fork during Rift Jumps.",
+      desc: "Lets you choose your path when the rails split during a Rift Jump.",
     },
     exo: {
       name: "Exoplating",
       type: "module",
       cost: 120,
-      desc: "Permanently reduces all hull damage taken by 30%.",
+      desc: "All Hull damage is reduced by 30%.",
     },
     map: {
       name: "Dimensional Map",
       type: "module",
       cost: 150,
-      desc: "Unlocks zero-damage extraction protocols in Derelict Anomalies.",
+      desc: "Lets you salvage ruins without taking damage.",
     },
     green: {
       name: "Greenhouse",
       type: "carriage",
       cost: 180,
-      desc: "Passively generates Fuel after every Rift Jump.",
+      desc: "Makes Fuel after every Rift Jump.",
     },
     orc: {
       name: "Orc Gunner",
       type: "crew",
       cost: 200,
-      desc: "Functions as a permanent +1 to your Weapon Tier.",
+      desc: "Adds +1 to your Weapon Tier.",
     },
     goblin: {
       name: "Goblin Engineer",
       type: "crew",
       cost: 220,
-      desc: "Passively repairs the Hull slightly after every Rift Jump.",
+      desc: "Repairs a little Hull after every Rift Jump.",
     },
   },
   actions: {} as GameData["actions"],
@@ -487,7 +468,7 @@ const calcEffectiveWeaponTier = (s: SaveState, c: GameConfig): number =>
 
 GAME_DATA.actions = {
   hub_yard: {
-    label: "Visit Train Yard",
+    label: "Visit the depot",
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     isMenu: true,
     menuTarget: GAME_DATA.phases.yard_root,
@@ -496,12 +477,12 @@ GAME_DATA.actions = {
     produces: [],
   },
   res_siphon: {
-    label: "Siphon Gases",
+    label: "Siphon Vapors",
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: {},
     consumes: [{ res: "energy", amount: (_s, c) => c.RES_SIPHON_ENERGY }],
     produces: [{ res: "fuel", amount: (_s, c) => c.RES_SIPHON_FUEL }],
-    logSuccess: "Siphoned volatile surface vapors into Crucible fuel.",
+    logSuccess: "Siphoned vapors into Fuel.",
   },
   res_harvest: {
     label: "Safe Harvest",
@@ -509,7 +490,7 @@ GAME_DATA.actions = {
     requires: {},
     consumes: [{ res: "energy", amount: (_s, c) => c.RES_HARVEST_ENERGY }],
     produces: [{ res: "flux", amount: (_s, c) => c.RES_HARVEST_FLUX }],
-    logSuccess: "Harvested local rift anomalies for Dimensional Flux.",
+    logSuccess: "Collected Flux from the local rock.",
   },
   res_drill: {
     label: "Deep Drill",
@@ -520,7 +501,7 @@ GAME_DATA.actions = {
       { res: "hull", amount: (_s, c) => c.RES_DRILL_HULL_DMG },
     ],
     produces: [{ res: "flux", amount: (_s, c) => c.RES_DRILL_FLUX }],
-    logSuccess: "Drilling cracked hull armor, but yielded rich Flux seams.",
+    logSuccess: "Drilling cracked the Hull, but found Flux.",
   },
   maze_blast: {
     label: "Forced Passage",
@@ -535,7 +516,7 @@ GAME_DATA.actions = {
       },
     ],
     produces: [{ res: "flux", amount: (_s, c) => c.MAZE_BLAST_FLUX }],
-    logSuccess: "Blasted through spatial wreckage, incurring minor hull stress.",
+    logSuccess: "Blasted through the wreckage and took some Hull damage.",
   },
   maze_map_fuel: {
     label: "Extract Core [Map]",
@@ -543,7 +524,7 @@ GAME_DATA.actions = {
     requires: { module: GAME_DATA.yard.map!.name },
     consumes: [{ res: "energy", amount: (_s, c) => c.MAZE_MAP_ENERGY }],
     produces: [{ res: "fuel", amount: (_s, c) => c.MAZE_MAP_FUEL_YIELD }],
-    logSuccess: "Dimensional Map bypassed hazards to salvage an intact Power Core.",
+    logSuccess: "Dimensional Map found a safe way to a Power Core.",
   },
   maze_map_flux: {
     label: "Extract Artifact [Map]",
@@ -551,7 +532,7 @@ GAME_DATA.actions = {
     requires: { module: GAME_DATA.yard.map!.name },
     consumes: [{ res: "energy", amount: (_s, c) => c.MAZE_MAP_ENERGY }],
     produces: [{ res: "flux", amount: (_s, c) => c.MAZE_MAP_FLUX_YIELD }],
-    logSuccess: "Dimensional Map revealed a safe path to extract an Eldritch Artifact.",
+    logSuccess: "Dimensional Map found a safe path to an Eldritch Artifact.",
   },
   hunt_solitary: {
     label: "Engage Solitary Beast",
@@ -565,8 +546,8 @@ GAME_DATA.actions = {
       { res: "fuel", amount: (_s, c) => c.HUNT_SOLITARY_FUEL },
     ],
     failConsumes: [{ res: "hull", amount: (_s, c) => c.HUNT_SOLITARY_HULL_DMG }],
-    logSuccess: "The voidbeast fell! Harvested its radiant Energy Crystal for Fuel and Flux.",
-    logFail: "The beast breached your defenses! Took Hull damage.",
+    logSuccess: "The beast fell. Its crystal gave Fuel and Flux.",
+    logFail: "The beast got through and damaged the Hull.",
   },
   hunt_pack: {
     label: "Ambush Wild Pack",
@@ -575,12 +556,11 @@ GAME_DATA.actions = {
     probability: (s, c) => c.HUNT_PACK_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT,
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_PACK_ENERGY }],
     produces: [{ res: "flux", amount: (_s, c) => c.HUNT_PACK_FLUX }],
-    logSuccess: "Scattered the pack and harvested valuable hides and pelts for Flux.",
-    logFail:
-      "The pack overwhelmed your targeting, but you sealed the doors in time without taking hull damage.",
+    logSuccess: "Scattered the pack and collected Flux from their hides.",
+    logFail: "The pack overwhelmed you, but the doors held. No Hull damage.",
   },
   hunt_deep: {
-    label: "Apex Titan Raid",
+    label: "Big Beast Raid",
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: { weaponTier: GAME_DATA.config.HUNT_DEEP_WPN_REQ },
     probability: (s, c) => c.HUNT_DEEP_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT,
@@ -590,15 +570,15 @@ GAME_DATA.actions = {
       { res: "fuel", amount: (_s, c) => c.HUNT_DEEP_FUEL },
     ],
     failConsumes: [{ res: "hull", amount: (_s, c) => c.HUNT_DEEP_HULL_DMG }],
-    logSuccess: "An apex titan falls! Harvested massive Flux and rich biofuel core.",
-    logFail: "Apex entity crushed outer bulkheads! Heavy structural damage sustained.",
+    logSuccess: "The big beast fell. Collected lots of Flux and Fuel.",
+    logFail: "The big beast crushed the outer Hull.",
   },
   hub_rest: {
     label: "Dockyard Repairs",
     requires: {},
     consumes: [{ res: "flux", amount: (_s, c) => c.HUB_REST_FLUX_COST }],
     produces: [{ res: "hull", amount: (_s, c) => c.HUB_REST_HULL_YIELD }],
-    logSuccess: "Depot blacksmiths patched armor and repaired your Hull.",
+    logSuccess: "The Mission Hub repaired your Hull.",
   },
   hub_fuel: {
     label: "Refuel Canisters",
@@ -616,7 +596,7 @@ GAME_DATA.actions = {
           (c.TRAVEL_BASE_FUEL_COST + s.engineTier * c.TRAVEL_TIER_MULT) * c.HUB_FUEL_JUMPS_RESTORED,
       },
     ],
-    logSuccess: "Purchased engine-calibrated Fuel canisters.",
+    logSuccess: "Purchased Crucible-calibrated Fuel canisters.",
   },
   hub_quest_easy: {
     label: "Supply Delivery",
@@ -626,7 +606,7 @@ GAME_DATA.actions = {
       { res: "flux", amount: (_s, c) => c.HUB_EASY_FLUX_YIELD },
       { res: "rep", amount: (_s, c) => c.HUB_EASY_REP_YIELD },
     ],
-    logSuccess: "Delivered cargo supplies to depot. Earned Flux and Station Reputation.",
+    logSuccess: "Delivered cargo supplies to the Mission Hub. Earned Flux and Reputation.",
   },
   hub_quest_hard: {
     label: "VIP Escort Contract",

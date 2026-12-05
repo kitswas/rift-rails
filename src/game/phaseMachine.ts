@@ -141,7 +141,7 @@ export class PhaseMachine {
             });
           });
           deps.addMenuItem(
-            text?.btnYardLeave ?? "Leave Train Yard",
+            text?.btnYardLeave ?? "Leave the depot",
             () => {
               deps.transitionTo(phases.encounter);
               evaluateSurvival();
@@ -245,16 +245,12 @@ export class PhaseMachine {
         },
       },
       [phases.dead]: {
-        onEnter: () =>
-          deps.lockdownGameOver(
-            text?.logDead ?? "CRITICAL BREACH. The train is destroyed. Refresh to restart.",
-          ),
+        onEnter: () => deps.lockdownGameOver(text?.logDead ?? "TRAIN WRECKED. Refresh to restart."),
       },
       [phases.stranded]: {
         onEnter: () =>
           deps.lockdownGameOver(
-            text?.logStranded ??
-              "STRANDED IN VOID. Zero fuel, depleted hull reserves, engine dead. Refresh to re-initialize.",
+            text?.logStranded ?? "STUCK. No Fuel, Hull, or Energy. Refresh to start over.",
           ),
       },
     };

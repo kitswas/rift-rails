@@ -8,7 +8,7 @@ test.describe("optional Corvus tutorial", () => {
 
     await expect(page.locator("#cutscene-overlay")).toBeVisible();
     await expect(page.locator("#cutscene-speaker")).toHaveText("MASTER CORVUS // VEILED SCHOLAR");
-    await expect(page.locator("#cutscene-body")).toContainText("Crucible fire drinks refined fuel");
+    await expect(page.locator("#cutscene-body")).toContainText("The Crucible needs Fuel");
     const active = await page.evaluate(() => {
       const app = (
         window as Window & { __rift?: { host?: { isPluginActive(id: string): boolean } } }
@@ -27,10 +27,10 @@ test.describe("optional Corvus tutorial", () => {
     // One contextual cue at a time, on a real control, logged once as help.
     await expect(page.locator(".contextual-cue")).toHaveCount(1);
     await expect(page.locator("#btn-explore")).toHaveClass(/contextual-cue/);
-    await expect(page.locator("#story-log")).toContainText("EXPLORE: Spend Energy");
+    await expect(page.locator("#story-log")).toContainText("SURVEY: Spend Energy");
     await expect(page.locator("#story-log")).not.toContainText("SCOUT: Open Sensors");
-    await expect(page.locator("#story-log")).not.toContainText("TRAVEL: Spend Fuel");
-    await expect(page.locator("#story-log")).not.toContainText("FORGE: Spend Flux");
+    await expect(page.locator("#story-log")).not.toContainText("RIFT JUMP: Spend Fuel");
+    await expect(page.locator("#story-log")).not.toContainText("IMPROVE: Spend Flux");
     await expect(page.locator("#story-log")).not.toContainText("INSPECT: Select a HUD stat");
 
     // Clicking the cued control clears it; the next phase may show one new cue.

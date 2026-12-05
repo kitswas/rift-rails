@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "plugins:build": "node scripts/build-plugins.mjs",
+    "glossary:build": "node scripts/build-glossary.mjs",
+    "check:glossary": "node scripts/build-glossary.mjs --check",
     "audio:sonic-pi": "node scripts/fetch-sonic-pi.mjs",
     "check:sonic-pi": "node scripts/fetch-sonic-pi.mjs --dry-run",
     "dev": "vite",

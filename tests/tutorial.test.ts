@@ -106,7 +106,7 @@ describe("createContextualCues", () => {
     listeners.get("onEnter")?.({ phase: "IDLE" });
     expect(document.querySelectorAll(".contextual-cue")).toHaveLength(1);
     expect(document.getElementById("btn-explore")?.classList.contains("contextual-cue")).toBe(true);
-    expect(logs).toEqual(["EXPLORE: Spend Energy on the Bridge to reveal local actions."]);
+    expect(logs).toEqual(["SURVEY: Spend Energy to see what you can do here."]);
 
     listeners.get("onEnter")?.({ phase: "IDLE" });
     expect(document.querySelectorAll(".contextual-cue")).toHaveLength(1);

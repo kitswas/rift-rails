@@ -42,6 +42,9 @@ jobs:
       - name: Check docs
         run: pnpm check:docs
 
+      - name: Check generated HUD glossary
+        run: pnpm check:glossary
+
       - name: Check plugin bundles are up to date
         run: |
           pnpm plugins:build

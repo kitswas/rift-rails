@@ -32,7 +32,7 @@
       "description": "Narrative cutscenes with Corvus that teach the game's early mechanics.",
       "defaultEnabled": false,
       "source": "./corvus-tutorial.zip",
-      "sha256": "49a1d1b6dd22de88d6347d52ba0bd3af026edd8c34bba01aaea7b6e6ae68e5f9",
+      "sha256": "3f0753bd0e33309b9e68f71def645250e9ae75a1aea380168957dcb965b8d1fa",
       "minApi": 4,
       "permissions": []
     },
@@ -43,7 +43,7 @@
       "description": "Narrative storyline about Keeper Halden and the damaged rail line.",
       "defaultEnabled": false,
       "source": "./rail-keeper.zip",
-      "sha256": "6a6405609700fbffee5ef38761f5065cdfb466ffb56ed155d9d69d6cdd34b95e",
+      "sha256": "dd9ae90157e09657aba77e1eb465a68e79634dc662c24ad4b55967c6e475925f",
       "minApi": 4,
       "permissions": []
     },

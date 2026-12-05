@@ -456,8 +456,7 @@ export class EngineService {
     const snap = this.voyage.getSnapshot();
     this.fx?.applyThemeStyles(snap.dimName.split(" ")[0] ?? "");
     this.log(
-      this.text?.initLog ??
-        "The Crucible Engine hums to life. The Ley-Rails stretch into infinity.",
+      this.text?.initLog ?? "The Crucible Engine hums to life. The rails stretch into infinity.",
       this.logClasses.logSystem,
     );
   }

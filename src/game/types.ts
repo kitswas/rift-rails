@@ -291,7 +291,6 @@ export interface GameData {
   };
   cutscenes: Record<CutsceneId, Cutscene>;
   text: TextStrings;
-  glossary: Record<string, string>;
   procedural: {
     adjectives: string[];
     nouns: Record<DimId, string[]>;

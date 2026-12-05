@@ -1,5 +1,6 @@
 import "./style.css";
 import { GAME_DATA } from "./game/data";
+import { HUD_GLOSSARY } from "./game/hudGlossary.generated";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
@@ -482,7 +483,7 @@ const syncSettings = (): void => {
     ["tab-settings", "Settings"],
     ["tab-sensors", "Sensors"],
     ["tab-bridge", "Bridge"],
-    ["tab-forge", "Workshop"],
+    ["tab-forge", "Improve"],
     ["tab-manual", "Manual"],
   ];
   for (const [id, label] of tabLabels) {
@@ -606,7 +607,7 @@ engine = new EngineService({
   art,
   cutscene,
   text: GAME_DATA.text,
-  glossary: GAME_DATA.glossary,
+  glossary: HUD_GLOSSARY,
   transitions: GAME_DATA.transitions,
   phases: GAME_DATA.phases,
   logClasses: {
