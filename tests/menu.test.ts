@@ -20,7 +20,7 @@ const ACT = {
 function makeDeps(overrides: Partial<MenuDeps> = {}) {
   const voyage = {
     getSnapshot: vi.fn(() => SNAP),
-    getActualCost: vi.fn(() => 3),
+    getActualCost: vi.fn((_rule?: { amount: () => number }) => 3),
     canAffordAction: vi.fn(() => true),
   };
   const registry = {
@@ -69,6 +69,26 @@ describe("createMenu", () => {
     deps.voyage.canAffordAction.mockReturnValue(false);
     menu.syncActiveMenu();
     expect(b.disabled).toBe(true);
+  });
+
+  it("renders win odds and fail cost as notes, clamped to 100", () => {
+    const raid = {
+      ...ACT,
+      id: "raid",
+      label: "Raid",
+      probability: () => 1.2,
+      failConsumes: [{ res: "hull", amount: () => 20 }],
+    } as unknown as GameAction;
+    const deps = makeDeps();
+    deps.registry.getAction.mockReturnValue(raid);
+    deps.voyage.getActualCost.mockImplementation((rule) => rule?.amount() ?? 3);
+    const menu = createMenu(deps);
+    menu.addMenuItem("Raid", () => {}, undefined, "raid");
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    expect(b.textContent).toContain("100% WIN");
+    expect(b.textContent).toContain("FAIL: -20 Hull");
+    expect(b.textContent).not.toContain("-100%");
   });
 
   it("disables yard items the player cannot afford and marks owned ones", () => {

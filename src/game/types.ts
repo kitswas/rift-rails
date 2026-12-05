@@ -271,9 +271,11 @@ export interface TextStrings {
     costStrs: string[],
     prodStrs: string[],
     reqStrs?: string[],
+    noteStrs?: string[],
   ) => string;
   formatResVal: (val: number, resName: string) => string;
   formatChance: (pct: number) => string;
+  formatFail: (strs: string[]) => string;
 }
 
 export interface GameData {

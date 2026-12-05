@@ -78,9 +78,24 @@ export function createMenu(deps: MenuDeps): MenuModule {
             GAME_DATA.resources[rule.res] ?? rule.res,
           ),
         );
+        const noteStrs: string[] = [];
         if (act.probability) {
-          costStrs.push(
-            GAME_DATA.text.formatChance(Math.floor(act.probability(snap, GAME_DATA.config) * 100)),
+          const pct = Math.min(
+            100,
+            Math.max(0, Math.floor(act.probability(snap, GAME_DATA.config) * 100)),
+          );
+          noteStrs.push(GAME_DATA.text.formatChance(pct));
+        }
+        if (act.failConsumes?.length) {
+          noteStrs.push(
+            GAME_DATA.text.formatFail(
+              act.failConsumes.map((rule) =>
+                GAME_DATA.text.formatResVal(
+                  voyage.getActualCost(rule),
+                  GAME_DATA.resources[rule.res] ?? rule.res,
+                ),
+              ),
+            ),
           );
         }
         const prodStrs = (act.produces ?? []).map((rule) =>
@@ -89,7 +104,13 @@ export function createMenu(deps: MenuDeps): MenuModule {
             GAME_DATA.resources[rule.res] ?? rule.res,
           ),
         );
-        b.textContent = GAME_DATA.text.formatActionBtn(act.label, costStrs, prodStrs, reqStrs);
+        b.textContent = GAME_DATA.text.formatActionBtn(
+          act.label,
+          costStrs,
+          prodStrs,
+          reqStrs,
+          noteStrs,
+        );
         b.disabled = !voyage.canAffordAction(act);
       }
     } else if (snap.phase === yardCategory) {

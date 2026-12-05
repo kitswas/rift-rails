@@ -293,16 +293,18 @@ export const GAME_DATA: GameData = {
     logDesperate: "DESPERATE MEASURE: Turned Hull into Fuel.",
     logDead: "TRAIN WRECKED. Refresh to restart.",
     logStranded: "STUCK. No Fuel, Hull, or Energy. Refresh to start over.",
-    formatActionBtn: (label, costStrs, prodStrs, reqStrs = []) => {
+    formatActionBtn: (label, costStrs, prodStrs, reqStrs = [], noteStrs = []) => {
       const costs = costStrs.length ? `-${costStrs.join(", -")}` : "";
       const prods = prodStrs.length ? `+${prodStrs.join(", +")}` : "";
       const reqs = reqStrs.length ? ` [${reqStrs.join(", ")}]` : "";
+      const notes = noteStrs.length ? ` · ${noteStrs.join(" · ")}` : "";
       const contents = [costs, prods].filter(Boolean).join(", ");
       const mainText = contents ? `${label} (${contents})` : label;
-      return reqs ? `${mainText}${reqs}` : mainText;
+      return `${mainText}${notes}${reqs}`;
     },
     formatResVal: (val, resName) => `${val} ${resName}`,
-    formatChance: (pct) => `${pct}% Win Odds`,
+    formatChance: (pct) => `${pct}% WIN`,
+    formatFail: (strs) => `FAIL: -${strs.join(", -")}`,
   },
 
   procedural: {
