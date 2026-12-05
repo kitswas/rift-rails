@@ -2544,3 +2544,182 @@ select,
 .settings-section h3 {
   color: var(--action);
 }
+
+/* ================= ACTION TICKET ================= */
+.action-ticket {
+  --ticket-hole: var(--wood);
+  --stub-width: 68px;
+  --tear-depth: 6px;
+  --tear-step: 8.3333%;
+  --notch-size: 12px;
+  --ticket-radius: 3px;
+  --ticket-pad: 9px 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  text-transform: none;
+  text-align: left;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+#encounter-choices button.action-ticket {
+  border: 1px solid var(--border-bright);
+  border-radius: var(--ticket-radius);
+  background: var(--panel-bg);
+  box-shadow:
+    0 1px 0 rgb(52 40 28 / 18%),
+    2px 3px 0 rgb(0 0 0 / 18%);
+}
+
+#encounter-choices button.action-ticket:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  box-shadow:
+    0 1px 0 rgb(52 40 28 / 22%),
+    3px 4px 0 rgb(0 0 0 / 22%);
+}
+
+.action-body {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: var(--ticket-pad);
+  min-width: 0;
+}
+
+.action-name {
+  font-weight: 800;
+  font-size: 0.95em;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.action-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-size: 0.78em;
+  font-weight: 700;
+}
+
+.action-chip {
+  white-space: nowrap;
+}
+
+.action-chip-cost {
+  color: var(--text-muted);
+}
+
+.action-chip-gain {
+  color: var(--success);
+}
+
+.action-chip-fail {
+  color: var(--danger);
+}
+
+.action-chip-req {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.action-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: var(--stub-width);
+  padding: 6px 8px;
+  border-left: 2px dotted var(--border-bright);
+  border-radius: 0 calc(var(--ticket-radius) - 1px) calc(var(--ticket-radius) - 1px) 0;
+  background: var(--panel-sub-bg);
+  box-shadow: inset 2px 0 3px rgb(52 40 28 / 8%);
+}
+
+.action-ticket:not(:disabled) .action-rail::before,
+.action-ticket:not(:disabled) .action-rail::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--notch-size) / -2);
+  width: var(--notch-size);
+  height: var(--notch-size);
+  border-radius: 50%;
+  background: var(--ticket-hole);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.action-ticket:not(:disabled) .action-rail::before {
+  top: calc(var(--notch-size) / -2);
+}
+
+.action-ticket:not(:disabled) .action-rail::after {
+  bottom: calc(var(--notch-size) / -2);
+}
+
+.action-odds {
+  font-size: 1.1em;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.action-odds-label {
+  font-size: 0.58em;
+  letter-spacing: 1.5px;
+  color: var(--text-muted);
+}
+
+/* disabled: torn along the stub perforation */
+#encounter-choices button.action-ticket:disabled {
+  position: relative;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--stub-width)) 0,
+    calc(100% - var(--stub-width) - var(--tear-depth)) var(--tear-step),
+    calc(100% - var(--stub-width)) calc(var(--tear-step) * 2),
+    calc(100% - var(--stub-width) - var(--tear-depth)) calc(var(--tear-step) * 3),
+    calc(100% - var(--stub-width)) calc(var(--tear-step) * 4),
+    calc(100% - var(--stub-width) - var(--tear-depth)) calc(var(--tear-step) * 5),
+    calc(100% - var(--stub-width)) calc(var(--tear-step) * 6),
+    calc(100% - var(--stub-width) - var(--tear-depth)) calc(var(--tear-step) * 7),
+    calc(100% - var(--stub-width)) calc(var(--tear-step) * 8),
+    calc(100% - var(--stub-width) - var(--tear-depth)) calc(var(--tear-step) * 9),
+    calc(100% - var(--stub-width)) calc(var(--tear-step) * 10),
+    calc(100% - var(--stub-width) - var(--tear-depth)) calc(var(--tear-step) * 11),
+    calc(100% - var(--stub-width)) 100%,
+    0 100%
+  );
+}
+
+#encounter-choices button.action-ticket:disabled .action-body {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 7px,
+    rgb(52 40 28 / 4%) 7px 8px
+  );
+}
+
+#encounter-choices button.action-ticket:disabled .action-rail {
+  border-left: 0;
+  box-shadow: none;
+}
+
+/* the odds are gone; the empty stub is the point */
+#encounter-choices button.action-ticket:disabled .action-odds,
+#encounter-choices button.action-ticket:disabled .action-odds-label {
+  display: none;
+}
+
+#encounter-choices button.action-ticket:disabled .action-odds,
+#encounter-choices button.action-ticket:disabled .action-odds-label,
+#encounter-choices button.action-ticket:disabled .action-chip-gain {
+  color: var(--text-muted);
+}

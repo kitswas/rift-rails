@@ -21,6 +21,46 @@ export interface MenuModule {
   syncActiveMenu(): void;
 }
 
+interface ActionTicket {
+  name: string;
+  costs: string[];
+  gains: string[];
+  odds: number | null;
+  fail: string | null;
+  req: string | null;
+}
+
+function span(cls: string, ...children: (Node | string)[]): HTMLSpanElement {
+  const s = document.createElement("span");
+  s.className = cls;
+  s.append(...children);
+  return s;
+}
+
+function chip(kind: string, text: string): HTMLSpanElement {
+  return span(`action-chip action-chip-${kind}`, text);
+}
+
+/** Ticket-stub action button: body left, odds stub right, torn edge when disabled. */
+function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): void {
+  const chips = span("action-chips");
+  for (const cost of parts.costs) chips.append(chip("cost", `-${cost}`));
+  for (const gain of parts.gains) chips.append(chip("gain", `+${gain}`));
+  if (parts.fail) chips.append(chip("fail", parts.fail));
+  if (parts.req) chips.append(chip("req", parts.req));
+
+  const body = span("action-body", span("action-name", parts.name), chips);
+  button.classList.add("action-ticket");
+  if (parts.odds === null) {
+    button.replaceChildren(body);
+    return;
+  }
+  button.replaceChildren(
+    body,
+    span("action-rail", span("action-odds", `${parts.odds}%`), span("action-odds-label", "WIN")),
+  );
+}
+
 export function createMenu(deps: MenuDeps): MenuModule {
   const { voyage, registry } = deps;
   let menuSeq = 0;
@@ -78,39 +118,33 @@ export function createMenu(deps: MenuDeps): MenuModule {
             GAME_DATA.resources[rule.res] ?? rule.res,
           ),
         );
-        const noteStrs: string[] = [];
-        if (act.probability) {
-          const pct = Math.min(
-            100,
-            Math.max(0, Math.floor(act.probability(snap, GAME_DATA.config) * 100)),
-          );
-          noteStrs.push(GAME_DATA.text.formatChance(pct));
-        }
-        if (act.failConsumes?.length) {
-          noteStrs.push(
-            GAME_DATA.text.formatFail(
+        const odds = act.probability
+          ? Math.min(100, Math.max(0, Math.floor(act.probability(snap, GAME_DATA.config) * 100)))
+          : null;
+        const fail = act.failConsumes?.length
+          ? GAME_DATA.text.formatFail(
               act.failConsumes.map((rule) =>
                 GAME_DATA.text.formatResVal(
                   voyage.getActualCost(rule),
                   GAME_DATA.resources[rule.res] ?? rule.res,
                 ),
               ),
-            ),
-          );
-        }
+            )
+          : null;
         const prodStrs = (act.produces ?? []).map((rule) =>
           GAME_DATA.text.formatResVal(
             rule.amount(snap, GAME_DATA.config),
             GAME_DATA.resources[rule.res] ?? rule.res,
           ),
         );
-        b.textContent = GAME_DATA.text.formatActionBtn(
-          act.label,
-          costStrs,
-          prodStrs,
-          reqStrs,
-          noteStrs,
-        );
+        renderActionTicket(b, {
+          name: act.label,
+          costs: costStrs,
+          gains: prodStrs,
+          odds,
+          fail,
+          req: reqStrs.length ? reqStrs.join(", ") : null,
+        });
         b.disabled = !voyage.canAffordAction(act);
       }
     } else if (snap.phase === yardCategory) {

@@ -86,9 +86,11 @@ describe("createMenu", () => {
     menu.addMenuItem("Raid", () => {}, undefined, "raid");
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
-    expect(b.textContent).toContain("100% WIN");
+    expect(b.textContent).toContain("100%");
+    expect(b.textContent).toContain("WIN");
     expect(b.textContent).toContain("FAIL: -20 Hull");
     expect(b.textContent).not.toContain("-100%");
+    expect(b.querySelector(".action-rail")).not.toBeNull();
   });
 
   it("disables yard items the player cannot afford and marks owned ones", () => {
