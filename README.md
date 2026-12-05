@@ -12,6 +12,7 @@
 - [Glossary](Glossary.md) - canonical domain terms.
 - [Domain narrative](docs/domain-narrative.md) - each term in an X-verb-Y chain.
 - [Design.md](Design.md) - core UI design rules.
+- [Developer notes](docs/DEVELOPER-NOTES.md) - the energy and sector economy design intent.
 - [Artwork-rules.md](Artwork-rules.md) - SVG and diorama art rules.
 - [Audio-rules.md](Audio-rules.md) - sound rules.
 - [Storyline plugins](docs/STORYLINE-PLUGINS.md) - author branching `actor verb target` stories as opt-in plugins.

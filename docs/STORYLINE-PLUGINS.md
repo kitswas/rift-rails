@@ -98,11 +98,7 @@ Example (`rail-keeper`):
 ## How opt-in works
 
 `defaultEnabled: false` means the registry entry is **not** loaded on a first
-run. `loadRegistryPlugins` (`src/ui/panels.ts`) loads default-on entries plus any
-id listed in the `rift.plugins.enabled` localStorage key. To opt in, open
-**Settings → Plugins** and toggle the entry on. The panel downloads the zip from
-the registry, verifies its SHA-256, checks its manifest, and mounts it. The
-toggle can disable it again; on the next launch the same enable list is
-restored. There is no manual `.zip` install — see
-[Plugin registry](PLUGIN-REGISTRY.md). The Corvus tutorial is a special case
-with its own start-screen checkbox (`src/game/tutorial.ts`).
+run. Enable it in **Settings → Plugins**; the download, hash check and toggle
+behavior are described in [Plugin registry](PLUGIN-REGISTRY.md). The Corvus
+tutorial is a special case with its own start-screen checkbox
+(`src/game/tutorial.ts`).

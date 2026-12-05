@@ -1960,7 +1960,7 @@ button:disabled {
 }
 
 /* Glint rides inside the pupil group: one transform source per eye,
-         so layers can never separate (DEVELOPER NOTES 4). */
+         so layers can never separate (docs/DEVELOPER-NOTES.md section 4). */
 
 .locked-ui,
 .locked-ui * {
