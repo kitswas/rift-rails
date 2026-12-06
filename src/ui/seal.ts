@@ -6,7 +6,8 @@
 export function sealGlyph(status: string): string {
   if (status === "verified") return "✓";
   if (status === "incompatible" || status === "failed") return "✕";
-  return "!";
+  // Unverified means "not checked yet", not "wrong".
+  return "?";
 }
 
 /** Wax color per status: good, caution, void. */
