@@ -5,7 +5,8 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ENTRY = join("src", "game", "worker", "bootstrap.ts");
+// Forward slashes keep the generated header identical on every platform.
+const ENTRY = "src/game/worker/bootstrap.ts";
 const OUT = join("src", "game", "workerBootstrap.generated.ts");
 
 const result = await build({
