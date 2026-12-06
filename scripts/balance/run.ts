@@ -1,0 +1,182 @@
+// CLI for the balance harness: `pnpm balance -- --runs 5000 --policy scripted`.
+// Phase 1 reports run length and per-jump resource drift; the drift check
+// compares the engine-driven simulation against the closed-form expectation.
+import { GAME_DATA } from "../../src/game/data";
+import { BalanceDriver } from "./harness";
+import type { Policy } from "./policies";
+import { RandomPolicy, ScriptedPolicy } from "./policies";
+
+declare const process: { argv: string[] };
+
+interface Args {
+  runs: number;
+  seed: number;
+  policy: string;
+  maxSteps: number;
+}
+
+function parseArgs(argv: string[]): Args {
+  const args: Args = { runs: 1000, seed: 1, policy: "scripted", maxSteps: 2000 };
+  const tokens = argv.filter((token) => token !== "--");
+  for (let i = 0; i < tokens.length; i += 2) {
+    const key = tokens[i];
+    const value = tokens[i + 1];
+    if (key === undefined || value === undefined) break;
+    if (key === "--runs") args.runs = Number(value);
+    else if (key === "--seed") args.seed = Number(value);
+    else if (key === "--policy") args.policy = value;
+    else if (key === "--max-steps") args.maxSteps = Number(value);
+  }
+  return args;
+}
+
+interface DriftSample {
+  node: string;
+  fuel: number;
+  hull: number;
+  flux: number;
+}
+
+interface RunResult {
+  waypoint: number;
+  cause: "wreck" | "stranded" | "timeout";
+}
+
+// High starting fuel keeps Desperate Measure out of drift samples, and hull is
+// restored after every jump so killing blows don't bias the sample toward
+// survivors. The scripted policy never reads hull, so its choices are unchanged.
+const DRIFT_ISOLATION_FUEL = 10000;
+const DRIFT_JUMPS_PER_RUN = 20;
+const RUNWAY_END_WAYPOINT = 5;
+
+function runOnce(
+  driver: BalanceDriver,
+  policy: Policy,
+  maxSteps: number,
+  drift: DriftSample[] | null,
+): RunResult {
+  let steps = 0;
+  let collected = 0;
+  let last = driver.snapshot();
+  while (!driver.isTerminal() && steps < maxSteps) {
+    if (drift && collected >= DRIFT_JUMPS_PER_RUN) break;
+    const actions = driver.legalActions();
+    if (actions.length === 0) break;
+    driver.apply(policy.choose(actions, driver));
+    steps += 1;
+    const now = driver.snapshot();
+    if (drift && now.jumpCount > last.jumpCount) {
+      // Runway and hub nodes are fixed, so only bag nodes match the analytic mix.
+      if (last.jumpCount > RUNWAY_END_WAYPOINT && last.dimId !== "hub") {
+        drift.push({
+          node: last.dimId,
+          fuel: now.fuel - last.fuel,
+          hull: now.hull - last.hull,
+          flux: now.flux - last.flux,
+        });
+        collected += 1;
+      }
+      driver.voyage.state.hull = GAME_DATA.config.MAX_HULL;
+      last = driver.snapshot();
+    }
+  }
+  // A stuck state never transitions, so ask the game's own predicate how it ends.
+  const survival = driver.voyage.evaluateSurvival();
+  const phase = driver.phase();
+  const cause =
+    phase === "DEAD" || survival === "DEAD"
+      ? "wreck"
+      : phase === "STRANDED" || survival === "STRANDED"
+        ? "stranded"
+        : "timeout";
+  return { waypoint: driver.snapshot().jumpCount, cause };
+}
+
+function mean(values: number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function percentile(sorted: number[], p: number): number {
+  const index = Math.min(sorted.length - 1, Math.floor(sorted.length * p));
+  return sorted[index] ?? 0;
+}
+
+/** Closed-form per-jump drift for the scripted line at engine tier 0. */
+function analyticDrift(): DriftSample {
+  const config = GAME_DATA.config;
+  const solitaryWin = config.HUNT_SOLITARY_WIN_RATE;
+  return {
+    fuel:
+      (config.RES_SIPHON_FUEL + config.HUNT_SOLITARY_FUEL * solitaryWin) / 3 -
+      config.TRAVEL_BASE_FUEL_COST,
+    hull: (-config.HUNT_SOLITARY_HULL_DMG * (1 - solitaryWin) - config.MAZE_BLAST_BASE_DMG) / 3,
+    flux: (config.HUNT_SOLITARY_FLUX * solitaryWin + config.MAZE_BLAST_FLUX) / 3,
+  };
+}
+
+function formatSigned(value: number): string {
+  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
+}
+
+function reportDrift(drift: DriftSample[]): void {
+  if (drift.length === 0) return;
+  const expected = analyticDrift();
+  const counts = new Map<string, number>();
+  for (const sample of drift) counts.set(sample.node, (counts.get(sample.node) ?? 0) + 1);
+  console.log(`\nper-jump drift (bag nodes, tier 0, n=${drift.length})`);
+  console.log(
+    `  mix       ${[...counts].map(([node, count]) => `${node} ${((count / drift.length) * 100).toFixed(1)}%`).join(" · ")}`,
+  );
+  for (const node of counts.keys()) {
+    const samples = drift.filter((sample) => sample.node === node);
+    console.log(
+      `  ${node.padEnd(4)} n=${String(samples.length).padStart(5)} fuel ${formatSigned(mean(samples.map((sample) => sample.fuel)))} · hull ${formatSigned(mean(samples.map((sample) => sample.hull)))} · flux ${formatSigned(mean(samples.map((sample) => sample.flux)))}`,
+    );
+  }
+  console.log(
+    `  observed  fuel ${formatSigned(mean(drift.map((sample) => sample.fuel)))} · hull ${formatSigned(mean(drift.map((sample) => sample.hull)))} · flux ${formatSigned(mean(drift.map((sample) => sample.flux)))}`,
+  );
+  console.log(
+    `  analytic  fuel ${formatSigned(expected.fuel)} · hull ${formatSigned(expected.hull)} · flux ${formatSigned(expected.flux)}`,
+  );
+}
+
+function main(): void {
+  const args = parseArgs(process.argv.slice(2));
+  const results: RunResult[] = [];
+
+  for (let run = 0; run < args.runs; run += 1) {
+    const seed = args.seed + run * 101;
+    const driver = new BalanceDriver({ seed });
+    const policy = args.policy === "random" ? new RandomPolicy(seed + 2) : new ScriptedPolicy();
+    results.push(runOnce(driver, policy, args.maxSteps, null));
+  }
+
+  const waypoints = results.map((result) => result.waypoint).sort((a, b) => a - b);
+  const causes = { wreck: 0, stranded: 0, timeout: 0 };
+  for (const result of results) causes[result.cause] += 1;
+  const reached = (target: number): string =>
+    `${((waypoints.filter((waypoint) => waypoint >= target).length / waypoints.length) * 100).toFixed(1)}%`;
+
+  console.log("Rift Rails balance report");
+  console.log(`policy ${args.policy} · runs ${args.runs} · seed ${args.seed}`);
+  console.log(
+    `waypoints: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)}`,
+  );
+  console.log(`reached: wp10 ${reached(10)} · wp20 ${reached(20)} · wp30 ${reached(30)}`);
+  console.log(
+    `causes: wreck ${causes.wreck} · stranded ${causes.stranded} · timeout ${causes.timeout}`,
+  );
+
+  if (args.policy === "scripted") {
+    const drift: DriftSample[] = [];
+    for (let run = 0; run < args.runs; run += 1) {
+      const seed = args.seed + run * 101;
+      const driver = new BalanceDriver({ seed, initialFuel: DRIFT_ISOLATION_FUEL });
+      runOnce(driver, new ScriptedPolicy({ hubServices: false }), args.maxSteps, drift);
+    }
+    reportDrift(drift);
+  }
+}
+
+main();
