@@ -93,7 +93,7 @@ describe("registry duplicate registration", () => {
 });
 
 // PluginHost grant handling with mocked deps (no Worker needed).
-function makeHost(permissions: string[], ready = true) {
+function makeHost(permissions: string[], ready = true, locked = false) {
   const messages: { type: string; ok?: boolean; reason?: string; message?: string }[] = [];
   const registryRemovals: string[] = [];
   const logs: string[] = [];
@@ -148,6 +148,7 @@ function makeHost(permissions: string[], ready = true) {
     },
     log: (message) => logs.push(message),
     events: { on: () => {} },
+    isLocked: () => locked,
   };
   const host = new PluginHost(deps);
   const fakeWorker = {
@@ -258,6 +259,11 @@ describe("plugin registration", () => {
     ).handleMessage("test-plugin", { type: WORKER_MSG.eventSettled, event: "afterJump" });
     await waiting;
     expect(idle).toBe(true);
+  });
+
+  it("refuses to mount plugin cargo once the voyage is locked", async () => {
+    const { host } = makeHost([], true, true);
+    await expect(host.loadZip(new ArrayBuffer(8))).rejects.toThrow(/sealed/);
   });
 
   it("runs unmount before terminating and removes plugin registrations immediately", async () => {

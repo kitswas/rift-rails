@@ -647,7 +647,13 @@ export class PluginHost {
 
   /** Load, validate, and mount a plugin from a zip file. Serialized: concurrent mounts cannot race the plugins map. */
   loadZip(input: File | ArrayBuffer): Promise<PluginManifest> {
-    const run = this.loadChain.then(() => this.loadZipInner(input));
+    const run = this.loadChain.then(() => {
+      // Cargo is sealed once the voyage starts: never mount into a running run.
+      if (this.deps.isLocked?.()) {
+        throw new Error("plugin cargo is sealed for this voyage");
+      }
+      return this.loadZipInner(input);
+    });
     this.loadChain = run.catch(() => undefined);
     return run;
   }

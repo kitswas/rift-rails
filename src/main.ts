@@ -220,6 +220,7 @@ const hostDeps: HostDeps = {
   storylines,
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem ?? "log-system"),
   events: bus,
+  isLocked: () => voyageActive,
 };
 const host = new PluginHost(hostDeps);
 const tutorial = createTutorial({
@@ -818,7 +819,12 @@ function bind(): void {
   btn("btn-depart")?.addEventListener("click", () => {
     sound.init();
     const depart = btn("btn-depart");
-    if (depart) depart.disabled = true;
+    const departLabel = depart?.textContent ?? "Depart";
+    // Cargo finishes loading before the voyage starts; say so while it does.
+    if (depart) {
+      depart.disabled = true;
+      depart.textContent = "Loading cargo...";
+    }
     void (async () => {
       try {
         await bundledPluginsReady;
@@ -860,7 +866,10 @@ function bind(): void {
         const error = el("departure-error");
         if (error) error.textContent = err instanceof Error ? err.message : String(err);
       } finally {
-        if (depart) depart.disabled = false;
+        if (depart) {
+          depart.disabled = false;
+          depart.textContent = departLabel;
+        }
       }
     })();
   });
@@ -911,7 +920,11 @@ function bind(): void {
     // SoundFXService.init(): void - boots Sonic Pi, then syncs prefs into the runtime.
     sound.init();
     const ignite = btn("btn-ignite");
-    if (ignite) ignite.disabled = true;
+    const igniteLabel = ignite?.textContent ?? "";
+    if (ignite) {
+      ignite.disabled = true;
+      ignite.textContent = "Loading cargo...";
+    }
     void (async () => {
       try {
         await bundledPluginsReady;
@@ -953,7 +966,10 @@ function bind(): void {
         const error = el("start-error");
         if (error) error.textContent = err instanceof Error ? err.message : String(err);
       } finally {
-        if (ignite) ignite.disabled = false;
+        if (ignite) {
+          ignite.disabled = false;
+          ignite.textContent = igniteLabel;
+        }
       }
     })();
   });
@@ -985,42 +1001,39 @@ bind();
     else t.removeAttribute("aria-current");
   });
 }
-const PLUGIN_BOOT_TIMEOUT_MS = 3000;
 const registryUrl: string = import.meta.env.VITE_PLUGIN_REGISTRY || "./plugins/registry.json";
 const logHook = {
   onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem ?? "log-system"),
 };
 const emptyRegistry = { version: 1 as const, plugins: [] };
 refreshPluginsPanel = mountPluginsPanel(host, pluginHooks, emptyRegistry, registryUrl).refresh;
-// Registry load runs in the background: a slow or missing registry must not block the game.
-bundledPluginsReady = Promise.race([
-  loadPluginRegistry(registryUrl)
-    .catch((err: unknown) => {
-      logHook.onLog(
-        `plugin registry unavailable: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      return emptyRegistry;
-    })
-    .then(async (registry) => {
-      pluginRegistryRef = registry;
-      const panel = mountPluginsPanel(host, pluginHooks, registry, registryUrl);
-      refreshPluginsPanel = panel.refresh;
-      // The Corvus tutorial is onboarding with its own checkbox, not cargo.
-      const cargoRegistry = {
-        version: registry.version,
-        plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
-      };
-      const crates = mountPluginCrates(host, pluginHooks, cargoRegistry, registryUrl);
-      const loaded = registry.plugins.length
-        ? await loadRegistryPlugins(host, pluginHooks, registry, registryUrl)
-        : [];
-      // Defaults finish loading after the bay was drawn: repaint both views.
-      panel.refresh();
-      crates.refresh();
-      return loaded;
-    }),
-  new Promise<string[]>((resolve) => setTimeout(() => resolve([]), PLUGIN_BOOT_TIMEOUT_MS)),
-]);
+// Registry load runs in the background, but nothing mounts after the voyage
+// starts: departing waits for this chain instead of racing it with a timeout.
+bundledPluginsReady = loadPluginRegistry(registryUrl)
+  .catch((err: unknown) => {
+    logHook.onLog(
+      `plugin registry unavailable: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return emptyRegistry;
+  })
+  .then(async (registry) => {
+    pluginRegistryRef = registry;
+    const panel = mountPluginsPanel(host, pluginHooks, registry, registryUrl);
+    refreshPluginsPanel = panel.refresh;
+    // The Corvus tutorial is onboarding with its own checkbox, not cargo.
+    const cargoRegistry = {
+      version: registry.version,
+      plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
+    };
+    const crates = mountPluginCrates(host, pluginHooks, cargoRegistry, registryUrl);
+    const loaded = registry.plugins.length
+      ? await loadRegistryPlugins(host, pluginHooks, registry, registryUrl)
+      : [];
+    // Defaults finish loading after the bay was drawn: repaint both views.
+    panel.refresh();
+    crates.refresh();
+    return loaded;
+  });
 engine.init();
 (globalThis as unknown as { Engine: EngineService }).Engine = engine;
 if (typeof location !== "undefined" && new URLSearchParams(location.search).has("debug")) {

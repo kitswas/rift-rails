@@ -228,4 +228,6 @@ export interface HostDeps {
   log: (msg: string) => void;
   events: GameEventSource;
   engine?: EngineLike;
+  /** True once a voyage is under way: plugin cargo is sealed and cannot mount. */
+  isLocked?: () => boolean;
 }
