@@ -44,6 +44,7 @@ function parseArgs(argv: string[]): Args {
 
 /** Difficulty bands are lookahead depths: easy sees one step, hard two jumps. */
 const POLICY_DEPTHS: Record<string, number> = { easy: 0, normal: 1, hard: 2, expert: 3 };
+const ALL_BANDS = "all";
 
 function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "random") return new RandomPolicy(seed + 2);
@@ -200,6 +201,16 @@ async function main(): Promise<void> {
   console.log(
     `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"}`,
   );
+
+  // One row per difficulty band: where does each player model end up?
+  if (args.policy === ALL_BANDS) {
+    for (const band of Object.keys(POLICY_DEPTHS)) {
+      const bandResults = await runBatch({ ...args, policy: band }, args.plugins);
+      reportRuns(band.padEnd(6), bandResults);
+    }
+    return;
+  }
+
   reportRuns("baseline", await runBatch(args, args.plugins));
 
   // Same seeds, plugin off vs on, so the delta is paired.
