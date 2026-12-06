@@ -130,6 +130,12 @@ async function verifyEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<
 
 /** Mount an already-verified crate and remember it as enabled. */
 async function onboardEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<void> {
+  // Already running (boot race, or enabled outside this screen): just agree with it.
+  if (ops.host.isPluginActive(entry.id)) {
+    writeEnabled([...new Set([...readEnabled(), entry.id])]);
+    ops.onChanged();
+    return;
+  }
   const bytes = ops.verifiedZips.get(entry.id);
   if (!bytes) {
     ops.setError("Verify the crate before onboarding it.");
@@ -142,9 +148,9 @@ async function onboardEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise
     ops.setError("");
     ops.hooks.onLog(`Plugin enabled: ${entry.id}`);
   } catch (err) {
+    // Keep the id persisted: a failed mount must not silently unsave a plugin.
     const msg = failureMessage(err);
     ops.failed.set(entry.id, msg);
-    writeEnabled(readEnabled().filter((id) => id !== entry.id));
     ops.setError(msg);
     ops.hooks.onLog(`Plugin enable failed: ${entry.id}: ${msg}`);
   }
@@ -253,7 +259,6 @@ export function mountPluginsPanel(
   const statusEl = section.querySelector<HTMLParagraphElement>("#plugin-status");
   const lockEl = section.querySelector<HTMLParagraphElement>("#plugin-lock");
   const listEl = section.querySelector<HTMLDivElement>("#plugin-list");
-  const locked = (): boolean => hooks.isLocked?.() ?? false;
 
   const ops: PluginOps = {
     host,
@@ -271,18 +276,13 @@ export function mountPluginsPanel(
   const refresh = (): void => {
     if (!listEl) return;
     const activeCount = registry.plugins.filter((entry) => host.isPluginActive(entry.id)).length;
-    if (statusEl) statusEl.textContent = `${activeCount} active`;
+    if (statusEl) statusEl.textContent = `${activeCount} of ${registry.plugins.length} active`;
     if (lockEl) {
-      lockEl.hidden = !locked();
-      lockEl.textContent = locked()
-        ? "Plugin cargo is sealed for this voyage. Change it from the title screen."
-        : "";
+      // The panel is only reachable mid-voyage, where cargo is fixed: read-only.
+      lockEl.hidden = false;
+      lockEl.textContent =
+        "Cargo is fixed for this voyage. Manage plugins from the departure manifest.";
     }
-    // Keep keyboard focus on the same plugin's toggle across the rebuild.
-    const focusedId =
-      document.activeElement instanceof HTMLInputElement
-        ? document.activeElement.dataset.pluginId
-        : undefined;
     listEl.replaceChildren();
     for (const entry of registry.plugins) {
       const active = host.isPluginActive(entry.id);
@@ -290,29 +290,9 @@ export function mountPluginsPanel(
       row.className = "audio-control-row plugin-row";
       row.dataset.pluginId = entry.id;
       const label = document.createElement("span");
-      label.textContent = `${entry.name} v${entry.version}${active ? "" : " (disabled)"} — ${entry.description} — ${statusOf(ops, entry)}`;
-      const toggle = document.createElement("input");
-      toggle.type = "checkbox";
-      toggle.checked = isOn(ops, entry);
-      toggle.disabled = locked();
-      toggle.dataset.pluginId = entry.id;
-      toggle.setAttribute("aria-label", `Toggle plugin ${entry.name}`);
-      toggle.addEventListener("change", () => {
-        if (locked()) {
-          toggle.checked = !toggle.checked;
-          return;
-        }
-        if (toggle.checked) void enableEntry(ops, entry);
-        else disableEntry(ops, entry);
-      });
-      row.append(label, toggle);
+      label.textContent = `${entry.name} v${entry.version} - ${active ? "active" : "off"} - ${statusOf(ops, entry)}`;
+      row.append(label);
       listEl.appendChild(row);
-    }
-    if (focusedId) {
-      const restored = [...listEl.querySelectorAll<HTMLInputElement>("input[data-plugin-id]")].find(
-        (t) => t.dataset.pluginId === focusedId,
-      );
-      restored?.focus();
     }
   };
 
@@ -547,17 +527,21 @@ function renderScanner(
 
   // Two-step cargo: verify first, then the Onboard action appears.
   const verified = ops.verified.has(entry.id);
+  const failed = status === "failed";
   const action = document.createElement("button");
   action.type = "button";
   action.id = "scanner-onboard";
   action.className = "btn-action";
   action.setAttribute("aria-pressed", String(loaded));
-  action.disabled = locked || !compatible || status === "failed";
+  // A failed crate stays retryable: the failure is evidence, not a dead end.
+  action.disabled = locked || !compatible;
   action.textContent = loaded
     ? "Offload this crate"
-    : verified
-      ? "Onboard this crate"
-      : "Download and verify";
+    : failed
+      ? "Retry verification"
+      : verified
+        ? "Onboard this crate"
+        : "Download and verify";
   action.addEventListener("click", () => {
     if (loaded) disableEntry(ops, entry);
     else if (verified) void onboardEntry(ops, entry);
