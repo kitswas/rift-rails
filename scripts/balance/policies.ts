@@ -248,6 +248,11 @@ export interface LookaheadOptions {
   rolloutSteps?: number;
 }
 
+export interface ActionScore {
+  action: LegalAction;
+  score: number;
+}
+
 const BAND_NAMES = ["easy", "normal", "hard", "expert"] as const;
 
 export class LookaheadPolicy implements Policy {
@@ -270,10 +275,14 @@ export class LookaheadPolicy implements Policy {
     if (micro) return micro; // surveying is always right before acting
     if (actions.length === 1) return actions[0] as LegalAction;
     if (this.depth === 0) return this.myopic(actions, driver);
+    return this.scoreActions(actions, driver).reduce((best, entry) =>
+      entry.score > best.score ? entry : best,
+    ).action;
+  }
 
-    let best = actions[0] as LegalAction;
-    let bestScore = -Infinity;
-    for (const action of actions) {
+  /** Paired-trial value of every candidate action; the driver is restored after each. */
+  scoreActions(actions: LegalAction[], driver: BalanceDriver): ActionScore[] {
+    return actions.map((action) => {
       let total = 0;
       for (let sample = 0; sample < this.samples; sample += 1) {
         const checkpoint = driver.checkpoint();
@@ -283,13 +292,8 @@ export class LookaheadPolicy implements Policy {
         total += this.rollout(driver);
         driver.restore(checkpoint);
       }
-      const score = total / this.samples;
-      if (score > bestScore) {
-        bestScore = score;
-        best = action;
-      }
-    }
-    return best;
+      return { action, score: total / this.samples };
+    });
   }
 
   /** Myopic band: pick the best immediate within-node action, else jump. */

@@ -3,6 +3,7 @@
 // and the effect of mounted plugins.
 import { GAME_DATA } from "../../src/game/data";
 import { BalanceDriver, flushPlugins } from "./harness";
+import type { LegalAction } from "./harness";
 import type { Policy } from "./policies";
 import { LookaheadPolicy, RandomPolicy, ScriptedPolicy } from "./policies";
 import type { PluginId } from "./plugins";
@@ -16,6 +17,7 @@ interface Args {
   maxSteps: number;
   plugins: PluginId[];
   samples: number;
+  dominance: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -26,6 +28,7 @@ function parseArgs(argv: string[]): Args {
     maxSteps: 2000,
     plugins: [],
     samples: 1,
+    dominance: false,
   };
   const tokens = argv.filter((token) => token !== "--");
   for (let i = 0; i < tokens.length; i += 2) {
@@ -38,6 +41,7 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--max-steps") args.maxSteps = Number(value);
     else if (key === "--plugins") args.plugins = value.split(",") as PluginId[];
     else if (key === "--samples") args.samples = Number(value);
+    else if (key === "--report") args.dominance = value === "dominance";
   }
   return args;
 }
@@ -73,11 +77,14 @@ const DRIFT_ISOLATION_FUEL = 10000;
 const DRIFT_JUMPS_PER_RUN = 20;
 const RUNWAY_END_WAYPOINT = 5;
 
+type DecisionHook = (driver: BalanceDriver, actions: LegalAction[], policy: Policy) => void;
+
 async function runOnce(
   driver: BalanceDriver,
   policy: Policy,
   maxSteps: number,
   drift: DriftSample[] | null,
+  onDecision?: DecisionHook,
 ): Promise<RunResult> {
   let steps = 0;
   let collected = 0;
@@ -86,6 +93,7 @@ async function runOnce(
     if (drift && collected >= DRIFT_JUMPS_PER_RUN) break;
     const actions = driver.legalActions();
     if (actions.length === 0) break;
+    onDecision?.(driver, actions, policy);
     driver.apply(policy.choose(actions, driver));
     if (driver.hasPlugins) await flushPlugins();
     steps += 1;
@@ -183,15 +191,69 @@ function reportRuns(label: string, results: RunResult[]): void {
   );
 }
 
-async function runBatch(args: Args, plugins: PluginId[]): Promise<RunResult[]> {
+async function runBatch(
+  args: Args,
+  plugins: PluginId[],
+  onDecision?: DecisionHook,
+): Promise<RunResult[]> {
   const results: RunResult[] = [];
   for (let run = 0; run < args.runs; run += 1) {
     const seed = args.seed + run * 101;
     const driver = new BalanceDriver({ seed, plugins });
     const policy = makePolicy(args, seed);
-    results.push(await runOnce(driver, policy, args.maxSteps, null));
+    results.push(await runOnce(driver, policy, args.maxSteps, null, onDecision));
   }
   return results;
+}
+
+function actionLabel(driver: BalanceDriver, action: LegalAction): string {
+  if (action.kind === "menu") return driver.menu[action.index]?.actId ?? "menu";
+  if (action.kind === "forge") return `forge:${action.tier}`;
+  return action.kind;
+}
+
+/**
+ * Q-gap report: at every encounter with a real choice, how much does each
+ * action lose against the best one? A large gap for an action means it is a
+ * trap; a zero gap means it is a genuine alternative.
+ */
+async function reportDominance(args: Args): Promise<void> {
+  const gaps = new Map<string, { n: number; total: number }>();
+  const bestCount = new Map<string, number>();
+  let decisions = 0;
+  const hook: DecisionHook = (driver, actions, policy) => {
+    if (driver.phase() !== "ENCOUNTER" || actions.length < 2) return;
+    if (!(policy instanceof LookaheadPolicy)) return;
+    const scores = policy.scoreActions(actions, driver).sort((a, b) => b.score - a.score);
+    const top = scores[0];
+    if (!top) return;
+    decisions += 1;
+    const topLabel = actionLabel(driver, top.action);
+    bestCount.set(topLabel, (bestCount.get(topLabel) ?? 0) + 1);
+    for (const entry of scores) {
+      const key = actionLabel(driver, entry.action);
+      const record = gaps.get(key) ?? { n: 0, total: 0 };
+      record.n += 1;
+      record.total += top.score - entry.score;
+      gaps.set(key, record);
+    }
+  };
+  await runBatch(args, args.plugins, hook);
+
+  console.log(`\ndominance report (${decisions} encounter decisions, paired trials)`);
+  console.log("  action                              mean gap   best");
+  const rows = [...gaps]
+    .map(([action, record]) => ({
+      action,
+      gap: record.total / record.n,
+      best: bestCount.get(action) ?? 0,
+    }))
+    .sort((a, b) => b.gap - a.gap);
+  for (const row of rows) {
+    console.log(
+      `  ${row.action.padEnd(34)} ${row.gap.toFixed(2).padStart(9)} ${String(row.best).padStart(6)}`,
+    );
+  }
 }
 
 async function main(): Promise<void> {
@@ -201,6 +263,11 @@ async function main(): Promise<void> {
   console.log(
     `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"}`,
   );
+
+  if (args.dominance) {
+    await reportDominance(args);
+    return;
+  }
 
   // One row per difficulty band: where does each player model end up?
   if (args.policy === ALL_BANDS) {
