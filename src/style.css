@@ -455,9 +455,10 @@ body {
 
 .plugin-crates {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-  align-items: end;
+  grid-template-columns: repeat(var(--bay-columns, 4), minmax(0, 1fr));
+  grid-auto-rows: var(--bay-row, 110px);
   gap: 14px;
+  align-items: stretch;
 }
 
 /* Cargo crate: wooden box, nailed nameplate, decorative barcode, seal. */
@@ -465,10 +466,8 @@ body {
   container-type: inline-size;
   position: relative;
   display: block;
-  /* Zip weight becomes footprint; never below a 48px tap target. */
-  width: calc(100% * var(--scale, 1));
-  justify-self: center;
-  aspect-ratio: 5 / 4;
+  width: 100%;
+  height: 100%;
   min-height: 48px;
   margin: 0;
   padding: 0;
@@ -824,11 +823,6 @@ body {
 
   .gate__depart {
     width: 100%;
-  }
-
-  .plugin-crates {
-    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-    gap: 10px;
   }
 
   .scanner__facts {

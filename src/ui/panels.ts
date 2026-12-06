@@ -6,6 +6,7 @@ import { parseManifest } from "../game/manifest";
 import type { PluginManifest } from "../game/manifest";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
 import { downloadVerifiedPlugin, isEntryCompatible } from "../game/pluginRegistry";
+import { crateSpans as crateSpansImpl, packCrates } from "./cratePacking";
 
 export const ENABLED_KEY = "rift.plugins.enabled";
 
@@ -318,15 +319,10 @@ const CRATE_SVG = `<svg class="crate__art" viewBox="0 0 160 128" aria-hidden="tr
 </svg>`;
 
 /**
- * Relative cargo weight: the lightest crate is 0.5, the heaviest 1.0.
- * Geometric spacing keeps KB-sized plugins visibly apart.
+ * Weight becomes a footprint, not a shrink: heavier-than-median crates claim a
+ * 2x2 cell so every nameplate stays full size and readable.
  */
-export function crateScale(bytes: number, minBytes: number, maxBytes: number): number {
-  if (maxBytes <= minBytes) return 1;
-  const t =
-    (Math.log(Math.max(1, bytes)) - Math.log(minBytes)) / (Math.log(maxBytes) - Math.log(minBytes));
-  return 0.5 + 0.5 * Math.min(1, Math.max(0, t));
-}
+export const crateSpans = crateSpansImpl;
 
 function formatCargoSize(bytes: number): string {
   return bytes >= 1024 * 1024
@@ -346,6 +342,12 @@ function sealInk(status: string): string {
   if (status === "incompatible" || status === "failed") return "ink-bad";
   return "ink-warn";
 }
+
+// ---- cargo bay shelf -------------------------------------------------------
+// A crate never shrinks below a readable floor; the shelf just fits fewer.
+const MIN_CRATE_PX = 132;
+const MIN_CRATE_COLUMNS = 2;
+const MAX_CRATE_COLUMNS = 4;
 
 // ---- cargo barcode ---------------------------------------------------------
 // Code 39: nine elements per character, alternating bar/space, three wide.
@@ -544,13 +546,34 @@ export function mountPluginCrates(
     onChanged: () => refresh(),
   };
   const locked = (): boolean => hooks.isLocked?.() ?? false;
+  const gapPx = (): number => parseFloat(getComputedStyle(container).columnGap) || 0;
 
+  /** Columns a shelf of this width can hold without squeezing a crate below its floor. */
+  const columnsFor = (width: number): number => {
+    const gap = gapPx();
+    const fit = Math.floor((width + gap) / (MIN_CRATE_PX + gap));
+    return Math.max(MIN_CRATE_COLUMNS, Math.min(MAX_CRATE_COLUMNS, fit));
+  };
+
+  let lastColumns = -1;
+  let lastWidth = -1;
   const refresh = (): void => {
     container.replaceChildren();
-    const weights = registry.plugins.map((entry) => entry.bytes);
-    const minBytes = Math.min(...weights);
-    const maxBytes = Math.max(...weights);
-    for (const entry of registry.plugins) {
+    const width = container.getBoundingClientRect().width || 0;
+    const columns = columnsFor(width);
+    lastColumns = columns;
+    lastWidth = width;
+    const gap = gapPx();
+    const cellWidth = columns > 0 ? (width - (columns - 1) * gap) / columns : 0;
+    container.style.setProperty("--bay-columns", String(columns));
+    // Crate art is 5:4, so one shelf row is 4/5 of a cell.
+    container.style.setProperty("--bay-row", `${Math.round(cellWidth * 0.8)}px`);
+
+    const spans = crateSpans(registry.plugins.map((entry) => entry.bytes));
+    const { placements } = packCrates(spans, columns);
+    registry.plugins.forEach((entry, index) => {
+      const placement = placements[index];
+      if (!placement) return;
       const status = statusOf(ops, entry);
       const loaded = isOn(ops, entry);
       const selected = selectedId === entry.id;
@@ -566,7 +589,8 @@ export function mountPluginCrates(
         "aria-label",
         `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}`,
       );
-      crate.style.setProperty("--scale", crateScale(entry.bytes, minBytes, maxBytes).toFixed(2));
+      crate.style.gridColumn = `${placement.col + 1} / span ${placement.span}`;
+      crate.style.gridRow = `${placement.row + 1} / span ${placement.span}`;
       crate.title = entry.description;
       crate.addEventListener("click", () => {
         selectedId = selectedId === entry.id ? null : entry.id;
@@ -588,13 +612,30 @@ export function mountPluginCrates(
 
       crate.append(...art.children, plate, seal);
       container.appendChild(crate);
-    }
+    });
 
     if (scanner) {
       const entry = registry.plugins.find((item) => item.id === selectedId) ?? null;
       renderScanner(scanner, ops, entry, locked());
     }
   };
+
+  // The shelf re-packs when the bay changes size: column count or cell width.
+  // Deferred to the next frame so the re-pack never runs inside the observer
+  // callback that it would re-trigger (ResizeObserver loop).
+  if (typeof ResizeObserver !== "undefined") {
+    let pendingFrame = 0;
+    const observer = new ResizeObserver(() => {
+      const width = container.getBoundingClientRect().width || 0;
+      if (columnsFor(width) === lastColumns && Math.abs(width - lastWidth) <= 1) return;
+      if (pendingFrame) cancelAnimationFrame(pendingFrame);
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = 0;
+        refresh();
+      });
+    });
+    observer.observe(container);
+  }
 
   refresh();
   return { refresh };
