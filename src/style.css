@@ -393,29 +393,35 @@ body {
   justify-self: center;
   aspect-ratio: 5 / 4;
   min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper-ink);
+  font: inherit;
+  text-align: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The real checkbox covers the crate, so a click anywhere toggles it. */
-.crate__toggle {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-
-.crate:has(.crate__toggle:focus-visible) {
+.crate:focus-visible {
   outline: 2px solid var(--stamp);
   outline-offset: 4px;
   border-radius: 4px;
 }
 
-.crate:has(.crate__toggle:disabled) {
+.crate:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.crate[data-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px dashed var(--stamp);
+  border-radius: 6px;
+  pointer-events: none;
 }
 
 .crate__art {
@@ -490,15 +496,15 @@ body {
   opacity: 0;
 }
 
-.crate:has(.crate__toggle:checked) .crate__strap {
+.crate[data-loaded="true"] .crate__strap {
   opacity: 1;
 }
 
-.crate:not(:has(.crate__toggle:checked)) .crate__art {
+.crate[data-loaded="false"] .crate__art {
   filter: saturate(0.65) brightness(0.94);
 }
 
-.crate:not(:has(.crate__toggle:checked)) .crate__seal {
+.crate[data-loaded="false"] .crate__seal {
   opacity: 0.3;
 }
 
@@ -618,6 +624,106 @@ body {
 
 .crate .ink-opt {
   color: var(--info);
+}
+
+/* Code 39 label: proportional bars fill whatever width they are given. */
+.barcode {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  color: var(--paper-ink);
+}
+
+.barcode i {
+  flex: 1 1 0;
+  background: currentcolor;
+}
+
+.barcode s {
+  flex: 1 1 0;
+}
+
+.crate__barcode {
+  height: 5cqw;
+  width: 70%;
+  margin: 2cqw auto 0;
+}
+
+/* Scanner: inspect a crate's full manifest before onboarding it. */
+.scanner {
+  margin: 14px 0;
+  padding: 10px;
+  border: 1px solid var(--paper-ink);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--paper) 92%, var(--panel-sub-bg));
+}
+
+.scanner__title {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.scanner__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.scanner__barcode {
+  height: 34px;
+  padding: 4px 0;
+  border-block: 1px solid var(--paper-ink);
+}
+
+.scanner__hash {
+  margin: 6px 0;
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 0.66rem;
+  overflow-wrap: anywhere;
+}
+
+.scanner__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+
+.scanner__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px dotted var(--paper-ink);
+  font-size: 0.72rem;
+}
+
+.scanner__facts dt {
+  color: var(--text-muted);
+}
+
+.scanner__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.scanner__desc {
+  margin: 8px 0;
+  font-size: 0.76rem;
+}
+
+.scanner__perms {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 0.72rem;
+}
+
+.scanner__reason {
+  min-height: 1.1em;
+  margin: 6px 0 0;
+  color: var(--stamp);
+  font-size: 0.72rem;
 }
 
 .plugin-lock {

@@ -343,7 +343,177 @@ function sealInk(status: string): string {
   return "ink-warn";
 }
 
-/** Pickable plugin crates for the departure screen. */
+// ---- cargo barcode ---------------------------------------------------------
+// Code 39: nine elements per character, alternating bar/space, three wide.
+// Enough to look and read like a real label without a dependency.
+const CODE39: Record<string, string> = {
+  "0": "nnnwwnwnn",
+  "1": "wnnwnnnnw",
+  "2": "nnwwnnnnw",
+  "3": "wnwwnnnnn",
+  "4": "nnnwwnnnw",
+  "5": "wnnwwnnnn",
+  "6": "nnwwwnnnn",
+  "7": "nnnwnnwnw",
+  "8": "wnnwnnwnn",
+  "9": "nnwwnnwnn",
+  A: "wnnnnwnnw",
+  B: "nnwnnwnnw",
+  C: "wnwnnwnnn",
+  D: "nnnnwwnnw",
+  E: "wnnnwwnnn",
+  F: "nnwnwwnnn",
+  G: "nnnnnwwnw",
+  H: "wnnnnwwnn",
+  I: "nnwnnwwnn",
+  J: "nnnnwwwnn",
+  K: "wnnnnnnww",
+  L: "nnwnnnnww",
+  M: "wnwnnnnwn",
+  N: "nnnnwnnww",
+  O: "wnnnwnnwn",
+  P: "nnwnwnnwn",
+  Q: "nnnnnnwww",
+  R: "wnnnnnwwn",
+  S: "nnwnnnwwn",
+  T: "nnnnwnwwn",
+  U: "wwnnnnnnw",
+  V: "nwwnnnnnw",
+  W: "wwwnnnnnn",
+  X: "nwnnwnnnw",
+  Y: "wwnnwnnnn",
+  Z: "nwwnwnnnn",
+  "-": "nwnnnnwnw",
+  ".": "wwnnnnwnn",
+  " ": "nwwnnnwnn",
+  "*": "nwnnwnwnn",
+};
+
+/** Bar/space widths for `text`; positive = bar, negative = space. */
+export function barcodeWidths(text: string): number[] {
+  const clean = text
+    .toUpperCase()
+    .replace(/[^0-9A-Z\-. ]/g, "")
+    .slice(0, 16);
+  const widths: number[] = [];
+  for (const char of `*${clean}*`) {
+    const pattern = CODE39[char] ?? CODE39["-"]; // "-" is a valid printable fallback
+    for (let i = 0; i < 9; i += 1) {
+      const wide = pattern?.[i] === "w";
+      const width = wide ? 3 : 1;
+      widths.push(i % 2 === 0 ? width : -width);
+    }
+  }
+  return widths;
+}
+
+/** Proportional flex bars: the label stays sharp at any crate size. */
+export function barcodeHtml(text: string): string {
+  return barcodeWidths(text)
+    .map((width) =>
+      width > 0 ? `<i style="flex-grow:${width}"></i>` : `<s style="flex-grow:${-width}"></s>`,
+    )
+    .join("");
+}
+
+const PERMISSION_NOTES: Record<string, string> = {
+  "voyage:adjustResource": "can add or remove Hull, Fuel, Energy, Flux or Reputation",
+  "voyage:executeAction": "can trigger a voyage action on your behalf",
+  "voyage:explore": "can survey the current Realm",
+  "voyage:desperate": "can turn Hull into Fuel",
+  "net:fetch": "can reach the network",
+};
+
+/** Detail view under the scanner: full manifest before onboarding a crate. */
+function renderScanner(
+  container: HTMLElement,
+  ops: PluginOps,
+  entry: PluginRegistryEntry | null,
+  locked: boolean,
+): void {
+  container.replaceChildren();
+  if (!entry) {
+    const empty = document.createElement("p");
+    empty.className = "scanner__empty";
+    empty.textContent = "Select a crate to inspect its manifest.";
+    container.appendChild(empty);
+    return;
+  }
+  const status = statusOf(ops, entry);
+  const loaded = isOn(ops, entry);
+  const compatible = isEntryCompatible(entry);
+
+  const barcode = document.createElement("div");
+  barcode.className = "barcode scanner__barcode";
+  barcode.setAttribute("aria-hidden", "true");
+  barcode.innerHTML = barcodeHtml(entry.sha256.slice(0, 12));
+
+  const hash = document.createElement("p");
+  hash.className = "scanner__hash";
+  hash.textContent = `sha256 ${entry.sha256}`;
+
+  const facts = document.createElement("dl");
+  facts.className = "scanner__facts";
+  const rows: [string, string][] = [
+    ["Cargo", entry.name],
+    ["Issue", `v${entry.version}`],
+    ["Weight", formatCargoSize(entry.bytes)],
+    ["Seal", status],
+    ["Default", entry.defaultEnabled ? "boarded on first run" : "opt-in"],
+  ];
+  for (const [term, value] of rows) {
+    const div = document.createElement("div");
+    const dt = document.createElement("dt");
+    dt.textContent = term;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    div.append(dt, dd);
+    facts.appendChild(div);
+  }
+
+  const desc = document.createElement("p");
+  desc.className = "scanner__desc";
+  desc.textContent = entry.description;
+
+  const perms = document.createElement("ul");
+  perms.className = "scanner__perms";
+  if (entry.permissions.length === 0) {
+    const none = document.createElement("li");
+    none.textContent = "No permits requested.";
+    perms.appendChild(none);
+  }
+  for (const permission of entry.permissions) {
+    const item = document.createElement("li");
+    item.textContent = `${permission} - ${PERMISSION_NOTES[permission] ?? "requested by the plugin"}`;
+    perms.appendChild(item);
+  }
+
+  const onboard = document.createElement("button");
+  onboard.type = "button";
+  onboard.id = "scanner-onboard";
+  onboard.className = "btn-action";
+  onboard.setAttribute("aria-pressed", String(loaded));
+  onboard.disabled = locked || !compatible || status === "failed";
+  onboard.textContent = loaded ? "Offload this crate" : "Onboard this crate";
+  onboard.addEventListener("click", () => {
+    if (loaded) disableEntry(ops, entry);
+    else void enableEntry(ops, entry);
+  });
+
+  const reason = document.createElement("p");
+  reason.className = "scanner__reason";
+  reason.textContent = !compatible
+    ? `Requires host API ${entry.minApi}; this build is older.`
+    : locked
+      ? "Cargo is sealed for this voyage."
+      : status === "failed"
+        ? (ops.failed.get(entry.id) ?? "This crate failed verification.")
+        : "";
+
+  container.append(barcode, hash, facts, desc, perms, onboard, reason);
+}
+
+/** Pickable plugin crates for the departure screen, scanned before onboarding. */
 export function mountPluginCrates(
   host: PluginHost,
   hooks: PanelsHooks,
@@ -351,7 +521,9 @@ export function mountPluginCrates(
   registryUrl: string,
 ): PluginsPanelHandle {
   const container = document.getElementById("plugin-crates");
+  const scanner = document.getElementById("scanner-body");
   if (!container) return { refresh: () => {} };
+  let selectedId: string | null = null;
 
   const ops: PluginOps = {
     host,
@@ -370,25 +542,26 @@ export function mountPluginCrates(
   const refresh = (): void => {
     container.replaceChildren();
     for (const entry of registry.plugins) {
-      const compatible = isEntryCompatible(entry);
       const status = statusOf(ops, entry);
+      const loaded = isOn(ops, entry);
+      const selected = selectedId === entry.id;
 
-      const crate = document.createElement("label");
+      const crate = document.createElement("button");
+      crate.type = "button";
       crate.className = "crate";
       crate.dataset.pluginId = entry.id;
+      crate.dataset.loaded = String(loaded);
+      crate.dataset.selected = String(selected);
+      crate.setAttribute("aria-pressed", String(selected));
+      crate.setAttribute(
+        "aria-label",
+        `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}`,
+      );
       crate.style.setProperty("--scale", crateScale(entry.bytes).toFixed(2));
       crate.title = entry.description;
-
-      const toggle = document.createElement("input");
-      toggle.type = "checkbox";
-      toggle.className = "crate__toggle";
-      toggle.checked = isOn(ops, entry);
-      toggle.disabled = !compatible || locked();
-      toggle.dataset.pluginId = entry.id;
-      toggle.setAttribute("aria-label", `Cargo crate ${entry.name}`);
-      toggle.addEventListener("change", () => {
-        if (toggle.checked) void enableEntry(ops, entry);
-        else disableEntry(ops, entry);
+      crate.addEventListener("click", () => {
+        selectedId = selectedId === entry.id ? null : entry.id;
+        refresh();
       });
 
       const stickers = [
@@ -403,7 +576,7 @@ export function mountPluginCrates(
 
       const plate = document.createElement("span");
       plate.className = "crate__plate";
-      plate.innerHTML = `<span class="crate__name"></span><span class="crate__stickers">${stickers}</span>`;
+      plate.innerHTML = `<span class="crate__name"></span><span class="crate__stickers">${stickers}</span><span class="barcode crate__barcode" aria-hidden="true">${barcodeHtml(entry.sha256.slice(0, 12))}</span>`;
       const name = plate.querySelector(".crate__name");
       if (name) name.textContent = entry.name;
 
@@ -414,8 +587,13 @@ export function mountPluginCrates(
       seal.setAttribute("aria-hidden", "true");
       seal.textContent = sealText(status);
 
-      crate.append(toggle, ...art.children, plate, seal);
+      crate.append(...art.children, plate, seal);
       container.appendChild(crate);
+    }
+
+    if (scanner) {
+      const entry = registry.plugins.find((item) => item.id === selectedId) ?? null;
+      renderScanner(scanner, ops, entry, locked());
     }
   };
 
