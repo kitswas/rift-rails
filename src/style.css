@@ -364,8 +364,9 @@ body {
 
 /* Wide ticket: the hall needs room for bay and scanner side by side. */
 .departure {
-  width: min(94vw, 980px);
-  margin-inline: auto;
+  width: min(100%, 980px);
+  /* The title's 26cqw drop is a collage effect; the hall starts at the top. */
+  margin: clamp(20px, 5cqw, 64px) auto clamp(40px, 6cqw, 90px);
 }
 
 .departure__head {
