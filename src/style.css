@@ -600,7 +600,7 @@ body {
   filter: saturate(0.65) brightness(0.94);
 }
 
-.crate[data-loaded="false"] .crate__seal {
+.crate[data-loaded="false"] .seal {
   opacity: 0.6;
   filter: saturate(0.7);
 }
@@ -654,93 +654,79 @@ body {
   line-height: 1.12;
 }
 
-/* Wax seal: glossy poured wax with a raised rim and a stamped center. */
-.crate__seal {
+/* ============ WAX SEAL COMPONENT (src/ui/seal.ts) ============ */
+/* Official seal: flat wax, a pressed double ring, a debossed emblem.
+   Relief matters: a real seal glyph sits IN the wax, not on top of it. */
+.seal {
   --wax: var(--stamp);
-  --wax-lit: color-mix(in srgb, var(--wax) 55%, #fff);
-  --wax-dark: color-mix(in srgb, var(--wax) 62%, #000);
+  --wax-dark: color-mix(in srgb, var(--wax) 65%, #000);
 
-  position: absolute;
-  z-index: 2;
-  right: 1%;
-  bottom: 4%;
   display: grid;
   place-items: center;
   width: clamp(42px, 36%, 76px);
   aspect-ratio: 1;
   border-radius: 48% 52% 49% 51% / 53% 47% 53% 47%;
   background:
-    /* specular glint on the upper-left rim */
-    radial-gradient(ellipse 46% 34% at 30% 20%, rgb(255 255 255 / 50%), transparent 70%),
-    /* bounce light at the bottom */
-    radial-gradient(ellipse 40% 26% at 66% 88%, rgb(255 255 255 / 12%), transparent 70%),
-    /* rim groove: dark valley, lit far lip */
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 0 54%,
-      rgb(0 0 0 / 20%) 60%,
-      rgb(255 255 255 / 16%) 64%,
-      transparent 70%
-    ),
-    /* body shading: dark lower right, lit upper left */
-    radial-gradient(circle at 64% 72%, rgb(0 0 0 / 38%), transparent 72%),
-    radial-gradient(circle at 36% 28%, var(--wax-lit) 0%, var(--wax) 58%, var(--wax-dark) 100%);
-  color: color-mix(in srgb, var(--wax) 30%, var(--paper));
+    radial-gradient(circle at 34% 26%, rgb(255 255 255 / 16%), transparent 46%),
+    radial-gradient(circle at 66% 76%, rgb(0 0 0 / 22%), transparent 60%), var(--wax);
+  /* Debossed glyph: darker ink, lit lower lip, shadowed upper lip. */
+  color: color-mix(in srgb, var(--wax) 58%, #000);
   font-size: clamp(16px, 14cqw, 30px);
   font-weight: 800;
   line-height: 1;
   text-shadow:
-    0 -1px 0 rgb(255 255 255 / 25%),
-    0 1px 2px rgb(0 0 0 / 55%);
+    0 1px 0 rgb(255 255 255 / 28%),
+    0 -1px 1px rgb(0 0 0 / 45%);
   box-shadow:
-    0 3px 5px rgb(0 0 0 / 35%),
-    inset 0 2px 2px rgb(255 255 255 / 22%),
-    inset 0 -5px 8px rgb(0 0 0 / 32%);
+    0 2px 3px rgb(0 0 0 / 32%),
+    inset 0 1px 1px rgb(255 255 255 / 14%),
+    inset 0 -3px 5px rgb(0 0 0 / 24%),
+    inset 0 0 0 1px rgb(0 0 0 / 18%);
   transform: rotate(-7deg);
 }
 
-/* A extra lobe breaks the perfect oval, the way poured wax pools. */
-.crate__seal::after {
+/* Pressed double ring around the emblem field. */
+.seal::before {
   content: "";
   position: absolute;
-  z-index: -1;
-  left: 4%;
-  bottom: -8%;
-  width: 46%;
-  height: 40%;
-  border-radius: 52% 48% 45% 55% / 55% 60% 40% 45%;
-  background:
-    radial-gradient(circle at 62% 26%, rgb(255 255 255 / 16%), transparent 46%),
-    radial-gradient(circle at 40% 80%, rgb(0 0 0 / 30%), transparent 60%), var(--wax);
-  box-shadow: 0 2px 3px rgb(0 0 0 / 30%);
-  transform: rotate(18deg);
-}
-
-/* Stamped center: recessed disc, lit from the upper left. */
-.crate__seal::before {
-  content: "";
-  position: absolute;
-  inset: 21%;
+  inset: 11%;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 42% 34%, rgb(255 255 255 / 18%), transparent 55%), var(--wax);
+  border: 2px solid rgb(0 0 0 / 18%);
   box-shadow:
-    inset 0 2px 3px rgb(0 0 0 / 38%),
-    inset 0 -1px 1px rgb(255 255 255 / 20%),
-    0 1px 2px rgb(0 0 0 / 35%),
-    0 -1px 1px rgb(255 255 255 / 22%);
+    inset 0 1px 2px rgb(0 0 0 / 32%),
+    0 1px 0 rgb(255 255 255 / 20%);
 }
 
-.crate__seal.wax-ok {
+/* Inner stamp field, sunk a touch below the ring. */
+.seal::after {
+  content: "";
+  position: absolute;
+  inset: 23%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 44% 38%, rgb(255 255 255 / 10%), transparent 62%);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 26%),
+    inset 0 -1px 1px rgb(255 255 255 / 14%);
+}
+
+.seal--ok {
   --wax: var(--success);
 }
 
-.crate__seal.wax-warn {
+.seal--warn {
   --wax: color-mix(in srgb, var(--warning) 70%, var(--gold));
 }
 
-.crate__seal.wax-bad {
+.seal--bad {
   --wax: var(--danger);
+}
+
+/* Placement belongs to the crate, not the seal. */
+.crate .seal {
+  position: absolute;
+  z-index: 2;
+  right: 1%;
+  bottom: 4%;
 }
 
 /* Code 39 label: proportional bars fill whatever width they are given. */

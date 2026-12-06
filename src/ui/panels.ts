@@ -7,6 +7,7 @@ import type { PluginManifest } from "../game/manifest";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
 import { downloadVerifiedPlugin, isEntryCompatible } from "../game/pluginRegistry";
 import { crateFootprint, packCrates, tierScales } from "./cratePacking";
+import { createSeal, sealGlyph } from "./seal";
 
 export const ENABLED_KEY = "rift.plugins.enabled";
 
@@ -357,20 +358,6 @@ function formatCargoSize(bytes: number): string {
     : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-/** Status wax for the crate seal: a symbol reads faster than a word. */
-function sealGlyph(status: string): string {
-  if (status === "verified") return "✓";
-  if (status === "incompatible" || status === "failed") return "✕";
-  return "!";
-}
-
-/** Wax color per status: good, caution, void. */
-function sealWax(status: string): string {
-  if (status === "verified") return "wax-ok";
-  if (status === "incompatible" || status === "failed") return "wax-bad";
-  return "wax-warn";
-}
-
 // ---- cargo bay shelf -------------------------------------------------------
 // A crate never shrinks below a readable floor; the shelf just fits fewer.
 const MIN_CRATE_PX = 132;
@@ -638,12 +625,8 @@ export function mountPluginCrates(
 
       const art = document.createElement("span");
       art.innerHTML = wide ? WIDE_CRATE_SVG : CRATE_SVG;
-      const seal = document.createElement("span");
-      seal.className = `crate__seal ${sealWax(status)}`;
-      seal.setAttribute("aria-hidden", "true");
-      seal.textContent = sealGlyph(status);
 
-      crate.append(...art.children, plate, seal);
+      crate.append(...art.children, plate, createSeal(status));
       container.appendChild(crate);
     });
 
