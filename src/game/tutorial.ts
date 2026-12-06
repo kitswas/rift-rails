@@ -1,7 +1,7 @@
 // Tutorial bootstrap: enable/disable the optional corvus-tutorial plugin for new games.
 import type { PluginHost } from "./host";
 import { GAME_DATA } from "./data";
-import { readEnabled, writeEnabled } from "../ui/panels";
+import { pluginSettings } from "./pluginSettings";
 import type { PluginRegistry } from "./pluginRegistry";
 import { fetchVerifiedPluginZip } from "./pluginRegistry";
 
@@ -37,7 +37,7 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
 
   const setTutorialForNewGame = async (enabled: boolean): Promise<void> => {
     await bundledPluginsReady();
-    const enabledPlugins = new Set(readEnabled());
+    const enabledPlugins = new Set(pluginSettings.enabled);
     if (enabled) {
       if (!host.isPluginActive(TUTORIAL_PLUGIN_ID)) {
         const manifest = await host.loadZip(await fetchZip());
@@ -51,7 +51,7 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
       host.disable(TUTORIAL_PLUGIN_ID, "tutorial-disabled");
       enabledPlugins.delete(TUTORIAL_PLUGIN_ID);
     }
-    writeEnabled([...enabledPlugins]);
+    await pluginSettings.setAll([...enabledPlugins]);
     refresh();
   };
 

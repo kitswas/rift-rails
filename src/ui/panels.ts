@@ -1,43 +1,25 @@
 // Plugins panel and departure crates: mounts into Settings and the departure screen.
-// Registry is the sole plugin list.
+// Registry is the sole plugin list; pluginSettings owns membership and lifecycle.
 import type { PluginHost } from "../game/host";
 import { isEntryCompatible, fetchVerifiedPluginZip } from "../game/pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
+import { ENABLED_KEY, pluginSettings } from "../game/pluginSettings";
+import type { PluginSettings } from "../game/pluginSettings";
 import { crateFootprint, packCrates, tierScales } from "./cratePacking";
 import { createSeal, sealGlyph } from "./seal";
 
-export const ENABLED_KEY = "rift.plugins.enabled";
+export { ENABLED_KEY };
 
-function parseEnabled(): string[] {
-  try {
-    const raw = localStorage.getItem(ENABLED_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is string => typeof id === "string");
-  } catch {
-    return [];
-  }
-}
+/** Verified zip bytes shared by every surface, so onboarding never re-downloads. */
+const verifiedZips = new Map<string, ArrayBuffer>();
 
 export function readEnabled(): string[] {
-  return parseEnabled();
+  return pluginSettings.enabled;
 }
 
+/** Kept for existing call sites: mutations go through the one owner. */
 export function writeEnabled(ids: string[]): void {
-  try {
-    localStorage.setItem(ENABLED_KEY, JSON.stringify(ids));
-  } catch {
-    /* storage unavailable (private mode) */
-  }
-}
-
-function rawEnabledKey(): string | null {
-  try {
-    return localStorage.getItem(ENABLED_KEY);
-  } catch {
-    return null;
-  }
+  void pluginSettings.setAll(ids);
 }
 
 export interface PanelsHooks {
@@ -63,24 +45,23 @@ interface PluginOps {
   host: PluginHost;
   hooks: PanelsHooks;
   registryUrl: string;
-  verified: Set<string>;
-  /** Verified zip bytes, kept so onboarding never downloads twice. */
-  verifiedZips: Map<string, ArrayBuffer>;
-  failed: Map<string, string>;
+  settings: PluginSettings;
   setError: (msg: string) => void;
   onChanged: () => void;
 }
 
 function statusOf(ops: PluginOps, entry: PluginRegistryEntry): string {
-  if (ops.failed.has(entry.id)) return "failed";
+  const lifecycle = ops.settings.lifecycleOf(entry.id);
+  if (lifecycle === "failed") return "failed";
   if (!isEntryCompatible(entry)) return "incompatible";
-  return ops.host.isPluginActive(entry.id) || ops.verified.has(entry.id)
-    ? "verified"
-    : "unverified";
+  if (lifecycle === "ready" || lifecycle === "verified" || lifecycle === "enabled") {
+    return "verified";
+  }
+  return "unverified";
 }
 
 function isOn(ops: PluginOps, entry: PluginRegistryEntry): boolean {
-  return readEnabled().includes(entry.id) && ops.host.isPluginActive(entry.id);
+  return ops.settings.isEnabled(entry.id) && ops.host.isPluginActive(entry.id);
 }
 
 async function enableEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<void> {
@@ -90,20 +71,19 @@ async function enableEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<
 
 /** Download and check hash + manifest. Nothing is mounted yet. */
 async function verifyEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<boolean> {
+  ops.settings.markVerifying(entry.id);
   try {
     if (!isEntryCompatible(entry)) throw new Error(`plugin ${entry.id} is incompatible`);
-    const bytes =
-      ops.verifiedZips.get(entry.id) ?? (await fetchVerifiedBytes(entry, ops.registryUrl));
-    ops.verifiedZips.set(entry.id, bytes);
-    ops.verified.add(entry.id);
-    ops.failed.delete(entry.id);
+    const bytes = verifiedZips.get(entry.id) ?? (await fetchVerifiedBytes(entry, ops.registryUrl));
+    verifiedZips.set(entry.id, bytes);
+    ops.settings.markVerified(entry.id);
     ops.setError("");
     ops.hooks.onLog(`Plugin verified: ${entry.id}`);
     ops.onChanged();
     return true;
   } catch (err) {
     const msg = failureMessage(err);
-    ops.failed.set(entry.id, msg);
+    ops.settings.markFailed(entry.id, msg);
     ops.setError(msg);
     ops.hooks.onLog(`Plugin verification failed: ${entry.id}: ${msg}`);
     ops.onChanged();
@@ -115,11 +95,12 @@ async function verifyEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<
 async function onboardEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<void> {
   // Already running (boot race, or enabled outside this screen): just agree with it.
   if (ops.host.isPluginActive(entry.id)) {
-    writeEnabled([...new Set([...readEnabled(), entry.id])]);
+    await ops.settings.enable(entry.id);
+    ops.settings.markMounted(entry.id);
     ops.onChanged();
     return;
   }
-  const bytes = ops.verifiedZips.get(entry.id);
+  const bytes = verifiedZips.get(entry.id);
   if (!bytes) {
     ops.setError("Verify the crate before onboarding it.");
     return;
@@ -127,13 +108,14 @@ async function onboardEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise
   try {
     await ops.host.waitUntilStopped(entry.id);
     await ops.host.loadZip(bytes);
-    writeEnabled([...new Set([...readEnabled(), entry.id])]);
+    await ops.settings.enable(entry.id);
+    ops.settings.markMounted(entry.id);
     ops.setError("");
     ops.hooks.onLog(`Plugin enabled: ${entry.id}`);
   } catch (err) {
     // Keep the id persisted: a failed mount must not silently unsave a plugin.
     const msg = failureMessage(err);
-    ops.failed.set(entry.id, msg);
+    ops.settings.markFailed(entry.id, msg);
     ops.setError(msg);
     ops.hooks.onLog(`Plugin enable failed: ${entry.id}: ${msg}`);
   }
@@ -142,7 +124,8 @@ async function onboardEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise
 
 function disableEntry(ops: PluginOps, entry: PluginRegistryEntry): void {
   ops.host.disable(entry.id, "user-disabled");
-  writeEnabled(readEnabled().filter((id) => id !== entry.id));
+  void ops.settings.disable(entry.id);
+  ops.settings.markStopped(entry.id);
   ops.setError("");
   ops.onChanged();
   ops.hooks.onLog(`Plugin disabled: ${entry.id}`);
@@ -156,7 +139,7 @@ export async function loadRegistryPlugins(
   registryUrl: string,
 ): Promise<string[]> {
   const enabled = readEnabled();
-  const firstRun = rawEnabledKey() === null;
+  const firstRun = !pluginSettings.hasStoredList();
   const targets = firstRun
     ? registry.plugins.filter((entry) => entry.defaultEnabled && isEntryCompatible(entry))
     : registry.plugins.filter((entry) => enabled.includes(entry.id));
@@ -199,9 +182,7 @@ export async function applyEnabledPlugins(
     host,
     hooks,
     registryUrl,
-    verified: new Set<string>(),
-    verifiedZips: new Map<string, ArrayBuffer>(),
-    failed: new Map<string, string>(),
+    settings: pluginSettings,
     setError: () => {},
     onChanged: () => {},
   };
@@ -247,9 +228,7 @@ export function mountPluginsPanel(
     host,
     hooks,
     registryUrl,
-    verified: new Set<string>(),
-    verifiedZips: new Map<string, ArrayBuffer>(),
-    failed: new Map<string, string>(),
+    settings: pluginSettings,
     setError: (msg) => {
       if (errorEl) errorEl.textContent = msg;
     },
@@ -280,6 +259,8 @@ export function mountPluginsPanel(
   };
 
   refresh();
+  // One owner: a change from any surface repaints this one too.
+  pluginSettings.subscribe(() => refresh());
   return { refresh };
 }
 
@@ -509,7 +490,7 @@ function renderScanner(
   }
 
   // Two-step cargo: verify first, then the Onboard action appears.
-  const verified = ops.verified.has(entry.id);
+  const verified = ops.settings.isVerified(entry.id);
   const failed = status === "failed";
   const action = document.createElement("button");
   action.type = "button";
@@ -538,7 +519,7 @@ function renderScanner(
     : locked
       ? "Cargo is sealed for this voyage."
       : status === "failed"
-        ? (ops.failed.get(entry.id) ?? "This crate failed verification.")
+        ? ops.settings.stateOf(entry.id).reason || "This crate failed verification."
         : "";
 
   container.append(barcode, hash, facts, desc, perms, action, reason);
@@ -560,9 +541,7 @@ export function mountPluginCrates(
     host,
     hooks,
     registryUrl,
-    verified: new Set<string>(),
-    verifiedZips: new Map<string, ArrayBuffer>(),
-    failed: new Map<string, string>(),
+    settings: pluginSettings,
     setError: (msg) => {
       const error = document.getElementById("departure-error");
       if (error) error.textContent = msg;
@@ -663,5 +642,7 @@ export function mountPluginCrates(
   }
 
   refresh();
+  // One owner: a change from any surface repaints this one too.
+  pluginSettings.subscribe(() => refresh());
   return { refresh };
 }
