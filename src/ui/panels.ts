@@ -357,17 +357,18 @@ function formatCargoSize(bytes: number): string {
     : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-function sealText(status: string): string {
-  if (status === "verified") return "SEALED";
-  if (status === "incompatible") return "VOID";
-  if (status === "failed") return "VOID";
-  return "UNSEALED";
+/** Status wax for the crate seal: a symbol reads faster than a word. */
+function sealGlyph(status: string): string {
+  if (status === "verified") return "✓";
+  if (status === "incompatible" || status === "failed") return "✕";
+  return "!";
 }
 
-function sealInk(status: string): string {
-  if (status === "verified") return "ink-ok";
-  if (status === "incompatible" || status === "failed") return "ink-bad";
-  return "ink-warn";
+/** Wax color per status: good, caution, void. */
+function sealWax(status: string): string {
+  if (status === "verified") return "wax-ok";
+  if (status === "incompatible" || status === "failed") return "wax-bad";
+  return "wax-warn";
 }
 
 // ---- cargo bay shelf -------------------------------------------------------
@@ -493,7 +494,7 @@ function renderScanner(
     ["Cargo", entry.name],
     ["Issue", `v${entry.version}`],
     ["Weight", formatCargoSize(entry.bytes)],
-    ["Seal", status],
+    ["Seal", `${sealGlyph(status)} ${status}`],
     ["Default", entry.defaultEnabled ? "boarded on first run" : "opt-in"],
   ];
   for (const [term, value] of rows) {
@@ -618,7 +619,7 @@ export function mountPluginCrates(
       crate.setAttribute("aria-pressed", String(selected));
       crate.setAttribute(
         "aria-label",
-        `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}`,
+        `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}, ${status}`,
       );
       crate.style.gridColumn = `${placement.col + 1} / span ${placement.spanW}`;
       crate.style.gridRow = `${placement.row + 1} / span ${placement.spanH}`;
@@ -638,9 +639,9 @@ export function mountPluginCrates(
       const art = document.createElement("span");
       art.innerHTML = wide ? WIDE_CRATE_SVG : CRATE_SVG;
       const seal = document.createElement("span");
-      seal.className = `crate__seal ${sealInk(status)}`;
+      seal.className = `crate__seal ${sealWax(status)}`;
       seal.setAttribute("aria-hidden", "true");
-      seal.textContent = sealText(status);
+      seal.textContent = sealGlyph(status);
 
       crate.append(...art.children, plate, seal);
       container.appendChild(crate);

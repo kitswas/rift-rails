@@ -585,7 +585,8 @@ body {
 }
 
 .crate[data-loaded="false"] .crate__seal {
-  opacity: 0.3;
+  opacity: 0.6;
+  filter: saturate(0.7);
 }
 
 /* Nameplate: one readable line plus the decorative barcode. Type is capped,
@@ -637,41 +638,56 @@ body {
   line-height: 1.12;
 }
 
+/* Wax seal: a lumpy pressed blob, not a rubber stamp. */
 .crate__seal {
+  --wax: var(--stamp);
+
   position: absolute;
   z-index: 2;
-  right: 4%;
-  bottom: 7%;
+  right: 2%;
+  bottom: 4%;
   display: grid;
   place-items: center;
-  width: clamp(30px, 24%, 52px);
+  width: clamp(38px, 32%, 68px);
   aspect-ratio: 1;
-  border: 2.5px double currentcolor;
-  border-radius: 50%;
-  font-size: clamp(5px, 3.6cqw, 8px);
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  background:
+    radial-gradient(circle at 30% 26%, rgb(255 255 255 / 40%), transparent 36%),
+    radial-gradient(circle at 70% 76%, rgb(0 0 0 / 32%), transparent 55%), var(--wax);
+  color: color-mix(in srgb, var(--wax) 40%, var(--paper));
+  font-size: clamp(15px, 13cqw, 28px);
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  text-align: center;
-  transform: rotate(-12deg);
-  opacity: 0.85;
-  mix-blend-mode: multiply;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 35%),
+    inset 0 0 0 2px rgb(255 255 255 / 12%),
+    inset 0 -3px 5px rgb(0 0 0 / 28%);
+  transform: rotate(-8deg);
 }
 
-.crate .ink-ok {
-  color: var(--success);
+/* Embossed inner ring, pressed into the wax. */
+.crate__seal::before {
+  content: "";
+  position: absolute;
+  inset: 17%;
+  border-radius: 50%;
+  border: 2px solid rgb(0 0 0 / 16%);
+  box-shadow:
+    inset 1px 1px 2px rgb(0 0 0 / 30%),
+    0 1px 0 rgb(255 255 255 / 22%);
 }
 
-.crate .ink-warn {
-  color: var(--stamp);
+.crate__seal.wax-ok {
+  --wax: var(--success);
 }
 
-.crate .ink-bad {
-  color: var(--danger);
+.crate__seal.wax-warn {
+  --wax: var(--stamp);
 }
 
-.crate .ink-opt {
-  color: var(--info);
+.crate__seal.wax-bad {
+  --wax: var(--danger);
 }
 
 /* Code 39 label: proportional bars fill whatever width they are given. */
