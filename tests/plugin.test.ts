@@ -283,6 +283,19 @@ describe("plugin registration", () => {
     expect(stopped).toEqual(["test-plugin"]);
   });
 
+  it("drops worker log spam past the per-plugin budget", () => {
+    const { host, logs } = makeHost([]);
+    const post = (n: number) =>
+      (
+        host as unknown as { handleMessage(id: string, msg: { type: string; msg: string }): void }
+      ).handleMessage("test-plugin", { type: WORKER_MSG.log, msg: "x".repeat(n) });
+    for (let i = 0; i < 25; i++) post(10);
+    // 20 accepted lines, then one warning; the rest are dropped.
+    expect(logs.filter((line) => line.includes("[test-plugin] x"))).toHaveLength(20);
+    expect(logs.some((line) => line.includes("log rate limited"))).toBe(true);
+    expect(logs).toHaveLength(21);
+  });
+
   it("clamps grants to the injected voyage caps", () => {
     const { grant, voyageState } = makeHost(["voyage:adjustResource"], true, false, {
       getMaxHull: () => 60,

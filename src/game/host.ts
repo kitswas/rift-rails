@@ -54,6 +54,8 @@ export const MAX_GRANT_PER_PLUGIN_PER_WINDOW = 10000;
 export const MAX_GRANTS_PER_PLUGIN_PER_WINDOW = 50;
 /** Fixed per-plugin one-second window for grant budgets (not tied to emitted events). */
 const GRANT_WINDOW_MS = 1000;
+/** Worker log lines allowed per plugin per window; beyond that they are dropped. */
+const MAX_LOGS_PER_WINDOW = 20;
 /** Phases where plugins must not mutate the game. Sourced from GAME_DATA so content overrides carry through. */
 const BLOCKED_GRANT_PHASES: ReadonlySet<string> = new Set([
   GAME_DATA.phases.jumping ?? "JUMPING",
@@ -266,9 +268,21 @@ try {
 
 // ---- Host ------------------------------------------------------------------
 
+/**
+ * What the host needs from a plugin execution environment. A Worker today; a
+ * sandboxed iframe can implement the same surface later (docs/PLUGIN-TRUST.md).
+ */
+export interface PluginRuntime {
+  postMessage(message: HostMessage): void;
+  terminate(): void;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onmessageerror: ((event: MessageEvent) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+}
+
 interface PluginRecord {
   manifest: PluginManifest;
-  worker: Worker;
+  worker: PluginRuntime;
   blobUrl: string;
   active: boolean;
   ready: boolean;
@@ -628,6 +642,8 @@ export class PluginHost {
     { windowStart: number; total: number; count: number }
   >();
   private pendingEvents = 0;
+  /** Log-rate windows per plugin id. */
+  private readonly logBudget = new Map<string, { start: number; count: number; warned: boolean }>();
   private readonly idleWaiters: (() => void)[] = [];
   private loadChain: Promise<unknown> = Promise.resolve();
 
@@ -993,7 +1009,9 @@ export class PluginHost {
         }
         break;
       case WORKER_MSG.log:
-        this.deps.log(`[${id}] ${msg.msg}`);
+        if (this.allowLog(id)) {
+          this.deps.log(`[${id}] ${String(msg.msg).slice(0, MAX_LOG_CHARS)}`);
+        }
         break;
       case WORKER_MSG.registerAction:
         this.registerOne(id, "action", msg.def);
@@ -1036,6 +1054,23 @@ export class PluginHost {
     if (this.pendingEvents !== 0) return;
     const waiters = this.idleWaiters.splice(0);
     for (const resolve of waiters) resolve();
+  }
+
+  /** Per-plugin log budget: a chatty plugin cannot flood the story log or the DOM. */
+  private allowLog(id: string): boolean {
+    const now = Date.now();
+    const window = this.logBudget.get(id);
+    if (!window || now - window.start >= GRANT_WINDOW_MS) {
+      this.logBudget.set(id, { start: now, count: 1, warned: false });
+      return true;
+    }
+    window.count += 1;
+    if (window.count <= MAX_LOGS_PER_WINDOW) return true;
+    if (!window.warned) {
+      window.warned = true;
+      this.deps.log(`[${id}] log rate limited`);
+    }
+    return false;
   }
 
   /** Resolves once every dispatched plugin event has settled in its worker. */
