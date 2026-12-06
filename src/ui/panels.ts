@@ -81,6 +81,8 @@ interface PluginOps {
   hooks: PanelsHooks;
   registryUrl: string;
   verified: Set<string>;
+  /** Verified zip bytes, kept so onboarding never downloads twice. */
+  verifiedZips: Map<string, ArrayBuffer>;
   failed: Map<string, string>;
   setError: (msg: string) => void;
   onChanged: () => void;
@@ -99,13 +101,43 @@ function isOn(ops: PluginOps, entry: PluginRegistryEntry): boolean {
 }
 
 async function enableEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<void> {
+  if (!(await verifyEntry(ops, entry))) return;
+  await onboardEntry(ops, entry);
+}
+
+/** Download and check hash + manifest. Nothing is mounted yet. */
+async function verifyEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<boolean> {
   try {
     if (!isEntryCompatible(entry)) throw new Error(`plugin ${entry.id} is incompatible`);
-    await ops.host.waitUntilStopped(entry.id);
-    const bytes = await fetchVerifiedBytes(entry, ops.registryUrl);
-    await ops.host.loadZip(bytes);
+    const bytes =
+      ops.verifiedZips.get(entry.id) ?? (await fetchVerifiedBytes(entry, ops.registryUrl));
+    ops.verifiedZips.set(entry.id, bytes);
     ops.verified.add(entry.id);
     ops.failed.delete(entry.id);
+    ops.setError("");
+    ops.hooks.onLog(`Plugin verified: ${entry.id}`);
+    ops.onChanged();
+    return true;
+  } catch (err) {
+    const msg = failureMessage(err);
+    ops.failed.set(entry.id, msg);
+    ops.setError(msg);
+    ops.hooks.onLog(`Plugin verification failed: ${entry.id}: ${msg}`);
+    ops.onChanged();
+    return false;
+  }
+}
+
+/** Mount an already-verified crate and remember it as enabled. */
+async function onboardEntry(ops: PluginOps, entry: PluginRegistryEntry): Promise<void> {
+  const bytes = ops.verifiedZips.get(entry.id);
+  if (!bytes) {
+    ops.setError("Verify the crate before onboarding it.");
+    return;
+  }
+  try {
+    await ops.host.waitUntilStopped(entry.id);
+    await ops.host.loadZip(bytes);
     writeEnabled([...new Set([...readEnabled(), entry.id])]);
     ops.setError("");
     ops.hooks.onLog(`Plugin enabled: ${entry.id}`);
@@ -179,6 +211,7 @@ export async function applyEnabledPlugins(
     hooks,
     registryUrl,
     verified: new Set<string>(),
+    verifiedZips: new Map<string, ArrayBuffer>(),
     failed: new Map<string, string>(),
     setError: () => {},
     onChanged: () => {},
@@ -227,6 +260,7 @@ export function mountPluginsPanel(
     hooks,
     registryUrl,
     verified: new Set<string>(),
+    verifiedZips: new Map<string, ArrayBuffer>(),
     failed: new Map<string, string>(),
     setError: (msg) => {
       if (errorEl) errorEl.textContent = msg;
@@ -511,16 +545,23 @@ function renderScanner(
     perms.appendChild(item);
   }
 
-  const onboard = document.createElement("button");
-  onboard.type = "button";
-  onboard.id = "scanner-onboard";
-  onboard.className = "btn-action";
-  onboard.setAttribute("aria-pressed", String(loaded));
-  onboard.disabled = locked || !compatible || status === "failed";
-  onboard.textContent = loaded ? "Offload this crate" : "Onboard this crate";
-  onboard.addEventListener("click", () => {
+  // Two-step cargo: verify first, then the Onboard action appears.
+  const verified = ops.verified.has(entry.id);
+  const action = document.createElement("button");
+  action.type = "button";
+  action.id = "scanner-onboard";
+  action.className = "btn-action";
+  action.setAttribute("aria-pressed", String(loaded));
+  action.disabled = locked || !compatible || status === "failed";
+  action.textContent = loaded
+    ? "Offload this crate"
+    : verified
+      ? "Onboard this crate"
+      : "Download and verify";
+  action.addEventListener("click", () => {
     if (loaded) disableEntry(ops, entry);
-    else void enableEntry(ops, entry);
+    else if (verified) void onboardEntry(ops, entry);
+    else void verifyEntry(ops, entry);
   });
 
   const reason = document.createElement("p");
@@ -533,7 +574,7 @@ function renderScanner(
         ? (ops.failed.get(entry.id) ?? "This crate failed verification.")
         : "";
 
-  container.append(barcode, hash, facts, desc, perms, onboard, reason);
+  container.append(barcode, hash, facts, desc, perms, action, reason);
 }
 
 /** Pickable plugin crates for the departure screen, scanned before onboarding. */
@@ -553,6 +594,7 @@ export function mountPluginCrates(
     hooks,
     registryUrl,
     verified: new Set<string>(),
+    verifiedZips: new Map<string, ArrayBuffer>(),
     failed: new Map<string, string>(),
     setError: (msg) => {
       const error = document.getElementById("departure-error");
