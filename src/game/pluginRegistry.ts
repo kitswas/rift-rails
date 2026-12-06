@@ -12,6 +12,8 @@ export interface PluginRegistryEntry {
   defaultEnabled: boolean;
   source: string;
   sha256: string;
+  /** Zip size in bytes; drives the cargo crate's weight. */
+  bytes: number;
   minApi: number;
   permissions: string[];
 }
@@ -62,8 +64,18 @@ function isStringArray(v: unknown): v is string[] {
 
 function parseEntry(raw: unknown): PluginRegistryEntry | null {
   if (!isRecord(raw)) return null;
-  const { id, name, version, description, defaultEnabled, source, sha256, minApi, permissions } =
-    raw;
+  const {
+    id,
+    name,
+    version,
+    description,
+    defaultEnabled,
+    source,
+    sha256,
+    bytes,
+    minApi,
+    permissions,
+  } = raw;
   if (typeof id !== "string" || !ID_RE.test(id)) return null;
   if (!isBoundedText(name, MAX_NAME_CHARS)) return null;
   if (!isBoundedText(version, MAX_VERSION_CHARS)) return null;
@@ -71,6 +83,14 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
   if (typeof defaultEnabled !== "boolean") return null;
   if (!isBoundedText(source, MAX_SOURCE_CHARS)) return null;
   if (typeof sha256 !== "string" || !SHA256_RE.test(sha256)) return null;
+  if (
+    typeof bytes !== "number" ||
+    !Number.isInteger(bytes) ||
+    bytes <= 0 ||
+    bytes > MAX_PLUGIN_BYTES
+  ) {
+    return null;
+  }
   if (typeof minApi !== "number" || !Number.isInteger(minApi) || minApi < MIN_ENTRY_API) {
     return null;
   }
@@ -84,6 +104,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     defaultEnabled,
     source,
     sha256,
+    bytes,
     minApi,
     permissions: [...permissions],
   };

@@ -17,6 +17,7 @@ function entry(id: string, defaultEnabled: boolean): PluginRegistryEntry {
     defaultEnabled,
     source: `./${id}.zip`,
     sha256: ZERO_HASH,
+    bytes: 2048,
     minApi: 4,
     permissions: [],
   };

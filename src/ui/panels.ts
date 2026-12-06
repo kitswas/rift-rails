@@ -284,17 +284,64 @@ export function mountPluginsPanel(
   return { refresh };
 }
 
-/** Wooden cargo crate artwork for the departure screen (decorative). */
-const CRATE_SVG = `<svg viewBox="0 0 64 48" aria-hidden="true" focusable="false">
-  <rect class="crate-box" x="2" y="4" width="60" height="42" rx="2"/>
-  <path class="crate-plank" d="M2 14h60M2 24h60M2 34h60"/>
-  <path class="crate-brace" d="M6 8l52 34M58 8L6 42"/>
-  <circle class="crate-nail" cx="7" cy="9" r="2"/>
-  <circle class="crate-nail" cx="57" cy="9" r="2"/>
-  <circle class="crate-nail" cx="7" cy="41" r="2"/>
-  <circle class="crate-nail" cx="57" cy="41" r="2"/>
-  <rect class="crate-stamp" x="20" y="18" width="24" height="12" rx="1"/>
+/** Wooden cargo crate face shared by every crate (decorative). */
+const CRATE_SVG = `<svg class="crate__art" viewBox="0 0 160 128" aria-hidden="true" focusable="false">
+  <rect class="crate__shadow" x="8" y="10" width="148" height="114" rx="3"/>
+  <rect class="crate__body" x="4" y="4" width="148" height="114" rx="3"/>
+  <rect class="crate__panel" x="14" y="18" width="128" height="86" rx="1"/>
+  <path class="crate__slat" d="M40 18v86M66 18v86M92 18v86M118 18v86"/>
+  <path class="crate__brace" d="M16 96L140 26"/>
+  <path class="crate__brace-edge" d="M16 96L140 26"/>
+  <rect class="crate__rail" x="4" y="4" width="148" height="13"/>
+  <rect class="crate__rail" x="4" y="105" width="148" height="13"/>
+  <rect class="crate__rail" x="4" y="4" width="10" height="114"/>
+  <rect class="crate__rail" x="146" y="4" width="6" height="114"/>
+  <path class="crate__rail-edge" d="M4 17h148M4 105h148M14 4v114M146 4v114"/>
+  <g class="crate__strap">
+    <rect x="46" y="6" width="7" height="110" fill="var(--wood-shadow)" opacity=".55"/>
+    <rect x="106" y="6" width="7" height="110" fill="var(--wood-shadow)" opacity=".55"/>
+    <rect x="44" y="60" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+    <rect x="104" y="60" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+  </g>
+  ${[
+    [9, 9],
+    [151, 9],
+    [9, 118],
+    [151, 118],
+  ]
+    .map(
+      ([x = 0, y = 0]) => `
+    <circle class="crate__nail" cx="${x}" cy="${y}" r="3.2"/>
+    <circle class="crate__nail-shine" cx="${x - 0.8}" cy="${y - 0.8}" r="1"/>`,
+    )
+    .join("")}
 </svg>`;
+
+/** Heavier cargo gets a bigger crate; logarithmic so KB-sized zips still differ. */
+export function crateScale(bytes: number): number {
+  const kb = Math.max(1, bytes / 1024);
+  const scale = 0.85 + (0.35 * Math.log10(1 + kb)) / Math.log10(256);
+  return Math.min(1.2, Math.max(0.85, scale));
+}
+
+function formatCargoSize(bytes: number): string {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+function sealText(status: string): string {
+  if (status === "verified") return "SEALED";
+  if (status === "incompatible") return "VOID";
+  if (status === "failed") return "VOID";
+  return "UNSEALED";
+}
+
+function sealInk(status: string): string {
+  if (status === "verified") return "ink-ok";
+  if (status === "incompatible" || status === "failed") return "ink-bad";
+  return "ink-warn";
+}
 
 /** Pickable plugin crates for the departure screen. */
 export function mountPluginCrates(
@@ -324,13 +371,17 @@ export function mountPluginCrates(
     container.replaceChildren();
     for (const entry of registry.plugins) {
       const compatible = isEntryCompatible(entry);
+      const status = statusOf(ops, entry);
+
       const crate = document.createElement("label");
       crate.className = "crate";
       crate.dataset.pluginId = entry.id;
+      crate.style.setProperty("--scale", crateScale(entry.bytes).toFixed(2));
+      crate.title = entry.description;
 
       const toggle = document.createElement("input");
       toggle.type = "checkbox";
-      toggle.className = "crate-toggle";
+      toggle.className = "crate__toggle";
       toggle.checked = isOn(ops, entry);
       toggle.disabled = !compatible || locked();
       toggle.dataset.pluginId = entry.id;
@@ -340,16 +391,30 @@ export function mountPluginCrates(
         else disableEntry(ops, entry);
       });
 
+      const stickers = [
+        `<span class="sticker sticker--hash">#${entry.sha256.slice(0, 12)}</span>`,
+        `<span class="sticker sticker--ver">v${entry.version}</span>`,
+        `<span class="sticker sticker--size">${formatCargoSize(entry.bytes)}</span>`,
+        entry.permissions.length
+          ? `<span class="sticker sticker--perm">${entry.permissions.length} permit</span>`
+          : "",
+        entry.defaultEnabled ? "" : `<span class="sticker sticker--perm ink-opt">opt-in</span>`,
+      ].join("");
+
+      const plate = document.createElement("span");
+      plate.className = "crate__plate";
+      plate.innerHTML = `<span class="crate__name"></span><span class="crate__stickers">${stickers}</span>`;
+      const name = plate.querySelector(".crate__name");
+      if (name) name.textContent = entry.name;
+
       const art = document.createElement("span");
-      art.className = "crate-art";
       art.innerHTML = CRATE_SVG;
-      const name = document.createElement("span");
-      name.className = "crate-name";
-      name.textContent = entry.name;
-      const meta = document.createElement("span");
-      meta.className = "crate-meta";
-      meta.textContent = `v${entry.version} · ${statusOf(ops, entry)}`;
-      crate.append(toggle, art, name, meta);
+      const seal = document.createElement("span");
+      seal.className = `crate__seal ${sealInk(status)}`;
+      seal.setAttribute("aria-hidden", "true");
+      seal.textContent = sealText(status);
+
+      crate.append(toggle, ...art.children, plate, seal);
       container.appendChild(crate);
     }
   };

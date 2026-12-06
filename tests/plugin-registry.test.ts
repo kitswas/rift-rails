@@ -22,6 +22,7 @@ function makeEntry(overrides: Partial<PluginRegistryEntry> = {}): PluginRegistry
     defaultEnabled: true,
     source: "./alpha.zip",
     sha256: SHA_A,
+    bytes: 1024,
     minApi: HOST_API_VERSION,
     permissions: ["voyage:explore"],
     ...overrides,

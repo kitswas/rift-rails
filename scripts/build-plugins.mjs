@@ -53,6 +53,7 @@ for (const id of PLUGINS) {
     defaultEnabled: meta.defaultEnabled,
     source: `./${id}.zip`,
     sha256: createHash("sha256").update(buffer).digest("hex"),
+    bytes: buffer.length,
     minApi: meta.minApi,
     permissions: meta.permissions,
   });

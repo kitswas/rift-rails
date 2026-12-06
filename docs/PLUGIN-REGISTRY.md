@@ -18,6 +18,7 @@ The registry is the only source of plugins. There is no manual `.zip` install in
       "defaultEnabled": true,
       "source": "./rift-salvager.zip",
       "sha256": "<64 lowercase hex chars>",
+      "bytes": 1195,
       "minApi": 4,
       "permissions": ["voyage:adjustResource"]
     }
@@ -25,7 +26,7 @@ The registry is the only source of plugins. There is no manual `.zip` install in
 }
 ```
 
-`version` must be `1`. `id`, `name`, `version`, `description`, `source`, `sha256`, `minApi`, and `permissions` are required on every entry. The registry is validated on load; an invalid document is rejected.
+`version` must be `1`. `id`, `name`, `version`, `description`, `source`, `sha256`, `bytes`, `minApi`, and `permissions` are required on every entry. `bytes` is the zip size, used to size the departure-screen cargo crate. The registry is validated on load; an invalid document is rejected.
 
 ## Source resolution
 
