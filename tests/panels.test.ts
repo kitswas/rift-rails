@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginHost } from "../src/game/host";
 import type { PluginRegistry, PluginRegistryEntry } from "../src/game/pluginRegistry";
 import { parseManifest } from "../src/game/manifest";
-import { ENABLED_KEY, loadRegistryPlugins, readEnabled } from "../src/ui/panels";
+import { ENABLED_KEY, crateScale, loadRegistryPlugins, readEnabled } from "../src/ui/panels";
 
 const ZERO_HASH = "0".repeat(64);
 const REGISTRY_URL = "http://localhost/plugins/registry.json";
@@ -152,5 +152,24 @@ describe("loadRegistryPlugins", () => {
     ).toEqual([]);
     expect(loaded).toEqual([]);
     expect(logs[0]).toContain("manifest permissions mismatch for alpha");
+  });
+});
+
+describe("crateScale", () => {
+  it("maps the lightest crate to 0.5 and the heaviest to 1.0", () => {
+    expect(crateScale(1024, 1024, 64 * 1024)).toBeCloseTo(0.5);
+    expect(crateScale(64 * 1024, 1024, 64 * 1024)).toBeCloseTo(1.0);
+  });
+
+  it("spaces weights geometrically and clamps out-of-range input", () => {
+    const mid = crateScale(8192, 1024, 64 * 1024);
+    expect(mid).toBeGreaterThan(0.6);
+    expect(mid).toBeLessThan(0.9);
+    expect(crateScale(1, 1024, 64 * 1024)).toBeCloseTo(0.5);
+    expect(crateScale(1e9, 1024, 64 * 1024)).toBeCloseTo(1.0);
+  });
+
+  it("falls back to full size when every crate weighs the same", () => {
+    expect(crateScale(2048, 2048, 2048)).toBe(1);
   });
 });

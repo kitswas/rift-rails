@@ -317,11 +317,15 @@ const CRATE_SVG = `<svg class="crate__art" viewBox="0 0 160 128" aria-hidden="tr
     .join("")}
 </svg>`;
 
-/** Heavier cargo gets a bigger crate; logarithmic so KB-sized zips still differ. */
-export function crateScale(bytes: number): number {
-  const kb = Math.max(1, bytes / 1024);
-  const scale = 0.85 + (0.35 * Math.log10(1 + kb)) / Math.log10(256);
-  return Math.min(1.2, Math.max(0.85, scale));
+/**
+ * Relative cargo weight: the lightest crate is 0.5, the heaviest 1.0.
+ * Geometric spacing keeps KB-sized plugins visibly apart.
+ */
+export function crateScale(bytes: number, minBytes: number, maxBytes: number): number {
+  if (maxBytes <= minBytes) return 1;
+  const t =
+    (Math.log(Math.max(1, bytes)) - Math.log(minBytes)) / (Math.log(maxBytes) - Math.log(minBytes));
+  return 0.5 + 0.5 * Math.min(1, Math.max(0, t));
 }
 
 function formatCargoSize(bytes: number): string {
@@ -541,6 +545,9 @@ export function mountPluginCrates(
 
   const refresh = (): void => {
     container.replaceChildren();
+    const weights = registry.plugins.map((entry) => entry.bytes);
+    const minBytes = Math.min(...weights);
+    const maxBytes = Math.max(...weights);
     for (const entry of registry.plugins) {
       const status = statusOf(ops, entry);
       const loaded = isOn(ops, entry);
@@ -557,7 +564,7 @@ export function mountPluginCrates(
         "aria-label",
         `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}`,
       );
-      crate.style.setProperty("--scale", crateScale(entry.bytes).toFixed(2));
+      crate.style.setProperty("--scale", crateScale(entry.bytes, minBytes, maxBytes).toFixed(2));
       crate.title = entry.description;
       crate.addEventListener("click", () => {
         selectedId = selectedId === entry.id ? null : entry.id;
