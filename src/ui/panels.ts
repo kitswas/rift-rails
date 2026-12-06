@@ -18,7 +18,6 @@ export function mountPluginsPanel(
   host: PluginHost,
   hooks: PanelsHooks,
   registry: PluginRegistry,
-  registryUrl: string,
 ): PluginsPanelHandle {
   const pane = document.getElementById("pane-settings");
   if (!pane) {
@@ -32,25 +31,13 @@ export function mountPluginsPanel(
   const section = document.createElement("section");
   section.className = "settings-section";
   section.id = "plugins-panel";
-  section.innerHTML = `<h3 style="color: var(--info); letter-spacing: 1px">[ PLUGINS // LEYRIG ]</h3><p id="plugin-status" aria-live="polite"></p><p id="plugin-error" role="alert"></p><p id="plugin-lock" class="plugin-lock" hidden></p><div id="plugin-list"></div>`;
+  section.innerHTML = `<h3 style="color: var(--info); letter-spacing: 1px">[ PLUGINS // LEYRIG ]</h3><p id="plugin-status" aria-live="polite"></p><p id="plugin-lock" class="plugin-lock" hidden></p><div id="plugin-list"></div>`;
 
   parent.appendChild(section);
 
-  const errorEl = section.querySelector<HTMLParagraphElement>("#plugin-error");
   const statusEl = section.querySelector<HTMLParagraphElement>("#plugin-status");
   const lockEl = section.querySelector<HTMLParagraphElement>("#plugin-lock");
   const listEl = section.querySelector<HTMLDivElement>("#plugin-list");
-
-  const ops: PluginWorkflowDeps = {
-    mounter: host,
-    hooks,
-    registryUrl,
-    settings: pluginSettings,
-    setError: (msg) => {
-      if (errorEl) errorEl.textContent = msg;
-    },
-    onChanged: () => refresh(),
-  };
 
   const refresh = (): void => {
     if (!listEl) return;
@@ -64,13 +51,27 @@ export function mountPluginsPanel(
     }
     listEl.replaceChildren();
     for (const entry of registry.plugins) {
-      const active = host.isPluginActive(entry.id);
+      if (!host.isPluginActive(entry.id)) continue;
       const row = document.createElement("div");
       row.className = "audio-control-row plugin-row";
       row.dataset.pluginId = entry.id;
       const label = document.createElement("span");
-      label.textContent = `${entry.name} v${entry.version} - ${active ? "active" : "off"} - ${statusOf(ops, entry)}`;
-      row.append(label);
+      label.className = "plugin-row-label";
+      label.textContent = `${entry.name} v${entry.version}`;
+      const description = document.createElement("span");
+      description.className = "plugin-row-description";
+      description.textContent = `: ${entry.description}`;
+      description.title = entry.description;
+      row.append(label, description);
+      const showHint = (): void => hooks.onLog(`${entry.name}: ${entry.description}`);
+      row.tabIndex = 0;
+      row.setAttribute("role", "button");
+      row.addEventListener("click", showHint);
+      row.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        showHint();
+      });
       listEl.appendChild(row);
     }
   };

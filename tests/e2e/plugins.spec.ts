@@ -6,8 +6,19 @@ import { readFileSync } from "node:fs";
 // breaks this spec for no app reason.
 const registry = JSON.parse(
   readFileSync(new URL("../../public/plugins/registry.json", import.meta.url), "utf8"),
-) as { plugins: { id: string; defaultEnabled: boolean }[] };
+) as {
+  plugins: {
+    id: string;
+    name: string;
+    version: string;
+    defaultEnabled: boolean;
+    description: string;
+  }[];
+};
 const REGISTRY_IDS = registry.plugins.map((plugin) => plugin.id);
+const ACTIVE_IDS = registry.plugins
+  .filter((plugin) => plugin.defaultEnabled)
+  .map((plugin) => plugin.id);
 const CARGO_IDS = REGISTRY_IDS.filter((id) => id !== "corvus-tutorial");
 /** A crate that is not mounted on first run, so its action starts at verify. */
 const OPT_IN_ID =
@@ -56,7 +67,18 @@ test.describe("plugin smoke", () => {
     await page.locator("#tab-settings").click();
     // Cargo is fixed during a voyage: no controls, just status rows.
     await expect(page.locator("#plugin-list input")).toHaveCount(0);
-    await expect(page.locator("#plugin-list .plugin-row")).toHaveCount(REGISTRY_IDS.length);
+    await expect(page.locator("#plugin-list .plugin-row")).toHaveCount(ACTIVE_IDS.length);
+    for (const plugin of registry.plugins.filter((entry) => entry.defaultEnabled)) {
+      const row = page.locator(`#plugin-list .plugin-row[data-plugin-id="${plugin.id}"]`);
+      await expect(row).toContainText(`${plugin.name} v${plugin.version}`);
+      await expect(row).toContainText(`: ${plugin.description}`);
+      await expect(row).not.toContainText("- active -");
+    }
+    const firstActive = registry.plugins.find((plugin) => plugin.defaultEnabled);
+    if (firstActive) {
+      await page.locator(`#plugin-list .plugin-row[data-plugin-id="${firstActive.id}"]`).click();
+      await expect(page.locator("#story-log")).toContainText(firstActive.description);
+    }
     await expect(page.locator("#plugin-lock")).toContainText("fixed for this voyage");
   });
 });

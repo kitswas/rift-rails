@@ -2629,21 +2629,30 @@ button:disabled {
   box-sizing: border-box;
 }
 
-#plugins-panel #plugin-error {
-  color: var(--danger);
-  min-height: 1em;
-  overflow-wrap: anywhere;
-}
-
 .plugin-row {
   border-top: 1px dashed var(--border);
   padding-top: 6px;
+  cursor: pointer;
+}
+
+#plugins-panel .plugin-row {
+  flex-wrap: nowrap;
+  gap: 0;
 }
 
 .plugin-row span {
-  flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+
+.plugin-row-label {
+  flex: 0 0 auto;
+}
+
+.plugin-row-description {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .plugin-row input[type="checkbox"] {

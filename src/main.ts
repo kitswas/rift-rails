@@ -1001,7 +1001,7 @@ const logHook = {
   onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem ?? "log-system"),
 };
 const emptyRegistry = { version: 1 as const, plugins: [] };
-refreshPluginsPanel = mountPluginsPanel(host, pluginHooks, emptyRegistry, registryUrl).refresh;
+refreshPluginsPanel = mountPluginsPanel(host, pluginHooks, emptyRegistry).refresh;
 // Registry load runs in the background, but nothing mounts after the voyage
 // starts: departing waits for this chain instead of racing it with a timeout.
 bundledPluginsReady = loadPluginRegistry(registryUrl)
@@ -1013,7 +1013,7 @@ bundledPluginsReady = loadPluginRegistry(registryUrl)
   })
   .then(async (registry) => {
     pluginRegistryRef = registry;
-    const panel = mountPluginsPanel(host, pluginHooks, registry, registryUrl);
+    const panel = mountPluginsPanel(host, pluginHooks, registry);
     refreshPluginsPanel = panel.refresh;
     // The Corvus tutorial is onboarding with its own checkbox, not cargo.
     const cargoRegistry = {
