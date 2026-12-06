@@ -4,6 +4,7 @@
 
 import { ID_RE, KNOWN_PERMISSIONS, isCompatible, parseManifest } from "./manifest";
 import type { PluginManifest } from "./manifest";
+import { MAX_PLUGIN_ZIP_BYTES } from "./pluginLimits";
 import JSZip from "jszip";
 
 export interface PluginRegistryEntry {
@@ -46,7 +47,6 @@ const MAX_SOURCE_CHARS = 1024;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const MIN_ENTRY_API = 1;
 const MAX_REGISTRY_JSON_CHARS = 256 * 1024;
-const MAX_PLUGIN_BYTES = 16 * 1024 * 1024;
 const HASH_ALGORITHM = "SHA-256";
 const FETCH_TIMEOUT_MS = 5000;
 const ALLOWED_REGISTRY_KEYS: ReadonlySet<string> = new Set(["version", "plugins"]);
@@ -89,7 +89,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     typeof bytes !== "number" ||
     !Number.isInteger(bytes) ||
     bytes <= 0 ||
-    bytes > MAX_PLUGIN_BYTES
+    bytes > MAX_PLUGIN_ZIP_BYTES
   ) {
     return null;
   }
@@ -199,7 +199,7 @@ async function defaultFetchBytes(url: string): Promise<ArrayBuffer> {
   const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching plugin zip`);
   const buf = await res.arrayBuffer();
-  if (buf.byteLength > MAX_PLUGIN_BYTES) throw new Error("plugin zip too large");
+  if (buf.byteLength > MAX_PLUGIN_ZIP_BYTES) throw new Error("plugin zip too large");
   return buf;
 }
 

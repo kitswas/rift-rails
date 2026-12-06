@@ -31,14 +31,16 @@ import type {
   StateSnapshot,
   WorkerMessage,
 } from "./workerProtocol";
+import {
+  MAX_PLUGIN_ENTRY_BYTES as MAX_ENTRY_BYTES,
+  MAX_PLUGIN_MANIFEST_BYTES as MAX_MANIFEST_BYTES,
+  MAX_PLUGIN_UNCOMPRESSED_BYTES as MAX_ZIP_TOTAL_BYTES,
+  MAX_PLUGIN_ZIP_BYTES as MAX_ZIP_BYTES,
+  MAX_PLUGIN_ZIP_FILES as MAX_ZIP_FILES,
+} from "./pluginLimits";
 
-export const MAX_ZIP_BYTES = 5 * 1024 * 1024;
-export const MAX_ENTRY_BYTES = 1 * 1024 * 1024;
 export const MAX_STORAGE_KEY = 128;
 export const MAX_STORAGE_BYTES = 64 * 1024;
-export const MAX_MANIFEST_BYTES = 64 * 1024;
-export const MAX_ZIP_FILES = 100;
-export const MAX_ZIP_TOTAL_BYTES = 5 * 1024 * 1024;
 export const MAX_STORAGE_KEYS = 100;
 export const MAX_STORAGE_TOTAL_BYTES = 256 * 1024;
 /** Whole-app plugin storage budget: plugin data must never starve the autosave. */
