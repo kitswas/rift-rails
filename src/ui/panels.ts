@@ -436,10 +436,12 @@ function renderScanner(
   locked: boolean,
 ): void {
   container.replaceChildren();
+  const idLabel = document.getElementById("scanner-id");
+  if (idLabel) idLabel.textContent = entry ? entry.id : "idle";
   if (!entry) {
-    const empty = document.createElement("p");
+    const empty = document.createElement("div");
     empty.className = "scanner__empty";
-    empty.textContent = "Select a crate to inspect its manifest.";
+    empty.innerHTML = `<svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="21" cy="21" r="12"/><path d="M30 30l10 10"/></svg><span>Select a crate from the cargo bay to inspect its manifest.</span>`;
     container.appendChild(empty);
     return;
   }
@@ -571,19 +573,9 @@ export function mountPluginCrates(
         refresh();
       });
 
-      const stickers = [
-        `<span class="sticker sticker--hash">#${entry.sha256.slice(0, 12)}</span>`,
-        `<span class="sticker sticker--ver">v${entry.version}</span>`,
-        `<span class="sticker sticker--size">${formatCargoSize(entry.bytes)}</span>`,
-        entry.permissions.length
-          ? `<span class="sticker sticker--perm">${entry.permissions.length} permit</span>`
-          : "",
-        entry.defaultEnabled ? "" : `<span class="sticker sticker--perm ink-opt">opt-in</span>`,
-      ].join("");
-
       const plate = document.createElement("span");
       plate.className = "crate__plate";
-      plate.innerHTML = `<span class="crate__name"></span><span class="crate__stickers">${stickers}</span><span class="barcode crate__barcode" aria-hidden="true">${barcodeHtml(entry.sha256.slice(0, 12))}</span>`;
+      plate.innerHTML = `<span class="crate__name"></span><span class="barcode crate__barcode" aria-hidden="true">${barcodeHtml(entry.sha256.slice(0, 12))}</span>`;
       const name = plate.querySelector(".crate__name");
       if (name) name.textContent = entry.name;
 

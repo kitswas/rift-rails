@@ -362,28 +362,105 @@ body {
   display: none;
 }
 
-.crates-fieldset {
-  margin: 14px 0;
-  padding: 10px;
-  border: 1px dashed var(--paper-ink);
-  border-radius: 3px;
+/* Wide ticket: the hall needs room for bay and scanner side by side. */
+.departure {
+  width: min(94vw, 980px);
+  margin-inline: auto;
 }
 
-.crates-fieldset legend {
-  padding: 0 6px;
-  font-size: 0.78rem;
-  letter-spacing: 1px;
+.departure__head {
+  margin-bottom: 14px;
+}
+
+.departure__strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  padding-top: 10px;
+  border-top: 1px solid var(--paper-ink);
+}
+
+.departure__strip .start-option {
+  margin: 0;
+  justify-content: flex-start;
+}
+
+.departure__body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 22px;
+  padding: 14px 0;
+  border-top: 1px solid var(--paper-ink);
+}
+
+.departure__zone-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 0.72rem;
+  letter-spacing: 2.5px;
   text-transform: uppercase;
+}
+
+.departure__zone-title span {
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  letter-spacing: 1px;
+  text-transform: none;
+}
+
+.departure__gate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--paper-ink);
+}
+
+.gate__back {
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--paper-ink);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  letter-spacing: 1px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.gate__depart {
+  min-width: 190px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 2px solid var(--paper-ink);
+  background: var(--paper-ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+
+.gate__depart:hover {
+  background: var(--stamp);
+  border-color: var(--stamp);
 }
 
 .plugin-crates {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   align-items: end;
-  gap: 16px;
+  gap: 14px;
 }
 
-/* Cargo crate: wooden box with a nailed nameplate and property stickers. */
+/* Cargo crate: wooden box, nailed nameplate, decorative barcode, seal. */
 .crate {
   container-type: inline-size;
   position: relative;
@@ -508,18 +585,20 @@ body {
   opacity: 0.3;
 }
 
+/* Nameplate: one readable line plus the decorative barcode. */
 .crate__plate {
   position: absolute;
   z-index: 1;
-  left: 12%;
-  right: 12%;
-  top: 28%;
-  padding: 3.5cqw 3.5cqw 4cqw;
+  left: 11%;
+  right: 11%;
+  top: 30%;
+  padding: 4cqw 3cqw;
   background: var(--paper);
   border: 1px solid var(--paper-ink);
   box-shadow: 1.5px 2px 0 rgb(0 0 0 / 25%);
-  transform: rotate(-1.4deg);
+  transform: rotate(-1.2deg);
   text-align: center;
+  overflow: hidden;
 }
 
 .crate__plate::before,
@@ -544,63 +623,27 @@ body {
 
 .crate__name {
   display: block;
-  font-size: 7cqw;
+  font-size: 7.6cqw;
   font-weight: 700;
   letter-spacing: 0.3px;
   line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-
-.crate__stickers {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 3px;
-  margin-top: 2.5cqw;
-}
-
-.sticker {
-  display: inline-block;
-  padding: 0.5px 4px;
-  border: 1px solid currentcolor;
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  font-size: 4.6cqw;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  line-height: 1.35;
   white-space: nowrap;
-}
-
-.sticker--hash {
-  font-family: ui-monospace, "SF Mono", monospace;
-  text-transform: none;
-  transform: rotate(-2deg);
-}
-
-.sticker--ver {
-  transform: rotate(1.5deg);
-}
-
-.sticker--size {
-  transform: rotate(-1deg);
-}
-
-.sticker--perm {
-  transform: rotate(2deg);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .crate__seal {
   position: absolute;
   z-index: 2;
-  right: 5%;
-  bottom: 8%;
+  right: 4%;
+  bottom: 7%;
   display: grid;
   place-items: center;
-  width: 30%;
+  width: 27%;
   aspect-ratio: 1;
   border: 2.5px double currentcolor;
   border-radius: 50%;
-  font-size: 4.8cqw;
+  font-size: 4.4cqw;
   line-height: 1;
   letter-spacing: 0.5px;
   text-transform: uppercase;
@@ -644,50 +687,63 @@ body {
 }
 
 .crate__barcode {
-  height: 5cqw;
-  width: 70%;
-  margin: 2cqw auto 0;
+  height: 6cqw;
+  width: 74%;
+  margin: 2.5cqw auto 0;
 }
 
 /* Scanner: inspect a crate's full manifest before onboarding it. */
 .scanner {
-  margin: 14px 0;
-  padding: 10px;
   border: 1px solid var(--paper-ink);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--paper) 92%, var(--panel-sub-bg));
+  background: color-mix(in srgb, var(--paper) 90%, var(--panel-sub-bg));
 }
 
-.scanner__title {
-  margin: 0 0 8px;
-  font-size: 0.8rem;
+.scanner__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--paper-ink);
+  font-size: 0.68rem;
   letter-spacing: 2px;
   text-transform: uppercase;
+  font-weight: 400;
+}
+
+#scanner-body {
+  padding: 12px;
 }
 
 .scanner__empty {
-  margin: 0;
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  min-height: 260px;
+  border: 1px dashed var(--paper-ink);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  text-align: center;
 }
 
 .scanner__barcode {
-  height: 34px;
-  padding: 4px 0;
+  height: 38px;
+  padding: 5px 0;
   border-block: 1px solid var(--paper-ink);
 }
 
 .scanner__hash {
-  margin: 6px 0;
+  margin: 7px 0;
   font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   overflow-wrap: anywhere;
 }
 
 .scanner__facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 12px;
+  gap: 3px 14px;
   margin: 8px 0;
 }
 
@@ -696,7 +752,7 @@ body {
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px dotted var(--paper-ink);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 
 .scanner__facts dt {
@@ -710,25 +766,74 @@ body {
 
 .scanner__desc {
   margin: 8px 0;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
 }
 
 .scanner__perms {
-  margin: 0 0 8px;
-  padding-left: 18px;
-  font-size: 0.72rem;
+  margin: 0 0 10px;
+  padding-left: 16px;
+  font-size: 0.7rem;
+}
+
+.scanner__action {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  border: 2px solid var(--paper-ink);
+  background: var(--paper-ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+}
+
+.scanner__action[aria-pressed="true"] {
+  background: transparent;
+  color: var(--paper-ink);
+}
+
+.scanner__action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .scanner__reason {
   min-height: 1.1em;
   margin: 6px 0 0;
   color: var(--stamp);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 
 .plugin-lock {
   color: var(--warning, var(--stamp));
   font-size: 0.8em;
+}
+
+/* Mobile: bay over scanner, gate stacked. Container-driven, like the title. */
+@container (max-width: 760px) {
+  .departure__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .departure__gate {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .gate__depart {
+    width: 100%;
+  }
+
+  .plugin-crates {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 10px;
+  }
+
+  .scanner__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @container (max-width: 620px) {
