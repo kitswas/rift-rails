@@ -802,6 +802,49 @@ function bind(): void {
     contextualCues.reset();
     engine.resetGame(true);
   });
+  const importSaveInput = document.getElementById("input-import-save") as HTMLInputElement | null;
+  const setArchiveStatus = (message: string): void => {
+    const status = el("save-archive-status");
+    if (status) status.textContent = message;
+  };
+  btn("btn-export-save")?.addEventListener("click", () => {
+    save.save();
+    const data = save.exportSave();
+    if (!data) {
+      setArchiveStatus("No archived voyage to export.");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `rift-rails-save-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    setArchiveStatus("Save exported.");
+  });
+  btn("btn-import-save")?.addEventListener("click", () => importSaveInput?.click());
+  importSaveInput?.addEventListener("change", () => {
+    const file = importSaveInput.files?.[0];
+    if (!file) return;
+    void file.text().then((raw) => {
+      importSaveInput.value = "";
+      if (!window.confirm("Replace the archived voyage with this save file?")) return;
+      const result = save.importSave(raw);
+      if (result === "ok") {
+        window.location.reload();
+        return;
+      }
+      setArchiveStatus(
+        result === "too-large"
+          ? "Save file is too large."
+          : result === "write-failed"
+            ? "Save could not be stored."
+            : "That file is not a valid Rift Rails save.",
+      );
+    });
+  });
   btn("btn-new-game")?.addEventListener("click", () => showDeparture(true));
   btn("btn-back-to-title")?.addEventListener("click", () => showDeparture(false));
   btn("btn-depart")?.addEventListener("click", () => {

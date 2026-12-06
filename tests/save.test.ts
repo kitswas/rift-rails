@@ -229,6 +229,37 @@ describe("SaveSystem legacy host storage", () => {
   });
 });
 
+describe("SaveSystem export/import", () => {
+  it("round-trips a save through an exported file", () => {
+    const source = makeStorage();
+    source.map.set(SaveSystem.STORAGE_KEY, JSON.stringify(validPayload()));
+    const sourceSave = new SaveSystem({ storage: source, voyage: makeVoyage() });
+    const exported = sourceSave.exportSave();
+    expect(exported).not.toBeNull();
+
+    const target = makeStorage();
+    const targetSave = new SaveSystem({ storage: target, voyage: makeVoyage() });
+    expect(targetSave.importSave(exported ?? "")).toBe("ok");
+    expect(targetSave.load()?.jumpCount).toBe(3);
+    expect(targetSave.load()?.enabledPlugins).toEqual(["rift-salvager"]);
+  });
+
+  it("returns null when no save is archived", () => {
+    const save = new SaveSystem({ storage: makeStorage(), voyage: makeVoyage() });
+    expect(save.exportSave()).toBeNull();
+  });
+
+  it("rejects invalid and oversized files without writing", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+
+    expect(save.importSave("{")).toBe("invalid");
+    expect(save.importSave(JSON.stringify({ ...validPayload(), hull: -1 }))).toBe("invalid");
+    expect(save.importSave("x".repeat(4 * 1024 * 1024 + 1))).toBe("too-large");
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+  });
+});
+
 describe("SaveSystem save/load round-trip", () => {
   it("returns the migrated payload with enabledPlugins and hostStorage", () => {
     const storage = makeStorage();

@@ -20,12 +20,17 @@ export interface PersistedPayload extends SerializedVoyage {
   hostStorage?: Record<string, Record<string, unknown>>;
 }
 
+export type SaveImportResult = "ok" | "invalid" | "too-large" | "write-failed";
+
 export const SAVE_VERSION = 1;
 const MAX_ARRAY_LEN = 1000;
 const MAX_PLUGIN_KEYS = LEGACY_HOST_STORAGE_BAGS;
 // Legacy read ceiling: accepts saves written before the host budget was shared.
 // The host truncates to its own budget on restore, so reading stays non-tightening.
 const MAX_HOST_STORAGE_BYTES = LEGACY_HOST_STORAGE_READ_BYTES;
+// Bound JSON.parse on imported files: twice the host ceiling leaves room for
+// voyage fields while keeping a hostile file from blocking the main thread.
+const MAX_IMPORT_CHARS = MAX_HOST_STORAGE_BYTES * 2;
 
 export interface SaveDeps {
   storage: StorageLike;
@@ -217,6 +222,38 @@ export class SaveSystem {
     } catch (e) {
       this.warn?.("Failed to parse auto-save:", e);
       return null;
+    }
+  }
+
+  /** Migrated save as pretty JSON, or null when the archive is empty or unreadable. */
+  exportSave(): string | null {
+    try {
+      const raw = this.storage.getItem(SaveSystem.STORAGE_KEY);
+      if (!raw) return null;
+      const migrated = migrate(JSON.parse(raw));
+      return migrated ? JSON.stringify(migrated, null, 2) : null;
+    } catch (e) {
+      this.warn?.("Failed to export auto-save:", e);
+      return null;
+    }
+  }
+
+  /** Validate an exported file and replace the archive with it. */
+  importSave(raw: string): SaveImportResult {
+    if (raw.length > MAX_IMPORT_CHARS) return "too-large";
+    let migrated: PersistedPayload | null;
+    try {
+      migrated = migrate(JSON.parse(raw));
+    } catch {
+      return "invalid";
+    }
+    if (!migrated) return "invalid";
+    try {
+      this.storage.setItem(SaveSystem.STORAGE_KEY, JSON.stringify(migrated));
+      return "ok";
+    } catch (e) {
+      this.warn?.("Failed to import auto-save:", e);
+      return "write-failed";
     }
   }
 
