@@ -128,6 +128,16 @@ describe("migratePayload rejection", () => {
     expect(migratePayload({ ...validPayload(), pluginState })).toBeNull();
   });
 
+  it("rejects hostStorage that is not a record of bags", () => {
+    expect(migratePayload({ ...validPayload(), hostStorage: ["x"] })).toBeNull();
+    expect(migratePayload({ ...validPayload(), hostStorage: { p: "x" } })).toBeNull();
+  });
+
+  it("rejects hostStorage whose JSON exceeds the storage budget", () => {
+    const hostStorage = { p: { big: "x".repeat(2 * 1024 * 1024) } };
+    expect(migratePayload({ ...validPayload(), hostStorage })).toBeNull();
+  });
+
   it("rejects storyProgress with an unknown status string", () => {
     const storyProgress = {
       "fixture-plugin:lost-lantern": {

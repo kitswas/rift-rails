@@ -913,8 +913,10 @@ function bind(): void {
     void (async () => {
       try {
         await bundledPluginsReady;
-        // A resumed voyage carries its own plugin cargo; reconcile to the save.
+        // A resumed voyage carries its own plugin cargo; restore its storage
+        // before any plugin mounts, then reconcile the enabled set to the save.
         const saved = save.load();
+        if (saved?.hostStorage) save.applyHostStorage(saved.hostStorage);
         if (saved?.enabledPlugins) {
           await applyEnabledPlugins(
             host,

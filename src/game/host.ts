@@ -41,6 +41,8 @@ export const MAX_ZIP_FILES = 100;
 export const MAX_ZIP_TOTAL_BYTES = 5 * 1024 * 1024;
 export const MAX_STORAGE_KEYS = 100;
 export const MAX_STORAGE_TOTAL_BYTES = 256 * 1024;
+/** Whole-app plugin storage budget: plugin data must never starve the autosave. */
+export const MAX_STORAGE_ALL_BYTES = 1024 * 1024;
 export const MAX_LABEL_CHARS = 128;
 export const MAX_LOG_CHARS = 500;
 export const MAX_RULES = 20;
@@ -871,6 +873,9 @@ export class PluginHost {
 
   /** Replace plugin storage wholesale from a save payload (per plugin id). */
   restoreHostStorage(storage: Record<string, Record<string, unknown>>): void {
+    // Replace, never merge: a plugin that mounted early must not see stale data.
+    this.storage.clear();
+    let appTotal = 0;
     for (const [id, bag] of Object.entries(storage)) {
       if (typeof id !== "string" || id.length === 0 || id.length > MAX_STORAGE_KEY) continue;
       if (!bag || typeof bag !== "object" || Array.isArray(bag)) continue;
@@ -887,12 +892,27 @@ export class PluginHost {
         }
         const size = JSON.stringify(cloned)?.length ?? 0;
         if (size > MAX_STORAGE_BYTES) continue;
+        if (totalBytes + size > MAX_STORAGE_TOTAL_BYTES) break;
+        if (appTotal + size > MAX_STORAGE_ALL_BYTES) break;
         totalBytes += size;
-        if (totalBytes > MAX_STORAGE_TOTAL_BYTES) break;
+        appTotal += size;
         map.set(k, cloned);
       }
       this.storage.set(id, map);
+      if (appTotal >= MAX_STORAGE_ALL_BYTES) break;
     }
+  }
+
+  /** Bytes of plugin storage across every plugin, for the global budget. */
+  private storageBytes(exclude?: { id: string; key: string }): number {
+    let total = 0;
+    for (const [id, map] of this.storage) {
+      for (const [key, value] of map) {
+        if (exclude && exclude.id === id && exclude.key === key) continue;
+        total += JSON.stringify(value)?.length ?? 0;
+      }
+    }
+    return total;
   }
 
   // ---- Worker message handling ---------------------------------------------
@@ -1335,6 +1355,11 @@ export class PluginHost {
     }
     if (total + size > MAX_STORAGE_TOTAL_BYTES) {
       this.deps.log(`[${id}] storage rejected: total too large`);
+      reply(false);
+      return;
+    }
+    if (this.storageBytes({ id, key }) + size > MAX_STORAGE_ALL_BYTES) {
+      this.deps.log(`[${id}] storage rejected: app storage budget exhausted`);
       reply(false);
       return;
     }

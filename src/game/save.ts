@@ -21,6 +21,8 @@ const MAX_PLUGIN_KEYS = 200;
 const MAX_PLUGIN_BYTES = 64 * 1024;
 const MAX_STORY_KEYS = 32;
 const MAX_STORY_TRACE = 16;
+/** Matches the host's whole-app plugin storage budget with headroom for JSON keys. */
+const MAX_HOST_STORAGE_BYTES = 2 * 1024 * 1024;
 
 export interface SaveDeps {
   storage: StorageLike;
@@ -65,6 +67,20 @@ function isValidPayload(v: unknown): v is PersistedPayload {
   if (!isRecord(v["pluginState"]) || Object.keys(v["pluginState"]).length > MAX_PLUGIN_KEYS)
     return false;
   if (v["difficulty"] !== undefined && !isDifficultyId(v["difficulty"])) return false;
+  // Plugin host storage rides in the same payload; cap it so a tampered save
+  // cannot smuggle unbounded data past the host's own budgets.
+  const hostStorage = v["hostStorage"];
+  if (hostStorage !== undefined) {
+    if (!isRecord(hostStorage) || Object.keys(hostStorage).length > MAX_PLUGIN_KEYS) return false;
+    for (const bag of Object.values(hostStorage)) {
+      if (!isRecord(bag)) return false;
+    }
+    try {
+      if ((JSON.stringify(hostStorage) ?? "").length > MAX_HOST_STORAGE_BYTES) return false;
+    } catch {
+      return false;
+    }
+  }
   try {
     if ((JSON.stringify(v["pluginState"]) ?? "").length > MAX_PLUGIN_BYTES) return false;
   } catch {
