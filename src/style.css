@@ -362,11 +362,27 @@ body {
   display: none;
 }
 
-/* Wide ticket: the hall needs room for bay and scanner side by side. */
+/* The manifest is the screen: fill the board, keep only a thin wood edge. */
+#departure-screen .title-bulkhead {
+  padding: 10px;
+}
+
 .departure {
-  width: min(100%, 980px);
-  /* The title's 26cqw drop is a collage effect; the hall starts at the top. */
-  margin: clamp(20px, 5cqw, 64px) auto clamp(40px, 6cqw, 90px);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 20px);
+  margin: 0;
+}
+
+/* The hall takes the leftover height so the gate sits on the paper's bottom edge. */
+.departure__body {
+  flex: 1;
+}
+
+.departure__gate {
+  margin-top: auto;
 }
 
 .departure__head {
@@ -683,7 +699,7 @@ body {
 }
 
 .crate__seal.wax-warn {
-  --wax: var(--stamp);
+  --wax: var(--warning, var(--gold));
 }
 
 .crate__seal.wax-bad {
