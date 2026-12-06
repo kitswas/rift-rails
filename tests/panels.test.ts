@@ -137,7 +137,7 @@ describe("loadRegistryPlugins", () => {
       await loadRegistryPlugins(host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
     ).toEqual([]);
     expect(loaded).toEqual([]);
-    expect(logs[0]).toContain("manifest id mismatch for alpha");
+    expect(logs[0]).toContain("manifest/registry mismatch for alpha: id");
   });
 
   it("rejects a manifest whose permissions differ from the registry", async () => {
@@ -151,6 +151,6 @@ describe("loadRegistryPlugins", () => {
       await loadRegistryPlugins(host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
     ).toEqual([]);
     expect(loaded).toEqual([]);
-    expect(logs[0]).toContain("manifest permissions mismatch for alpha");
+    expect(logs[0]).toContain("manifest/registry mismatch for alpha: permissions");
   });
 });

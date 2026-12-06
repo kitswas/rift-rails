@@ -1,11 +1,8 @@
 // Plugins panel and departure crates: mounts into Settings and the departure screen.
 // Registry is the sole plugin list.
-import JSZip from "jszip";
 import type { PluginHost } from "../game/host";
-import { parseManifest } from "../game/manifest";
-import type { PluginManifest } from "../game/manifest";
+import { isEntryCompatible, fetchVerifiedPluginZip } from "../game/pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
-import { downloadVerifiedPlugin, isEntryCompatible } from "../game/pluginRegistry";
 import { crateFootprint, packCrates, tierScales } from "./cratePacking";
 import { createSeal, sealGlyph } from "./seal";
 
@@ -53,26 +50,12 @@ function failureMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
 }
 
-async function readManifest(bytes: ArrayBuffer): Promise<PluginManifest> {
-  const zip = await JSZip.loadAsync(bytes);
-  const file = zip.file("manifest.json");
-  if (!file) throw new Error("manifest.json missing from zip");
-  return parseManifest(JSON.parse(await file.async("string")) as unknown);
-}
-
 /** Download + hash-verify, then require the zip manifest to match its registry entry. */
 async function fetchVerifiedBytes(
   entry: PluginRegistryEntry,
   registryUrl: string,
 ): Promise<ArrayBuffer> {
-  const { bytes } = await downloadVerifiedPlugin(entry, registryUrl);
-  const manifest = await readManifest(bytes);
-  if (manifest.id !== entry.id) throw new Error(`manifest id mismatch for ${entry.id}`);
-  if (manifest.minApi !== entry.minApi) throw new Error(`manifest minApi mismatch for ${entry.id}`);
-  const actual = [...manifest.permissions].sort().join(",");
-  const expected = [...entry.permissions].sort().join(",");
-  if (actual !== expected) throw new Error(`manifest permissions mismatch for ${entry.id}`);
-  return bytes;
+  return fetchVerifiedPluginZip(entry, registryUrl);
 }
 
 /** Shared state for every place that can toggle a plugin. */

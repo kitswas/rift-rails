@@ -2,6 +2,8 @@
 import type { PluginHost } from "./host";
 import { GAME_DATA } from "./data";
 import { readEnabled, writeEnabled } from "../ui/panels";
+import type { PluginRegistry } from "./pluginRegistry";
+import { fetchVerifiedPluginZip } from "./pluginRegistry";
 
 export const TUTORIAL_PLUGIN_ID = "corvus-tutorial";
 export const TUTORIAL_CHOICE_KEY = "rift.tutorial.next-game";
@@ -12,7 +14,10 @@ export interface TutorialDeps {
   bundledPluginsReady: () => Promise<string[]>;
   /** Re-render the plugins panel after membership changes. */
   refresh: () => void;
-  /** Defaults to fetching the bundled tutorial zip; injectable for tests. */
+  /** The audited plugin catalog; the tutorial is fetched through it like any other plugin. */
+  getRegistry: () => PluginRegistry;
+  getRegistryUrl: () => string;
+  /** Test seam: override the download; production always goes through the registry. */
   fetchZip?: () => Promise<ArrayBuffer>;
 }
 
@@ -25,9 +30,9 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
   const fetchZip =
     deps.fetchZip ??
     (async () => {
-      const response = await fetch("./plugins/corvus-tutorial.zip");
-      if (!response.ok) throw new Error(`tutorial plugin unavailable: HTTP ${response.status}`);
-      return response.arrayBuffer();
+      const entry = deps.getRegistry().plugins.find((plugin) => plugin.id === TUTORIAL_PLUGIN_ID);
+      if (!entry) throw new Error(`tutorial plugin missing from registry: ${TUTORIAL_PLUGIN_ID}`);
+      return fetchVerifiedPluginZip(entry, deps.getRegistryUrl());
     });
 
   const setTutorialForNewGame = async (enabled: boolean): Promise<void> => {

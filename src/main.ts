@@ -226,6 +226,8 @@ const tutorial = createTutorial({
   host,
   bundledPluginsReady: () => bundledPluginsReady,
   refresh: () => refreshPluginsPanel(),
+  getRegistry: () => pluginRegistryRef,
+  getRegistryUrl: () => registryUrl,
 });
 const setTutorialForNewGame = tutorial.setTutorialForNewGame;
 

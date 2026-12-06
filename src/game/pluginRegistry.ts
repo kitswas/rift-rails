@@ -2,7 +2,9 @@
 // sources -> verify sha256. Engine/save code stays untouched; every external
 // operation is injectable so callers can run fully offline.
 
-import { ID_RE, KNOWN_PERMISSIONS, isCompatible } from "./manifest";
+import { ID_RE, KNOWN_PERMISSIONS, isCompatible, parseManifest } from "./manifest";
+import type { PluginManifest } from "./manifest";
+import JSZip from "jszip";
 
 export interface PluginRegistryEntry {
   id: string;
@@ -217,4 +219,39 @@ export async function downloadVerifiedPlugin(
   const digest = await (deps.digest ?? defaultDigest)(bytes);
   if (digest !== entry.sha256) throw new Error(`sha256 mismatch: ${entry.id}`);
   return { entry, bytes };
+}
+
+/** Read manifest.json out of a plugin zip. */
+export async function readZipManifest(bytes: ArrayBuffer): Promise<PluginManifest> {
+  const zip = await JSZip.loadAsync(bytes);
+  const file = zip.file("manifest.json");
+  if (!file) throw new Error("manifest.json missing from zip");
+  return parseManifest(JSON.parse(await file.async("string")) as unknown);
+}
+
+/**
+ * Download a registry entry and prove the artifact is the one the catalog
+ * describes: hash matches, and every manifest field the registry also knows
+ * (id, name, version, minApi, permissions) agrees. The registry is the audited
+ * catalog; the manifest inside the zip is untrusted input.
+ */
+export async function fetchVerifiedPluginZip(
+  entry: PluginRegistryEntry,
+  registryUrl: string,
+  deps: RegistryDeps = {},
+): Promise<ArrayBuffer> {
+  const { bytes } = await downloadVerifiedPlugin(entry, registryUrl, deps);
+  const manifest = await readZipManifest(bytes);
+  const mismatches: string[] = [];
+  if (manifest.id !== entry.id) mismatches.push("id");
+  if (manifest.name !== entry.name) mismatches.push("name");
+  if (manifest.version !== entry.version) mismatches.push("version");
+  if (manifest.minApi !== entry.minApi) mismatches.push("minApi");
+  const actual = [...manifest.permissions].sort().join(",");
+  const expected = [...entry.permissions].sort().join(",");
+  if (actual !== expected) mismatches.push("permissions");
+  if (mismatches.length > 0) {
+    throw new Error(`manifest/registry mismatch for ${entry.id}: ${mismatches.join(", ")}`);
+  }
+  return bytes;
 }
