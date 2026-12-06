@@ -1,4 +1,5 @@
 import type { AudioPrefs, SerializedVoyage } from "./types";
+import { isDifficultyId } from "./types";
 import type { Voyage } from "./voyage";
 import type { SoundFXService } from "./audio";
 
@@ -63,6 +64,7 @@ function isValidPayload(v: unknown): v is PersistedPayload {
   if (!v["sectorBag"].every((x) => typeof x === "string")) return false;
   if (!isRecord(v["pluginState"]) || Object.keys(v["pluginState"]).length > MAX_PLUGIN_KEYS)
     return false;
+  if (v["difficulty"] !== undefined && !isDifficultyId(v["difficulty"])) return false;
   try {
     if ((JSON.stringify(v["pluginState"]) ?? "").length > MAX_PLUGIN_BYTES) return false;
   } catch {
@@ -115,6 +117,8 @@ function migrate(parsed: unknown): PersistedPayload | null {
   const cloned = deepClonePayload(parsed) as Record<string, unknown>;
   cloned["pluginState"] ??= {};
   cloned["storyProgress"] ??= {};
+  // Optional field with a default: pre-difficulty saves stay valid, no version bump.
+  cloned["difficulty"] ??= "normal";
   if (!isValidPayload(cloned)) return null;
   const rawState: unknown = cloned["pluginState"];
   const pluginState: Record<string, unknown> = isRecord(rawState) ? { ...rawState } : {};

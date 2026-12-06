@@ -8,6 +8,7 @@ import type { DioramaPipelineService } from "./art";
 import type { CutsceneEngine } from "./cutscene";
 import type {
   ActionId,
+  DifficultyPreset,
   GameAction,
   GameConfig,
   Phase,
@@ -50,6 +51,8 @@ export interface EngineDeps {
   onSyncTabs?: () => void;
   onScrollToPane?: (index: number) => void;
   readPaletteVar?: (logType: string, varName: string) => string | null;
+  /** Difficulty preset for a brand-new voyage; saved runs keep their own. */
+  getDifficulty?: () => DifficultyPreset | undefined;
 }
 
 export interface LogClasses {
@@ -425,7 +428,7 @@ export class EngineService {
         this.save.clear();
         this.log("Auto-save unreadable; starting a new voyage.", this.logClasses.logSystem);
       }
-      this.voyage.resetState();
+      this.voyage.resetState(this.deps.getDifficulty?.());
     }
     this.transitionTo(this.phaseOf("idle", "IDLE"));
     // A resumed save may already be terminal (wrecked or stranded).

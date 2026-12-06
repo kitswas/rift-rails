@@ -2,6 +2,7 @@
 // Reports run length, per-jump resource drift (checked against the closed form)
 // and the effect of mounted plugins.
 import { GAME_DATA } from "../../src/game/data";
+import type { DifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
 import type { LegalAction } from "./harness";
 import type { Policy } from "./policies";
@@ -18,6 +19,7 @@ interface Args {
   plugins: PluginId[];
   samples: number;
   dominance: boolean;
+  difficulty?: DifficultyId;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -42,6 +44,7 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--plugins") args.plugins = value.split(",") as PluginId[];
     else if (key === "--samples") args.samples = Number(value);
     else if (key === "--report") args.dominance = value === "dominance";
+    else if (key === "--difficulty") args.difficulty = value as DifficultyId;
   }
   return args;
 }
@@ -199,7 +202,7 @@ async function runBatch(
   const results: RunResult[] = [];
   for (let run = 0; run < args.runs; run += 1) {
     const seed = args.seed + run * 101;
-    const driver = new BalanceDriver({ seed, plugins });
+    const driver = new BalanceDriver({ seed, plugins, difficulty: args.difficulty });
     const policy = makePolicy(args, seed);
     results.push(await runOnce(driver, policy, args.maxSteps, null, onDecision));
   }
@@ -261,7 +264,7 @@ async function main(): Promise<void> {
 
   console.log("Rift Rails balance report");
   console.log(
-    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"}`,
+    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"}`,
   );
 
   if (args.dominance) {

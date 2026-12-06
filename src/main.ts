@@ -11,7 +11,8 @@ import { EngineService } from "./game/engine";
 import type { EngineDeps } from "./game/engine";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
-import type { AmbientMode } from "./game/types";
+import type { AmbientMode, DifficultyPreset } from "./game/types";
+import { isDifficultyId } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
@@ -551,6 +552,36 @@ const trapNavTab = (event: KeyboardEvent): void => {
 const schedule = (fn: () => void, ms: number): void => {
   window.setTimeout(fn, ms);
 };
+// Difficulty chosen on the start screen; remembered so a reload keeps it.
+// It only applies to a new voyage - a saved run carries its own difficulty.
+const DIFFICULTY_STORAGE_KEY = "rift.difficulty";
+const difficultySelect = document.getElementById("select-difficulty") as HTMLSelectElement | null;
+if (difficultySelect) {
+  for (const preset of Object.values(GAME_DATA.difficulties)) {
+    const option = document.createElement("option");
+    option.value = preset.id;
+    option.textContent = preset.label;
+    difficultySelect.appendChild(option);
+  }
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+  } catch {
+    // Storage unavailable: fall back to Normal.
+  }
+  difficultySelect.value = isDifficultyId(stored) ? stored : "normal";
+  difficultySelect.addEventListener("change", () => {
+    try {
+      localStorage.setItem(DIFFICULTY_STORAGE_KEY, difficultySelect.value);
+    } catch {
+      // Remembering the choice is best-effort.
+    }
+  });
+}
+const getDifficulty = (): DifficultyPreset | undefined => {
+  const id = difficultySelect?.value;
+  return isDifficultyId(id) ? GAME_DATA.difficulties[id] : undefined;
+};
 const deps: EngineDeps = {
   syncUI,
   addMenuItem,
@@ -610,6 +641,7 @@ const deps: EngineDeps = {
   schedule,
   onSyncTabs,
   onScrollToPane,
+  getDifficulty,
 };
 
 engine = new EngineService({

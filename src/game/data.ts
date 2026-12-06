@@ -438,6 +438,25 @@ export const GAME_DATA: GameData = {
     },
   },
 
+  difficulties: {
+    // Normal carries no overrides: it is the game exactly as configured.
+    normal: { id: "normal", label: "Normal" },
+    easy: {
+      id: "easy",
+      label: "Easy",
+      startFuel: 65,
+      startHull: 100,
+      huntWinRateDelta: 0.1,
+    },
+    hard: {
+      id: "hard",
+      label: "Hard",
+      startFuel: 35,
+      startHull: 70,
+      huntWinRateDelta: -0.1,
+    },
+  },
+
   yard: {
     astro: {
       name: "Astrolabe",
@@ -481,6 +500,10 @@ export const GAME_DATA: GameData = {
 
 const calcEffectiveWeaponTier = (s: SaveState, c: GameConfig): number =>
   s.weaponTier + (s.crew === GAME_DATA.yard.orc!.name ? c.ORC_WPN_BONUS : 0);
+
+/** Difficulty shifts every hunt roll; Normal has no delta. */
+const calcHuntWinDelta = (s: SaveState): number =>
+  GAME_DATA.difficulties[s.difficulty ?? "normal"]?.huntWinRateDelta ?? 0;
 
 GAME_DATA.actions = {
   hub_yard: {
@@ -555,7 +578,9 @@ GAME_DATA.actions = {
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: {},
     probability: (s, c) =>
-      c.HUNT_SOLITARY_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT,
+      c.HUNT_SOLITARY_WIN_RATE +
+      calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT +
+      calcHuntWinDelta(s),
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_SOLITARY_ENERGY }],
     produces: [
       { res: "flux", amount: (_s, c) => c.HUNT_SOLITARY_FLUX },
@@ -569,7 +594,8 @@ GAME_DATA.actions = {
     label: "Ambush Wild Pack",
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: {},
-    probability: (s, c) => c.HUNT_PACK_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT,
+    probability: (s, c) =>
+      c.HUNT_PACK_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT + calcHuntWinDelta(s),
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_PACK_ENERGY }],
     produces: [{ res: "flux", amount: (_s, c) => c.HUNT_PACK_FLUX }],
     logSuccess: "Scattered the pack and collected Flux from their hides.",
@@ -579,7 +605,8 @@ GAME_DATA.actions = {
     label: "Big Beast Raid",
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: { weaponTier: GAME_DATA.config.HUNT_DEEP_WPN_REQ },
-    probability: (s, c) => c.HUNT_DEEP_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT,
+    probability: (s, c) =>
+      c.HUNT_DEEP_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT + calcHuntWinDelta(s),
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_DEEP_ENERGY }],
     produces: [
       { res: "flux", amount: (_s, c) => c.HUNT_DEEP_FLUX },

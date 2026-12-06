@@ -2,6 +2,7 @@ import type { ConduitDeck } from "./conduit";
 import type { Registry } from "./registry";
 import type {
   ActionId,
+  DifficultyPreset,
   GameAction,
   GameConfig,
   NumericResource,
@@ -12,6 +13,7 @@ import type {
   TierKey,
   Trajectory,
 } from "./types";
+import { isDifficultyId } from "./types";
 
 function cloneState(state: SaveState): SaveState {
   return JSON.parse(JSON.stringify(state)) as SaveState;
@@ -59,6 +61,7 @@ export function createInitialState(config: GameConfig): SaveState {
     storyProgress: {},
     isSurveyed: false,
     pluginState: {},
+    difficulty: "normal",
   };
 }
 
@@ -455,6 +458,8 @@ export class Voyage {
         !Array.isArray(saved.pluginState)
           ? { ...saved.pluginState }
           : {},
+      // Older saves predate difficulty; they resume as Normal.
+      difficulty: isDifficultyId(saved.difficulty) ? saved.difficulty : "normal",
     };
     if (!this.registry.getNode(sanitized.dimId)) {
       sanitized.dimId = "hub";
@@ -467,8 +472,16 @@ export class Voyage {
     this.enforceStateBounds();
   }
 
-  resetState(): void {
+  resetState(preset?: DifficultyPreset): void {
     this.state = createInitialState(this.config);
+    if (preset) {
+      this.state.difficulty = preset.id;
+      if (preset.startFuel !== undefined) this.state.fuel = preset.startFuel;
+      // Starting hull can only lower the ceiling, never exceed MAX_HULL.
+      if (preset.startHull !== undefined) {
+        this.state.hull = Math.min(this.config.MAX_HULL, preset.startHull);
+      }
+    }
     this.conduit.init();
   }
 
@@ -494,6 +507,7 @@ export class Voyage {
         JSON.stringify(this.state.storyProgress ?? {}),
       ) as SaveState["storyProgress"],
       pluginState: { ...this.state.pluginState },
+      difficulty: this.state.difficulty ?? "normal",
     };
   }
 }

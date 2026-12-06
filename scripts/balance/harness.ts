@@ -9,6 +9,7 @@ import { PhaseMachine } from "../../src/game/phaseMachine";
 import { Registry } from "../../src/game/registry";
 import type {
   ActionId,
+  DifficultyId,
   GameAction,
   NodeDefinition,
   Phase,
@@ -80,6 +81,8 @@ export interface BalanceOptions {
   initialFuel?: number;
   /** Bundled plugins to mount through their real lifecycle. */
   plugins?: PluginId[];
+  /** Difficulty preset applied to the new voyage (default: Normal). */
+  difficulty?: DifficultyId;
 }
 
 export function createRegistry(): Registry {
@@ -194,6 +197,7 @@ export class BalanceDriver {
 
     const menu = this.menu;
     const log = this.log;
+    const difficulty = options.difficulty;
     const deps: EngineDeps = {
       syncUI: () => {},
       addMenuItem: (label, onClick, _uiClass, actId, yardId) => {
@@ -212,6 +216,7 @@ export class BalanceDriver {
       appendLog: (message) => {
         log.push(message);
       },
+      getDifficulty: difficulty ? () => GAME_DATA.difficulties[difficulty] : undefined,
     };
 
     this.engine = new EngineService({

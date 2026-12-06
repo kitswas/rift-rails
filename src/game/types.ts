@@ -11,6 +11,28 @@ export type StringResource = string;
 export type ResourceKey = string;
 export type TierKey = "engineTier" | "weaponTier";
 
+/** Player-chosen difficulty. Normal is the unmodified game. */
+export type DifficultyId = "easy" | "normal" | "hard";
+
+export const DIFFICULTY_IDS = ["easy", "normal", "hard"] as const;
+
+export function isDifficultyId(value: unknown): value is DifficultyId {
+  return typeof value === "string" && (DIFFICULTY_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * Overrides applied when a new Voyage starts. Omitted fields keep the
+ * GAME_DATA.config defaults, so Normal is the untouched game.
+ */
+export interface DifficultyPreset {
+  id: DifficultyId;
+  label: string;
+  startFuel?: number;
+  startHull?: number;
+  /** Added to every hunt win rate, e.g. -0.1 makes fights harder. */
+  huntWinRateDelta?: number;
+}
+
 export interface Trajectory {
   id: DimId;
   name: string;
@@ -41,6 +63,7 @@ export interface SaveState {
   storyProgress: Record<string, StoryProgress>;
   isSurveyed: boolean;
   pluginState: Record<string, unknown>;
+  difficulty: DifficultyId;
 }
 
 export interface SerializedVoyage {
@@ -62,6 +85,7 @@ export interface SerializedVoyage {
   seenCutscenes: string[];
   storyProgress: Record<string, StoryProgress>;
   pluginState: Record<string, unknown>;
+  difficulty?: DifficultyId;
 }
 
 export interface StoryProgress {
@@ -307,6 +331,7 @@ export interface GameData {
   nodes: Record<NodeId, NodeDefinition>;
   yard: Record<YardKey, YardItem>;
   actions: Record<ActionId, GameAction>;
+  difficulties: Record<DifficultyId, DifficultyPreset>;
 }
 
 export interface MotionEntry {
