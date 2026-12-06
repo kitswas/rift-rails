@@ -249,6 +249,7 @@ export interface TextStrings {
   lblNavTitle: string;
   btnIgnite: string;
   btnContinue: (jump: number) => string;
+  btnContinueEmpty: string;
   btnNewGame: string;
   cueExplore: string;
   cueScout: string;

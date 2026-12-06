@@ -250,6 +250,7 @@ export const GAME_DATA: GameData = {
     lblNavTitle: "Choose your path",
     btnIgnite: "Begin Voyage",
     btnContinue: (jump) => `Continue Voyage (Waypoint ${jump})`,
+    btnContinueEmpty: "Continue Voyage",
     btnNewGame: "New Game",
     cueExplore: "SURVEY: Spend Energy to see what you can do here.",
     cueScout: "SCOUT: Check Sensors before you act.",

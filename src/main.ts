@@ -37,8 +37,15 @@ import {
   renderVitals,
   renderWreck,
 } from "./ui/render";
-import { loadRegistryPlugins, mountPluginsPanel, readEnabled } from "./ui/panels";
+import {
+  loadRegistryPlugins,
+  mountPluginCrates,
+  mountPluginsPanel,
+  applyEnabledPlugins,
+  readEnabled,
+} from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
+import type { PluginRegistry } from "./game/pluginRegistry";
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -56,6 +63,23 @@ let cutscene!: CutsceneEngine;
 let storylineService: StorylineService | undefined;
 let bundledPluginsReady: Promise<string[]> = Promise.resolve([]);
 let refreshPluginsPanel = (): void => {};
+// Plugin cargo is fixed once a voyage starts; the registry is loaded at boot.
+let voyageActive = false;
+let pluginRegistryRef: PluginRegistry = { version: 1 as const, plugins: [] };
+const pluginHooks = {
+  onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem ?? "log-system"),
+  isLocked: () => voyageActive,
+};
+
+/** Title screen and departure manifest are mutually exclusive. */
+function showDeparture(visible: boolean): void {
+  const departure = el("departure-screen");
+  const start = el("start-screen");
+  if (departure) departure.hidden = !visible;
+  if (start) start.style.display = visible ? "none" : "flex";
+  if (visible) btn("btn-depart")?.focus();
+  else btn("btn-new-game")?.focus();
+}
 
 function renderStoryJournal(): void {
   const hostEl = el("story-journal");
@@ -466,19 +490,12 @@ const syncSettings = (): void => {
   }
   const ignite = btn("btn-ignite");
   if (ignite) {
-    if (save.hasSave()) {
-      const saved = save.load();
-      ignite.textContent = GAME_DATA.text.btnContinue(saved?.jumpCount ?? 1);
-      const fresh = btn("btn-start-fresh");
-      if (fresh) {
-        fresh.textContent = GAME_DATA.text.btnNewGame;
-        fresh.style.display = "flex";
-      }
-    } else {
-      ignite.textContent = GAME_DATA.text.btnIgnite;
-      const fresh = btn("btn-start-fresh");
-      if (fresh) fresh.style.display = "none";
-    }
+    const saved = save.hasSave() ? save.load() : null;
+    ignite.textContent = saved
+      ? GAME_DATA.text.btnContinue(saved.jumpCount)
+      : GAME_DATA.text.btnContinueEmpty;
+    ignite.disabled = !saved;
+    ignite.title = saved ? "" : "No voyage in the archive yet.";
   }
   const resetBtn = btn("btn-reset-save");
   if (resetBtn) resetBtn.textContent = GAME_DATA.text.btnNewGame;
@@ -794,28 +811,56 @@ function bind(): void {
     contextualCues.reset();
     engine.resetGame(true);
   });
-  btn("btn-start-fresh")?.addEventListener("click", () => {
-    if (!window.confirm("Purge all voyage telemetry and restart from Waypoint 1?")) return;
-    const fresh = btn("btn-start-fresh");
-    if (fresh) fresh.disabled = true;
-    const tutorialEnabled =
-      (document.getElementById("enable-tutorial") as HTMLInputElement | null)?.checked ?? true;
-    contextualCues.reset();
-    try {
-      sessionStorage.setItem(TUTORIAL_CHOICE_KEY, String(tutorialEnabled));
-    } catch {
-      // Continue this new-game reset; checkbox state may not survive reload.
-    }
-    void setTutorialForNewGame(tutorialEnabled)
-      .catch((err: unknown) => {
-        logHook.onLog(`tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`);
-      })
-      .then(() => engine.resetGame(false))
-      .catch((err: unknown) => {
-        const error = el("start-error");
+  btn("btn-new-game")?.addEventListener("click", () => showDeparture(true));
+  btn("btn-back-to-title")?.addEventListener("click", () => showDeparture(false));
+  btn("btn-depart")?.addEventListener("click", () => {
+    sound.init();
+    const depart = btn("btn-depart");
+    if (depart) depart.disabled = true;
+    void (async () => {
+      try {
+        await bundledPluginsReady;
+        if (save.hasSave() && !window.confirm("Purge the archived voyage and depart anew?")) {
+          return;
+        }
+        if (save.hasSave()) save.clear();
+        const tutorialOn =
+          (document.getElementById("enable-tutorial") as HTMLInputElement | null)?.checked ?? true;
+        contextualCues.reset();
+        try {
+          sessionStorage.setItem(TUTORIAL_CHOICE_KEY, String(tutorialOn));
+        } catch {
+          // Checkbox state may not survive reload; continue anyway.
+        }
+        let tutorialEnabled = tutorialOn;
+        try {
+          await setTutorialForNewGame(tutorialOn);
+        } catch (err) {
+          logHook.onLog(
+            `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          tutorialEnabled = false;
+        }
+        voyageActive = true;
+        refreshPluginsPanel();
+        engine.ignite();
+        if (tutorialEnabled) {
+          contextualCues.enable();
+          contextualCues.showPhase(voyage.getPhase());
+        } else {
+          contextualCues.disable();
+        }
+        // Hide only the manifest: showStarted() owns the title screen now.
+        const departure = el("departure-screen");
+        if (departure) departure.hidden = true;
+        window.setTimeout(() => storylineService?.start(), 180);
+      } catch (err) {
+        const error = el("departure-error");
         if (error) error.textContent = err instanceof Error ? err.message : String(err);
-        if (fresh) fresh.disabled = false;
-      });
+      } finally {
+        if (depart) depart.disabled = false;
+      }
+    })();
   });
   btn("btn-new-voyage")?.addEventListener("click", () => {
     contextualCues.reset();
@@ -860,6 +905,7 @@ function bind(): void {
   });
 
   btn("btn-ignite")?.addEventListener("click", () => {
+    if (!save.hasSave()) return;
     // SoundFXService.init(): void - boots Sonic Pi, then syncs prefs into the runtime.
     sound.init();
     const ignite = btn("btn-ignite");
@@ -867,37 +913,30 @@ function bind(): void {
     void (async () => {
       try {
         await bundledPluginsReady;
-        const hasSave = save.hasSave();
-        let tutorialOn = hasSave
-          ? host.isPluginActive(TUTORIAL_PLUGIN_ID)
-          : ((document.getElementById("enable-tutorial") as HTMLInputElement | null)?.checked ??
-            true);
-        if (hasSave) {
-          if (tutorialOn) {
-            try {
-              await host.waitUntilReady(TUTORIAL_PLUGIN_ID);
-            } catch (err) {
-              logHook.onLog(
-                `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
-              );
-              tutorialOn = false;
-            }
-          }
-        } else {
+        // A resumed voyage carries its own plugin cargo; reconcile to the save.
+        const saved = save.load();
+        if (saved?.enabledPlugins) {
+          await applyEnabledPlugins(
+            host,
+            pluginHooks,
+            pluginRegistryRef,
+            registryUrl,
+            saved.enabledPlugins,
+          );
+        }
+        let tutorialOn = host.isPluginActive(TUTORIAL_PLUGIN_ID);
+        if (tutorialOn) {
           try {
-            await setTutorialForNewGame(tutorialOn);
+            await host.waitUntilReady(TUTORIAL_PLUGIN_ID);
           } catch (err) {
             logHook.onLog(
               `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
             );
             tutorialOn = false;
           }
-          try {
-            sessionStorage.removeItem(TUTORIAL_CHOICE_KEY);
-          } catch {
-            // Ignore unavailable session storage.
-          }
         }
+        voyageActive = true;
+        refreshPluginsPanel();
         engine.ignite();
         if (tutorialOn) {
           contextualCues.enable();
@@ -948,7 +987,7 @@ const logHook = {
   onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem ?? "log-system"),
 };
 const emptyRegistry = { version: 1 as const, plugins: [] };
-refreshPluginsPanel = mountPluginsPanel(host, logHook, emptyRegistry, registryUrl).refresh;
+refreshPluginsPanel = mountPluginsPanel(host, pluginHooks, emptyRegistry, registryUrl).refresh;
 // Registry load runs in the background: a slow or missing registry must not block the game.
 bundledPluginsReady = Promise.race([
   loadPluginRegistry(registryUrl)
@@ -959,10 +998,12 @@ bundledPluginsReady = Promise.race([
       return emptyRegistry;
     })
     .then(async (registry) => {
-      const panel = mountPluginsPanel(host, logHook, registry, registryUrl);
+      pluginRegistryRef = registry;
+      const panel = mountPluginsPanel(host, pluginHooks, registry, registryUrl);
       refreshPluginsPanel = panel.refresh;
+      mountPluginCrates(host, pluginHooks, registry, registryUrl);
       const loaded = registry.plugins.length
-        ? await loadRegistryPlugins(host, logHook, registry, registryUrl)
+        ? await loadRegistryPlugins(host, pluginHooks, registry, registryUrl)
         : [];
       panel.refresh();
       return loaded;

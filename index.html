@@ -56,6 +56,21 @@
           <p class="ticket-copy">
             A crossing of infinite rails. Keep the Train fueled. Keep the Crew together.
           </p>
+          <p id="start-error" class="start-error" role="alert"></p>
+          <div class="start-actions">
+            <button class="btn-start" id="btn-ignite" type="button"></button>
+            <button class="btn-start" id="btn-new-game" type="button">New Game</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="departure-screen" hidden>
+      <main class="title-bulkhead" aria-labelledby="departure-title">
+        <section class="brief-ticket" aria-label="Departure manifest">
+          <p class="ticket-kicker">AETHELGARD TRANSIT AUTHORITY</p>
+          <h1 id="departure-title">Departure Manifest</h1>
+          <p class="ticket-sub">Outfit the Express before it rolls</p>
           <label class="start-option" for="enable-tutorial">
             <input id="enable-tutorial" type="checkbox" checked />
             Enable Corvus tutorial for new games
@@ -64,15 +79,16 @@
             Difficulty
             <select id="select-difficulty" class="audio-select"></select>
           </label>
-          <p id="start-error" class="start-error" role="alert"></p>
+          <fieldset class="crates-fieldset">
+            <legend>Cargo Manifest // Plugins</legend>
+            <div id="plugin-crates" class="plugin-crates"></div>
+          </fieldset>
+          <p id="departure-error" class="start-error" role="alert"></p>
           <div class="start-actions">
-            <button class="btn-start" id="btn-ignite" type="button"></button>
-            <button
-              id="btn-start-fresh"
-              class="btn-new-game"
-              style="display: none"
-              type="button"
-            ></button>
+            <button class="btn-start" id="btn-depart" type="button">Depart</button>
+            <button class="btn-new-game" id="btn-back-to-title" type="button">
+              Back to Title
+            </button>
           </div>
         </section>
       </main>

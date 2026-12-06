@@ -317,13 +317,15 @@ body {
     monospace !important;
 }
 
-#start-screen .start-actions {
+#start-screen .start-actions,
+#departure-screen .start-actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-#start-screen .start-actions button {
+#start-screen .start-actions button,
+#departure-screen .start-actions button {
   width: 100%;
   margin: 0;
   padding: 10px;
@@ -335,14 +337,130 @@ body {
   box-shadow: none;
 }
 
-#start-screen .start-actions button:hover:not(:disabled) {
+#start-screen .start-actions button:hover:not(:disabled),
+#departure-screen .start-actions button:hover:not(:disabled) {
   background: var(--paper-ink);
   color: var(--paper);
 }
 
-#start-screen :focus-visible {
+#start-screen :focus-visible,
+#departure-screen :focus-visible {
   outline: 2px solid var(--stamp);
   outline-offset: 3px;
+}
+
+/* Departure manifest: the title board's twin */
+#departure-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-start-screen);
+  overflow-y: auto;
+  background: var(--wood);
+}
+
+#departure-screen[hidden] {
+  display: none;
+}
+
+.crates-fieldset {
+  margin: 14px 0;
+  padding: 10px;
+  border: 1px dashed var(--paper-ink);
+  border-radius: 3px;
+}
+
+.crates-fieldset legend {
+  padding: 0 6px;
+  font-size: 0.78rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.plugin-crates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.crate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 1px solid var(--paper-ink);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-size: 0.72rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.crate:has(.crate-toggle:checked) {
+  box-shadow: inset 0 0 0 2px var(--stamp);
+}
+
+.crate:has(.crate-toggle:focus-visible) {
+  outline: 2px solid var(--stamp);
+  outline-offset: 2px;
+}
+
+.crate:has(.crate-toggle:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* The real checkbox covers the crate, so a click anywhere toggles it. */
+.crate-toggle {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.crate-art svg {
+  display: block;
+  width: 64px;
+  height: 48px;
+}
+
+.crate-box {
+  fill: var(--wood);
+  stroke: var(--wood-shadow);
+  stroke-width: 2;
+}
+
+.crate-plank,
+.crate-brace {
+  stroke: var(--wood-shadow);
+  stroke-width: 2;
+}
+
+.crate-nail {
+  fill: var(--wood-shadow);
+}
+
+.crate-stamp {
+  fill: none;
+  stroke: var(--stamp);
+  stroke-width: 2;
+}
+
+.crate-name {
+  font-weight: 600;
+}
+
+.crate-meta {
+  color: var(--text-muted);
+}
+
+.plugin-lock {
+  color: var(--warning, var(--stamp));
+  font-size: 0.8em;
 }
 
 @container (max-width: 620px) {
