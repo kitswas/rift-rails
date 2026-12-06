@@ -1,0 +1,500 @@
+<!doctype html>
+<!--
+  PROTOTYPE - throwaway code, not shipped.
+  Question round 3: V1 nameplate carrying property stickers (hash, version,
+  size, permits), and crates sized by plugin weight.
+  Switch: ?variant=v1a|v1b|v1c and ?sized=1. No persistence.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROTOTYPE - nameplate crates</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--wood);
+        color: var(--paper-ink);
+        font-family: var(--font-mono);
+      }
+      .proto {
+        width: min(94vw, 700px);
+        margin: 28px auto 120px;
+        padding: 26px;
+        background: var(--paper);
+        border: 2px solid var(--paper-ink);
+        box-shadow: 8px 10px 0 var(--panel-sub-bg);
+      }
+      .proto__kicker {
+        margin: 0;
+        font-size: 0.66rem;
+        letter-spacing: 3px;
+      }
+      .proto__title {
+        margin: 4px 0 2px;
+        font-family: Georgia, serif;
+        font-size: 1.5rem;
+      }
+      .proto__sub {
+        margin: 0 0 20px;
+        font-style: italic;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+      .proto__note {
+        color: var(--stamp);
+        font-size: 0.68rem;
+        letter-spacing: 1px;
+      }
+      .proto__legend {
+        margin: 24px 0 8px;
+        font-size: 0.7rem;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+      .proto__state {
+        margin: 18px 0 0;
+        padding-top: 10px;
+        border-top: 1px dashed var(--paper-ink);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+      }
+      .proto-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 6px;
+        padding: 7px;
+        background: var(--panel-bg);
+        border: 1px solid var(--border-bright);
+        border-radius: 6px;
+        box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+        z-index: 9;
+      }
+      .proto-bar button {
+        padding: 7px 12px;
+        border: 1px solid var(--border-bright);
+        border-radius: 4px;
+        background: var(--panel-sub-bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        cursor: pointer;
+      }
+      .proto-bar button[aria-pressed="true"] {
+        background: var(--action);
+        color: var(--bg);
+        border-color: var(--action);
+      }
+
+      /* ================= crate component ================= */
+      .crate-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        align-items: end;
+        gap: 18px;
+      }
+      .crate-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .crate {
+        container-type: inline-size;
+        position: relative;
+        display: block;
+        /* weight in MB becomes footprint; never below a 48px tap target */
+        width: calc(100% * var(--scale, 1));
+        justify-self: center;
+        aspect-ratio: 5 / 4;
+        min-height: 48px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .crate__toggle {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        margin: 0;
+        opacity: 0;
+        cursor: inherit;
+      }
+      .crate:has(.crate__toggle:focus-visible) {
+        outline: 2px solid var(--stamp);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .crate__art {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .crate__art svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .crate__shadow {
+        fill: var(--wood-shadow);
+        opacity: 0.4;
+      }
+      .crate__body {
+        fill: var(--wood);
+      }
+      .crate__panel {
+        fill: color-mix(in srgb, var(--gold) 38%, var(--paper));
+        stroke: var(--wood-shadow);
+        stroke-width: 1.5;
+      }
+      .crate__slat {
+        stroke: var(--gold);
+        stroke-width: 1;
+        opacity: 0.5;
+      }
+      .crate__rail {
+        fill: var(--wood-accent);
+      }
+      .crate__rail-edge {
+        stroke: var(--wood-shadow);
+        stroke-width: 1;
+        opacity: 0.6;
+      }
+      .crate__brace {
+        stroke: var(--wood-accent);
+        stroke-width: 9;
+      }
+      .crate__brace-edge {
+        stroke: var(--wood-shadow);
+        stroke-width: 1;
+        opacity: 0.45;
+      }
+      .crate__nail {
+        fill: var(--panel-sub-bg);
+        stroke: var(--wood-shadow);
+        stroke-width: 0.8;
+      }
+      .crate__nail-shine {
+        fill: var(--paper);
+        opacity: 0.5;
+      }
+      .crate:not(:has(.crate__toggle:checked)) .crate__art {
+        filter: saturate(0.65) brightness(0.94);
+      }
+      .crate:not(:has(.crate__toggle:checked)) .crate__seal {
+        opacity: 0.3;
+      }
+      .crate:has(.crate__toggle:disabled) {
+        cursor: not-allowed;
+        opacity: 0.5;
+      }
+      .crate:has(.crate__toggle:checked) .crate__strap {
+        opacity: 1;
+      }
+      .crate__strap {
+        opacity: 0;
+      }
+
+      /* ---- nameplate ---- */
+      .crate__plate {
+        position: absolute;
+        z-index: 1;
+        left: 12%;
+        right: 12%;
+        top: 28%;
+        padding: 3.5cqw 3.5cqw 4cqw;
+        background: var(--paper);
+        border: 1px solid var(--paper-ink);
+        box-shadow: 1.5px 2px 0 rgb(0 0 0 / 25%);
+        transform: rotate(-1.4deg);
+        text-align: center;
+      }
+      .crate__plate::before,
+      .crate__plate::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--panel-sub-bg);
+        box-shadow: 0 1px 0 var(--wood-shadow);
+      }
+      .crate__plate::before {
+        left: 3px;
+      }
+      .crate__plate::after {
+        right: 3px;
+      }
+      .crate__name {
+        display: block;
+        font-size: 7cqw;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
+      }
+      .crate__stickers {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 2px 3px;
+        margin-top: 2.5cqw;
+      }
+
+      /* ---- property stickers ---- */
+      .sticker {
+        display: inline-block;
+        padding: 0.5px 4px;
+        border: 1px solid currentcolor;
+        background: color-mix(in srgb, var(--paper) 82%, transparent);
+        font-size: 4.6cqw;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        line-height: 1.35;
+        white-space: nowrap;
+      }
+      .sticker--hash {
+        font-family: ui-monospace, "SF Mono", monospace;
+        text-transform: none;
+        transform: rotate(-2deg);
+      }
+      .sticker--ver {
+        transform: rotate(1.5deg);
+      }
+      .sticker--size {
+        transform: rotate(-1deg);
+      }
+      .sticker--perm {
+        transform: rotate(2deg);
+      }
+      .ink-ok {
+        color: var(--success);
+      }
+      .ink-warn {
+        color: var(--stamp);
+      }
+      .ink-bad {
+        color: var(--danger);
+      }
+      .ink-opt {
+        color: var(--info);
+      }
+
+      /* ---- seal ---- */
+      .crate__seal {
+        position: absolute;
+        z-index: 2;
+        right: 5%;
+        bottom: 8%;
+        display: grid;
+        place-items: center;
+        width: 30%;
+        aspect-ratio: 1;
+        border: 2.5px double currentcolor;
+        border-radius: 50%;
+        font-size: 4.8cqw;
+        line-height: 1;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        text-align: center;
+        transform: rotate(-12deg);
+        opacity: 0.85;
+        mix-blend-mode: multiply;
+      }
+
+      /* ---- v1b: barcode strip ---- */
+      .crate__barcode {
+        height: 5cqw;
+        margin: 2cqw auto 0;
+        width: 70%;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--paper-ink) 0 1px,
+          transparent 1px 3px,
+          var(--paper-ink) 3px 5px,
+          transparent 5px 7px
+        );
+        opacity: 0.75;
+      }
+      .crate__hashline {
+        display: block;
+        margin-top: 1cqw;
+        font-family: ui-monospace, "SF Mono", monospace;
+        font-size: 4.2cqw;
+        letter-spacing: 0.2px;
+        color: #5a4030;
+      }
+
+      /* ---- v1c: luggage tag ---- */
+      .crate--v1c .crate__plate {
+        border-radius: 2px 8px 8px 2px;
+        padding-left: 8cqw;
+        transform: rotate(1.6deg);
+      }
+      .crate--v1c .crate__plate::before {
+        left: 2.5cqw;
+        top: 50%;
+        width: 3.6cqw;
+        height: 3.6cqw;
+        transform: translateY(-50%);
+        background: var(--wood);
+        box-shadow: inset 0 1px 2px rgb(0 0 0 / 45%);
+      }
+      .crate--v1c .crate__plate::after {
+        display: none;
+      }
+      .crate--v1c .sticker {
+        border-style: dashed;
+        border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="proto" id="proto-root"></main>
+    <div class="proto-bar" role="toolbar" aria-label="Crate variant">
+      <button type="button" data-variant="v1a">V1a · Stickers</button>
+      <button type="button" data-variant="v1b">V1b · Barcode</button>
+      <button type="button" data-variant="v1c">V1c · Tag</button>
+      <button type="button" id="size-toggle">Weight sizing: off</button>
+    </div>
+    <script>
+      const PLUGINS = [
+        { id: "rift-salvager", name: "Rift Salvager", version: "1.0.0", status: "verified", perms: 1, opt: false, on: true, mb: 1.9, hash: "9f2c41d8a7e0" },
+        { id: "field-repair", name: "Field Repair", version: "1.0.0", status: "unverified", perms: 1, opt: false, on: true, mb: 0.6, hash: "3b8e10c4d2f9" },
+        { id: "corvus-tutorial", name: "Corvus Tutorial", version: "1.0.0", status: "verified", perms: 0, opt: false, on: false, mb: 0.4, hash: "c1a7e5b93024" },
+        { id: "rail-keeper", name: "Rail Keeper", version: "1.0.0", status: "unverified", perms: 0, opt: true, on: false, mb: 0.8, hash: "77d0b2a61c8e" },
+        { id: "glass-courier", name: "Glass Courier", version: "1.0.0", status: "incompatible", perms: 0, opt: true, on: false, mb: 6.4, hash: "e4b9f0a2d731", locked: true },
+      ];
+      const params = new URLSearchParams(location.search);
+      const variant = params.get("variant") ?? "v1a";
+      const sized = params.get("sized") === "1";
+      const selected = new Set(PLUGINS.filter((p) => p.on).map((p) => p.id));
+      const ink = (status) =>
+        status === "verified" ? "ink-ok" : status === "incompatible" ? "ink-bad" : "ink-warn";
+
+      // Heavier cargo gets a bigger crate. 0.4 MB -> 0.84, 8 MB -> 1.2.
+      const scaleFor = (mb) => Math.min(1.2, 0.8 + mb * 0.05);
+
+      const crateArt = () => `
+        <svg class="crate__art" viewBox="0 0 160 128" aria-hidden="true" focusable="false">
+          <rect class="crate__shadow" x="8" y="10" width="148" height="114" rx="3"/>
+          <rect class="crate__body" x="4" y="4" width="148" height="114" rx="3"/>
+          <rect class="crate__panel" x="14" y="18" width="128" height="86" rx="1"/>
+          <path class="crate__slat" d="M40 18v86M66 18v86M92 18v86M118 18v86"/>
+          <path class="crate__brace" d="M16 96L140 26"/>
+          <path class="crate__brace-edge" d="M16 96L140 26"/>
+          <rect class="crate__rail" x="4" y="4" width="148" height="13"/>
+          <rect class="crate__rail" x="4" y="105" width="148" height="13"/>
+          <rect class="crate__rail" x="4" y="4" width="10" height="114"/>
+          <rect class="crate__rail" x="146" y="4" width="6" height="114"/>
+          <path class="crate__rail-edge" d="M4 17h148M4 105h148M14 4v114M146 4v114"/>
+          <g class="crate__strap">
+            <rect x="46" y="6" width="7" height="110" fill="var(--wood-shadow)" opacity=".55"/>
+            <rect x="106" y="6" width="7" height="110" fill="var(--wood-shadow)" opacity=".55"/>
+            <rect x="44" y="60" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+            <rect x="104" y="60" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+          </g>
+          ${[
+            [9, 9],
+            [151, 9],
+            [9, 118],
+            [151, 118],
+          ]
+            .map(
+              ([x, y]) => `
+            <circle class="crate__nail" cx="${x}" cy="${y}" r="3.2"/>
+            <circle class="crate__nail-shine" cx="${x - 0.8}" cy="${y - 0.8}" r="1"/>`,
+            )
+            .join("")}
+        </svg>`;
+
+      function stickersFor(p) {
+        const hash = `<span class="sticker sticker--hash">#${p.hash}</span>`;
+        const ver = `<span class="sticker sticker--ver">v${p.version}</span>`;
+        const size = `<span class="sticker sticker--size">${p.mb.toFixed(1)} MB</span>`;
+        const perm = p.perms
+          ? `<span class="sticker sticker--perm">${p.perms} permit</span>`
+          : "";
+        const opt = p.opt ? `<span class="sticker sticker--perm ink-opt">opt-in</span>` : "";
+        if (variant === "v1b") return `${ver}${size}${perm}${opt}`;
+        if (variant === "v1c") return `${ver}${size}${hash}`;
+        return `${hash}${ver}${size}${perm}${opt}`;
+      }
+
+      function crateFace(p, { forcedState } = {}) {
+        const checked = forcedState === "on" ? true : forcedState === "off" ? false : selected.has(p.id);
+        const disabled = forcedState === "locked" ? true : !!p.locked;
+        const scale = sized ? scaleFor(p.mb) : 1;
+        const plate =
+          variant === "v1b"
+            ? `<span class="crate__plate">
+                 <span class="crate__name">${p.name}</span>
+                 <span class="crate__stickers">${stickersFor(p)}</span>
+                 <span class="crate__barcode" aria-hidden="true"></span>
+                 <span class="crate__hashline">sha ${p.hash}</span>
+               </span>`
+            : `<span class="crate__plate">
+                 <span class="crate__name">${p.name}</span>
+                 <span class="crate__stickers">${stickersFor(p)}</span>
+               </span>`;
+        const sealText =
+          p.status === "verified" ? "SEALED" : p.status === "incompatible" ? "VOID" : "UNSEALED";
+        return `
+          <label class="crate crate--${variant}" style="--scale:${scale.toFixed(2)}">
+            <input class="crate__toggle" type="checkbox" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}
+              aria-label="Cargo crate ${p.name}" data-id="${p.id}" />
+            ${crateArt()}
+            ${plate}
+            <span class="crate__seal ${ink(p.status)}" aria-hidden="true">${sealText}</span>
+          </label>`;
+      }
+
+      function render() {
+        const root = document.getElementById("proto-root");
+        root.innerHTML = `
+          <p class="proto__kicker">AETHELGARD TRANSIT AUTHORITY</p>
+          <h1 class="proto__title">Crate nameplate</h1>
+          <p class="proto__sub">Variant ${variant.toUpperCase()}${sized ? " · weight sizing" : ""} · <span class="proto__note">PROTOTYPE</span></p>
+          <div class="crate-grid">${PLUGINS.map((p) => crateFace(p)).join("")}</div>
+          <p class="proto__legend">States</p>
+          <div class="crate-row">
+            ${crateFace(PLUGINS[0], { forcedState: "off" })}
+            ${crateFace(PLUGINS[0], { forcedState: "on" })}
+            ${crateFace(PLUGINS[0], { forcedState: "locked" })}
+          </div>
+          <p class="proto__state">loaded: ${[...selected].join(", ") || "(none)"} · weights ${PLUGINS.map((p) => `${p.id.split("-")[0]} ${p.mb}MB`).join(" · ")}</p>`;
+        root.querySelectorAll(".crate__toggle").forEach((input) => {
+          input.addEventListener("change", () => {
+            const id = input.dataset.id;
+            if (!id) return;
+            if (selected.has(id)) selected.delete(id);
+            else selected.add(id);
+            render();
+          });
+        });
+        document.querySelectorAll(".proto-bar button[data-variant]").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.variant === variant));
+          b.onclick = () => {
+            location.search = `?variant=${b.dataset.variant}&sized=${sized ? 1 : 0}`;
+          };
+        });
+        const sizeToggle = document.getElementById("size-toggle");
+        if (sizeToggle) {
+          sizeToggle.textContent = `Weight sizing: ${sized ? "on" : "off"}`;
+          sizeToggle.setAttribute("aria-pressed", String(sized));
+          sizeToggle.onclick = () => {
+            location.search = `?variant=${variant}&sized=${sized ? 0 : 1}`;
+          };
+        }
+      }
+
+      render();
+    </script>
+  </body>
+</html>
