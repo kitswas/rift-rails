@@ -93,7 +93,12 @@ describe("registry duplicate registration", () => {
 });
 
 // PluginHost grant handling with mocked deps (no Worker needed).
-function makeHost(permissions: string[], ready = true, locked = false) {
+function makeHost(
+  permissions: string[],
+  ready = true,
+  locked = false,
+  caps: Partial<Pick<HostDeps, "getMaxHull" | "getMaxEnergy">> = {},
+) {
   const messages: { type: string; ok?: boolean; reason?: string; message?: string }[] = [];
   const registryRemovals: string[] = [];
   const logs: string[] = [];
@@ -149,6 +154,7 @@ function makeHost(permissions: string[], ready = true, locked = false) {
     log: (message) => logs.push(message),
     events: { on: () => {} },
     isLocked: () => locked,
+    ...caps,
   };
   const host = new PluginHost(deps);
   const fakeWorker = {
@@ -264,6 +270,16 @@ describe("plugin registration", () => {
   it("refuses to mount plugin cargo once the voyage is locked", async () => {
     const { host } = makeHost([], true, true);
     await expect(host.loadZip(new ArrayBuffer(8))).rejects.toThrow(/sealed/);
+  });
+
+  it("clamps grants to the injected voyage caps", () => {
+    const { grant, voyageState } = makeHost(["voyage:adjustResource"], true, false, {
+      getMaxHull: () => 60,
+    });
+    voyageState.hull = 100;
+    const reply = grant({ kind: "adjustResource", resource: "hull", amount: 50 });
+    expect(reply?.ok).toBe(true);
+    expect(voyageState.hull).toBe(60);
   });
 
   it("runs unmount before terminating and removes plugin registrations immediately", async () => {

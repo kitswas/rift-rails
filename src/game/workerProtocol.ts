@@ -230,4 +230,8 @@ export interface HostDeps {
   engine?: EngineLike;
   /** True once a voyage is under way: plugin cargo is sealed and cannot mount. */
   isLocked?: () => boolean;
+  /** Live hull ceiling; the host clamps plugin grants to it. */
+  getMaxHull?: () => number;
+  /** Live energy ceiling for the current engine tier. */
+  getMaxEnergy?: () => number;
 }

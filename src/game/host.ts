@@ -537,9 +537,11 @@ function maxEnergyFor(voyage: HostDeps["voyage"]): number {
   return Math.max(0, start + tier);
 }
 
-function resourceCap(resource: string, voyage: HostDeps["voyage"]): number {
-  if (resource === "hull") return maxHullFor(voyage);
-  if (resource === "energy") return maxEnergyFor(voyage);
+function resourceCap(resource: string, deps: HostDeps): number {
+  // Injected caps win; the duck-typed helpers below are only a fallback for
+  // stub voyages. shortcut: delete the fallback once every HostDeps injects caps.
+  if (resource === "hull") return deps.getMaxHull?.() ?? maxHullFor(deps.voyage);
+  if (resource === "energy") return deps.getMaxEnergy?.() ?? maxEnergyFor(deps.voyage);
   return MAX_RESOURCE_VALUE;
 }
 
@@ -563,8 +565,9 @@ function clampResource(value: number, cap: number): number {
 }
 
 /** Clamped + validated adjust; uses voyage.adjustResource when present. */
-function applyAdjust(voyage: HostDeps["voyage"], resource: string, amount: number): void {
-  const cap = resourceCap(resource, voyage);
+function applyAdjust(deps: HostDeps, resource: string, amount: number): void {
+  const voyage = deps.voyage;
+  const cap = resourceCap(resource, deps);
   const current = currentResource(voyage, resource);
   if (current === null || !Number.isFinite(current)) {
     throw new Error("voyage does not support adjustResource");
@@ -1241,7 +1244,7 @@ export class PluginHost {
             return;
           }
           try {
-            applyAdjust(voyage, op.resource, op.amount);
+            applyAdjust(this.deps, op.resource, op.amount);
           } catch (err) {
             reply(false, err instanceof Error ? err.message : String(err));
             return;

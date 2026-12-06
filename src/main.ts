@@ -221,6 +221,8 @@ const hostDeps: HostDeps = {
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem ?? "log-system"),
   events: bus,
   isLocked: () => voyageActive,
+  getMaxHull: () => GAME_DATA.config.MAX_HULL,
+  getMaxEnergy: () => voyage.getMaxEnergy(),
 };
 const host = new PluginHost(hostDeps);
 const tutorial = createTutorial({
