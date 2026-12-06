@@ -1,7 +1,8 @@
 // Conformance test: runs the real worker bootstrap source in a fake worker
 // global and asserts both sides speak the same wire protocol.
 import { describe, expect, it } from "vitest";
-import { WORKER_BOOTSTRAP, WORKER_KICKOFF } from "../src/game/host";
+import { WORKER_KICKOFF } from "../src/game/host";
+import { WORKER_BOOTSTRAP } from "../src/game/workerBootstrap.generated";
 import { API_CALL_PHASE, WORKER_MSG } from "../src/game/workerProtocol";
 import type { StateSnapshot } from "../src/game/workerProtocol";
 

@@ -1,6 +1,7 @@
 import "./style.css";
 import { GAME_DATA } from "./game/data";
 import { HUD_GLOSSARY } from "./game/hudGlossary.generated";
+import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
@@ -37,13 +38,8 @@ import {
   renderVitals,
   renderWreck,
 } from "./ui/render";
-import {
-  loadRegistryPlugins,
-  mountPluginCrates,
-  mountPluginsPanel,
-  applyEnabledPlugins,
-  readEnabled,
-} from "./ui/panels";
+import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
+import { applyEnabledPlugins, loadRegistryPlugins, readEnabled } from "./ui/pluginWorkflow";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
 import { pluginSettings } from "./game/pluginSettings";
@@ -142,7 +138,7 @@ const conduit = new ConduitDeck({
   adjectives: GAME_DATA.procedural.adjectives,
   nouns: GAME_DATA.procedural.nouns,
   random: () => Math.random(),
-  getExtraNodeIds: () => registry.listNodeIds().filter((id) => id.includes(":")),
+  getExtraNodeIds: () => registry.listNodeIds().filter((id) => parsePluginKey(id) !== null),
   getNodeLabel: (id) => registry.getNode(id)?.label ?? GAME_DATA.nodes[id]?.label,
 });
 conduit.init();
@@ -173,40 +169,32 @@ const hostDeps: HostDeps = {
   },
   registry: {
     registerAction: (pluginId, def) =>
-      registry.registerAction(`${pluginId}:${def.id}`, def as never),
-    registerNode: (pluginId, def) => registry.registerNode(`${pluginId}:${def.id}`, def as never),
+      registry.registerAction(pluginKey(pluginId, def.id), def as never),
+    registerNode: (pluginId, def) =>
+      registry.registerNode(pluginKey(pluginId, def.id), def as never),
     registerCutscene: (pluginId, def) => {
-      const id = `${pluginId}:${def.id}`;
+      const id = pluginKey(pluginId, def.id);
       registry.registerCutscene(id, { ...def, id } as never);
     },
     removePlugin: (pluginId) => {
       cutscene.cancelPluginScenes(pluginId);
       for (const id of registry.listActionIds())
-        if (id.startsWith(`${pluginId}:`)) registry.unregisterAction(id);
+        if (isOwnedBy(id, pluginId)) registry.unregisterAction(id);
       for (const id of registry.listNodeIds())
-        if (id.startsWith(`${pluginId}:`)) registry.unregisterNode(id);
+        if (isOwnedBy(id, pluginId)) registry.unregisterNode(id);
       for (const id of registry.listCutsceneIds())
-        if (id.startsWith(`${pluginId}:`)) registry.unregisterCutscene(id);
+        if (isOwnedBy(id, pluginId)) registry.unregisterCutscene(id);
       conduit.removePluginNodes(pluginId);
-      if (voyage.state.dimId.startsWith(`${pluginId}:`)) {
-        const phase = voyage.getPhase();
-        const terminal =
-          phase === (GAME_DATA.phases.dead ?? "DEAD") ||
-          phase === (GAME_DATA.phases.stranded ?? "STRANDED");
-        if (phase === (GAME_DATA.phases.jumping ?? "JUMPING")) fx.cancelJumpEffect();
-        voyage.state.dimId = "hub";
-        voyage.state.dimName = "Scrapyard Outpost";
-        voyage.state.isSurveyed = false;
-        voyage.state.targetDimId = null;
-        voyage.state.targetDimName = null;
-        voyage.state.navChoices = [];
-        const idle = GAME_DATA.phases.idle ?? "IDLE";
+      const phase = voyage.getPhase();
+      const terminal = phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded;
+      if (voyage.evictPlugin(pluginId)) {
+        if (phase === GAME_DATA.phases.jumping) fx.cancelJumpEffect();
+        const idle = GAME_DATA.phases.idle;
         if (!terminal && !cutscene.activeCutscene) {
-          const yardCategory = GAME_DATA.phases.yard_category ?? "YARD_CATEGORY";
-          const yardRoot = GAME_DATA.phases.yard_root ?? "YARD_ROOT";
+          const yardCategory = GAME_DATA.phases.yard_category;
+          const yardRoot = GAME_DATA.phases.yard_root;
           if (phase === yardCategory) engine.transitionTo(yardRoot);
-          if (voyage.getPhase() === yardRoot)
-            engine.transitionTo(GAME_DATA.phases.encounter ?? "ENCOUNTER");
+          if (voyage.getPhase() === yardRoot) engine.transitionTo(GAME_DATA.phases.encounter);
           if (voyage.getPhase() === idle) {
             if (phase === idle) engine.updateUI();
           } else if (!engine.transitionTo(idle)) {
@@ -260,8 +248,7 @@ const sound = new SoundFXService({
   },
   getPhase: () => voyage.getPhase(),
   isTerminalPhase: (phase) =>
-    phase === (GAME_DATA.phases.dead ?? "DEAD") ||
-    phase === (GAME_DATA.phases.stranded ?? "STRANDED"),
+    phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded,
   onPrefsChanged: (prefs) => save.saveAudioPrefs(prefs),
   random: () => Math.random(),
   timers: {
@@ -365,7 +352,7 @@ cutscene = new CutsceneEngine({
   logLoreClass: GAME_DATA.dom.classes.logLore,
   dialoguePhase: GAME_DATA.phases.dialogue,
   idlePhase: GAME_DATA.phases.idle,
-  firstCutsceneId: "corvus-tutorial:wp1",
+  firstCutsceneId: pluginKey(TUTORIAL_PLUGIN_ID, "wp1"),
 });
 
 storylineService = new StorylineService(voyage, {
@@ -410,7 +397,7 @@ const syncSensors = (): void => {
   if (labelEl && snap.isSurveyed) labelEl.textContent = snap.dimName;
   if (!artDisplay || !bridgeScene) return;
   if (bridgeScene.dataset.dimName !== snap.dimName) {
-    bridgeScene.innerHTML = "";
+    bridgeScene.replaceChildren();
     bridgeScene.dataset.dimName = snap.dimName;
     if (artDisplay.dataset.dimName !== snap.dimName) {
       artDisplay.dataset.dimName = snap.dimName;
@@ -616,7 +603,7 @@ const deps: EngineDeps = {
   disableAllButtons,
   showWreck: (message) => {
     const snap = voyage.getSnapshot();
-    const stranded = voyage.getPhase() === (GAME_DATA.phases.stranded ?? "STRANDED");
+    const stranded = voyage.getPhase() === GAME_DATA.phases.stranded;
     renderWreck(snap, stranded, message);
     const screen = el("wreck-screen");
     if (screen) screen.hidden = false;
@@ -711,14 +698,14 @@ const phaseMachine = new PhaseMachine({
   voyage,
   text: GAME_DATA.text,
   phases: {
-    idle: GAME_DATA.phases.idle ?? "IDLE",
-    encounter: GAME_DATA.phases.encounter ?? "ENCOUNTER",
-    yardRoot: GAME_DATA.phases.yard_root ?? "YARD_ROOT",
-    yardCategory: GAME_DATA.phases.yard_category ?? "YARD_CATEGORY",
-    navigating: GAME_DATA.phases.navigating ?? "NAVIGATING",
-    jumping: GAME_DATA.phases.jumping ?? "JUMPING",
-    dead: GAME_DATA.phases.dead ?? "DEAD",
-    stranded: GAME_DATA.phases.stranded ?? "STRANDED",
+    idle: GAME_DATA.phases.idle,
+    encounter: GAME_DATA.phases.encounter,
+    yardRoot: GAME_DATA.phases.yard_root,
+    yardCategory: GAME_DATA.phases.yard_category,
+    navigating: GAME_DATA.phases.navigating,
+    jumping: GAME_DATA.phases.jumping,
+    dead: GAME_DATA.phases.dead,
+    stranded: GAME_DATA.phases.stranded,
   },
   resources: {
     module: GAME_DATA.resources.module ?? "module",
@@ -746,10 +733,7 @@ engine.attachHooks(phaseMachine.hooks);
       lastPhase = phase;
       bus.emit("onEnter", { phase });
       bus.emit(`onEnter:${phase}`, { phase });
-      if (
-        phase === (GAME_DATA.phases.dead ?? "DEAD") ||
-        phase === (GAME_DATA.phases.stranded ?? "STRANDED")
-      ) {
+      if (phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded) {
         bus.emit("onDeath", { phase });
       }
     } else {
@@ -786,8 +770,8 @@ const contextualCues = createContextualCues({
   helpClass: GAME_DATA.dom.classes.logHelp ?? "log-help",
   log: (text, cls) => appendLog(text, cls),
   phases: {
-    idle: GAME_DATA.phases.idle ?? "IDLE",
-    encounter: GAME_DATA.phases.encounter ?? "ENCOUNTER",
+    idle: GAME_DATA.phases.idle,
+    encounter: GAME_DATA.phases.encounter,
   },
 });
 
@@ -935,14 +919,21 @@ function bind(): void {
         // A resumed voyage carries its own plugin cargo; restore its storage
         // before any plugin mounts, then reconcile the enabled set to the save.
         const saved = save.load();
-        if (saved?.hostStorage) save.applyHostStorage(saved.hostStorage);
-        if (saved?.enabledPlugins) {
+        if (saved) {
+          // Drop mounted plugins first: their in-memory storage caches predate
+          // the restored save and would write stale values back over it.
+          const mounted = pluginRegistryRef.plugins
+            .map((entry) => entry.id)
+            .filter((id) => host.isPluginActive(id));
+          for (const id of mounted) host.disable(id, "resuming");
+          await Promise.all(mounted.map((id) => host.waitUntilStopped(id)));
+          if (saved.hostStorage) save.applyHostStorage(saved.hostStorage);
           await applyEnabledPlugins(
             host,
             pluginHooks,
             pluginRegistryRef,
             registryUrl,
-            saved.enabledPlugins,
+            saved.enabledPlugins ?? readEnabled(),
           );
         }
         let tutorialOn = host.isPluginActive(TUTORIAL_PLUGIN_ID);

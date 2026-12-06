@@ -85,22 +85,6 @@ export type GrantOp =
   | { kind: "explore" }
   | { kind: "desperateScavenge" };
 
-/** Permission string each GrantOp kind requires (or "*"). */
-export const GRANT_PERMISSIONS: Record<GrantOp["kind"], string> = {
-  adjustResource: "voyage:adjustResource",
-  executeAction: "voyage:executeAction",
-  explore: "voyage:explore",
-  desperateScavenge: "voyage:desperate",
-};
-
-export const ADJUSTABLE_RESOURCES: ReadonlySet<string> = new Set([
-  "hull",
-  "fuel",
-  "energy",
-  "flux",
-  "rep",
-]);
-
 export const MAX_GRANT_AMOUNT = 1_000_000;
 
 export interface RegisteredAction {
@@ -176,6 +160,18 @@ export type HostMessage =
   | { type: "storage-result"; reqId: number; value: unknown }
   | { type: "shutdown" };
 
+/**
+ * Execution environment for one assembled plugin worker source. A Worker
+ * today; a sandboxed iframe can implement the same surface later.
+ */
+export interface PluginRuntime {
+  postMessage(message: HostMessage): void;
+  terminate(): void;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onmessageerror: ((event: MessageEvent) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+}
+
 // ---- Host-side injected deps ----------------------------------------------
 
 /** Minimal Voyage surface the host needs (structural; matches Voyage). */
@@ -224,6 +220,8 @@ export interface EngineLike {
 export interface HostDeps {
   voyage: VoyageLike;
   registry: RegistryLike;
+  /** Creates the execution environment for the assembled worker source. */
+  createRuntime?: (source: string) => PluginRuntime;
   storylines?: StorylineRegistryLike;
   log: (msg: string) => void;
   events: GameEventSource;

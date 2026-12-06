@@ -1,4 +1,5 @@
 import { GAME_DATA } from "./data";
+import { pluginKey } from "./pluginKey";
 import type { StoryTraceEntry } from "./types";
 import type { Voyage } from "./voyage";
 
@@ -354,7 +355,7 @@ export class StorylineService {
   }
 
   private key(pluginId: string, storyId: string): string {
-    return `${pluginId}:${storyId}`;
+    return pluginKey(pluginId, storyId);
   }
 
   private changed(): void {

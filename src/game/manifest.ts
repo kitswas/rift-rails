@@ -1,6 +1,7 @@
 // Plugin manifest (manifest.json inside a plugin zip): shape + validation.
 
 import { HOST_API_VERSION, MIN_SUPPORTED_API_VERSION } from "./workerProtocol";
+import { KNOWN_PERMISSIONS } from "./pluginPermissions";
 
 export interface PluginManifest {
   id: string;
@@ -26,15 +27,6 @@ export const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 const MAX_PATH_CHARS = 256;
 const MAX_SEGMENT_CHARS = 128;
-
-export const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set([
-  "*",
-  "voyage:adjustResource",
-  "voyage:executeAction",
-  "voyage:explore",
-  "voyage:desperate",
-  "net:fetch",
-]);
 
 /** True when the host API is new enough for the manifest's minApi. */
 export function isCompatible(manifest: Pick<PluginManifest, "minApi">): boolean {

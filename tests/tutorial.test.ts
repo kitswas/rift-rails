@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createContextualCues, createTutorial, TUTORIAL_PLUGIN_ID } from "../src/game/tutorial";
 import type { ContextualCueDeps, TutorialDeps } from "../src/game/tutorial";
-import { ENABLED_KEY } from "../src/ui/panels";
+import { ENABLED_KEY } from "../src/game/pluginSettings";
 
 function makeDeps(overrides: Partial<TutorialDeps> = {}) {
   const host = {

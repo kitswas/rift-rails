@@ -1,9 +1,10 @@
 import JSZip from "jszip";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PluginHost } from "../src/game/host";
 import type { PluginRegistry, PluginRegistryEntry } from "../src/game/pluginRegistry";
+import { ENABLED_KEY } from "../src/game/pluginSettings";
 import { parseManifest } from "../src/game/manifest";
-import { ENABLED_KEY, loadRegistryPlugins, readEnabled } from "../src/ui/panels";
+import { loadRegistryPlugins, readEnabled } from "../src/ui/pluginWorkflow";
+import type { PluginMounter } from "../src/ui/pluginWorkflow";
 
 const ZERO_HASH = "0".repeat(64);
 const REGISTRY_URL = "http://localhost/plugins/registry.json";
@@ -45,9 +46,9 @@ async function makeZip(id: string, permissions: string[] = []): Promise<ArrayBuf
   return zip.generateAsync({ type: "arraybuffer" });
 }
 
-function makeHost(): { host: PluginHost; loaded: string[] } {
+function makeHost(): { host: PluginMounter; loaded: string[] } {
   const loaded: string[] = [];
-  const host = {
+  const host: PluginMounter = {
     isPluginActive: (id: string) => loaded.includes(id),
     waitUntilReady: async () => {},
     loadZip: async (bytes: ArrayBuffer) => {
@@ -60,8 +61,7 @@ function makeHost(): { host: PluginHost; loaded: string[] } {
     },
     disable: vi.fn(),
     waitUntilStopped: async () => {},
-    listPlugins: () => [],
-  } as unknown as PluginHost;
+  };
   return { host, loaded };
 }
 

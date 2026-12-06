@@ -1,4 +1,5 @@
 import type { DimId, Trajectory } from "./types";
+import { isOwnedBy } from "./pluginKey";
 
 export interface ConduitOptions {
   runway: DimId[];
@@ -51,17 +52,11 @@ export class ConduitDeck {
     this.getNodeLabel = options.getNodeLabel;
   }
 
-  /** Replace static extra node list (e.g. after plugin registration). */
-  setExtraNodes(ids: string[]): void {
-    this.extraNodes = [...ids];
-  }
-
   removePluginNodes(pluginId: string): void {
-    const prefix = `${pluginId}:`;
-    this.sectorBag = this.sectorBag.filter((id) => !id.startsWith(prefix));
-    this.extraNodes = this.extraNodes.filter((id) => !id.startsWith(prefix));
+    this.sectorBag = this.sectorBag.filter((id) => !isOwnedBy(id, pluginId));
+    this.extraNodes = this.extraNodes.filter((id) => !isOwnedBy(id, pluginId));
     for (const id of this.injectedExtras) {
-      if (id.startsWith(prefix)) this.injectedExtras.delete(id);
+      if (isOwnedBy(id, pluginId)) this.injectedExtras.delete(id);
     }
   }
 

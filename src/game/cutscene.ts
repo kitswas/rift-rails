@@ -3,6 +3,8 @@ import type { Registry } from "./registry";
 import type { Voyage } from "./voyage";
 import type { SoundFXService } from "./audio";
 import type { StoryScene } from "./storyline";
+import { parsePluginKey, pluginKey } from "./pluginKey";
+import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 
 export interface CutsceneRefGetter {
   get: (key: string) => HTMLElement | null;
@@ -30,7 +32,7 @@ export interface CutsceneDeps {
  * plugin registers them (e.g. `corvus-tutorial:wp3`). Bare ids never exist in
  * the registry.
  */
-const WAYPOINT_ID_PREFIX = "corvus-tutorial:wp";
+const WAYPOINT_ID_PREFIX = pluginKey(TUTORIAL_PLUGIN_ID, "wp");
 
 interface QueuedScene {
   cutscene: Cutscene;
@@ -99,8 +101,8 @@ export class CutsceneEngine {
     seen: readonly string[] = this.voyage.state.seenCutscenes ?? [],
   ): boolean {
     if (seen.includes(cutsceneId)) return true;
-    const prefix = "corvus-tutorial:";
-    return cutsceneId.startsWith(prefix) && seen.includes(cutsceneId.slice(prefix.length));
+    const parsed = parsePluginKey(cutsceneId);
+    return parsed?.pluginId === TUTORIAL_PLUGIN_ID && seen.includes(parsed.localId);
   }
 
   /** Waypoint lookup: the tutorial's namespaced wp cutscene for this jump, if unseen. */
@@ -157,12 +159,11 @@ export class CutsceneEngine {
       this.log(`cutscene not found: ${cutsceneId}`, this.logLoreClass);
       return;
     }
+    const parsed = parsePluginKey(cutsceneId);
     this.enqueue({
       cutscene: resolved,
       speaker: "MASTER CORVUS // VEILED SCHOLAR",
-      ...(cutsceneId.includes(":")
-        ? { pluginId: cutsceneId.slice(0, cutsceneId.indexOf(":")) }
-        : {}),
+      ...(parsed ? { pluginId: parsed.pluginId } : {}),
     });
   }
 

@@ -199,7 +199,7 @@ export function renderCutscene(cut: Cutscene, beatIdx: number): void {
   const b = el("cutsceneBtnB") as HTMLButtonElement | null;
   if (b) b.textContent = `[B] "${beat.choiceB}"`;
   const choices = el("cutsceneChoices");
-  if (choices) choices.innerHTML = "";
+  if (choices) choices.replaceChildren();
 }
 
 export function hideCutscene(): void {

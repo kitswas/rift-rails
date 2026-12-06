@@ -88,15 +88,15 @@ export function createMenu(deps: MenuDeps): MenuModule {
 
   const clearMenu = (): void => {
     const h = el("encounter-choices");
-    if (h) h.innerHTML = "";
+    if (h) h.replaceChildren();
   };
 
   const syncActiveMenu = (): void => {
     const hostEl = el("encounter-choices");
     if (!hostEl) return;
     const snap = voyage.getSnapshot();
-    const encounter = GAME_DATA.phases.encounter ?? "ENCOUNTER";
-    const yardCategory = GAME_DATA.phases.yard_category ?? "YARD_CATEGORY";
+    const encounter = GAME_DATA.phases.encounter;
+    const yardCategory = GAME_DATA.phases.yard_category;
     if (snap.phase === encounter) {
       for (const node of Array.from(hostEl.children)) {
         const b = node as HTMLButtonElement;

@@ -1,7 +1,12 @@
 import type { AudioPrefs, SerializedVoyage } from "./types";
-import { isDifficultyId } from "./types";
 import type { Voyage } from "./voyage";
+import { validateVoyageSave } from "./voyageSave";
 import type { SoundFXService } from "./audio";
+import {
+  fitHostStorage,
+  LEGACY_HOST_STORAGE_BAGS,
+  LEGACY_HOST_STORAGE_READ_BYTES,
+} from "./pluginStorageBudget";
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -17,12 +22,10 @@ export interface PersistedPayload extends SerializedVoyage {
 
 export const SAVE_VERSION = 1;
 const MAX_ARRAY_LEN = 1000;
-const MAX_PLUGIN_KEYS = 200;
-const MAX_PLUGIN_BYTES = 64 * 1024;
-const MAX_STORY_KEYS = 32;
-const MAX_STORY_TRACE = 16;
-/** Matches the host's whole-app plugin storage budget with headroom for JSON keys. */
-const MAX_HOST_STORAGE_BYTES = 2 * 1024 * 1024;
+const MAX_PLUGIN_KEYS = LEGACY_HOST_STORAGE_BAGS;
+// Legacy read ceiling: accepts saves written before the host budget was shared.
+// The host truncates to its own budget on restore, so reading stays non-tightening.
+const MAX_HOST_STORAGE_BYTES = LEGACY_HOST_STORAGE_READ_BYTES;
 
 export interface SaveDeps {
   storage: StorageLike;
@@ -52,21 +55,7 @@ function isFiniteInRange(v: unknown, min: number, max: number): boolean {
 
 function isValidPayload(v: unknown): v is PersistedPayload {
   if (!isRecord(v)) return false;
-  if (!isFiniteInRange(v["jumpCount"], 1, 1_000_000)) return false;
-  if (!isFiniteInRange(v["hull"], 0, 10_000)) return false;
-  if (!isFiniteInRange(v["fuel"], 0, 1_000_000)) return false;
-  if (!isFiniteInRange(v["flux"], 0, 1_000_000)) return false;
-  if (!isFiniteInRange(v["rep"], 0, 1_000_000)) return false;
-  if (!isFiniteInRange(v["energy"], 0, 10_000)) return false;
-  if (!isFiniteInRange(v["engineTier"], 0, 100)) return false;
-  if (!isFiniteInRange(v["weaponTier"], 0, 100)) return false;
-  if (!Array.isArray(v["seenCutscenes"]) || v["seenCutscenes"].length > MAX_ARRAY_LEN) return false;
-  if (!v["seenCutscenes"].every((x) => typeof x === "string")) return false;
-  if (!Array.isArray(v["sectorBag"]) || v["sectorBag"].length > MAX_ARRAY_LEN) return false;
-  if (!v["sectorBag"].every((x) => typeof x === "string")) return false;
-  if (!isRecord(v["pluginState"]) || Object.keys(v["pluginState"]).length > MAX_PLUGIN_KEYS)
-    return false;
-  if (v["difficulty"] !== undefined && !isDifficultyId(v["difficulty"])) return false;
+  if (!validateVoyageSave(v)) return false;
   // Plugin host storage rides in the same payload; cap it so a tampered save
   // cannot smuggle unbounded data past the host's own budgets.
   const hostStorage = v["hostStorage"];
@@ -81,48 +70,13 @@ function isValidPayload(v: unknown): v is PersistedPayload {
       return false;
     }
   }
-  try {
-    if ((JSON.stringify(v["pluginState"]) ?? "").length > MAX_PLUGIN_BYTES) return false;
-  } catch {
-    return false;
-  }
-  const storyProgress = v["storyProgress"];
-  if (storyProgress !== undefined) {
-    if (!isRecord(storyProgress) || Object.keys(storyProgress).length > MAX_STORY_KEYS)
-      return false;
-    for (const [key, progress] of Object.entries(storyProgress)) {
-      if (key.length > 100) return false;
-      if (!isRecord(progress)) return false;
-      if (progress["status"] !== "active" && progress["status"] !== "complete") return false;
-      if (typeof progress["nodeId"] !== "string" || progress["nodeId"].length > 32) return false;
-      if (typeof progress["waiting"] !== "boolean") return false;
-      if (!Array.isArray(progress["trace"]) || progress["trace"].length > MAX_STORY_TRACE)
-        return false;
-      if (
-        !progress["trace"].every(
-          (entry) =>
-            isRecord(entry) &&
-            typeof entry["nodeId"] === "string" &&
-            typeof entry["choiceId"] === "string" &&
-            entry["nodeId"].length <= 32 &&
-            entry["choiceId"].length <= 32,
-        )
-      )
-        return false;
-    }
-    try {
-      if ((JSON.stringify(storyProgress) ?? "").length > MAX_PLUGIN_BYTES) return false;
-    } catch {
-      return false;
-    }
-  }
   if (v["version"] !== undefined && !isFiniteInRange(v["version"], 1, SAVE_VERSION + 10))
     return false;
   return true;
 }
 
 function deepClonePayload(v: unknown): unknown {
-  return JSON.parse(JSON.stringify(v)) as unknown;
+  return structuredClone(v);
 }
 
 function migrate(parsed: unknown): PersistedPayload | null {
@@ -206,21 +160,17 @@ export class SaveSystem {
     }
   }
 
-  /** Restore plugin host storage persisted via getHostStorage on save. */
+  /**
+   * Restore plugin host storage persisted via getHostStorage on save.
+   * Legacy payloads are truncated to the shared host budget, never rejected.
+   */
   applyHostStorage(storage?: Record<string, Record<string, unknown>> | null): void {
     if (!storage || !isRecord(storage)) return;
     const restore = this.restoreHostStorage;
     if (!restore) return;
-    const cloned = deepClonePayload(storage) as Record<string, Record<string, unknown>>;
-    const out: Record<string, Record<string, unknown>> = {};
-    let count = 0;
-    for (const [pluginId, bag] of Object.entries(cloned)) {
-      if (count >= MAX_PLUGIN_KEYS) break;
-      if (typeof pluginId !== "string" || pluginId.length === 0 || !isRecord(bag)) continue;
-      out[pluginId] = { ...bag };
-      count += 1;
-    }
-    restore(out);
+    const { storage: fitted, dropped } = fitHostStorage(storage);
+    if (dropped) this.warn?.("Plugin storage truncated to the host budget on restore.");
+    restore(fitted);
   }
 
   /** Async-aware save: waits for in-flight plugin event handlers (e.g. afterJump grants) to settle before writing. */
@@ -262,7 +212,7 @@ export class SaveSystem {
         this.warn?.("Auto-save payload has an unsupported shape");
         return null;
       }
-      // Pure read: host storage is applied exactly once, by the caller (ignite).
+      // Pure read: the caller applies host storage once, before plugins mount.
       return migrated;
     } catch (e) {
       this.warn?.("Failed to parse auto-save:", e);

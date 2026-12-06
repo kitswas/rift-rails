@@ -308,13 +308,27 @@ export interface TextStrings {
   formatWreckResources: (hull: number, fuel: number, flux: number, rep: number) => string;
 }
 
+/** Canonical phase names. Every consumer reads this record; none re-defaults it. */
+export interface GamePhaseNames {
+  start: Phase;
+  idle: Phase;
+  dialogue: Phase;
+  encounter: Phase;
+  navigating: Phase;
+  jumping: Phase;
+  dead: Phase;
+  stranded: Phase;
+  yard_root: Phase;
+  yard_category: Phase;
+}
+
 export interface GameData {
   config: GameConfig;
   audio: AudioConfig;
   runway: DimId[];
   sectorPoolCounts: Partial<Record<DimId, number>>;
   resources: Record<ResourceKey, string>;
-  phases: Record<string, Phase>;
+  phases: GamePhaseNames;
   transitions: Record<string, Phase[]>;
   permissions: Record<string, { explore: boolean; travel: boolean; forge: boolean }>;
   dom: {

@@ -12,18 +12,17 @@ import JSZip from "jszip";
 import { GAME_DATA } from "./data";
 import { ID_RE, isCompatible, ManifestError, parseManifest } from "./manifest";
 import type { PluginManifest } from "./manifest";
-import {
-  ADJUSTABLE_RESOURCES,
-  API_CALL_PHASE,
-  GRANT_PERMISSIONS,
-  KNOWN_EVENTS,
-  MAX_GRANT_AMOUNT,
-  WORKER_MSG,
-} from "./workerProtocol";
+import { MAX_GRANT_AMOUNT, WORKER_MSG } from "./workerProtocol";
+import { ADJUSTABLE_RESOURCES } from "./resources";
+import { GRANT_PERMISSIONS } from "./pluginPermissions";
+import { WORKER_BOOTSTRAP } from "./workerBootstrap.generated";
+import { fitHostStorage, PLUGIN_STORAGE_BUDGET } from "./pluginStorageBudget";
+import { parsePluginKey, pluginKey } from "./pluginKey";
 import type {
   GrantOp,
   HostDeps,
   HostMessage,
+  PluginRuntime,
   RegisteredAction,
   RegisteredCutscene,
   RegisteredNode,
@@ -39,12 +38,13 @@ import {
   MAX_PLUGIN_ZIP_FILES as MAX_ZIP_FILES,
 } from "./pluginLimits";
 
-export const MAX_STORAGE_KEY = 128;
-export const MAX_STORAGE_BYTES = 64 * 1024;
-export const MAX_STORAGE_KEYS = 100;
-export const MAX_STORAGE_TOTAL_BYTES = 256 * 1024;
-/** Whole-app plugin storage budget: plugin data must never starve the autosave. */
-export const MAX_STORAGE_ALL_BYTES = 1024 * 1024;
+const {
+  maxKeyChars: MAX_STORAGE_KEY,
+  maxValueBytes: MAX_STORAGE_BYTES,
+  maxKeysPerPlugin: MAX_STORAGE_KEYS,
+  maxBytesPerPlugin: MAX_STORAGE_TOTAL_BYTES,
+  maxBytesAll: MAX_STORAGE_ALL_BYTES,
+} = PLUGIN_STORAGE_BUDGET;
 export const MAX_LABEL_CHARS = 128;
 export const MAX_LOG_CHARS = 500;
 export const MAX_RULES = 20;
@@ -58,209 +58,19 @@ const GRANT_WINDOW_MS = 1000;
 const MAX_LOGS_PER_WINDOW = 20;
 /** Phases where plugins must not mutate the game. Sourced from GAME_DATA so content overrides carry through. */
 const BLOCKED_GRANT_PHASES: ReadonlySet<string> = new Set([
-  GAME_DATA.phases.jumping ?? "JUMPING",
-  GAME_DATA.phases.dead ?? "DEAD",
-  GAME_DATA.phases.stranded ?? "STRANDED",
-  GAME_DATA.phases.dialogue ?? "DIALOGUE",
+  GAME_DATA.phases.jumping,
+  GAME_DATA.phases.dead,
+  GAME_DATA.phases.stranded,
+  GAME_DATA.phases.dialogue,
 ]);
 export const PLUGIN_MOUNT_TIMEOUT_MS = 5000;
 export const PLUGIN_SHUTDOWN_TIMEOUT_MS = 1000;
 
-// ---- Worker source (plain JS; ${} interpolations inject the typed WORKER_MSG /
-// API_CALL_PHASE constants from workerProtocol.ts so both sides speak one vocabulary) --
-
-export const WORKER_BOOTSTRAP = `
-"use strict";
-// Sandbox: plugin workers run with network globals blocked by default.
-// fetch / WebSocket / XMLHttpRequest / EventSource are shadowed with
-// throwing stubs unless the plugin manifest grants "net:fetch" (or "*").
-// The host sends the granted permission list on "init"; we capture it in
-// __permissions and re-apply the block at init. Globals are then frozen
-// so plugin code cannot un-shadow, delete, or reassign them.
-const __runtime = (() => {
-const __pending = new Map();
-let __reqId = 0;
-let __snapshot = null;
-let __permissions = [];
-let __resolveInit;
-const __initialized = new Promise(function (resolve) { __resolveInit = resolve; });
-let __mounted = false;
-let __mountAttempted = false;
-let __shutdownRequested = false;
-let __shutdownStarted = false;
-let __startCalled = false;
-let __mountPromise = Promise.resolve();
-let __plugin = null;
-const __queuedEvents = [];
-function __netStub(name) {
-  return function () { throw new Error(name + " blocked: missing net:fetch permission"); };
-}
-function __applySandbox() {
-  if (__permissions.indexOf("net:fetch") !== -1 || __permissions.indexOf("*") !== -1) return;
-  try { self.fetch = __netStub("fetch"); } catch (e) {}
-  try { self.WebSocket = __netStub("WebSocket"); } catch (e) {}
-  try { self.XMLHttpRequest = __netStub("XMLHttpRequest"); } catch (e) {}
-  try { self.EventSource = __netStub("EventSource"); } catch (e) {}
-  try { Object.freeze(self); } catch (e) {}
-}
-const __listeners = new Map();
-function __post(m) { self.postMessage(m); }
-function __trace(method, args, phase) {
-  let safeArgs = args;
-  try { safeArgs = __clone(args); } catch (e) { safeArgs = "[unserializable arguments]"; }
-  __post({ type: "${WORKER_MSG.apiCall}", method: method, args: safeArgs, phase: phase || "${API_CALL_PHASE.call}" });
-}
-function __call(m) {
-  return new Promise(function (res) {
-    const id = ++__reqId;
-    __pending.set(id, res);
-    __post(Object.assign({ reqId: id }, m));
-  });
-}
-function __clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
-function __frozen(v) {
-  if (v && typeof v === "object") {
-    Object.freeze(v);
-    for (const child of Object.values(v)) __frozen(child);
-  }
-  return v;
-}
-function __dispatchEvent(m) {
-  if (m.snapshot) __snapshot = m.snapshot;
-  const fns = __listeners.get(m.event) || [];
-  const runs = [];
-  for (const fn of fns) {
-    runs.push(Promise.resolve().then(function () {
-      try { __trace("event:" + m.event, m.payload, "${API_CALL_PHASE.event}"); } catch (e) {}
-      return fn(m.payload);
-    }).catch(function (err) {
-      __post({ type: "${WORKER_MSG.log}", msg: "handler error: " + ((err && err.message) || err) });
-    }));
-  }
-  Promise.allSettled(runs).then(function () {
-    __post({ type: "${WORKER_MSG.eventSettled}", event: m.event });
-  });
-}
-function __start(plugin) {
-  if (__startCalled) return;
-  __startCalled = true;
-  __plugin = plugin;
-  __mountPromise = (async function () {
-    await __initialized;
-    if (__shutdownRequested) return;
-    if (!plugin || typeof plugin !== "object" || typeof plugin.mount !== "function" || typeof plugin.unmount !== "function") {
-      throw new Error("entry must define plugin.mount(api) and plugin.unmount()");
-    }
-    __mountAttempted = true;
-    await plugin.mount(__api);
-    __mounted = true;
-    self.postMessage({ type: "${WORKER_MSG.ready}" });
-    const queued = __queuedEvents.splice(0);
-    for (const event of queued) __dispatchEvent(event);
-  })().catch(function (err) {
-    self.postMessage({ type: "${WORKER_MSG.fatal}", message: String((err && err.message) || err) });
-  });
-}
-async function __shutdownPlugin() {
-  if (__shutdownStarted) return;
-  __shutdownStarted = true;
-  __shutdownRequested = true;
-  try {
-    await __mountPromise;
-    if (__mountAttempted) await __plugin.unmount();
-    self.postMessage({ type: "${WORKER_MSG.unmounted}" });
-  } catch (err) {
-    self.postMessage({ type: "${WORKER_MSG.unmountError}", message: String((err && err.message) || err) });
-  } finally {
-    if (typeof self.close === "function") self.close();
-  }
-}
-self.onerror = function (e) {
-  __post({ type: "${WORKER_MSG.fatal}", message: String((e && e.message) || "worker error") });
-};
-self.onunhandledrejection = function (e) {
-  __post({ type: "${WORKER_MSG.fatal}", message: String((e && e.reason && e.reason.message) || "unhandled rejection") });
-};
-self.onmessage = function (e) {
-  const m = e.data;
-  if (!m || typeof m.type !== "string") return;
-  if (m.type === "${WORKER_MSG.init}") {
-    __snapshot = m.snapshot || null;
-    __permissions = Array.isArray(m.permissions) ? m.permissions : [];
-    __applySandbox();
-    __resolveInit();
-  } else if (m.type === "${WORKER_MSG.event}") {
-    if (__shutdownRequested) return;
-    if (__mounted) __dispatchEvent(m);
-    else __queuedEvents.push(m);
-  } else if (m.type === "${WORKER_MSG.grantResult}" || m.type === "${WORKER_MSG.storageResult}") {
-    const r = __pending.get(m.reqId);
-    if (r) { __pending.delete(m.reqId); r(m); }
-  } else if (m.type === "${WORKER_MSG.shutdown}") {
-    __shutdownPlugin();
-  }
-};
-try { Object.defineProperty(self, "onmessage", { value: self.onmessage, writable: false, configurable: false }); } catch (e) {}
-try { Object.defineProperty(self, "onerror", { value: self.onerror, writable: false, configurable: false }); } catch (e) {}
-try { Object.defineProperty(self, "onunhandledrejection", { value: self.onunhandledrejection, writable: false, configurable: false }); } catch (e) {}
-const __storage = Object.freeze({
-  get: function (key) {
-    key = String(key);
-    __trace("storage.get", { key: key });
-    return __call({ type: "${WORKER_MSG.storageGet}", key: key }).then(function (m) {
-      const value = m.value === undefined ? undefined : __clone(m.value);
-      __trace("storage.get", { key: key, value: value }, "${API_CALL_PHASE.result}");
-      return value;
-    });
-  },
-  set: function (key, value) {
-    key = String(key);
-    value = __clone(value);
-    __trace("storage.set", { key: key, value: value });
-    return __call({ type: "${WORKER_MSG.storageSet}", key: key, value: value }).then(function (m) {
-      const ok = !!m.value;
-      __trace("storage.set", { key: key, ok: ok }, "${API_CALL_PHASE.result}");
-      return ok;
-    });
-  }
-});
-const __api = {
-  on: function (event, fn) {
-    __trace("on", { event: event, callback: typeof fn });
-    if (typeof fn !== "function" || typeof event !== "string") return;
-    const list = __listeners.get(event) || [];
-    list.push(fn);
-    __listeners.set(event, list);
-  },
-  registerAction: function (def) { __trace("registerAction", def); __post({ type: "${WORKER_MSG.registerAction}", def: def }); },
-  registerNode: function (def) { __trace("registerNode", def); __post({ type: "${WORKER_MSG.registerNode}", def: def }); },
-  registerStoryline: function (def) { __trace("registerStoryline", def); __post({ type: "${WORKER_MSG.registerStoryline}", def: def }); },
-  registerCutscene: function (def) { __trace("registerCutscene", def); __post({ type: "${WORKER_MSG.registerCutscene}", def: def }); },
-  grant: function (op) {
-    __trace("grant", op);
-    return __call({ type: "${WORKER_MSG.grant}", op: op }).then(function (m) {
-      const result = { ok: !!m.ok, reason: m.reason };
-      __trace("grant", result, "${API_CALL_PHASE.result}");
-      return result;
-    });
-  },
-  state: function () {
-    __trace("state", undefined);
-    const state = __frozen(__clone(__snapshot));
-    __trace("state", state, "${API_CALL_PHASE.result}");
-    return state;
-  },
-  log: function (msg) { __trace("log", msg); __post({ type: "${WORKER_MSG.log}", msg: String(msg) }); },
-  storage: __storage
-};
-return Object.freeze({ api: Object.freeze(__api), start: __start });
-})();
-const pluginApi = __runtime.api;
-`;
+// ---- Worker source -------------------------------------------------------
 
 export const WORKER_KICKOFF = `
 try {
-  __runtime.start(typeof plugin === "undefined" ? undefined : plugin);
+  self.__runtime.start(typeof plugin === "undefined" ? undefined : plugin);
 } catch (err) {
   self.postMessage({ type: "${WORKER_MSG.fatal}", message: String((err && err.message) || err) });
 }
@@ -268,22 +78,9 @@ try {
 
 // ---- Host ------------------------------------------------------------------
 
-/**
- * What the host needs from a plugin execution environment. A Worker today; a
- * sandboxed iframe can implement the same surface later (docs/PLUGIN-TRUST.md).
- */
-export interface PluginRuntime {
-  postMessage(message: HostMessage): void;
-  terminate(): void;
-  onmessage: ((event: MessageEvent) => void) | null;
-  onmessageerror: ((event: MessageEvent) => void) | null;
-  onerror: ((event: ErrorEvent) => void) | null;
-}
-
 interface PluginRecord {
   manifest: PluginManifest;
   worker: PluginRuntime;
-  blobUrl: string;
   active: boolean;
   ready: boolean;
   stopping: boolean;
@@ -303,7 +100,37 @@ export interface PluginInfo {
 }
 
 function clone<T>(value: T): T {
-  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+  return structuredClone(value);
+}
+
+/** Default PluginRuntime: a module Worker over a Blob URL. Owns the URL's lifetime. */
+class WorkerRuntime implements PluginRuntime {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onmessageerror: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+
+  constructor(
+    private readonly worker: Worker,
+    private readonly blobUrl: string,
+  ) {
+    worker.onmessage = (event) => this.onmessage?.(event);
+    worker.onmessageerror = (event) => this.onmessageerror?.(event);
+    worker.onerror = (event) => this.onerror?.(event);
+  }
+
+  postMessage(message: HostMessage): void {
+    this.worker.postMessage(message);
+  }
+
+  terminate(): void {
+    this.worker.terminate();
+    URL.revokeObjectURL(this.blobUrl);
+  }
+}
+
+function createWorkerRuntime(source: string): PluginRuntime {
+  const blobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+  return new WorkerRuntime(new Worker(blobUrl, { type: "module" }), blobUrl);
 }
 
 function isValidRegId(id: unknown): id is string {
@@ -737,14 +564,12 @@ export class PluginHost {
 
     const source =
       WORKER_BOOTSTRAP + "\n// ---- plugin entry ----\n" + entrySource + "\n" + WORKER_KICKOFF;
-    const blob = new Blob([source], { type: "text/javascript" });
-    const blobUrl = URL.createObjectURL(blob);
-    const worker = new Worker(blobUrl, { type: "module" });
+    const createRuntime = this.deps.createRuntime ?? createWorkerRuntime;
+    const worker = createRuntime(source);
 
     const record: PluginRecord = {
       manifest,
       worker,
-      blobUrl,
       active: true,
       ready: false,
       stopping: false,
@@ -843,7 +668,6 @@ export class PluginHost {
     record.stoppedWaiters = [];
     for (const resolve of waiters) resolve();
     record.worker.terminate();
-    if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(record.blobUrl);
     if (error) this.deps.log(`plugin unmount incomplete: ${id} (${error})`);
     if (record.unloadAfterShutdown && this.plugins.get(id) === record) {
       this.plugins.delete(id);
@@ -913,32 +737,11 @@ export class PluginHost {
   /** Replace plugin storage wholesale from a save payload (per plugin id). */
   restoreHostStorage(storage: Record<string, Record<string, unknown>>): void {
     // Replace, never merge: a plugin that mounted early must not see stale data.
+    const { storage: fitted, dropped } = fitHostStorage(storage);
+    if (dropped) this.deps.log("plugin storage truncated to the shared budget");
     this.storage.clear();
-    let appTotal = 0;
-    for (const [id, bag] of Object.entries(storage)) {
-      if (typeof id !== "string" || id.length === 0 || id.length > MAX_STORAGE_KEY) continue;
-      if (!bag || typeof bag !== "object" || Array.isArray(bag)) continue;
-      const map = new Map<string, unknown>();
-      let totalBytes = 0;
-      for (const [k, v] of Object.entries(bag)) {
-        if (map.size >= MAX_STORAGE_KEYS) break;
-        if (k.length === 0 || k.length > MAX_STORAGE_KEY) continue;
-        let cloned: unknown;
-        try {
-          cloned = v === undefined ? undefined : (JSON.parse(JSON.stringify(v)) as unknown);
-        } catch {
-          continue;
-        }
-        const size = JSON.stringify(cloned)?.length ?? 0;
-        if (size > MAX_STORAGE_BYTES) continue;
-        if (totalBytes + size > MAX_STORAGE_TOTAL_BYTES) break;
-        if (appTotal + size > MAX_STORAGE_ALL_BYTES) break;
-        totalBytes += size;
-        appTotal += size;
-        map.set(k, cloned);
-      }
-      this.storage.set(id, map);
-      if (appTotal >= MAX_STORAGE_ALL_BYTES) break;
+    for (const [id, bag] of Object.entries(fitted)) {
+      this.storage.set(id, new Map(Object.entries(bag)));
     }
   }
 
@@ -1100,7 +903,7 @@ export class PluginHost {
         this.deps.registry.registerNode(id, {
           ...node,
           ...(Array.isArray(actions)
-            ? { actions: actions.map((actionId) => `${id}:${actionId}`) }
+            ? { actions: actions.map((actionId) => pluginKey(id, actionId)) }
             : {}),
         });
       }
@@ -1305,12 +1108,12 @@ export class PluginHost {
               : typeof voyageRegistry?.getAction === "function"
                 ? voyageRegistry.getAction.bind(voyageRegistry)
                 : undefined;
-          let actionId = `${id}:${op.actionId}`;
+          let actionId = pluginKey(id, op.actionId);
           if (getAction) {
             hasLookup = true;
             act = getAction(actionId);
             // Fallback only for base-game (un-namespaced) action ids; never another plugin's.
-            if (!act && !op.actionId.includes(":")) {
+            if (!act && parsePluginKey(op.actionId) === null) {
               actionId = op.actionId;
               act = getAction(actionId);
             }
@@ -1434,4 +1237,3 @@ export class PluginHost {
 // Re-exported so callers can distinguish bad manifests without deep imports.
 export { ManifestError };
 export type { PluginManifest };
-export { KNOWN_EVENTS };

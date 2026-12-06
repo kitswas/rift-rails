@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createNav, needleAngle, nearestSlot } from "../src/ui/nav";
+import { createNav, needleAngle } from "../src/ui/nav";
 import type { NavDeps } from "../src/ui/nav";
 import type { Trajectory } from "../src/game/types";
 
@@ -49,19 +49,14 @@ function makeDeps(overrides: Partial<NavDeps> = {}) {
   };
 }
 
-describe("needleAngle / nearestSlot", () => {
+describe("needleAngle", () => {
   it("centres the needle for a single choice", () => {
     expect(needleAngle(0, 1)).toBe(90);
-    expect(nearestSlot(0, 1)).toBe(0);
-    expect(nearestSlot(359, 1)).toBe(0);
   });
 
   it("maps slots to dial angles for two choices", () => {
     expect(needleAngle(0, 2)).toBe(305);
     expect(needleAngle(1, 2)).toBe(55);
-    expect(nearestSlot(305, 2)).toBe(0);
-    expect(nearestSlot(55, 2)).toBe(1);
-    expect(nearestSlot(350, 2)).toBe(0);
   });
 });
 

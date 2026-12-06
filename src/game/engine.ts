@@ -9,14 +9,13 @@ import type { CutsceneEngine } from "./cutscene";
 import type {
   ActionId,
   DifficultyPreset,
-  GameAction,
   GameConfig,
+  GamePhaseNames,
   Phase,
   StateHook,
   TextStrings,
   TierKey,
   Trajectory,
-  YardItem,
   YardKey,
 } from "./types";
 
@@ -71,32 +70,6 @@ const DEFAULT_LOG_CLASSES: LogClasses = {
   logLore: "log-lore",
 };
 
-const DEFAULT_PHASES: Record<string, Phase> = {
-  start: "START",
-  idle: "IDLE",
-  dialogue: "DIALOGUE",
-  encounter: "ENCOUNTER",
-  navigating: "NAVIGATING",
-  jumping: "JUMPING",
-  dead: "DEAD",
-  stranded: "STRANDED",
-  yard_root: "YARD_ROOT",
-  yard_category: "YARD_CATEGORY",
-};
-
-const DEFAULT_TRANSITIONS: Record<string, Phase[]> = {
-  START: ["IDLE", "DIALOGUE"],
-  IDLE: ["DIALOGUE", "ENCOUNTER", "NAVIGATING", "JUMPING", "DEAD", "STRANDED", "IDLE"],
-  DIALOGUE: ["IDLE", "DEAD", "STRANDED"],
-  ENCOUNTER: ["IDLE", "DIALOGUE", "YARD_ROOT", "DEAD", "STRANDED", "NAVIGATING", "JUMPING"],
-  YARD_ROOT: ["YARD_CATEGORY", "ENCOUNTER"],
-  YARD_CATEGORY: ["YARD_ROOT"],
-  NAVIGATING: ["JUMPING", "IDLE", "DEAD", "STRANDED"],
-  JUMPING: ["IDLE", "DIALOGUE", "DEAD", "STRANDED"],
-  DEAD: [],
-  STRANDED: [],
-};
-
 export interface EngineServiceDeps {
   registry: Registry;
   config: GameConfig;
@@ -109,8 +82,8 @@ export interface EngineServiceDeps {
   cutscene?: CutsceneEngine;
   text?: TextStrings;
   glossary?: Record<string, string>;
-  transitions?: Record<string, Phase[]>;
-  phases?: Record<string, Phase>;
+  transitions: Record<string, Phase[]>;
+  phases: GamePhaseNames;
   logClasses?: Partial<LogClasses>;
   phaseMachine?: Partial<PhaseMachineDeps>;
 }
@@ -130,7 +103,7 @@ export class EngineService {
   private readonly text: TextStrings | undefined;
   private readonly glossary: Record<string, string> | undefined;
   private readonly transitions: Record<string, Phase[]>;
-  private readonly phases: Record<string, Phase>;
+  private readonly phases: GamePhaseNames;
   private readonly logClasses: LogClasses;
 
   constructor(deps: EngineServiceDeps) {
@@ -145,8 +118,8 @@ export class EngineService {
     this.cutscene = deps.cutscene;
     this.text = deps.text;
     this.glossary = deps.glossary;
-    this.transitions = deps.transitions ?? DEFAULT_TRANSITIONS;
-    this.phases = deps.phases ?? DEFAULT_PHASES;
+    this.transitions = deps.transitions;
+    this.phases = deps.phases;
     this.logClasses = { ...DEFAULT_LOG_CLASSES, ...deps.logClasses };
   }
 
@@ -158,8 +131,8 @@ export class EngineService {
     this.hooks = hooks;
   }
 
-  private phaseOf(key: string, fallback: Phase): Phase {
-    return this.phases[key] ?? fallback;
+  private phaseOf(key: keyof GamePhaseNames): Phase {
+    return this.phases[key];
   }
 
   private report(msg: string): void {
@@ -168,7 +141,7 @@ export class EngineService {
 
   verifyGraphIntegrity(): void {
     const phases = Object.values(this.phases) as Phase[];
-    const terminal: Phase[] = [this.phaseOf("dead", "DEAD"), this.phaseOf("stranded", "STRANDED")];
+    const terminal: Phase[] = [this.phaseOf("dead"), this.phaseOf("stranded")];
     for (const [phase, targets] of Object.entries(this.transitions)) {
       if (targets.length === 0 && !terminal.includes(phase)) {
         this.report(`FATAL: State Machine Deadlock. Phase '${phase}' has no valid exits.`);
@@ -270,9 +243,9 @@ export class EngineService {
     this.log(res.logText ?? "", res.logClass ?? "");
     const snap = this.voyage.getSnapshot();
     if (snap.hull <= this.config.DEATH_HULL_THRESHOLD) {
-      this.transitionTo(this.phaseOf("dead", "DEAD"));
+      this.transitionTo(this.phaseOf("dead"));
     } else {
-      this.transitionTo(this.phaseOf("idle", "IDLE"));
+      this.transitionTo(this.phaseOf("idle"));
       this.evaluateSurvival();
     }
     return { isMenu: false, success: res.success };
@@ -302,7 +275,7 @@ export class EngineService {
       this.logClasses.logEvent,
     );
     this.sound?.playDialogueChime();
-    this.transitionTo(this.phaseOf("encounter", "ENCOUNTER"));
+    this.transitionTo(this.phaseOf("encounter"));
     this.evaluateSurvival();
     this.deps.scrollEncounterChoices?.();
     return true;
@@ -312,7 +285,7 @@ export class EngineService {
     const travel = this.voyage.initiateTravel();
     if (!travel) return;
     if (travel.isNavigating) {
-      this.transitionTo(this.phaseOf("navigating", "NAVIGATING"));
+      this.transitionTo(this.phaseOf("navigating"));
     } else {
       this.finalizeJump(travel.targetDimId, travel.targetDimName);
     }
@@ -320,7 +293,7 @@ export class EngineService {
 
   finalizeJump(dimId: string, dimName: string): void {
     this.voyage.commitJumpTarget(dimId, dimName);
-    this.transitionTo(this.phaseOf("jumping", "JUMPING"));
+    this.transitionTo(this.phaseOf("jumping"));
   }
 
   desperateScavenge(): boolean {
@@ -342,14 +315,6 @@ export class EngineService {
     dataActId?: string,
   ): string {
     return this.deps.addMenuItem(label, onClick, uiClass, dataActId as ActionId | undefined);
-  }
-
-  updateActionBtnData(_btn: string | null, _act: GameAction): void {
-    this.deps.syncActiveMenu();
-  }
-
-  updateYardBtnData(_btn: string | null, _item: YardItem): void {
-    this.deps.syncActiveMenu();
   }
 
   refreshActiveMenu(): void {
@@ -416,7 +381,6 @@ export class EngineService {
     const saved = this.save?.load() ?? null;
     if (saved) {
       this.voyage.loadState(saved);
-      this.save?.applyHostStorage(saved.hostStorage);
       const snap = this.voyage.getSnapshot();
       this.fx?.applyThemeStyles(snap.dimName.split(" ")[0] ?? "");
       this.log(
@@ -430,7 +394,7 @@ export class EngineService {
       }
       this.voyage.resetState(this.deps.getDifficulty?.());
     }
-    this.transitionTo(this.phaseOf("idle", "IDLE"));
+    this.transitionTo(this.phaseOf("idle"));
     // A resumed save may already be terminal (wrecked or stranded).
     this.evaluateSurvival();
     if (this.deps.schedule) {
@@ -443,7 +407,7 @@ export class EngineService {
     const snap = this.voyage.getSnapshot();
     const firstId = this.cutscene?.firstCutscene();
     if (
-      this.voyage.getPhase() === this.phaseOf("idle", "IDLE") &&
+      this.voyage.getPhase() === this.phaseOf("idle") &&
       snap.jumpCount === 1 &&
       firstId &&
       !this.cutscene?.hasSeen(firstId, snap.seenCutscenes ?? [])

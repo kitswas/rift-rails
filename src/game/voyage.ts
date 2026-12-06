@@ -13,10 +13,15 @@ import type {
   TierKey,
   Trajectory,
 } from "./types";
-import { isDifficultyId } from "./types";
+import { isOwnedBy } from "./pluginKey";
+import { ADJUSTABLE_RESOURCES } from "./resources";
+import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
+
+const HUB_ID = "hub";
+const HUB_NAME = "Scrapyard Outpost";
 
 function cloneState(state: SaveState): SaveState {
-  return JSON.parse(JSON.stringify(state)) as SaveState;
+  return structuredClone(state);
 }
 
 function finiteNum(value: unknown, fallback: number): number {
@@ -26,15 +31,6 @@ function finiteNum(value: unknown, fallback: number): number {
 function clampNum(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
-
-/** Resources an action rule may consume/produce. Mirrors ADJUSTABLE_RESOURCES. */
-const ADJUSTABLE_RESOURCES: ReadonlySet<string> = new Set([
-  "hull",
-  "fuel",
-  "energy",
-  "flux",
-  "rep",
-]);
 
 export function createInitialState(config: GameConfig): SaveState {
   return {
@@ -51,8 +47,8 @@ export function createInitialState(config: GameConfig): SaveState {
     module: "None",
     carriage: "None",
     crew: "None",
-    dimId: "hub",
-    dimName: "Scrapyard Outpost",
+    dimId: HUB_ID,
+    dimName: HUB_NAME,
     targetDimId: null,
     targetDimName: null,
     navChoices: [],
@@ -116,6 +112,21 @@ export class Voyage {
   setPhase(phase: Phase): void {
     this.state.phase = phase;
     this.hooks.onTransition?.(phase);
+  }
+
+  /**
+   * Reset navigation after a plugin owning the current Realm is removed.
+   * Returns whether this plugin owned the current Realm.
+   */
+  evictPlugin(pluginId: string): boolean {
+    if (!isOwnedBy(this.state.dimId, pluginId)) return false;
+    this.state.dimId = HUB_ID;
+    this.state.dimName = HUB_NAME;
+    this.state.isSurveyed = false;
+    this.state.targetDimId = null;
+    this.state.targetDimName = null;
+    this.state.navChoices = [];
+    return true;
   }
 
   getMaxEnergy(): number {
@@ -410,57 +421,11 @@ export class Voyage {
 
   loadState(saved: SerializedVoyage | null): void {
     if (!saved) return;
-    const cur = this.state;
-    const sanitized: SerializedVoyage = {
-      jumpCount: clampNum(
-        Math.floor(finiteNum(saved.jumpCount, cur.jumpCount)),
-        1,
-        Number.MAX_SAFE_INTEGER,
-      ),
-      sectorBag: Array.isArray(saved.sectorBag)
-        ? saved.sectorBag.filter(
-            (x): x is string => typeof x === "string" && this.registry.getNode(x) !== undefined,
-          )
-        : cur.sectorBag,
-      hull: clampNum(finiteNum(saved.hull, cur.hull), 0, this.config.MAX_HULL),
-      fuel: clampNum(finiteNum(saved.fuel, cur.fuel), 0, Number.MAX_SAFE_INTEGER),
-      flux: clampNum(finiteNum(saved.flux, cur.flux), 0, Number.MAX_SAFE_INTEGER),
-      rep: clampNum(finiteNum(saved.rep, cur.rep), 0, Number.MAX_SAFE_INTEGER),
-      energy: clampNum(finiteNum(saved.energy, cur.energy), 0, Number.MAX_SAFE_INTEGER),
-      engineTier: clampNum(
-        Math.floor(finiteNum(saved.engineTier, cur.engineTier)),
-        0,
-        this.config.MAX_TIER,
-      ),
-      weaponTier: clampNum(
-        Math.floor(finiteNum(saved.weaponTier, cur.weaponTier)),
-        0,
-        this.config.MAX_TIER,
-      ),
-      module: typeof saved.module === "string" ? saved.module : cur.module,
-      carriage: typeof saved.carriage === "string" ? saved.carriage : cur.carriage,
-      crew: typeof saved.crew === "string" ? saved.crew : cur.crew,
-      dimId: typeof saved.dimId === "string" && saved.dimId ? saved.dimId : cur.dimId,
-      dimName: typeof saved.dimName === "string" && saved.dimName ? saved.dimName : cur.dimName,
-      isSurveyed: !!saved.isSurveyed,
-      seenCutscenes: Array.isArray(saved.seenCutscenes)
-        ? saved.seenCutscenes.filter((x): x is string => typeof x === "string")
-        : cur.seenCutscenes,
-      storyProgress:
-        typeof saved.storyProgress === "object" &&
-        saved.storyProgress !== null &&
-        !Array.isArray(saved.storyProgress)
-          ? (JSON.parse(JSON.stringify(saved.storyProgress)) as SaveState["storyProgress"])
-          : {},
-      pluginState:
-        typeof saved.pluginState === "object" &&
-        saved.pluginState !== null &&
-        !Array.isArray(saved.pluginState)
-          ? { ...saved.pluginState }
-          : {},
-      // Older saves predate difficulty; they resume as Normal.
-      difficulty: isDifficultyId(saved.difficulty) ? saved.difficulty : "normal",
-    };
+    const sanitized = restoreVoyageSave(saved, {
+      current: this.state,
+      config: this.config,
+      hasNode: (id) => this.registry.getNode(id) !== undefined,
+    });
     if (!this.registry.getNode(sanitized.dimId)) {
       sanitized.dimId = "hub";
       sanitized.dimName = "Scrapyard Outpost";
@@ -486,28 +451,6 @@ export class Voyage {
   }
 
   serialize(): SerializedVoyage {
-    return {
-      jumpCount: this.state.jumpCount,
-      sectorBag: this.conduit.serialize(),
-      hull: this.state.hull,
-      fuel: this.state.fuel,
-      flux: this.state.flux,
-      rep: this.state.rep,
-      energy: this.state.energy,
-      engineTier: this.state.engineTier,
-      weaponTier: this.state.weaponTier,
-      module: this.state.module,
-      carriage: this.state.carriage,
-      crew: this.state.crew,
-      dimId: this.state.dimId,
-      dimName: this.state.dimName,
-      isSurveyed: !!this.state.isSurveyed,
-      seenCutscenes: this.state.seenCutscenes ?? [],
-      storyProgress: JSON.parse(
-        JSON.stringify(this.state.storyProgress ?? {}),
-      ) as SaveState["storyProgress"],
-      pluginState: { ...this.state.pluginState },
-      difficulty: this.state.difficulty ?? "normal",
-    };
+    return serializeVoyage(this.state, { sectorBag: this.conduit.serialize() });
   }
 }

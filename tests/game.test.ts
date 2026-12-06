@@ -151,6 +151,36 @@ describe("voyage canSurvive", () => {
   });
 });
 
+describe("voyage evictPlugin", () => {
+  it("resets navigation when the current Realm belongs to the plugin", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.dimId = "enabled:sector";
+    voyage.state.dimName = "Enabled Sector";
+    voyage.state.isSurveyed = true;
+    voyage.state.targetDimId = "enabled:next";
+    voyage.state.targetDimName = "Next Sector";
+    voyage.state.navChoices = [{ id: "enabled:next", name: "Next Sector", returnId: null }];
+
+    expect(voyage.evictPlugin("enabled")).toBe(true);
+    expect(voyage.getSnapshot()).toMatchObject({
+      dimId: "hub",
+      dimName: "Scrapyard Outpost",
+      isSurveyed: false,
+      targetDimId: null,
+      targetDimName: null,
+      navChoices: [],
+    });
+  });
+
+  it("leaves the voyage alone when another plugin owns the Realm", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.dimId = "enabled:sector";
+
+    expect(voyage.evictPlugin("other")).toBe(false);
+    expect(voyage.state.dimId).toBe("enabled:sector");
+  });
+});
+
 describe("voyage serialize", () => {
   it("preserves saved plugin nodes that are registered before loadState", () => {
     const { registry, voyage } = makeVoyage();
@@ -204,6 +234,25 @@ describe("voyage serialize", () => {
     const after = voyage.serialize();
     expect(after.hull).toBe(before.hull);
     expect(after.seenCutscenes).toEqual(before.seenCutscenes);
+  });
+
+  it("round-trips every persisted field through the save codec", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.hull = 42;
+    voyage.state.fuel = 7;
+    voyage.state.engineTier = 1;
+    voyage.state.module = "Repair Rig";
+    voyage.state.isSurveyed = true;
+    voyage.state.storyProgress = {
+      "plugin:story": { status: "active", nodeId: "signal", waiting: false, trace: [] },
+    };
+    voyage.state.pluginState = { plugin: { melts: 2 } };
+    voyage.state.difficulty = "hard";
+    const saved = voyage.serialize();
+
+    voyage.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
+
+    expect(voyage.serialize()).toEqual(saved);
   });
 
   it("stores the final cutscene in the seen list", () => {

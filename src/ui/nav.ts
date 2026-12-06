@@ -10,20 +10,6 @@ export function needleAngle(slot: number, count: number): number {
   return slot === 0 ? 305 : 55;
 }
 
-export function nearestSlot(angle: number, count: number): number {
-  if (count <= 1) return 0;
-  let best = 0;
-  let bestD = Infinity;
-  for (let slot = 0; slot < count; slot++) {
-    const d = Math.abs(((angle - needleAngle(slot, count) + 540) % 360) - 180);
-    if (d < bestD) {
-      bestD = d;
-      best = slot;
-    }
-  }
-  return best;
-}
-
 export interface NavDeps {
   motion: Pick<RiftMotionService, "set">;
   conduit: Pick<ConduitDeck, "commitTrajectory">;

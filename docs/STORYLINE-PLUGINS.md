@@ -81,7 +81,9 @@ Example (`rail-keeper`):
    top-level `const plugin`, call `api.registerStoryline(...)` exactly once in
    `mount`, add the narrative `afterAction` listener, export the plugin as
    default. The host concatenates the bootstrap, built output, and kickoff, so
-   the top-level `plugin` binding is required.
+   the top-level `plugin` binding is required. The bootstrap source is generated
+   from `src/game/worker/bootstrap.ts` by `pnpm worker:build`; CI checks it with
+   `pnpm check:worker`.
 3. Add `<id>` to `PLUGINS` in `scripts/build-plugins.mjs` and run
    `pnpm plugins:build`. The build is deterministic (fixed entry order, fixed
    timestamps) and regenerates `public/plugins/registry.json`. Commit the new

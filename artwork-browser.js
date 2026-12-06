@@ -3092,7 +3092,7 @@ function matchesQuery(noun, adjective, category, query) {
 }
 
 function renderGallery() {
-  gallery.innerHTML = "";
+  gallery.replaceChildren();
   const selectedEngine = engineSelect.value;
   const selectedCategory = categorySelect.value;
   const selectedAdjective = adjectiveSelect.value;
@@ -3185,7 +3185,7 @@ function renderModalPreview() {
   modalBadge.className = `art-badge cat-${category}`;
   modalBadge.innerText = category;
 
-  modalPreview.innerHTML = "";
+  modalPreview.replaceChildren();
   if (engine === ENGINE_MODE.PIXEL) {
     modalPreview.appendChild(
       renderPixelDitherCanvas(noun, adjective, rng, palette),
@@ -3200,7 +3200,7 @@ function renderModalPreview() {
   }
 
   // Swatches
-  modalSwatches.innerHTML = "";
+  modalSwatches.replaceChildren();
   palette.forEach((hex, i) => {
     const item = document.createElement("div");
     item.className = "swatch-item";

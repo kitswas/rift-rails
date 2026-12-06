@@ -2,7 +2,8 @@
 // sources -> verify sha256. Engine/save code stays untouched; every external
 // operation is injectable so callers can run fully offline.
 
-import { ID_RE, KNOWN_PERMISSIONS, isCompatible, parseManifest } from "./manifest";
+import { ID_RE, isCompatible, parseManifest } from "./manifest";
+import { KNOWN_PERMISSIONS } from "./pluginPermissions";
 import type { PluginManifest } from "./manifest";
 import { MAX_PLUGIN_ZIP_BYTES } from "./pluginLimits";
 import JSZip from "jszip";
@@ -167,13 +168,7 @@ export function resolveRegistrySource(source: string, registryUrl: string): stri
 }
 
 async function fetchWithTimeout(url: string): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    return await fetch(url, { signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 }
 
 async function defaultFetchJson(url: string): Promise<unknown> {
@@ -247,8 +242,8 @@ export async function fetchVerifiedPluginZip(
   if (manifest.name !== entry.name) mismatches.push("name");
   if (manifest.version !== entry.version) mismatches.push("version");
   if (manifest.minApi !== entry.minApi) mismatches.push("minApi");
-  const actual = [...manifest.permissions].sort().join(",");
-  const expected = [...entry.permissions].sort().join(",");
+  const actual = manifest.permissions.toSorted().join(",");
+  const expected = entry.permissions.toSorted().join(",");
   if (actual !== expected) mismatches.push("permissions");
   if (mismatches.length > 0) {
     throw new Error(`manifest/registry mismatch for ${entry.id}: ${mismatches.join(", ")}`);

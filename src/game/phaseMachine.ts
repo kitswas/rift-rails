@@ -24,7 +24,7 @@ export interface PhaseMachineDeps {
   registry: Registry;
   voyage: Voyage;
   text?: TextStrings;
-  phases?: Partial<PhaseNames>;
+  phases: PhaseNames;
   resources?: Partial<ResourceNames>;
   classes?: Partial<PhaseClasses>;
   showNavScreen?: (visible: boolean) => void;
@@ -44,17 +44,6 @@ export interface PhaseNames {
   dead: Phase;
   stranded: Phase;
 }
-
-const DEFAULT_PHASES: PhaseNames = {
-  idle: "IDLE",
-  encounter: "ENCOUNTER",
-  yardRoot: "YARD_ROOT",
-  yardCategory: "YARD_CATEGORY",
-  navigating: "NAVIGATING",
-  jumping: "JUMPING",
-  dead: "DEAD",
-  stranded: "STRANDED",
-};
 
 export interface ResourceNames {
   module: string;
@@ -87,7 +76,7 @@ export class PhaseMachine {
   private readonly classes: PhaseClasses;
 
   constructor(deps: PhaseMachineDeps) {
-    this.phases = { ...DEFAULT_PHASES, ...deps.phases };
+    this.phases = deps.phases;
     this.resources = { ...DEFAULT_RESOURCES, ...deps.resources };
     this.classes = { ...DEFAULT_CLASSES, ...deps.classes };
     const text = deps.text;

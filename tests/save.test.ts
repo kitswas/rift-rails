@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
+import { PLUGIN_STORAGE_BUDGET } from "../src/game/pluginStorageBudget";
 import { SaveSystem, migratePayload, SAVE_VERSION } from "../src/game/save";
 import type { StorageLike } from "../src/game/save";
 import { Voyage } from "../src/game/voyage";
@@ -167,6 +168,64 @@ describe("migratePayload rejection", () => {
 
   it("rejects a version more than 10 above SAVE_VERSION", () => {
     expect(migratePayload({ ...validPayload(), version: SAVE_VERSION + 11 })).toBeNull();
+  });
+});
+
+describe("legacy voyage payload", () => {
+  it("resumes a v1 payload without difficulty, clamping and truncating on read", () => {
+    const voyage = makeVoyage();
+    const legacy = { ...validPayload(), hull: 9_999, energy: 9_999 };
+    delete (legacy as Record<string, unknown>)["difficulty"];
+
+    const migrated = migratePayload(legacy);
+    expect(migrated).not.toBeNull();
+
+    voyage.loadState(migrated);
+    expect(voyage.state.difficulty).toBe("normal");
+    expect(voyage.state.hull).toBeLessThanOrEqual(GAME_DATA.config.MAX_HULL);
+    // The empty test registry cannot resolve the saved Realm or sector ids.
+    expect(voyage.state.dimId).toBe("hub");
+    expect(voyage.state.dimName).toBe("Scrapyard Outpost");
+    expect(voyage.state.sectorBag).toEqual([]);
+
+    voyage.loadState({
+      ...migrated,
+      seenCutscenes: ["keep", 7],
+    } as unknown as NonNullable<ReturnType<typeof migratePayload>>);
+    expect(voyage.state.seenCutscenes).toEqual(["keep"]);
+  });
+});
+
+describe("SaveSystem legacy host storage", () => {
+  it("truncates a 1.5 MB legacy payload on restore instead of rejecting it", () => {
+    const storage = makeStorage();
+    const voyage = makeVoyage();
+    const legacy = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
+    );
+    storage.map.set(
+      SaveSystem.STORAGE_KEY,
+      JSON.stringify({ ...validPayload(), hostStorage: legacy }),
+    );
+    let restored: Record<string, Record<string, unknown>> = {};
+    const save = new SaveSystem({
+      storage,
+      voyage,
+      restoreHostStorage: (value) => {
+        restored = value;
+      },
+    });
+
+    const loaded = save.load();
+    expect(loaded).not.toBeNull();
+    expect(Object.keys(loaded?.hostStorage ?? {})).toHaveLength(30);
+
+    save.applyHostStorage(loaded?.hostStorage);
+
+    const kept = Object.values(restored);
+    const bytes = kept.reduce((sum, bag) => sum + JSON.stringify(bag).length, 0);
+    expect(kept).toHaveLength(20);
+    expect(bytes).toBeLessThanOrEqual(PLUGIN_STORAGE_BUDGET.maxBytesAll);
   });
 });
 

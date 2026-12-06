@@ -45,6 +45,9 @@ jobs:
       - name: Check generated HUD glossary
         run: pnpm check:glossary
 
+      - name: Check generated worker bootstrap
+        run: pnpm check:worker
+
       - name: Check plugin bundles are up to date
         run: |
           pnpm plugins:build
