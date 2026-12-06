@@ -162,7 +162,12 @@ export async function loadRegistryPlugins(
       hooks.onLog(`registry plugin failed: ${entry?.id ?? "?"}: ${failureMessage(result.reason)}`);
     }
   });
-  if (firstRun) writeEnabled([...new Set([...enabled, ...loaded])]);
+  // Commit the first-run list only when every default actually loaded: a
+  // transient failure must be retried on the next boot, not silently skipped.
+  const allLoaded = results.every((result) => result.status === "fulfilled");
+  if (firstRun && registry.plugins.length > 0 && allLoaded) {
+    writeEnabled([...new Set([...enabled, ...loaded])]);
+  }
   return loaded;
 }
 

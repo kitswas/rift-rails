@@ -100,6 +100,27 @@ describe("loadRegistryPlugins", () => {
     expect(logs).toEqual([]);
   });
 
+  it("keeps first run pending when a default fails, so it retries", async () => {
+    // First boot: the zip is unreachable.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 503, arrayBuffer: async () => new ArrayBuffer(0) })),
+    );
+    const first = makeHost();
+    await loadRegistryPlugins(first.host, { onLog: () => {} }, registry, REGISTRY_URL);
+    vi.unstubAllGlobals();
+    expect(localStorage.getItem(ENABLED_KEY)).toBeNull();
+
+    // Second boot is still a first run and loads the default.
+    stubFetch(await makeZip("alpha"));
+    stubDigest(ZERO_HASH);
+    const second = makeHost();
+    expect(
+      await loadRegistryPlugins(second.host, { onLog: () => {} }, registry, REGISTRY_URL),
+    ).toEqual(["alpha"]);
+    expect(readEnabled()).toEqual(["alpha"]);
+  });
+
   it("respects a stored selection on later runs", async () => {
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["beta"]));
     stubFetch(await makeZip("beta"));
