@@ -271,6 +271,8 @@ interface PluginRecord {
   active: boolean;
   ready: boolean;
   stopping: boolean;
+  /** Events posted to this worker that have not settled yet. */
+  pendingEvents: number;
   stoppedWaiters: Array<() => void>;
   shutdownTimer: ReturnType<typeof setTimeout> | null;
   unloadAfterShutdown: boolean;
@@ -719,6 +721,7 @@ export class PluginHost {
       active: true,
       ready: false,
       stopping: false,
+      pendingEvents: 0,
       stoppedWaiters: [],
       shutdownTimer: null,
       unloadAfterShutdown: false,
@@ -767,6 +770,7 @@ export class PluginHost {
       if (!record.active || record.stopping) continue;
       const msg: HostMessage = { type: WORKER_MSG.event, event: event as never, payload, snapshot };
       record.worker.postMessage(msg);
+      record.pendingEvents += 1;
       this.pendingEvents += 1;
     }
   }
@@ -802,6 +806,12 @@ export class PluginHost {
     if (record.shutdownTimer !== null) clearTimeout(record.shutdownTimer);
     record.shutdownTimer = null;
     record.stopping = false;
+    // The worker is about to die: its queued events will never report settled,
+    // so discard them or whenIdle() (and every later save) waits forever.
+    if (record.pendingEvents > 0) {
+      this.pendingEvents = Math.max(0, this.pendingEvents - record.pendingEvents);
+      record.pendingEvents = 0;
+    }
     const waiters = record.stoppedWaiters;
     record.stoppedWaiters = [];
     for (const resolve of waiters) resolve();
@@ -813,6 +823,7 @@ export class PluginHost {
       this.storage.delete(id);
       this.grantUsage.delete(id);
     }
+    this.resolveIdleIfDone();
   }
 
   /** Disable a plugin and drop its namespaced storage. */
@@ -998,13 +1009,18 @@ export class PluginHost {
         this.handleStorageSet(id, msg.reqId, msg.key, msg.value);
         break;
       case WORKER_MSG.eventSettled:
-        this.noteEventSettled();
+        this.noteEventSettled(this.plugins.get(id));
         break;
     }
   }
 
-  private noteEventSettled(): void {
+  private noteEventSettled(record?: PluginRecord): void {
+    if (record) record.pendingEvents = Math.max(0, (record.pendingEvents ?? 0) - 1);
     this.pendingEvents = Math.max(0, this.pendingEvents - 1);
+    this.resolveIdleIfDone();
+  }
+
+  private resolveIdleIfDone(): void {
     if (this.pendingEvents !== 0) return;
     const waiters = this.idleWaiters.splice(0);
     for (const resolve of waiters) resolve();

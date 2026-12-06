@@ -163,6 +163,7 @@ function makeHost(permissions: string[], ready = true) {
     active: true,
     ready,
     stopping: false,
+    pendingEvents: 0,
     stoppedWaiters: [],
     shutdownTimer: null,
     unloadAfterShutdown: false,
@@ -223,6 +224,40 @@ describe("plugin registration", () => {
       }
     ).handleMessage("test-plugin", { type: "ready" });
     await expect(ready).resolves.toBeUndefined();
+  });
+
+  it("resolves whenIdle after a plugin with events in flight is disabled", async () => {
+    const { host } = makeHost([]);
+    host.emit("afterJump", { jumpCount: 2 });
+    let idle = false;
+    const waiting = host.whenIdle().then(() => {
+      idle = true;
+    });
+    expect(idle).toBe(false);
+
+    // The worker dies before it can report event-settled: its events are discarded.
+    host.disable("test-plugin", "test");
+    (host as unknown as { handleMessage(id: string, msg: { type: string }): void }).handleMessage(
+      "test-plugin",
+      { type: WORKER_MSG.unmounted },
+    );
+
+    await waiting;
+    expect(idle).toBe(true);
+  });
+
+  it("still counts settled events while a plugin runs", async () => {
+    const { host } = makeHost([]);
+    host.emit("afterJump", { jumpCount: 2 });
+    let idle = false;
+    const waiting = host.whenIdle().then(() => {
+      idle = true;
+    });
+    (
+      host as unknown as { handleMessage(id: string, msg: { type: string; event?: string }): void }
+    ).handleMessage("test-plugin", { type: WORKER_MSG.eventSettled, event: "afterJump" });
+    await waiting;
+    expect(idle).toBe(true);
   });
 
   it("runs unmount before terminating and removes plugin registrations immediately", async () => {
