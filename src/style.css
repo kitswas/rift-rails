@@ -654,44 +654,63 @@ body {
   line-height: 1.12;
 }
 
-/* Wax seal: a lumpy pressed blob, not a rubber stamp. */
+/* Wax seal: a matte, lobed blob with a pressed emblem - not a glossy stamp. */
 .crate__seal {
   --wax: var(--stamp);
 
   position: absolute;
   z-index: 2;
   right: 2%;
-  bottom: 4%;
+  bottom: 5%;
   display: grid;
   place-items: center;
-  width: clamp(38px, 32%, 68px);
+  width: clamp(40px, 34%, 72px);
   aspect-ratio: 1;
-  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  border-radius: 47% 53% 50% 50% / 51% 47% 53% 49%;
   background:
-    radial-gradient(circle at 30% 26%, rgb(255 255 255 / 40%), transparent 36%),
-    radial-gradient(circle at 70% 76%, rgb(0 0 0 / 32%), transparent 55%), var(--wax);
-  color: color-mix(in srgb, var(--wax) 40%, var(--paper));
-  font-size: clamp(15px, 13cqw, 28px);
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 14%), transparent 46%),
+    radial-gradient(circle at 68% 76%, rgb(0 0 0 / 26%), transparent 58%),
+    radial-gradient(circle at 50% 52%, rgb(0 0 0 / 10%) 0 58%, transparent 72%), var(--wax);
+  color: color-mix(in srgb, var(--wax) 45%, var(--paper));
+  font-size: clamp(16px, 14cqw, 30px);
   font-weight: 800;
   line-height: 1;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
+  text-shadow:
+    0 -1px 0 rgb(255 255 255 / 18%),
+    0 1px 1px rgb(0 0 0 / 50%);
   box-shadow:
-    0 2px 0 rgb(0 0 0 / 35%),
-    inset 0 0 0 2px rgb(255 255 255 / 12%),
-    inset 0 -3px 5px rgb(0 0 0 / 28%);
-  transform: rotate(-8deg);
+    0 3px 4px rgb(0 0 0 / 32%),
+    inset 0 1px 1px rgb(255 255 255 / 12%),
+    inset 0 -4px 6px rgb(0 0 0 / 28%);
+  transform: rotate(-7deg);
 }
 
-/* Embossed inner ring, pressed into the wax. */
+/* An extra lobe breaks the perfect oval, the way poured wax pools. */
+.crate__seal::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 6%;
+  bottom: -7%;
+  width: 44%;
+  height: 38%;
+  border-radius: 52% 48% 45% 55% / 55% 60% 40% 45%;
+  background:
+    radial-gradient(circle at 60% 30%, rgb(255 255 255 / 10%), transparent 48%), var(--wax);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 25%);
+  transform: rotate(18deg);
+}
+
+/* Emblem ring pressed into the wax: dark groove, light lower lip. */
 .crate__seal::before {
   content: "";
   position: absolute;
-  inset: 17%;
-  border-radius: 50%;
-  border: 2px solid rgb(0 0 0 / 16%);
+  inset: 16%;
+  border-radius: 52% 48% 50% 50% / 48% 52% 48% 52%;
+  border: 2px solid rgb(0 0 0 / 14%);
   box-shadow:
-    inset 1px 1px 2px rgb(0 0 0 / 30%),
-    0 1px 0 rgb(255 255 255 / 22%);
+    inset 1px 2px 3px rgb(0 0 0 / 34%),
+    0 1px 0 rgb(255 255 255 / 18%);
 }
 
 .crate__seal.wax-ok {
@@ -699,7 +718,7 @@ body {
 }
 
 .crate__seal.wax-warn {
-  --wax: var(--warning, var(--gold));
+  --wax: color-mix(in srgb, var(--warning) 70%, var(--gold));
 }
 
 .crate__seal.wax-bad {
