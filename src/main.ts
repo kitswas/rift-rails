@@ -1005,11 +1005,18 @@ bundledPluginsReady = Promise.race([
       pluginRegistryRef = registry;
       const panel = mountPluginsPanel(host, pluginHooks, registry, registryUrl);
       refreshPluginsPanel = panel.refresh;
-      mountPluginCrates(host, pluginHooks, registry, registryUrl);
+      // The Corvus tutorial is onboarding with its own checkbox, not cargo.
+      const cargoRegistry = {
+        version: registry.version,
+        plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
+      };
+      const crates = mountPluginCrates(host, pluginHooks, cargoRegistry, registryUrl);
       const loaded = registry.plugins.length
         ? await loadRegistryPlugins(host, pluginHooks, registry, registryUrl)
         : [];
+      // Defaults finish loading after the bay was drawn: repaint both views.
       panel.refresh();
+      crates.refresh();
       return loaded;
     }),
   new Promise<string[]>((resolve) => setTimeout(() => resolve([]), PLUGIN_BOOT_TIMEOUT_MS)),
