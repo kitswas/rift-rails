@@ -1,0 +1,738 @@
+<!doctype html>
+<!--
+  PROTOTYPE - throwaway code, not shipped.
+  Question: how should the Departure Hall be laid out? Cargo bay, scanner, gate.
+  Switch: ?variant=a|b|c or the floating bar. No persistence.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROTOTYPE - departure hall</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--wood);
+        color: var(--paper-ink);
+        font-family: var(--font-mono);
+      }
+
+      /* ---- the board ---- */
+      .board {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 32px 20px 110px;
+      }
+      .hall {
+        width: min(94vw, 980px);
+        padding: 26px 28px 20px;
+        background: var(--paper);
+        border: 2px solid var(--paper-ink);
+        box-shadow: 10px 12px 0 var(--panel-sub-bg);
+        transform: rotate(-0.25deg);
+      }
+      .hall--b {
+        width: min(94vw, 640px);
+      }
+      .hall__kicker {
+        margin: 0;
+        font-size: 0.64rem;
+        letter-spacing: 3px;
+      }
+      .hall__title {
+        margin: 4px 0 2px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(1.5rem, 3vw, 2rem);
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+      .hall__sub {
+        margin: 0 0 16px;
+        font-style: italic;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      /* ---- manifest strip ---- */
+      .strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 22px;
+        padding: 10px 0;
+        border-block: 1px solid var(--paper-ink);
+        font-size: 0.8rem;
+      }
+      .strip label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .strip select {
+        min-height: 32px;
+        padding: 4px 8px;
+        border: 1px solid var(--paper-ink);
+        background: var(--paper);
+        color: var(--paper-ink);
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+      }
+      .strip__note {
+        margin-left: auto;
+        color: var(--text-muted);
+        font-size: 0.68rem;
+        letter-spacing: 1px;
+      }
+
+      /* ---- body: bay + scanner ---- */
+      .hall__body {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 22px;
+        padding: 18px 0;
+        align-items: start;
+      }
+      .hall--b .hall__body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .hall--c .hall__body {
+        display: flex;
+        flex-direction: column-reverse;
+        gap: 16px;
+      }
+      .zone-title {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0 0 10px;
+        font-size: 0.72rem;
+        letter-spacing: 2.5px;
+        text-transform: uppercase;
+      }
+      .zone-title span {
+        color: var(--text-muted);
+        font-size: 0.64rem;
+        letter-spacing: 1px;
+      }
+
+      /* ---- cargo bay ---- */
+      .bay__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        align-items: end;
+        gap: 14px;
+      }
+      .hall--c .bay__grid {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+        scroll-snap-type: x proximity;
+      }
+      .hall--c .crate {
+        flex: 0 0 150px;
+        scroll-snap-align: start;
+      }
+
+      /* ---- crate (v2: name + decorative barcode + seal) ---- */
+      .crate {
+        container-type: inline-size;
+        position: relative;
+        display: block;
+        width: calc(100% * var(--scale, 1));
+        justify-self: center;
+        aspect-ratio: 5 / 4;
+        min-height: 48px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--paper-ink);
+        font: inherit;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .crate:focus-visible {
+        outline: 2px solid var(--stamp);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .crate[data-selected="true"]::after {
+        content: "";
+        position: absolute;
+        inset: -6px;
+        border: 2px solid var(--stamp);
+        border-radius: 6px;
+        pointer-events: none;
+      }
+      .crate__art {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .crate__art svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .crate__shadow {
+        fill: var(--wood-shadow);
+        opacity: 0.4;
+      }
+      .crate__body {
+        fill: var(--wood);
+      }
+      .crate__panel {
+        fill: color-mix(in srgb, var(--gold) 38%, var(--paper));
+        stroke: var(--wood-shadow);
+        stroke-width: 1.5;
+      }
+      .crate__slat {
+        stroke: var(--gold);
+        stroke-width: 1;
+        opacity: 0.5;
+      }
+      .crate__rail {
+        fill: var(--wood-accent);
+      }
+      .crate__rail-edge {
+        stroke: var(--wood-shadow);
+        stroke-width: 1;
+        opacity: 0.6;
+      }
+      .crate__brace {
+        stroke: var(--wood-accent);
+        stroke-width: 9;
+      }
+      .crate__brace-edge {
+        stroke: var(--wood-shadow);
+        stroke-width: 1;
+        opacity: 0.45;
+      }
+      .crate__nail {
+        fill: var(--panel-sub-bg);
+        stroke: var(--wood-shadow);
+        stroke-width: 0.8;
+      }
+      .crate__nail-shine {
+        fill: var(--paper);
+        opacity: 0.5;
+      }
+      .crate__strap {
+        opacity: 0;
+      }
+      .crate[data-loaded="true"] .crate__strap {
+        opacity: 1;
+      }
+      .crate[data-loaded="false"] .crate__art {
+        filter: saturate(0.6) brightness(0.94);
+      }
+      .crate[data-loaded="false"] .crate__seal {
+        opacity: 0.25;
+      }
+
+      .crate__plate {
+        position: absolute;
+        z-index: 1;
+        left: 10%;
+        right: 10%;
+        top: 30%;
+        padding: 4cqw;
+        background: var(--paper);
+        border: 1px solid var(--paper-ink);
+        box-shadow: 1.5px 2px 0 rgb(0 0 0 / 25%);
+        transform: rotate(-1.2deg);
+        text-align: center;
+      }
+      .crate__plate::before,
+      .crate__plate::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--panel-sub-bg);
+        box-shadow: 0 1px 0 var(--wood-shadow);
+      }
+      .crate__plate::before {
+        left: 3px;
+      }
+      .crate__plate::after {
+        right: 3px;
+      }
+      .crate__name {
+        display: block;
+        font-size: 8cqw;
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: 0.3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .barcode {
+        display: flex;
+        align-items: stretch;
+        height: 100%;
+      }
+      .barcode i {
+        flex: 1 1 0;
+        background: currentcolor;
+      }
+      .barcode s {
+        flex: 1 1 0;
+      }
+      .crate__barcode {
+        height: 6cqw;
+        width: 74%;
+        margin: 2.5cqw auto 0;
+      }
+
+      .crate__seal {
+        position: absolute;
+        z-index: 2;
+        right: 4%;
+        bottom: 6%;
+        width: 26%;
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        border: 2px double currentcolor;
+        border-radius: 50%;
+        font-size: 4.4cqw;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        transform: rotate(-12deg);
+        opacity: 0.85;
+        mix-blend-mode: multiply;
+      }
+      .ink-ok {
+        color: var(--success);
+      }
+      .ink-warn {
+        color: var(--stamp);
+      }
+      .ink-bad {
+        color: var(--danger);
+      }
+
+      /* ---- scanner ---- */
+      .scanner {
+        border: 1px solid var(--paper-ink);
+        background: color-mix(in srgb, var(--paper) 90%, var(--panel-sub-bg));
+      }
+      .scanner__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--paper-ink);
+        font-size: 0.68rem;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      .scanner__glass {
+        padding: 12px;
+      }
+      .scanner__empty {
+        display: grid;
+        place-items: center;
+        gap: 10px;
+        min-height: 260px;
+        border: 1px dashed var(--paper-ink);
+        color: var(--text-muted);
+        font-size: 0.76rem;
+        text-align: center;
+      }
+      .scanner__empty svg {
+        width: 46px;
+        height: 46px;
+        opacity: 0.6;
+      }
+      .scanner__barcode {
+        height: 38px;
+        padding: 5px 0;
+        border-block: 1px solid var(--paper-ink);
+      }
+      .scanner__hash {
+        margin: 7px 0;
+        font-family: ui-monospace, "SF Mono", monospace;
+        font-size: 0.64rem;
+        overflow-wrap: anywhere;
+      }
+      .scanner__facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 3px 14px;
+        margin: 8px 0;
+      }
+      .scanner__facts div {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px dotted var(--paper-ink);
+        font-size: 0.7rem;
+      }
+      .scanner__facts dt {
+        color: var(--text-muted);
+      }
+      .scanner__facts dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      .scanner__desc {
+        margin: 8px 0;
+        font-size: 0.74rem;
+      }
+      .scanner__perms {
+        margin: 0 0 10px;
+        padding-left: 16px;
+        font-size: 0.7rem;
+      }
+      .scanner__action {
+        width: 100%;
+        min-height: 40px;
+        padding: 8px;
+        border: 2px solid var(--paper-ink);
+        background: var(--paper-ink);
+        color: var(--paper);
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        letter-spacing: 0.8px;
+        cursor: pointer;
+      }
+      .scanner__action[aria-pressed="true"] {
+        background: transparent;
+        color: var(--paper-ink);
+      }
+      .scanner__action:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .scanner__reason {
+        min-height: 1.1em;
+        margin: 6px 0 0;
+        color: var(--stamp);
+        font-size: 0.7rem;
+      }
+
+      /* ---- gate ---- */
+      .hall__gate {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 14px;
+        border-top: 1px solid var(--paper-ink);
+      }
+      .gate__back {
+        padding: 8px 10px;
+        border: 0;
+        background: none;
+        color: var(--paper-ink);
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        letter-spacing: 1px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .gate__depart {
+        min-width: 190px;
+        min-height: 44px;
+        padding: 10px 22px;
+        border: 2px solid var(--paper-ink);
+        background: var(--paper-ink);
+        color: var(--paper);
+        font-family: var(--font-mono);
+        font-size: 0.86rem;
+        letter-spacing: 2px;
+        cursor: pointer;
+      }
+      .gate__depart:hover {
+        background: var(--stamp);
+        border-color: var(--stamp);
+      }
+      .hall--b .hall__gate,
+      .hall--c .hall__gate {
+        flex-wrap: wrap;
+      }
+
+      /* ---- floating variant bar ---- */
+      .proto-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 6px;
+        padding: 7px;
+        background: var(--panel-bg);
+        border: 1px solid var(--border-bright);
+        border-radius: 6px;
+        box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+        z-index: 9;
+      }
+      .proto-bar button {
+        padding: 7px 12px;
+        border: 1px solid var(--border-bright);
+        border-radius: 4px;
+        background: var(--panel-sub-bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        cursor: pointer;
+      }
+      .proto-bar button[aria-pressed="true"] {
+        background: var(--action);
+        color: var(--bg);
+        border-color: var(--action);
+      }
+
+      @media (max-width: 760px) {
+        .hall__body {
+          grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .hall {
+          padding: 20px 16px 16px;
+        }
+        .hall__gate {
+          flex-direction: column-reverse;
+          align-items: stretch;
+        }
+        .gate__depart {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <main class="hall" id="hall"></main>
+    </div>
+    <div class="proto-bar" role="toolbar" aria-label="Prototype variant">
+      <button type="button" data-variant="a">A · Two-column</button>
+      <button type="button" data-variant="b">B · Stacked</button>
+      <button type="button" data-variant="c">C · Kiosk</button>
+    </div>
+    <script>
+      // Prototype data only. State lives in memory.
+      const PLUGINS = [
+        { id: "rift-salvager", name: "Rift Salvager", version: "1.0.0", bytes: 1195, sha256: "a9e7035389091a5ba72a053238769d821f3b4c2d8e0f1a6b7c8d9e0f1a2b3c4d", status: "verified", perms: [], desc: "Adds a Salvage Yard and a Salvage Melt action that turns fuel into flux.", def: true, on: true },
+        { id: "field-repair", name: "Field Repair", version: "1.0.0", bytes: 1341, sha256: "56ae8a21b6dd0c9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e", status: "verified", perms: ["voyage:adjustResource"], desc: "Deploys a single-use emergency hull stabilizer when hull is critical.", def: true, on: true },
+        { id: "corvus-tutorial", name: "Corvus Tutorial", version: "1.0.0", bytes: 1931, sha256: "3f0753bd0e33d1d4e6f8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1", status: "verified", perms: [], desc: "Narrative cutscenes with Corvus that teach the game's early mechanics.", def: true, on: true },
+        { id: "rail-keeper", name: "Rail Keeper", version: "1.0.0", bytes: 1612, sha256: "dd9ae90157e0a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2", status: "verified", perms: [], desc: "Narrative storyline about Keeper Halden and the damaged rail line.", def: false, on: false },
+        { id: "glass-courier", name: "Glass Courier", version: "1.0.0", bytes: 1631, sha256: "6a6c3ec4f6e0b2d4e6f8a0c2e4f6a8b0d2e4f6a8c0b2d4e6f8a0c2e4b6d8f0a2", status: "incompatible", perms: [], desc: "Narrative storyline about Courier Sable and an unclaimed depot crate.", def: false, on: false },
+      ];
+      const params = new URLSearchParams(location.search);
+      const variant = params.get("variant") ?? "a";
+      let selectedId = null;
+      const loaded = new Set(PLUGINS.filter((p) => p.on).map((p) => p.id));
+
+      // ---- Code 39 barcode (decorative here, same table as the game) --------
+      const CODE39 = {
+        "0": "nnnwwnwnn", "1": "wnnwnnnnw", "2": "nnwwnnnnw", "3": "wnwwnnnnn",
+        "4": "nnnwwnnnw", "5": "wnnwwnnnn", "6": "nnwwwnnnn", "7": "nnnwnnwnw",
+        "8": "wnnwnnwnn", "9": "nnwwnnwnn", A: "wnnnnwnnw", B: "nnwnnwnnw",
+        C: "wnwnnwnnn", D: "nnnnwwnnw", E: "wnnnwwnnn", F: "nnwnwwnnn",
+        G: "nnnnnwwnw", H: "wnnnnwwnn", I: "nnwnnwwnn", J: "nnnnwwwnn",
+        K: "wnnnnnnww", L: "nnwnnnnww", M: "wnwnnnnwn", N: "nnnnwnnww",
+        O: "wnnnwnnwn", P: "nnwnwnnwn", Q: "nnnnnnwww", R: "wnnnnnwwn",
+        S: "nnwnnnwwn", T: "nnnnwnwwn", U: "wwnnnnnnw", V: "nwwnnnnnw",
+        W: "wwwnnnnnn", X: "nwnnwnnnw", Y: "wwnnwnnnn", Z: "nwwnwnnnn",
+        "-": "nwnnnnwnw", ".": "wwnnnnwnn", " ": "nwwnnnwnn", "*": "nwnnwnwnn",
+      };
+      const barcode = (text) => {
+        const clean = text.toUpperCase().replace(/[^0-9A-Z\-. ]/g, "").slice(0, 16);
+        let html = "";
+        for (const ch of `*${clean}*`) {
+          const pattern = CODE39[ch] ?? CODE39["-"];
+          for (let i = 0; i < 9; i++) {
+            const width = pattern[i] === "w" ? 3 : 1;
+            html += i % 2 === 0
+              ? `<i style="flex-grow:${width}"></i>`
+              : `<s style="flex-grow:${width}"></s>`;
+          }
+        }
+        return html;
+      };
+
+      // ---- crate v2: name, decorative barcode, seal only --------------------
+      const sizes = PLUGINS.map((p) => p.bytes);
+      const minBytes = Math.min(...sizes);
+      const maxBytes = Math.max(...sizes);
+      const scaleFor = (bytes) => {
+        if (maxBytes <= minBytes) return 1;
+        const t = (Math.log(bytes) - Math.log(minBytes)) / (Math.log(maxBytes) - Math.log(minBytes));
+        return 0.5 + 0.5 * Math.min(1, Math.max(0, t));
+      };
+      const sealInk = (status) =>
+        status === "verified" ? "ink-ok" : status === "incompatible" ? "ink-bad" : "ink-warn";
+      const sealText = (status) =>
+        status === "verified" ? "SEALED" : status === "incompatible" ? "VOID" : "UNSEALED";
+
+      const crateArt = () => `
+        <svg class="crate__art" viewBox="0 0 160 128" aria-hidden="true" focusable="false">
+          <rect class="crate__shadow" x="8" y="10" width="148" height="114" rx="3"/>
+          <rect class="crate__body" x="4" y="4" width="148" height="114" rx="3"/>
+          <rect class="crate__panel" x="14" y="18" width="128" height="86" rx="1"/>
+          <path class="crate__slat" d="M40 18v86M66 18v86M92 18v86M118 18v86"/>
+          <path class="crate__brace" d="M16 96L140 26"/>
+          <path class="crate__brace-edge" d="M16 96L140 26"/>
+          <rect class="crate__rail" x="4" y="4" width="148" height="13"/>
+          <rect class="crate__rail" x="4" y="105" width="148" height="13"/>
+          <rect class="crate__rail" x="4" y="4" width="10" height="114"/>
+          <rect class="crate__rail" x="146" y="4" width="6" height="114"/>
+          <path class="crate__rail-edge" d="M4 17h148M4 105h148M14 4v114M146 4v114"/>
+          <g class="crate__strap">
+            <rect x="46" y="6" width="7" height="110" fill="var(--wood-shadow)" opacity=".55"/>
+            <rect x="106" y="6" width="7" height="110" fill="var(--wood-shadow)" opacity=".55"/>
+            <rect x="44" y="60" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+            <rect x="104" y="60" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+          </g>
+          ${[[9, 9], [151, 9], [9, 118], [151, 118]]
+            .map(
+              ([x, y]) => `
+            <circle class="crate__nail" cx="${x}" cy="${y}" r="3.2"/>
+            <circle class="crate__nail-shine" cx="${x - 0.8}" cy="${y - 0.8}" r="1"/>`,
+            )
+            .join("")}
+        </svg>`;
+
+      const crateHtml = (p) => `
+        <button type="button" class="crate" data-id="${p.id}"
+          data-loaded="${loaded.has(p.id)}" data-selected="${selectedId === p.id}"
+          aria-pressed="${selectedId === p.id}"
+          aria-label="Cargo crate ${p.name}, ${loaded.has(p.id) ? "onboarded" : "not onboarded"}"
+          style="--scale:${scaleFor(p.bytes).toFixed(2)}">
+          ${crateArt()}
+          <span class="crate__plate">
+            <span class="crate__name">${p.name}</span>
+            <span class="barcode crate__barcode" aria-hidden="true">${barcode(p.sha256.slice(0, 12))}</span>
+          </span>
+          <span class="crate__seal ${sealInk(p.status)}" aria-hidden="true">${sealText(p.status)}</span>
+        </button>`;
+
+      // ---- scanner: one state machine, five states --------------------------
+      const permNotes = {
+        "voyage:adjustResource": "can add or remove Hull, Fuel, Energy, Flux or Reputation",
+        "voyage:executeAction": "can trigger a voyage action on your behalf",
+        "voyage:explore": "can survey the current Realm",
+        "voyage:desperate": "can turn Hull into Fuel",
+        "net:fetch": "can reach the network",
+      };
+      const formatSize = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+
+      const scannerHtml = () => {
+        const p = PLUGINS.find((item) => item.id === selectedId);
+        const head = `
+          <div class="scanner__head">
+            <span>Cargo Scanner</span>
+            <span>${p ? p.id : "idle"}</span>
+          </div>`;
+        if (!p) {
+          return `<section class="scanner">${head}
+            <div class="scanner__glass">
+              <div class="scanner__empty">
+                <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="21" cy="21" r="12"/><path d="M30 30l10 10"/>
+                </svg>
+                <span>Select a crate from the cargo bay<br/>to inspect its manifest.</span>
+              </div>
+            </div>
+          </section>`;
+        }
+        const onboarded = loaded.has(p.id);
+        const compatible = p.status !== "incompatible";
+        const permits = p.perms.length
+          ? `<ul class="scanner__perms">${p.perms
+              .map((perm) => `<li>${perm} - ${permNotes[perm] ?? "requested by the plugin"}</li>`)
+              .join("")}</ul>`
+          : `<ul class="scanner__perms"><li>No permits requested.</li></ul>`;
+        return `<section class="scanner">${head}
+          <div class="scanner__glass">
+            <div class="barcode scanner__barcode" aria-hidden="true">${barcode(p.sha256.slice(0, 12))}</div>
+            <p class="scanner__hash">sha256 ${p.sha256}</p>
+            <dl class="scanner__facts">
+              <div><dt>Issue</dt><dd>v${p.version}</dd></div>
+              <div><dt>Weight</dt><dd>${formatSize(p.bytes)}</dd></div>
+              <div><dt>Host API</dt><dd>${compatible ? "4" : "5"}</dd></div>
+              <div><dt>Default</dt><dd>${p.def ? "boarded" : "opt-in"}</dd></div>
+            </dl>
+            <p class="scanner__desc">${p.desc}</p>
+            ${permits}
+            <button type="button" class="scanner__action" aria-pressed="${onboarded}" ${
+              compatible ? "" : "disabled"
+            }>${onboarded ? "Offload this crate" : "Onboard this crate"}</button>
+            <p class="scanner__reason">${
+              compatible ? "" : "Requires host API 5; this build is older."
+            }</p>
+          </div>
+        </section>`;
+      };
+
+      // ---- hall ------------------------------------------------------------
+      function render() {
+        const hall = document.getElementById("hall");
+        hall.className = `hall hall--${variant}`;
+        hall.innerHTML = `
+          <p class="hall__kicker">AETHELGARD TRANSIT AUTHORITY</p>
+          <h1 class="hall__title">Departure Manifest</h1>
+          <p class="hall__sub">Outfit the Express before it rolls · <span style="color:var(--stamp);letter-spacing:1px;font-size:.68rem">PROTOTYPE</span></p>
+          <div class="strip">
+            <label>Difficulty
+              <select aria-label="Difficulty">
+                <option>Easy</option><option selected>Normal</option><option>Hard</option>
+              </select>
+            </label>
+            <label><input type="checkbox" checked /> Corvus tutorial for new games</label>
+            <span class="strip__note">${loaded.size} of ${PLUGINS.length} crates onboarded</span>
+          </div>
+          <div class="hall__body">
+            <section class="bay" aria-label="Cargo bay">
+              <h2 class="zone-title">Cargo Bay <span>select to scan</span></h2>
+              <div class="bay__grid">${PLUGINS.map(crateHtml).join("")}</div>
+            </section>
+            ${scannerHtml()}
+          </div>
+          <footer class="hall__gate">
+            <button type="button" class="gate__back">Back to Title</button>
+            <button type="button" class="gate__depart">Depart</button>
+          </footer>`;
+
+        hall.querySelectorAll(".crate").forEach((crate) => {
+          crate.addEventListener("click", () => {
+            selectedId = selectedId === crate.dataset.id ? null : crate.dataset.id;
+            render();
+          });
+        });
+        const action = hall.querySelector(".scanner__action");
+        if (action) {
+          action.addEventListener("click", () => {
+            if (!selectedId) return;
+            if (loaded.has(selectedId)) loaded.delete(selectedId);
+            else loaded.add(selectedId);
+            render();
+          });
+        }
+        document.querySelectorAll(".proto-bar button").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.variant === variant));
+          b.onclick = () => {
+            location.search = `?variant=${b.dataset.variant}`;
+          };
+        });
+      }
+
+      render();
+    </script>
+  </body>
+</html>
