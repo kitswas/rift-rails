@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { BalanceDriver } from "../scripts/balance/harness";
+import { LookaheadPolicy, ScriptedPolicy, scoreResources } from "../scripts/balance/policies";
+
+const MAX_STEPS = 300;
+
+function play(driver: BalanceDriver, policy: ScriptedPolicy | LookaheadPolicy): void {
+  let steps = 0;
+  while (!driver.isTerminal() && steps < MAX_STEPS) {
+    const actions = driver.legalActions();
+    if (actions.length === 0) break;
+    driver.apply(policy.choose(actions, driver));
+    steps += 1;
+  }
+}
+
+describe("balance harness", () => {
+  it("is deterministic for a fixed seed", () => {
+    const a = new BalanceDriver({ seed: 42 });
+    const b = new BalanceDriver({ seed: 42 });
+    play(a, new ScriptedPolicy());
+    play(b, new ScriptedPolicy());
+    expect(JSON.stringify(a.snapshot())).toBe(JSON.stringify(b.snapshot()));
+    expect(a.conduit.serialize()).toEqual(b.conduit.serialize());
+  });
+
+  it("checkpoint/restore round-trips the voyage and the RNG", () => {
+    const driver = new BalanceDriver({ seed: 7 });
+    const policy = new ScriptedPolicy();
+    for (let i = 0; i < 5; i += 1) {
+      driver.apply(policy.choose(driver.legalActions(), driver));
+    }
+    const checkpoint = driver.checkpoint();
+    const before = JSON.stringify(driver.snapshot());
+    const rngBefore = driver.rng.state;
+
+    for (let i = 0; i < 5; i += 1) {
+      const actions = driver.legalActions();
+      if (actions.length === 0) break;
+      driver.apply(policy.choose(actions, driver));
+    }
+    driver.restore(checkpoint);
+
+    expect(JSON.stringify(driver.snapshot())).toBe(before);
+    expect(driver.rng.state).toBe(rngBefore);
+  });
+
+  it("mounts plugins through their real lifecycle", () => {
+    const driver = new BalanceDriver({ seed: 3, plugins: ["rift-salvager"] });
+    expect(driver.pluginActions).toContain("rift-salvager:salvage_melt");
+    expect(driver.pluginNodes).toContain("rift-salvager:salvage_yard");
+    const action = driver.registry.getAction("rift-salvager:salvage_melt");
+    expect(action).toBeDefined();
+    expect(action?.consumes.length).toBe(2);
+  });
+
+  it("values resources with hub-derived exchange rates", () => {
+    // One hull point is worth less than one jump of fuel, but more than zero.
+    expect(scoreResources(100, 0, 0)).toBeGreaterThan(0);
+    expect(scoreResources(0, 100, 100)).toBe(-Infinity);
+  });
+
+  it("lookahead bands survive at least as long as the scripted line", () => {
+    const run = (policy: ScriptedPolicy | LookaheadPolicy): number => {
+      const waypoints: number[] = [];
+      for (let seed = 1; seed <= 3; seed += 1) {
+        const driver = new BalanceDriver({ seed });
+        play(driver, policy);
+        waypoints.push(driver.snapshot().jumpCount);
+      }
+      return waypoints.reduce((sum, value) => sum + value, 0) / waypoints.length;
+    };
+    const scripted = run(new ScriptedPolicy({ hubServices: true }));
+    const normal = run(new LookaheadPolicy({ depth: 1 }));
+    expect(normal).toBeGreaterThanOrEqual(scripted);
+  });
+});

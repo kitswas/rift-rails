@@ -17,6 +17,9 @@ import type {
   YardKey,
 } from "../../src/game/types";
 import { Voyage } from "../../src/game/voyage";
+import { HarnessBus } from "./bus";
+import type { PluginId } from "./plugins";
+import { mountPlugin } from "./plugins";
 
 /** Small seeded RNG so every analysis run is reproducible. */
 export function mulberry32(seed: number): () => number {
@@ -28,6 +31,30 @@ export function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** Mulberry32 with exposed state, so lookahead trials can be paired and rolled back. */
+export class SeededRng {
+  state: number;
+
+  constructor(seed: number) {
+    this.state = seed >>> 0;
+  }
+
+  next(): number {
+    this.state = (this.state + 0x6d2b79f5) | 0;
+    let t = this.state;
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+}
+
+/** Let queued plugin promises (storage, grants) settle before the next step. */
+export async function flushPlugins(): Promise<void> {
+  // Microtask drain: plugin handlers only await storage/grant promises, which
+  // settle in microtasks. A timer here would cost ~1ms per game step.
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
 }
 
 /** One entry of the encounter/yard menu, exactly as the UI would render it. */
@@ -51,6 +78,8 @@ export interface BalanceOptions {
   seed: number;
   /** Test-only: override starting fuel to isolate drift measurements. */
   initialFuel?: number;
+  /** Bundled plugins to mount through their real lifecycle. */
+  plugins?: PluginId[];
 }
 
 export function createRegistry(): Registry {
@@ -102,6 +131,12 @@ function cutsceneStub(): EngineCutscene {
   } as unknown as EngineCutscene;
 }
 
+interface GrantRequest {
+  kind?: unknown;
+  resource?: unknown;
+  amount?: unknown;
+}
+
 export class BalanceDriver {
   readonly registry: Registry;
   readonly conduit: ConduitDeck;
@@ -109,9 +144,19 @@ export class BalanceDriver {
   readonly engine: EngineService;
   readonly menu: MenuEntry[] = [];
   readonly log: string[] = [];
+  readonly bus = new HarnessBus();
+  readonly rng: SeededRng;
+  readonly hasPlugins: boolean;
+  /** Namespaced ids registered by mounted plugins, e.g. "rift-salvager:salvage_melt". */
+  readonly pluginActions: string[] = [];
+  readonly pluginNodes: string[] = [];
+  /** Non-menu hub actions taken since the last jump, so policies can leave. */
+  servicesThisHub = 0;
 
   constructor(options: BalanceOptions) {
     this.registry = createRegistry();
+    this.hasPlugins = (options.plugins ?? []).length > 0;
+    this.rng = new SeededRng(options.seed + 1);
     this.conduit = new ConduitDeck({
       runway: GAME_DATA.runway,
       sectorPoolCounts: GAME_DATA.sectorPoolCounts,
@@ -119,11 +164,33 @@ export class BalanceDriver {
       adjectives: GAME_DATA.procedural.adjectives,
       nouns: GAME_DATA.procedural.nouns,
       random: mulberry32(options.seed),
+      // Same rule as main.ts: every namespaced node joins the sector bag.
+      getExtraNodeIds: () => this.registry.listNodeIds().filter((id) => id.includes(":")),
     });
-    this.conduit.init();
     this.voyage = new Voyage(this.registry, GAME_DATA.config, this.conduit, undefined, {
-      random: mulberry32(options.seed + 1),
+      random: () => this.rng.next(),
+      onTransition: (phase) => {
+        this.bus.emit("onEnter", { phase });
+        if (phase === "DEAD" || phase === "STRANDED") this.bus.emit("onDeath", { phase });
+      },
+      onSave: () => {
+        this.bus.emit("onSave", {});
+        this.bus.emit("afterJump", { jumpCount: this.voyage.getSnapshot().jumpCount });
+      },
     });
+
+    // Plugins mount before the bag is first shuffled, so their nodes can appear.
+    for (const pluginId of options.plugins ?? []) {
+      mountPlugin(pluginId, {
+        registry: this.registry,
+        bus: this.bus,
+        state: () => this.voyage.getSnapshot(),
+        grant: (op) => this.grant(op),
+        onAction: (_pluginId, _localId, resolvedId) => this.pluginActions.push(resolvedId),
+        onNode: (_pluginId, _localId, resolvedId) => this.pluginNodes.push(resolvedId),
+        log: (message) => this.log.push(message),
+      });
+    }
 
     const menu = this.menu;
     const log = this.log;
@@ -159,7 +226,13 @@ export class BalanceDriver {
 
     const phaseMachine = new PhaseMachine({
       transitionTo: (phase) => this.engine.transitionTo(phase),
-      executeAction: (actId) => this.engine.executeAction(actId),
+      executeAction: (actId) => {
+        // Mirrors main.ts: every resolved action emits before/afterAction.
+        this.bus.emit("beforeAction", { actionId: actId });
+        const success = this.engine.executeAction(actId);
+        this.bus.emit("afterAction", { actionId: actId, success });
+        return success;
+      },
       log: (text, cls) => this.engine.log(text, cls ?? this.engine.logClass("logSystem")),
       updateUI: () => this.engine.updateUI(),
       lockdownGameOver: (message) => log.push(message),
@@ -198,6 +271,26 @@ export class BalanceDriver {
     this.engine.attachHooks(phaseMachine.hooks);
     this.engine.ignite();
     if (options.initialFuel !== undefined) this.voyage.state.fuel = options.initialFuel;
+  }
+
+  /** Host-side grant handling: the same clamp the real host applies. */
+  private grant(op: unknown): Promise<{ ok: boolean; reason?: string }> {
+    const request = (op ?? {}) as GrantRequest;
+    if (
+      request.kind === "adjustResource" &&
+      typeof request.resource === "string" &&
+      typeof request.amount === "number"
+    ) {
+      const record = this.voyage.state as unknown as Record<string, unknown>;
+      const current = record[request.resource];
+      if (typeof current !== "number") {
+        return Promise.resolve({ ok: false, reason: `unknown resource ${request.resource}` });
+      }
+      record[request.resource] = current + request.amount;
+      this.voyage.enforceStateBounds();
+      return Promise.resolve({ ok: true });
+    }
+    return Promise.resolve({ ok: false, reason: "unsupported grant in harness" });
   }
 
   snapshot(): SaveState {
@@ -286,6 +379,7 @@ export class BalanceDriver {
         break;
       case "jump":
         this.engine.initiateTravel();
+        this.servicesThisHub = 0;
         break;
       case "desperate":
         this.engine.desperateScavenge();
@@ -293,9 +387,12 @@ export class BalanceDriver {
       case "forge":
         this.engine.forgeUpgrade(action.tier);
         break;
-      case "menu":
+      case "menu": {
+        const atHub = this.registry.getNode(this.snapshot().dimId)?.isHub === true;
         this.menu[action.index]?.click();
+        if (atHub) this.servicesThisHub += 1;
         break;
+      }
       case "vector": {
         const choice = this.snapshot().navChoices[action.index];
         if (choice) {
@@ -306,4 +403,37 @@ export class BalanceDriver {
       }
     }
   }
+
+  /** Snapshot for lookahead trials; restore() rebuilds the menu from the phase. */
+  checkpoint(): Checkpoint {
+    return {
+      phase: this.phase(),
+      state: JSON.stringify(this.voyage.state),
+      bag: this.conduit.serialize(),
+      rng: this.rng.state,
+      services: this.servicesThisHub,
+    };
+  }
+
+  restore(checkpoint: Checkpoint): void {
+    Object.assign(this.voyage.state, JSON.parse(checkpoint.state) as SaveState);
+    this.rng.state = checkpoint.rng;
+    this.servicesThisHub = checkpoint.services;
+    this.conduit.init(checkpoint.bag);
+    this.menu.length = 0;
+    if (checkpoint.phase === "ENCOUNTER") {
+      this.voyage.state.phase = "IDLE";
+      this.engine.transitionTo("ENCOUNTER");
+    } else {
+      this.voyage.state.phase = checkpoint.phase;
+    }
+  }
+}
+
+export interface Checkpoint {
+  phase: Phase;
+  state: string;
+  bag: string[];
+  rng: number;
+  services: number;
 }

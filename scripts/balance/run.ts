@@ -1,10 +1,11 @@
 // CLI for the balance harness: `pnpm balance -- --runs 5000 --policy scripted`.
-// Phase 1 reports run length and per-jump resource drift; the drift check
-// compares the engine-driven simulation against the closed-form expectation.
+// Reports run length, per-jump resource drift (checked against the closed form)
+// and the effect of mounted plugins.
 import { GAME_DATA } from "../../src/game/data";
-import { BalanceDriver } from "./harness";
+import { BalanceDriver, flushPlugins } from "./harness";
 import type { Policy } from "./policies";
-import { RandomPolicy, ScriptedPolicy } from "./policies";
+import { LookaheadPolicy, RandomPolicy, ScriptedPolicy } from "./policies";
+import type { PluginId } from "./plugins";
 
 declare const process: { argv: string[] };
 
@@ -13,10 +14,19 @@ interface Args {
   seed: number;
   policy: string;
   maxSteps: number;
+  plugins: PluginId[];
+  samples: number;
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { runs: 1000, seed: 1, policy: "scripted", maxSteps: 2000 };
+  const args: Args = {
+    runs: 1000,
+    seed: 1,
+    policy: "scripted",
+    maxSteps: 2000,
+    plugins: [],
+    samples: 1,
+  };
   const tokens = argv.filter((token) => token !== "--");
   for (let i = 0; i < tokens.length; i += 2) {
     const key = tokens[i];
@@ -26,8 +36,20 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--seed") args.seed = Number(value);
     else if (key === "--policy") args.policy = value;
     else if (key === "--max-steps") args.maxSteps = Number(value);
+    else if (key === "--plugins") args.plugins = value.split(",") as PluginId[];
+    else if (key === "--samples") args.samples = Number(value);
   }
   return args;
+}
+
+/** Difficulty bands are lookahead depths: easy sees one step, hard two jumps. */
+const POLICY_DEPTHS: Record<string, number> = { easy: 0, normal: 1, hard: 2, expert: 3 };
+
+function makePolicy(args: Args, seed: number): Policy {
+  if (args.policy === "random") return new RandomPolicy(seed + 2);
+  const depth = POLICY_DEPTHS[args.policy];
+  if (depth !== undefined) return new LookaheadPolicy({ depth, samples: args.samples });
+  return new ScriptedPolicy();
 }
 
 interface DriftSample {
@@ -40,6 +62,7 @@ interface DriftSample {
 interface RunResult {
   waypoint: number;
   cause: "wreck" | "stranded" | "timeout";
+  pluginLogs: string[];
 }
 
 // High starting fuel keeps Desperate Measure out of drift samples, and hull is
@@ -49,12 +72,12 @@ const DRIFT_ISOLATION_FUEL = 10000;
 const DRIFT_JUMPS_PER_RUN = 20;
 const RUNWAY_END_WAYPOINT = 5;
 
-function runOnce(
+async function runOnce(
   driver: BalanceDriver,
   policy: Policy,
   maxSteps: number,
   drift: DriftSample[] | null,
-): RunResult {
+): Promise<RunResult> {
   let steps = 0;
   let collected = 0;
   let last = driver.snapshot();
@@ -63,6 +86,7 @@ function runOnce(
     const actions = driver.legalActions();
     if (actions.length === 0) break;
     driver.apply(policy.choose(actions, driver));
+    if (driver.hasPlugins) await flushPlugins();
     steps += 1;
     const now = driver.snapshot();
     if (drift && now.jumpCount > last.jumpCount) {
@@ -89,7 +113,13 @@ function runOnce(
       : phase === "STRANDED" || survival === "STRANDED"
         ? "stranded"
         : "timeout";
-  return { waypoint: driver.snapshot().jumpCount, cause };
+  if (cause === "timeout" && process.env.RIFT_DEBUG) {
+    const snap = driver.snapshot();
+    console.log(
+      `  timeout seed stuck at ${phase} ${snap.dimId} wp${snap.jumpCount} hull ${snap.hull} fuel ${snap.fuel} flux ${snap.flux} en ${snap.energy}/${driver.voyage.getMaxEnergy()} services ${driver.servicesThisHub}`,
+    );
+  }
+  return { waypoint: driver.snapshot().jumpCount, cause, pluginLogs: driver.log };
 }
 
 function mean(values: number[]): number {
@@ -141,42 +171,59 @@ function reportDrift(drift: DriftSample[]): void {
   );
 }
 
-function main(): void {
-  const args = parseArgs(process.argv.slice(2));
-  const results: RunResult[] = [];
-
-  for (let run = 0; run < args.runs; run += 1) {
-    const seed = args.seed + run * 101;
-    const driver = new BalanceDriver({ seed });
-    const policy = args.policy === "random" ? new RandomPolicy(seed + 2) : new ScriptedPolicy();
-    results.push(runOnce(driver, policy, args.maxSteps, null));
-  }
-
+function reportRuns(label: string, results: RunResult[]): void {
   const waypoints = results.map((result) => result.waypoint).sort((a, b) => a - b);
   const causes = { wreck: 0, stranded: 0, timeout: 0 };
   for (const result of results) causes[result.cause] += 1;
   const reached = (target: number): string =>
     `${((waypoints.filter((waypoint) => waypoint >= target).length / waypoints.length) * 100).toFixed(1)}%`;
+  console.log(
+    `${label}: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)} · reached wp10 ${reached(10)} wp20 ${reached(20)} wp30 ${reached(30)} · wreck ${causes.wreck} stranded ${causes.stranded} timeout ${causes.timeout}`,
+  );
+}
+
+async function runBatch(args: Args, plugins: PluginId[]): Promise<RunResult[]> {
+  const results: RunResult[] = [];
+  for (let run = 0; run < args.runs; run += 1) {
+    const seed = args.seed + run * 101;
+    const driver = new BalanceDriver({ seed, plugins });
+    const policy = makePolicy(args, seed);
+    results.push(await runOnce(driver, policy, args.maxSteps, null));
+  }
+  return results;
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
 
   console.log("Rift Rails balance report");
-  console.log(`policy ${args.policy} · runs ${args.runs} · seed ${args.seed}`);
   console.log(
-    `waypoints: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)}`,
+    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"}`,
   );
-  console.log(`reached: wp10 ${reached(10)} · wp20 ${reached(20)} · wp30 ${reached(30)}`);
-  console.log(
-    `causes: wreck ${causes.wreck} · stranded ${causes.stranded} · timeout ${causes.timeout}`,
-  );
+  reportRuns("baseline", await runBatch(args, args.plugins));
+
+  // Same seeds, plugin off vs on, so the delta is paired.
+  for (const plugin of args.plugins) {
+    const without = await runBatch(
+      args,
+      args.plugins.filter((id) => id !== plugin),
+    );
+    const withIt = await runBatch(args, args.plugins);
+    const delta = mean(withIt.map((r) => r.waypoint)) - mean(without.map((r) => r.waypoint));
+    console.log(`plugin ${plugin.padEnd(14)} mean waypoints ${formatSigned(delta)} vs without`);
+    const logs = new Set(withIt.flatMap((r) => r.pluginLogs));
+    for (const line of [...logs].slice(0, 5)) console.log(`  log: ${line}`);
+  }
 
   if (args.policy === "scripted") {
     const drift: DriftSample[] = [];
     for (let run = 0; run < args.runs; run += 1) {
       const seed = args.seed + run * 101;
       const driver = new BalanceDriver({ seed, initialFuel: DRIFT_ISOLATION_FUEL });
-      runOnce(driver, new ScriptedPolicy({ hubServices: false }), args.maxSteps, drift);
+      await runOnce(driver, new ScriptedPolicy({ hubServices: false }), args.maxSteps, drift);
     }
     reportDrift(drift);
   }
 }
 
-main();
+await main();
