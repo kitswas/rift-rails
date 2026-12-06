@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
-import registry from "../../public/plugins/registry.json";
+// @ts-expect-error - @types/node is not installed in this repo
+import { readFileSync } from "node:fs";
 
 // Derive from the audited catalog so adding or re-defaulting a plugin never
 // breaks this spec for no app reason.
+const registry = JSON.parse(
+  readFileSync(new URL("../../public/plugins/registry.json", import.meta.url), "utf8"),
+) as { plugins: { id: string; defaultEnabled: boolean }[] };
 const REGISTRY_IDS = registry.plugins.map((plugin) => plugin.id);
 const CARGO_IDS = REGISTRY_IDS.filter((id) => id !== "corvus-tutorial");
+/** A crate that is not mounted on first run, so its action starts at verify. */
+const OPT_IN_ID =
+  registry.plugins.find((plugin) => !plugin.defaultEnabled && plugin.id !== "corvus-tutorial")
+    ?.id ?? CARGO_IDS[0];
 
 test.describe("plugin smoke", () => {
   test("page loads and start-screen is visible", async ({ page }) => {
@@ -28,7 +36,7 @@ test.describe("plugin smoke", () => {
   test("a crate is verified before it can be onboarded", async ({ page }) => {
     await page.goto("/");
     await page.locator("#btn-new-game").click();
-    const target = CARGO_IDS[0];
+    const target = OPT_IN_ID;
     await page.locator(`#plugin-crates .crate[data-plugin-id="${target}"]`).click();
 
     const action = page.locator("#scanner-onboard");

@@ -7,7 +7,7 @@ test.describe("redesigned landing page", () => {
     await expect(page.locator(".brief-map")).toBeVisible();
     await expect(page.locator(".brief-ledger")).toBeVisible();
     await expect(page.locator(".brief-letter")).toBeVisible();
-    await expect(page.locator(".brief-ticket")).toBeVisible();
+    await expect(page.locator("#start-screen .brief-ticket")).toBeVisible();
     await expect(page.locator("#start-title")).toHaveText("Rift Rails");
     await expect(page.locator("#btn-ignite")).toHaveText("Continue Voyage");
     await expect(page.locator("#btn-ignite")).toBeDisabled();
@@ -34,19 +34,13 @@ test.describe("redesigned landing page", () => {
     page,
   }) => {
     await page.goto("/");
-    let id = "";
-    for (let i = 0; i < 6 && id !== "btn-ignite"; i++) {
-      await page.keyboard.press("Tab");
-      id = await page.evaluate(() => document.activeElement?.id ?? "");
-    }
-    expect(id).toBe("btn-ignite");
+    // Continue is disabled without a save, so New Game is the first stop.
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-game");
     const outline = await page.evaluate(
       () => getComputedStyle(document.activeElement as Element).outlineStyle,
     );
     expect(outline).not.toBe("none");
-
-    await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-game");
   });
 
   test("keeps the briefing chart still, with or without reduced motion", async ({ page }) => {
