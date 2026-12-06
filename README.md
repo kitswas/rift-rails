@@ -19,6 +19,7 @@
 - [Plugin registry](docs/PLUGIN-REGISTRY.md) - registry schema, verification, and opt-in behavior.
 - [Coding standards](CODING_STANDARDS.md) - review-time rules for judgement calls.
 - [Sonic Pi runtime](docs/SONIC-PI-RUNTIME.md) - the vendored offline runtime and how to update it.
+- [PWA and save portability](docs/PWA.md) - install paths, offline limits, moving saves between origins.
 
 ---
 
