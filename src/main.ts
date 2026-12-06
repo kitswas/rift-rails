@@ -46,6 +46,7 @@ import {
 } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
+import { pluginSettings } from "./game/pluginSettings";
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -221,6 +222,7 @@ const hostDeps: HostDeps = {
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem ?? "log-system"),
   events: bus,
   isLocked: () => voyageActive,
+  onChange: (id) => pluginSettings.markStopped(id),
   getMaxHull: () => GAME_DATA.config.MAX_HULL,
   getMaxEnergy: () => voyage.getMaxEnergy(),
 };

@@ -566,6 +566,11 @@ export function mountPluginCrates(
   let lastColumns = -1;
   let lastWidth = -1;
   const refresh = (): void => {
+    // A re-render removes the focused crate; remember it and restore after.
+    const focusedId =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement.dataset.pluginId
+        : undefined;
     container.replaceChildren();
     const width = container.getBoundingClientRect().width || 0;
     const columns = columnsFor(width);
@@ -626,6 +631,10 @@ export function mountPluginCrates(
     if (scanner) {
       const entry = registry.plugins.find((item) => item.id === selectedId) ?? null;
       renderScanner(scanner, ops, entry, locked());
+    }
+
+    if (focusedId) {
+      container.querySelector<HTMLElement>(`.crate[data-plugin-id="${focusedId}"]`)?.focus();
     }
   };
 

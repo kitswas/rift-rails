@@ -97,7 +97,7 @@ function makeHost(
   permissions: string[],
   ready = true,
   locked = false,
-  caps: Partial<Pick<HostDeps, "getMaxHull" | "getMaxEnergy">> = {},
+  caps: Partial<Pick<HostDeps, "getMaxHull" | "getMaxEnergy" | "onChange">> = {},
 ) {
   const messages: { type: string; ok?: boolean; reason?: string; message?: string }[] = [];
   const registryRemovals: string[] = [];
@@ -270,6 +270,17 @@ describe("plugin registration", () => {
   it("refuses to mount plugin cargo once the voyage is locked", async () => {
     const { host } = makeHost([], true, true);
     await expect(host.loadZip(new ArrayBuffer(8))).rejects.toThrow(/sealed/);
+  });
+
+  it("notifies the host listener when a plugin is stopped", () => {
+    const stopped: string[] = [];
+    const { host } = makeHost([], true, false, { onChange: (id: string) => stopped.push(id) });
+    host.disable("test-plugin", "test");
+    (host as unknown as { handleMessage(id: string, msg: { type: string }): void }).handleMessage(
+      "test-plugin",
+      { type: WORKER_MSG.unmounted },
+    );
+    expect(stopped).toEqual(["test-plugin"]);
   });
 
   it("clamps grants to the injected voyage caps", () => {

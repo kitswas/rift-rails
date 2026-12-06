@@ -835,6 +835,7 @@ export class PluginHost {
       this.grantUsage.delete(id);
     }
     this.resolveIdleIfDone();
+    this.deps.onChange?.(id);
   }
 
   /** Disable a plugin and drop its namespaced storage. */
