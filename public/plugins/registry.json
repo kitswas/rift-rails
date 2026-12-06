@@ -2,14 +2,14 @@
   "version": 1,
   "plugins": [
     {
-      "id": "rift-salvager",
-      "name": "Rift Salvager",
+      "id": "corvus-tutorial",
+      "name": "Corvus Tutorial",
       "version": "1.0.0",
-      "description": "Adds a Salvage Yard and a Salvage Melt action that turns fuel into flux.",
-      "defaultEnabled": true,
-      "source": "./rift-salvager.zip",
-      "sha256": "a9e7035389091a5ba72a053238769d82189f804350bf32f4ab615f511e5e30d9",
-      "bytes": 1195,
+      "description": "Narrative cutscenes with Corvus that teach the game's early mechanics.",
+      "defaultEnabled": false,
+      "source": "./corvus-tutorial.zip",
+      "sha256": "3f0753bd0e33309b9e68f71def645250e9ae75a1aea380168957dcb965b8d1fa",
+      "bytes": 1931,
       "minApi": 4,
       "permissions": []
     },
@@ -28,14 +28,14 @@
       ]
     },
     {
-      "id": "corvus-tutorial",
-      "name": "Corvus Tutorial",
+      "id": "glass-courier",
+      "name": "Glass Courier",
       "version": "1.0.0",
-      "description": "Narrative cutscenes with Corvus that teach the game's early mechanics.",
+      "description": "Narrative storyline about Courier Sable and an unclaimed depot crate.",
       "defaultEnabled": false,
-      "source": "./corvus-tutorial.zip",
-      "sha256": "3f0753bd0e33309b9e68f71def645250e9ae75a1aea380168957dcb965b8d1fa",
-      "bytes": 1931,
+      "source": "./glass-courier.zip",
+      "sha256": "6a6c3ec4f6e0b826f420669984d0e72da9f203125f4ec76dcdda00943ede5405",
+      "bytes": 1631,
       "minApi": 4,
       "permissions": []
     },
@@ -52,14 +52,14 @@
       "permissions": []
     },
     {
-      "id": "glass-courier",
-      "name": "Glass Courier",
+      "id": "rift-salvager",
+      "name": "Rift Salvager",
       "version": "1.0.0",
-      "description": "Narrative storyline about Courier Sable and an unclaimed depot crate.",
-      "defaultEnabled": false,
-      "source": "./glass-courier.zip",
-      "sha256": "6a6c3ec4f6e0b826f420669984d0e72da9f203125f4ec76dcdda00943ede5405",
-      "bytes": 1631,
+      "description": "Adds a Salvage Yard and a Salvage Melt action that turns fuel into flux.",
+      "defaultEnabled": true,
+      "source": "./rift-salvager.zip",
+      "sha256": "a9e7035389091a5ba72a053238769d82189f804350bf32f4ab615f511e5e30d9",
+      "bytes": 1195,
       "minApi": 4,
       "permissions": []
     }
