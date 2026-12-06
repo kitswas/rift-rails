@@ -495,7 +495,7 @@ function renderScanner(
   const action = document.createElement("button");
   action.type = "button";
   action.id = "scanner-onboard";
-  action.className = "btn-action";
+  action.className = "scanner__action";
   action.setAttribute("aria-pressed", String(loaded));
   // A failed crate stays retryable: the failure is evidence, not a dead end.
   action.disabled = locked || !compatible;
