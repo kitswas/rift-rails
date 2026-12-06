@@ -362,18 +362,18 @@ body {
   display: none;
 }
 
-/* The manifest is the screen: fill the board, keep only a thin wood edge. */
+/* The manifest is the screen, but it stays a sheet: capped so the cargo bay
+   never spreads into a wall of empty paper on very wide boards. */
 #departure-screen .title-bulkhead {
-  padding: 10px;
+  padding: 16px;
 }
 
 .departure {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: none;
-  min-height: calc(100dvh - 20px);
-  margin: 0;
+  width: min(100%, 1280px);
+  margin-inline: auto;
+  min-height: calc(100dvh - 32px);
 }
 
 /* The hall takes the leftover height so the gate sits on the paper's bottom edge. */
