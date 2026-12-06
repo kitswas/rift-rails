@@ -1,52 +1,96 @@
 import { describe, expect, it } from "vitest";
-import { crateSpans, packCrates } from "../src/ui/cratePacking";
+import { crateFootprint, packCrates, tierScales } from "../src/ui/cratePacking";
 
-describe("crateSpans", () => {
-  it("keeps small manifests uniform", () => {
-    expect(crateSpans([100, 400, 900])).toEqual([1, 1, 1]);
+const KiB = 1024;
+const MiB = 1024 * 1024;
+
+describe("crateFootprint", () => {
+  it("grows the footprint with the order of magnitude", () => {
+    expect(crateFootprint(KiB)).toEqual({ spanW: 1, spanH: 1 });
+    expect(crateFootprint(9_999)).toEqual({ spanW: 1, spanH: 1 });
+    expect(crateFootprint(10_000)).toEqual({ spanW: 2, spanH: 1 });
+    expect(crateFootprint(999_999)).toEqual({ spanW: 2, spanH: 1 });
+    expect(crateFootprint(1_000_000)).toEqual({ spanW: 2, spanH: 2 });
+    expect(crateFootprint(16 * MiB)).toEqual({ spanW: 2, spanH: 2 });
   });
 
-  it("gives heavier-than-median cargo a double footprint", () => {
-    // sorted: 10 20 30 40 50 -> median 30
-    expect(crateSpans([10, 20, 30, 40, 50])).toEqual([1, 1, 1, 2, 2]);
+  it("clamps unknown sizes to the smallest crate", () => {
+    expect(crateFootprint(0)).toEqual({ spanW: 1, spanH: 1 });
+  });
+});
+
+describe("tierScales", () => {
+  it("spreads each tier from 0.8 to 1.0 relative to the set", () => {
+    const scales = tierScales([1024, 2048, 4096, 100_000, 1_000_000]);
+    expect(scales[0]).toBeCloseTo(0.8);
+    expect(scales[2]).toBeCloseTo(1.0);
+    // A tier with one crate is always full size.
+    expect(scales[3]).toBe(1);
+    expect(scales[4]).toBe(1);
+  });
+
+  it("keeps a lone crate at full size", () => {
+    expect(tierScales([2048])).toEqual([1]);
+  });
+
+  it("does not let one tier rescale another", () => {
+    const withHeavy = tierScales([2048, 1_000_000]);
+    expect(withHeavy[0]).toBe(1);
+    expect(withHeavy[1]).toBe(1);
   });
 });
 
 describe("packCrates", () => {
-  it("packs heavy crates first and fills the gaps with light ones", () => {
-    const { placements, rows, fill } = packCrates([1, 1, 2, 1, 2], 4);
+  it("packs big boxes first and fills gaps with small ones", () => {
+    const { placements, rows, fill } = packCrates(
+      [
+        { spanW: 1, spanH: 1 },
+        { spanW: 1, spanH: 1 },
+        { spanW: 2, spanH: 2 },
+        { spanW: 1, spanH: 1 },
+        { spanW: 2, spanH: 1 },
+      ],
+      4,
+    );
     expect(rows).toBe(3);
-    // Both 2x2 crates sit on the first shelf.
-    expect(placements[2]).toMatchObject({ row: 0, col: 0, span: 2 });
-    expect(placements[4]).toMatchObject({ row: 0, col: 2, span: 2 });
-    // Light crates then fill the next shelf left to right.
-    expect(placements.filter((p) => p.span === 1).map((p) => [p.row, p.col])).toEqual([
-      [2, 0],
-      [2, 1],
-      [2, 2],
-    ]);
-    expect(fill).toBeCloseTo(11 / 12);
+    expect(placements[2]).toMatchObject({ row: 0, col: 0, spanW: 2, spanH: 2 });
+    expect(placements[4]).toMatchObject({ row: 0, col: 2, spanW: 2, spanH: 1 });
+    // Light crates fill the free cells below the big ones.
+    expect(placements[0]).toMatchObject({ row: 1, col: 2 });
+    expect(placements[1]).toMatchObject({ row: 1, col: 3 });
+    expect(placements[3]).toMatchObject({ row: 2, col: 0 });
+    expect(fill).toBeCloseTo(9 / 12);
   });
 
   it("never overlaps or overflows the shelf", () => {
-    const spans = [2, 1, 2, 1, 1, 2, 1];
+    const footprints = [
+      { spanW: 2, spanH: 2 },
+      { spanW: 1, spanH: 1 },
+      { spanW: 2, spanH: 1 },
+      { spanW: 1, spanH: 1 },
+      { spanW: 2, spanH: 2 },
+    ];
     const columns = 3;
-    const { placements } = packCrates(spans, columns);
+    const { placements } = packCrates(footprints, columns);
     const cells = new Set<string>();
-    for (const { row, col, span } of placements) {
-      expect(col + span).toBeLessThanOrEqual(columns);
-      for (let r = row; r < row + span; r += 1) {
-        for (let c = col; c < col + span; c += 1) {
+    for (const { row, col, spanW, spanH } of placements) {
+      expect(col + spanW).toBeLessThanOrEqual(columns);
+      for (let r = row; r < row + spanH; r += 1) {
+        for (let c = col; c < col + spanW; c += 1) {
           const key = `${r},${c}`;
           expect(cells.has(key)).toBe(false);
           cells.add(key);
         }
       }
     }
-    expect(placements).toHaveLength(spans.length);
+    expect(placements).toHaveLength(footprints.length);
   });
 
   it("is stable for the same input", () => {
-    expect(packCrates([1, 2, 1, 2], 4)).toEqual(packCrates([1, 2, 1, 2], 4));
+    const input = [
+      { spanW: 1, spanH: 1 },
+      { spanW: 2, spanH: 2 },
+    ];
+    expect(packCrates(input, 4)).toEqual(packCrates(input, 4));
   });
 });

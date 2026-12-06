@@ -6,7 +6,7 @@ import { parseManifest } from "../game/manifest";
 import type { PluginManifest } from "../game/manifest";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
 import { downloadVerifiedPlugin, isEntryCompatible } from "../game/pluginRegistry";
-import { crateSpans as crateSpansImpl, packCrates } from "./cratePacking";
+import { crateFootprint, packCrates, tierScales } from "./cratePacking";
 
 export const ENABLED_KEY = "rift.plugins.enabled";
 
@@ -318,11 +318,38 @@ const CRATE_SVG = `<svg class="crate__art" viewBox="0 0 160 128" aria-hidden="tr
     .join("")}
 </svg>`;
 
-/**
- * Weight becomes a footprint, not a shrink: heavier-than-median crates claim a
- * 2x2 cell so every nameplate stays full size and readable.
- */
-export const crateSpans = crateSpansImpl;
+/** Wide crate face (2.5:1) for plugins big enough to span two columns. */
+const WIDE_CRATE_SVG = `<svg class="crate__art" viewBox="0 0 200 80" aria-hidden="true" focusable="false">
+  <rect class="crate__shadow" x="8" y="8" width="188" height="68" rx="3"/>
+  <rect class="crate__body" x="4" y="4" width="188" height="68" rx="3"/>
+  <rect class="crate__panel" x="14" y="16" width="168" height="44" rx="1"/>
+  <path class="crate__slat" d="M40 16v44M66 16v44M92 16v44M118 16v44M144 16v44M170 16v44"/>
+  <path class="crate__brace" d="M16 56L184 20"/>
+  <path class="crate__brace-edge" d="M16 56L184 20"/>
+  <rect class="crate__rail" x="4" y="4" width="188" height="10"/>
+  <rect class="crate__rail" x="4" y="62" width="188" height="10"/>
+  <rect class="crate__rail" x="4" y="4" width="10" height="68"/>
+  <rect class="crate__rail" x="186" y="4" width="6" height="68"/>
+  <path class="crate__rail-edge" d="M4 14h188M4 62h188M14 4v68M186 4v68"/>
+  <g class="crate__strap">
+    <rect x="58" y="6" width="7" height="64" fill="var(--wood-shadow)" opacity=".55"/>
+    <rect x="132" y="6" width="7" height="64" fill="var(--wood-shadow)" opacity=".55"/>
+    <rect x="56" y="34" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+    <rect x="130" y="34" width="11" height="9" fill="var(--panel-sub-bg)" stroke="var(--wood-shadow)"/>
+  </g>
+  ${[
+    [9, 9],
+    [191, 9],
+    [9, 70],
+    [191, 70],
+  ]
+    .map(
+      ([x = 0, y = 0]) => `
+    <circle class="crate__nail" cx="${x}" cy="${y}" r="3.2"/>
+    <circle class="crate__nail-shine" cx="${x - 0.8}" cy="${y - 0.8}" r="1"/>`,
+    )
+    .join("")}
+</svg>`;
 
 function formatCargoSize(bytes: number): string {
   return bytes >= 1024 * 1024
@@ -569,14 +596,17 @@ export function mountPluginCrates(
     // Crate art is 5:4, so one shelf row is 4/5 of a cell.
     container.style.setProperty("--bay-row", `${Math.round(cellWidth * 0.8)}px`);
 
-    const spans = crateSpans(registry.plugins.map((entry) => entry.bytes));
-    const { placements } = packCrates(spans, columns);
+    const sizes = registry.plugins.map((entry) => entry.bytes);
+    const footprints = sizes.map((bytes) => crateFootprint(bytes));
+    const scales = tierScales(sizes);
+    const { placements } = packCrates(footprints, columns);
     registry.plugins.forEach((entry, index) => {
       const placement = placements[index];
       if (!placement) return;
       const status = statusOf(ops, entry);
       const loaded = isOn(ops, entry);
       const selected = selectedId === entry.id;
+      const wide = placement.spanW > placement.spanH;
 
       const crate = document.createElement("button");
       crate.type = "button";
@@ -584,13 +614,15 @@ export function mountPluginCrates(
       crate.dataset.pluginId = entry.id;
       crate.dataset.loaded = String(loaded);
       crate.dataset.selected = String(selected);
+      crate.dataset.wide = String(wide);
       crate.setAttribute("aria-pressed", String(selected));
       crate.setAttribute(
         "aria-label",
         `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}`,
       );
-      crate.style.gridColumn = `${placement.col + 1} / span ${placement.span}`;
-      crate.style.gridRow = `${placement.row + 1} / span ${placement.span}`;
+      crate.style.gridColumn = `${placement.col + 1} / span ${placement.spanW}`;
+      crate.style.gridRow = `${placement.row + 1} / span ${placement.spanH}`;
+      crate.style.setProperty("--scale", (scales[index] ?? 1).toFixed(2));
       crate.title = entry.description;
       crate.addEventListener("click", () => {
         selectedId = selectedId === entry.id ? null : entry.id;
@@ -604,7 +636,7 @@ export function mountPluginCrates(
       if (name) name.textContent = entry.name;
 
       const art = document.createElement("span");
-      art.innerHTML = CRATE_SVG;
+      art.innerHTML = wide ? WIDE_CRATE_SVG : CRATE_SVG;
       const seal = document.createElement("span");
       seal.className = `crate__seal ${sealInk(status)}`;
       seal.setAttribute("aria-hidden", "true");
