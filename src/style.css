@@ -365,6 +365,8 @@ body {
 /* The manifest is the screen, but it stays a sheet: capped so the cargo bay
    never spreads into a wall of empty paper on very wide boards. */
 #departure-screen .title-bulkhead {
+  display: flex;
+  flex-direction: column;
   padding: 16px;
 }
 
@@ -372,8 +374,8 @@ body {
   display: flex;
   flex-direction: column;
   width: min(100%, 1280px);
-  margin-inline: auto;
-  min-height: calc(100dvh - 32px);
+  margin: 0 auto;
+  flex: 1;
 }
 
 /* The hall takes the leftover height so the gate sits on the paper's bottom edge. */
