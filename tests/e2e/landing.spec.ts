@@ -9,8 +9,9 @@ test.describe("redesigned landing page", () => {
     await expect(page.locator(".brief-letter")).toBeVisible();
     await expect(page.locator(".brief-ticket")).toBeVisible();
     await expect(page.locator("#start-title")).toHaveText("Rift Rails");
-    await expect(page.locator("#btn-ignite")).toHaveText("Begin Voyage");
-    await expect(page.locator("#btn-start-fresh")).toBeHidden();
+    await expect(page.locator("#btn-ignite")).toHaveText("Continue Voyage");
+    await expect(page.locator("#btn-ignite")).toBeDisabled();
+    await expect(page.locator("#btn-new-game")).toHaveText("New Game");
     // Art is inline SVG and DOM only; no raster art on the landing page.
     expect(await page.locator("#start-screen img").count()).toBe(0);
   });
@@ -25,8 +26,8 @@ test.describe("redesigned landing page", () => {
     await page.reload();
 
     await expect(page.locator("#btn-ignite")).toContainText("Continue Voyage (Waypoint");
-    await expect(page.locator("#btn-start-fresh")).toBeVisible();
-    await expect(page.locator("#btn-start-fresh")).toHaveText("New Game");
+    await expect(page.locator("#btn-ignite")).toBeEnabled();
+    await expect(page.locator("#btn-new-game")).toBeVisible();
   });
 
   test("keeps the start controls in a keyboard focus order with visible rings", async ({
@@ -34,18 +35,18 @@ test.describe("redesigned landing page", () => {
   }) => {
     await page.goto("/");
     let id = "";
-    for (let i = 0; i < 6 && id !== "enable-tutorial"; i++) {
+    for (let i = 0; i < 6 && id !== "btn-ignite"; i++) {
       await page.keyboard.press("Tab");
       id = await page.evaluate(() => document.activeElement?.id ?? "");
     }
-    expect(id).toBe("enable-tutorial");
+    expect(id).toBe("btn-ignite");
     const outline = await page.evaluate(
       () => getComputedStyle(document.activeElement as Element).outlineStyle,
     );
     expect(outline).not.toBe("none");
 
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-ignite");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-game");
   });
 
   test("keeps the briefing chart still, with or without reduced motion", async ({ page }) => {

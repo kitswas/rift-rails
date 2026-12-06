@@ -211,7 +211,6 @@ export const GAME_DATA: GameData = {
       btnTravel: "btn-travel",
       btnDesperate: "btn-desperate",
       btnIgnite: "btn-ignite",
-      btnStartFresh: "btn-start-fresh",
       btnResetSave: "btn-reset-save",
       btnForgeEng: "btn-forge-engine",
       btnForgeWpn: "btn-forge-weapon",

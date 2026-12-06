@@ -80,6 +80,7 @@ pnpm plugins:build
 
 This bundles `main.ts` and rewrites `public/plugins/rift-salvager.zip`
 deterministically; commit the result (CI fails on drift). The bundled copy
-lives at `public/plugins/rift-salvager.zip`. Install it from the game's
-plugin install UI (file input) - or `PluginHost.loadZip()` in code. See
-`src/game/host.ts`. Focused proof: `tests/rift-salvager.test.ts`.
+lives at `public/plugins/rift-salvager.zip`, and the build also regenerates
+`public/plugins/registry.json`. Players enable it from the departure manifest
+or Settings - there is no manual zip install. See `docs/PLUGIN-REGISTRY.md`.
+Focused proof: `tests/rift-salvager.test.ts`.

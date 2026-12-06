@@ -60,7 +60,8 @@ pnpm plugins:build
 ```
 
 This bundles `main.ts` and rewrites `public/plugins/field-repair.zip`
-deterministically; commit the result (CI fails on drift). To install the zip
-by hand, use the game's plugin install UI (file input) or
-`PluginHost.loadZip()` in code. See `src/game/host.ts`. The bundled copy
-served by the game lives at `public/plugins/field-repair.zip`.
+deterministically; commit the result (CI fails on drift). The bundled copy
+served by the game lives at `public/plugins/field-repair.zip`, and the build
+also regenerates `public/plugins/registry.json`. Players enable it from the
+departure manifest or Settings - there is no manual zip install. See
+`docs/PLUGIN-REGISTRY.md`.
