@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { BalanceDriver } from "../scripts/balance/harness";
-import { LookaheadPolicy, ScriptedPolicy, scoreResources } from "../scripts/balance/policies";
+import type { Policy } from "../scripts/balance/policies";
+import {
+  CompetentPolicy,
+  LookaheadPolicy,
+  ScriptedPolicy,
+  scoreResources,
+} from "../scripts/balance/policies";
+import { parseSweep, survivalByChapter, waypointHistogram } from "../scripts/balance/report";
 
 const MAX_STEPS = 300;
 
-function play(driver: BalanceDriver, policy: ScriptedPolicy | LookaheadPolicy): void {
+function play(driver: BalanceDriver, policy: Policy): void {
   let steps = 0;
   while (!driver.isTerminal() && steps < MAX_STEPS) {
     const actions = driver.legalActions();
@@ -58,6 +65,52 @@ describe("balance harness", () => {
     // One hull point is worth less than one jump of fuel, but more than zero.
     expect(scoreResources(100, 0, 0)).toBeGreaterThan(0);
     expect(scoreResources(0, 100, 100)).toBe(-Infinity);
+  });
+
+  it("competent policy is deterministic for a fixed seed", () => {
+    const a = new BalanceDriver({ seed: 11 });
+    const b = new BalanceDriver({ seed: 11 });
+    play(a, new CompetentPolicy());
+    play(b, new CompetentPolicy());
+    expect(JSON.stringify(a.snapshot())).toBe(JSON.stringify(b.snapshot()));
+  });
+
+  it("competent band survives at least as long as the scripted line", () => {
+    const run = (policy: Policy): number => {
+      const waypoints: number[] = [];
+      for (let seed = 1; seed <= 3; seed += 1) {
+        const driver = new BalanceDriver({ seed });
+        play(driver, policy);
+        waypoints.push(driver.snapshot().jumpCount);
+      }
+      return waypoints.reduce((sum, value) => sum + value, 0) / waypoints.length;
+    };
+    expect(run(new CompetentPolicy())).toBeGreaterThanOrEqual(
+      run(new ScriptedPolicy({ hubServices: true })),
+    );
+  });
+
+  it("summarizes survival by chapter and final waypoints", () => {
+    const runs = [
+      { waypoint: 5, cause: "wreck" },
+      { waypoint: 15, cause: "wreck" },
+      { waypoint: 35, cause: "stranded" },
+    ];
+    expect(survivalByChapter(runs, 3)).toEqual([2 / 3, 1 / 3, 1 / 3]);
+    expect(waypointHistogram(runs)).toEqual([
+      [5, 1],
+      [15, 1],
+      [35, 1],
+    ]);
+  });
+
+  it("parses a sweep spec", () => {
+    expect(parseSweep("HUB_REST_HULL_YIELD=30,50")).toEqual({
+      key: "HUB_REST_HULL_YIELD",
+      values: [30, 50],
+    });
+    expect(() => parseSweep("nope")).toThrow();
+    expect(() => parseSweep("HULL=1,abc")).toThrow();
   });
 
   it("lookahead bands survive at least as long as the scripted line", () => {

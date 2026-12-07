@@ -1,13 +1,15 @@
 // CLI for the balance harness: `pnpm balance -- --runs 5000 --policy scripted`.
 // Reports run length, per-jump resource drift (checked against the closed form)
-// and the effect of mounted plugins.
+// and the effect of mounted plugins. `--report bands|runs|dominance` picks the
+// detail view; `--sweep KEY=v1,v2` reruns the batch per config value.
 import { GAME_DATA } from "../../src/game/data";
 import type { DifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
 import type { LegalAction } from "./harness";
 import type { Policy } from "./policies";
-import { LookaheadPolicy, RandomPolicy, ScriptedPolicy } from "./policies";
+import { CompetentPolicy, LookaheadPolicy, RandomPolicy, ScriptedPolicy } from "./policies";
 import type { PluginId } from "./plugins";
+import { causeCounts, parseSweep, survivalByChapter, waypointHistogram } from "./report";
 
 declare const process: { argv: string[] };
 
@@ -18,7 +20,8 @@ interface Args {
   maxSteps: number;
   plugins: PluginId[];
   samples: number;
-  dominance: boolean;
+  report: string;
+  sweep?: string;
   difficulty?: DifficultyId;
 }
 
@@ -30,7 +33,7 @@ function parseArgs(argv: string[]): Args {
     maxSteps: 2000,
     plugins: [],
     samples: 1,
-    dominance: false,
+    report: "summary",
   };
   const tokens = argv.filter((token) => token !== "--");
   for (let i = 0; i < tokens.length; i += 2) {
@@ -43,7 +46,8 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--max-steps") args.maxSteps = Number(value);
     else if (key === "--plugins") args.plugins = value.split(",") as PluginId[];
     else if (key === "--samples") args.samples = Number(value);
-    else if (key === "--report") args.dominance = value === "dominance";
+    else if (key === "--report") args.report = value;
+    else if (key === "--sweep") args.sweep = value;
     else if (key === "--difficulty") args.difficulty = value as DifficultyId;
   }
   return args;
@@ -55,6 +59,7 @@ const ALL_BANDS = "all";
 
 function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "random") return new RandomPolicy(seed + 2);
+  if (args.policy === "competent") return new CompetentPolicy();
   const depth = POLICY_DEPTHS[args.policy];
   if (depth !== undefined) return new LookaheadPolicy({ depth, samples: args.samples });
   return new ScriptedPolicy();
@@ -69,9 +74,12 @@ interface DriftSample {
 
 interface RunResult {
   waypoint: number;
-  cause: "wreck" | "stranded" | "timeout";
+  cause: "wreck" | "stranded" | "timeout" | "stalled";
   pluginLogs: string[];
 }
+
+/** A policy that keeps cycling without a Rift Jump is looping, not playing. */
+const STALL_STEPS = 120;
 
 // High starting fuel keeps Desperate Measure out of drift samples, and hull is
 // restored after every jump so killing blows don't bias the sample toward
@@ -92,6 +100,9 @@ async function runOnce(
   let steps = 0;
   let collected = 0;
   let last = driver.snapshot();
+  let lastJump = last.jumpCount;
+  let stepsSinceJump = 0;
+  let stalled = false;
   while (!driver.isTerminal() && steps < maxSteps) {
     if (drift && collected >= DRIFT_JUMPS_PER_RUN) break;
     const actions = driver.legalActions();
@@ -101,6 +112,16 @@ async function runOnce(
     if (driver.hasPlugins) await flushPlugins();
     steps += 1;
     const now = driver.snapshot();
+    if (now.jumpCount > lastJump) {
+      lastJump = now.jumpCount;
+      stepsSinceJump = 0;
+    } else {
+      stepsSinceJump += 1;
+      if (stepsSinceJump > STALL_STEPS) {
+        stalled = true;
+        break;
+      }
+    }
     if (drift && now.jumpCount > last.jumpCount) {
       // Runway and hub nodes are fixed, so only bag nodes match the analytic mix.
       if (last.jumpCount > RUNWAY_END_WAYPOINT && last.dimId !== "hub") {
@@ -119,8 +140,9 @@ async function runOnce(
   // A stuck state never transitions, so ask the game's own predicate how it ends.
   const survival = driver.voyage.evaluateSurvival();
   const phase = driver.phase();
-  const cause =
-    phase === "DEAD" || survival === "DEAD"
+  const cause: RunResult["cause"] = stalled
+    ? "stalled"
+    : phase === "DEAD" || survival === "DEAD"
       ? "wreck"
       : phase === "STRANDED" || survival === "STRANDED"
         ? "stranded"
@@ -185,13 +207,53 @@ function reportDrift(drift: DriftSample[]): void {
 
 function reportRuns(label: string, results: RunResult[]): void {
   const waypoints = results.map((result) => result.waypoint).sort((a, b) => a - b);
-  const causes = { wreck: 0, stranded: 0, timeout: 0 };
-  for (const result of results) causes[result.cause] += 1;
+  const causes = causeCounts(results);
+  const causeText = ["wreck", "stranded", "stalled", "timeout"]
+    .map((cause) => `${cause} ${causes[cause] ?? 0}`)
+    .join(" ");
   const reached = (target: number): string =>
     `${((waypoints.filter((waypoint) => waypoint >= target).length / waypoints.length) * 100).toFixed(1)}%`;
   console.log(
-    `${label}: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)} · reached wp10 ${reached(10)} wp20 ${reached(20)} wp30 ${reached(30)} · wreck ${causes.wreck} stranded ${causes.stranded} timeout ${causes.timeout}`,
+    `${label}: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)} · reached wp10 ${reached(10)} wp20 ${reached(20)} wp30 ${reached(30)} · ${causeText}`,
   );
+}
+
+function reportBands(results: RunResult[]): void {
+  const shares = survivalByChapter(results, 8);
+  const causes = causeCounts(results);
+  console.log("\nsurvival by chapter (10 waypoints each)");
+  shares.forEach((share, index) => {
+    console.log(`  chapter ${index + 1} (wp${(index + 1) * 10}): ${(share * 100).toFixed(1)}%`);
+  });
+  console.log(
+    `  endings ${Object.entries(causes)
+      .map(([cause, count]) => `${cause} ${count}`)
+      .join(" · ")}`,
+  );
+}
+
+function reportRunHistogram(results: RunResult[]): void {
+  console.log("\nfinal waypoint histogram");
+  for (const [waypoint, count] of waypointHistogram(results)) {
+    console.log(`  wp${waypoint}: ${count}`);
+  }
+}
+
+/** Rerun the same batch with one numeric config value changed at a time. */
+async function reportSweep(args: Args): Promise<void> {
+  if (!args.sweep) return;
+  const { key, values } = parseSweep(args.sweep);
+  const config = GAME_DATA.config as unknown as Record<string, number>;
+  const original = config[key];
+  if (typeof original !== "number") throw new Error(`unknown numeric config key: ${key}`);
+  try {
+    for (const value of values) {
+      config[key] = value;
+      reportRuns(`${key}=${value}`, await runBatch(args, args.plugins));
+    }
+  } finally {
+    config[key] = original;
+  }
 }
 
 async function runBatch(
@@ -267,7 +329,12 @@ async function main(): Promise<void> {
     `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"}`,
   );
 
-  if (args.dominance) {
+  if (args.sweep) {
+    await reportSweep(args);
+    return;
+  }
+
+  if (args.report === "dominance") {
     await reportDominance(args);
     return;
   }
@@ -281,7 +348,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  reportRuns("baseline", await runBatch(args, args.plugins));
+  const baseline = await runBatch(args, args.plugins);
+  reportRuns("baseline", baseline);
+  if (args.report === "bands") reportBands(baseline);
+  else if (args.report === "runs") reportRunHistogram(baseline);
 
   // Same seeds, plugin off vs on, so the delta is paired.
   for (const plugin of args.plugins) {

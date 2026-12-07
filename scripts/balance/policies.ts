@@ -106,6 +106,154 @@ export class ScriptedPolicy implements Policy {
   }
 }
 
+/** Hub services per visit before the competent player leaves. */
+const COMPETENT_MAX_SERVICES = 4;
+
+/**
+ * A player who uses the systems the scripted line ignores: hub services,
+ * repairs when Hull is low, and Forge upgrades when affordable. Still myopic
+ * (one node at a time), so it is a floor for a thinking player, not a ceiling.
+ */
+export class CompetentPolicy implements Policy {
+  readonly name = "competent";
+  private readonly maxServices: number;
+  private lastForgeWaypoint = -1;
+
+  constructor(maxServices: number = COMPETENT_MAX_SERVICES) {
+    this.maxServices = maxServices;
+  }
+
+  choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
+    const snap = driver.snapshot();
+    const phase = driver.phase();
+
+    const exit = yardExit(actions, driver);
+    if (exit) return exit;
+
+    if (phase === "NAVIGATING") {
+      const first = actions[0];
+      if (first) return first;
+    }
+
+    if (phase === "IDLE") {
+      const forge = this.pickForge(actions, driver);
+      if (forge) return forge;
+    }
+
+    const jump = actions.find((action) => action.kind === "jump");
+    const desperate = actions.find((action) => action.kind === "desperate");
+    const explore = actions.find((action) => action.kind === "explore");
+
+    if (phase === "ENCOUNTER") {
+      const atHub = driver.registry.getNode(snap.dimId)?.isHub === true;
+      if (atHub) {
+        if (driver.servicesThisHub >= this.maxServices) {
+          const leave = jump ?? desperate ?? actions[0];
+          if (leave) return leave;
+        }
+        const service = this.pickHubService(actions, driver);
+        if (service) return service;
+        const leave = jump ?? desperate ?? actions[0];
+        if (leave) return leave;
+      } else {
+        // Low Fuel outranks greed: take the best fuel-producing action.
+        const fuelAction = this.pickFuelAction(actions, driver);
+        if (fuelAction) return fuelAction;
+        // Best immediate action, or leave when nothing beats the exit.
+        const best = bestMicroAction(driver);
+        if (best) return best;
+        const leave = jump ?? desperate ?? actions[0];
+        if (leave) return leave;
+      }
+    }
+
+    if (explore) return explore;
+    if (jump) return jump;
+    if (desperate) return desperate;
+
+    const first = actions[0];
+    if (!first) throw new Error("CompetentPolicy received no legal actions");
+    return first;
+  }
+
+  /** Rest when hurt, then trade, then refuel: survives first, profits second. */
+  private pickHubService(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
+    const snap = driver.snapshot();
+    const travelCost = driver.voyage.getTravelCost();
+    const pick = (actId: string): LegalAction | undefined =>
+      actions.find(
+        (action) => action.kind === "menu" && driver.menu[action.index]?.actId === actId,
+      );
+
+    if (
+      driver.servicesThisHub === 0 &&
+      snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20
+    ) {
+      return pick("hub_rest") ?? pick("hub_quest_easy");
+    }
+    if (snap.fuel < travelCost * 2) {
+      const refuel = pick("hub_fuel");
+      if (refuel) return refuel;
+    }
+    const easy = pick("hub_quest_easy");
+    if (easy && snap.fuel >= GAME_DATA.config.HUB_EASY_FUEL_COST + travelCost) return easy;
+    const hard = pick("hub_quest_hard");
+    if (hard && snap.fuel >= GAME_DATA.config.HUB_HARD_FUEL_COST + travelCost) return hard;
+    if (
+      driver.servicesThisHub === 0 &&
+      snap.hull <= GAME_DATA.config.MAX_HULL - GAME_DATA.config.HUB_REST_HULL_YIELD
+    ) {
+      const rest = pick("hub_rest");
+      if (rest) return rest;
+    }
+    return undefined;
+  }
+
+  /** When Fuel is tight, any fuel-producing menu action beats a richer one. */
+  private pickFuelAction(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
+    const snap = driver.snapshot();
+    if (snap.fuel >= driver.voyage.getTravelCost() * 2) return undefined;
+    let best: { action: LegalAction; fuel: number } | undefined;
+    for (const action of actions) {
+      if (action.kind !== "menu") continue;
+      const actId = driver.menu[action.index]?.actId;
+      const def = actId ? driver.registry.getAction(actId) : undefined;
+      if (!def) continue;
+      const fuel = (def.produces ?? [])
+        .filter((rule) => rule.res === "fuel")
+        .reduce((sum, rule) => sum + driver.voyage.getActualCost(rule), 0);
+      if (fuel > (best?.fuel ?? 0)) best = { action, fuel };
+    }
+    return best?.action;
+  }
+
+  /** Weapon first while fights are risky, engine only with a travel buffer. */
+  private pickForge(actions: LegalAction[], driver: BalanceDriver): LegalAction | null {
+    const snap = driver.snapshot();
+    if (this.lastForgeWaypoint === snap.jumpCount) return null;
+    // Survival first: never spend the repair or refuel reserve on a Forge tier.
+    if (snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20) return null;
+    if (snap.fuel < driver.voyage.getTravelCost() * 2) return null;
+    const weapon = actions.find(
+      (action): action is Extract<LegalAction, { kind: "forge" }> =>
+        action.kind === "forge" && action.tier === "weaponTier",
+    );
+    if (weapon) {
+      this.lastForgeWaypoint = snap.jumpCount;
+      return weapon;
+    }
+    const engine = actions.find(
+      (action): action is Extract<LegalAction, { kind: "forge" }> =>
+        action.kind === "forge" && action.tier === "engineTier",
+    );
+    if (engine && snap.fuel >= driver.voyage.getNextTierTravelCost() * 2) {
+      this.lastForgeWaypoint = snap.jumpCount;
+      return engine;
+    }
+    return null;
+  }
+}
+
 // ---- resource valuation ---------------------------------------------------
 // Prices come from the Mission Hub itself, so rebalancing data.ts rebalances
 // every band's judgement without touching this file.
