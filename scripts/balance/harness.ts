@@ -82,6 +82,8 @@ export interface BalanceOptions {
   /** Test-only: start with Engine/Weapon tiers so late-game actions are legal. */
   initialEngineTier?: number;
   initialWeaponTier?: number;
+  /** Test-only: start with a yard item equipped, to measure its delta alone. */
+  initialYard?: YardKey;
   /** Bundled plugins to mount through their real lifecycle. */
   plugins?: PluginId[];
   /** Difficulty preset applied to the new voyage (default: Normal). */
@@ -95,6 +97,9 @@ export function createRegistry(): Registry {
   }
   for (const node of Object.values(GAME_DATA.nodes)) {
     registry.registerNode(node.id, node as NodeDefinition);
+  }
+  for (const [id, item] of Object.entries(GAME_DATA.yard)) {
+    registry.registerYardItem(id, item);
   }
   for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
     registry.registerMission(id, mission);
@@ -289,6 +294,12 @@ export class BalanceDriver {
     }
     if (options.initialWeaponTier !== undefined) {
       this.voyage.state.weaponTier = options.initialWeaponTier;
+    }
+    if (options.initialYard) {
+      const item = this.registry.getYardItem(options.initialYard);
+      if (item) {
+        (this.voyage.state as unknown as Record<string, string>)[item.type] = item.name;
+      }
     }
     this.voyage.enforceStateBounds();
   }

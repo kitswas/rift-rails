@@ -5,7 +5,7 @@
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
 import { GAME_DATA } from "../../src/game/data";
-import type { ActionId, SaveState } from "../../src/game/types";
+import type { ActionId, SaveState, YardItem } from "../../src/game/types";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -109,28 +109,64 @@ export class ScriptedPolicy implements Policy {
 /** Hub services per visit before the competent player leaves. */
 const COMPETENT_MAX_SERVICES = 4;
 
+/** Rough survival value of each yard item: Hull first, path choice last. */
+const YARD_PRIORITY: Record<string, number> = {
+  exo: 6,
+  green: 5,
+  goblin: 4,
+  orc: 3,
+  map: 2,
+  astro: 1,
+};
+
 /**
  * A player who uses the systems the scripted line ignores: hub services,
  * repairs when Hull is low, and Forge upgrades when affordable. Still myopic
  * (one node at a time), so it is a floor for a thinking player, not a ceiling.
  */
+export interface CompetentOptions {
+  maxServices?: number;
+  /** Off during per-item A/B, so the tested item is not replaced at the first hub. */
+  shop?: boolean;
+}
+
 export class CompetentPolicy implements Policy {
   readonly name = "competent";
   private readonly maxServices: number;
+  private readonly shop: boolean;
   private lastForgeWaypoint = -1;
 
-  constructor(maxServices: number = COMPETENT_MAX_SERVICES) {
-    this.maxServices = maxServices;
+  constructor(options: CompetentOptions = {}) {
+    this.maxServices = options.maxServices ?? COMPETENT_MAX_SERVICES;
+    this.shop = options.shop ?? true;
   }
 
   choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
     const snap = driver.snapshot();
     const phase = driver.phase();
 
+    if (phase === "YARD_ROOT" || phase === "YARD_CATEGORY") {
+      const buy = this.pickYardAction(actions, driver);
+      if (buy) return buy;
+      const exit = yardExit(actions, driver);
+      if (exit) return exit;
+    }
+
     const exit = yardExit(actions, driver);
     if (exit) return exit;
 
     if (phase === "NAVIGATING") {
+      const travelCost = driver.voyage.getTravelCost();
+      const order =
+        snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20 || snap.fuel < travelCost * 2
+          ? ["hub", "res", "hunt", "maze"]
+          : ["res", "hunt", "hub", "maze"];
+      for (const id of order) {
+        const index = snap.navChoices.findIndex((choice) => choice.id === id);
+        if (index < 0) continue;
+        const vector = actions.find((action) => action.kind === "vector" && action.index === index);
+        if (vector) return vector;
+      }
       const first = actions[0];
       if (first) return first;
     }
@@ -157,6 +193,17 @@ export class CompetentPolicy implements Policy {
     if (phase === "ENCOUNTER") {
       const atHub = driver.registry.getNode(snap.dimId)?.isHub === true;
       if (atHub) {
+        const yard = actions.find(
+          (action) => action.kind === "menu" && driver.menu[action.index]?.actId === "hub_yard",
+        );
+        if (
+          this.shop &&
+          yard &&
+          driver.servicesThisHub < this.maxServices &&
+          this.yardTarget(driver)
+        ) {
+          return yard;
+        }
         const board = actions.find(
           (action) => action.kind === "menu" && driver.menu[action.index]?.actId === "hub_mission",
         );
@@ -170,6 +217,16 @@ export class CompetentPolicy implements Policy {
         const leave = jump ?? desperate ?? actions[0];
         if (leave) return leave;
       } else {
+        // With the Map, ruins salvage is safe; spend it before risky actions.
+        if (snap.module === driver.registry.getYardItem("map")?.name) {
+          const mapFuel = this.findMenu(actions, driver, "maze_map_fuel");
+          const mapFlux = this.findMenu(actions, driver, "maze_map_flux");
+          const salvage =
+            snap.fuel < driver.voyage.getTravelCost() * 2
+              ? (mapFuel ?? mapFlux)
+              : (mapFlux ?? mapFuel);
+          if (salvage) return salvage;
+        }
         // Low Fuel outranks greed: take the best fuel-producing action.
         const fuelAction = this.pickFuelAction(actions, driver);
         if (fuelAction) return fuelAction;
@@ -221,6 +278,48 @@ export class CompetentPolicy implements Policy {
       if (rest) return rest;
     }
     return undefined;
+  }
+
+  /** Best affordable, not-yet-owned yard item, ranked by survival value. */
+  private yardTarget(driver: BalanceDriver): { key: string; item: YardItem } | undefined {
+    const snap = driver.snapshot();
+    const owned = new Set([snap.module, snap.carriage, snap.crew]);
+    return driver.registry
+      .listYardKeys()
+      .flatMap((key) => {
+        const item = driver.registry.getYardItem(key);
+        if (!item || item.cost > snap.flux || owned.has(item.name)) return [];
+        return [{ key, item }];
+      })
+      .sort((a, b) => (YARD_PRIORITY[b.key] ?? 0) - (YARD_PRIORITY[a.key] ?? 0))[0];
+  }
+
+  /** Enter the best affordable item's category, then buy it. */
+  private pickYardAction(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
+    if (driver.servicesThisHub >= this.maxServices) return undefined;
+    const target = this.yardTarget(driver);
+    if (!target) return undefined;
+
+    if (driver.phase() === "YARD_ROOT") {
+      return actions.find(
+        (action) =>
+          action.kind === "menu" &&
+          (driver.menu[action.index]?.label ?? "").toLowerCase().includes(target.item.type),
+      );
+    }
+    return actions.find(
+      (action) => action.kind === "menu" && driver.menu[action.index]?.yardId === target.key,
+    );
+  }
+
+  private findMenu(
+    actions: LegalAction[],
+    driver: BalanceDriver,
+    actId: string,
+  ): LegalAction | undefined {
+    return actions.find(
+      (action) => action.kind === "menu" && driver.menu[action.index]?.actId === actId,
+    );
   }
 
   /** When Fuel is tight, any fuel-producing menu action beats a richer one. */

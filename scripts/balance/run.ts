@@ -25,6 +25,7 @@ interface Args {
   difficulty?: DifficultyId;
   engineTier?: number;
   weaponTier?: number;
+  yard?: string;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -53,6 +54,7 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--difficulty") args.difficulty = value as DifficultyId;
     else if (key === "--engine-tier") args.engineTier = Number(value);
     else if (key === "--weapon-tier") args.weaponTier = Number(value);
+    else if (key === "--yard") args.yard = value;
   }
   return args;
 }
@@ -63,7 +65,7 @@ const ALL_BANDS = "all";
 
 function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "random") return new RandomPolicy(seed + 2);
-  if (args.policy === "competent") return new CompetentPolicy();
+  if (args.policy === "competent") return new CompetentPolicy({ shop: args.yard === undefined });
   const depth = POLICY_DEPTHS[args.policy];
   if (depth !== undefined) return new LookaheadPolicy({ depth, samples: args.samples });
   return new ScriptedPolicy();
@@ -151,7 +153,7 @@ async function runOnce(
       : phase === "STRANDED" || survival === "STRANDED"
         ? "stranded"
         : "timeout";
-  if (cause === "timeout" && process.env.RIFT_DEBUG) {
+  if ((cause === "timeout" || cause === "stalled") && process.env.RIFT_DEBUG) {
     const snap = driver.snapshot();
     console.log(
       `  timeout seed stuck at ${phase} ${snap.dimId} wp${snap.jumpCount} hull ${snap.hull} fuel ${snap.fuel} flux ${snap.flux} en ${snap.energy}/${driver.voyage.getMaxEnergy()} services ${driver.servicesThisHub}`,
@@ -274,6 +276,7 @@ async function runBatch(
       difficulty: args.difficulty,
       initialEngineTier: args.engineTier,
       initialWeaponTier: args.weaponTier,
+      initialYard: args.yard,
     });
     const policy = makePolicy(args, seed);
     results.push(await runOnce(driver, policy, args.maxSteps, null, onDecision));
@@ -336,7 +339,7 @@ async function main(): Promise<void> {
 
   console.log("Rift Rails balance report");
   console.log(
-    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"} · tiers ${args.engineTier ?? 0}/${args.weaponTier ?? 0}`,
+    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"} · tiers ${args.engineTier ?? 0}/${args.weaponTier ?? 0} · yard ${args.yard ?? "none"}`,
   );
 
   if (args.sweep) {
