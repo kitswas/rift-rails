@@ -8,6 +8,11 @@ import { fetchVerifiedPluginZip } from "./pluginRegistry";
 export const TUTORIAL_PLUGIN_ID = "corvus-tutorial";
 export const TUTORIAL_CHOICE_KEY = "rift.tutorial.next-game";
 
+/** First run shows the tutorial; after a completed voyage it defaults off. */
+export function tutorialDefaultEnabled(voyages: number): boolean {
+  return voyages <= 0;
+}
+
 export interface TutorialDeps {
   host: Pick<PluginHost, "isPluginActive" | "loadZip" | "waitUntilReady" | "disable">;
   /** Resolves once bundled plugin zips have been loaded (or skipped). */

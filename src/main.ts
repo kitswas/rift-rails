@@ -22,6 +22,7 @@ import { el, btn } from "./ui/dom";
 import {
   createContextualCues,
   createTutorial,
+  tutorialDefaultEnabled,
   TUTORIAL_PLUGIN_ID,
   TUTORIAL_CHOICE_KEY,
 } from "./game/tutorial";
@@ -358,6 +359,7 @@ cutscene = new CutsceneEngine({
   },
   formatProgress: GAME_DATA.text.formatCutsceneProgress,
   formatChainLine: GAME_DATA.text.formatChainLine,
+  skipLabel: GAME_DATA.text.btnCutsceneSkip,
   tutorialHighlightClass: GAME_DATA.dom.classes.tutorialHighlight,
   logLoreClass: GAME_DATA.dom.classes.logLore,
   dialoguePhase: GAME_DATA.phases.dialogue,
@@ -453,8 +455,12 @@ const syncSettings = (): void => {
   try {
     const savedTutorialChoice = sessionStorage.getItem(TUTORIAL_CHOICE_KEY);
     const tutorialToggle = document.getElementById("enable-tutorial") as HTMLInputElement | null;
-    if (savedTutorialChoice !== null && tutorialToggle)
-      tutorialToggle.checked = savedTutorialChoice !== "false";
+    if (tutorialToggle) {
+      tutorialToggle.checked =
+        savedTutorialChoice !== null
+          ? savedTutorialChoice !== "false"
+          : tutorialDefaultEnabled(readRecords(localStorage).voyages);
+    }
   } catch {
     // Keep the checked-by-default option if session storage is unavailable.
   }
@@ -930,6 +936,7 @@ function bind(): void {
   });
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
   btn("cutscene-btn-b")?.addEventListener("click", () => cutscene.advance(1));
+  btn("cutscene-skip")?.addEventListener("click", () => cutscene.skipTutorial());
   document.addEventListener("keydown", (e) => cutscene.trapFocus(e));
   document.addEventListener("keydown", trapNavTab);
   document.addEventListener("focusin", (e) => cutscene.trapFocus(e));

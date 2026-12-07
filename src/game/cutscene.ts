@@ -20,6 +20,7 @@ export interface CutsceneDeps {
   refs: CutsceneRefGetter;
   formatProgress?: (beat: number, total: number) => string;
   formatChainLine?: (actor: string, verb: string, target: string, outcome: string) => string;
+  skipLabel?: string;
   tutorialHighlightClass?: string;
   logLoreClass?: string;
   dialoguePhase?: Phase;
@@ -67,6 +68,7 @@ export class CutsceneEngine {
     target: string,
     outcome: string,
   ) => string;
+  private readonly skipLabel: string;
   private readonly tutorialHighlightClass: string;
   private readonly logLoreClass: string;
   private readonly dialoguePhase: Phase;
@@ -85,6 +87,7 @@ export class CutsceneEngine {
     this.formatChainLine =
       deps.formatChainLine ??
       ((actor, verb, target, outcome) => `${actor} ${verb} ${target}: ${outcome}`);
+    this.skipLabel = deps.skipLabel ?? "Skip tutorial";
     this.tutorialHighlightClass = deps.tutorialHighlightClass ?? "tutorial-highlight";
     this.logLoreClass = deps.logLoreClass ?? "log-lore";
     this.dialoguePhase = deps.dialoguePhase ?? "DIALOGUE";
@@ -127,18 +130,18 @@ export class CutsceneEngine {
     const kb = event as KeyboardEvent;
     if (kb.key === "Tab") {
       event.preventDefault();
-      const first = this.el("cutsceneBtnA");
-      const second = this.el("cutsceneBtnB");
-      const hasSecond = !!second && !second.hidden;
-      const active = this.refs.getActiveElement?.();
-      if (kb.shiftKey) {
-        if (active === first && hasSecond) second?.focus();
-        else first?.focus();
-      } else if (active === second || !hasSecond) {
-        first?.focus();
-      } else {
-        second?.focus();
-      }
+      const focusables = ["cutsceneSkip", "cutsceneBtnA", "cutsceneBtnB"]
+        .map((key) => this.el(key))
+        .filter((node): node is HTMLElement => node !== null && !node.hidden);
+      if (focusables.length === 0) return;
+      const active = this.refs.getActiveElement?.() as HTMLElement | null;
+      const index = active ? focusables.indexOf(active) : -1;
+      const next = kb.shiftKey
+        ? index <= 0
+          ? focusables.length - 1
+          : index - 1
+        : (index + 1) % focusables.length;
+      focusables[next]?.focus();
       return;
     }
     const target = (event as FocusEvent).target as Node | null;
@@ -186,6 +189,17 @@ export class CutsceneEngine {
       onChoice,
       pluginId: scene.pluginId,
     });
+  }
+
+  /** Skip the tutorial for this voyage: every waypoint scene is marked seen. */
+  skipTutorial(): void {
+    for (const id of this.registry.listCutsceneIds()) {
+      if (id.startsWith(WAYPOINT_ID_PREFIX)) this.voyage.markCutsceneSeen(id);
+    }
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      if (this.pending[i]?.pluginId === TUTORIAL_PLUGIN_ID) this.pending.splice(i, 1);
+    }
+    if (this.activePluginId === TUTORIAL_PLUGIN_ID && !this.activeStory) this.close();
   }
 
   cancelPluginScenes(pluginId: string): void {
@@ -265,6 +279,11 @@ export class CutsceneEngine {
     if (btnB) {
       btnB.innerText = beat.choiceB ? `[B] "${beat.choiceB}"` : "";
       btnB.hidden = !beat.choiceB;
+    }
+    const skip = this.el("cutsceneSkip");
+    if (skip) {
+      skip.hidden = this.activePluginId !== TUTORIAL_PLUGIN_ID || this.activeStory;
+      skip.innerText = skip.hidden ? "" : this.skipLabel;
     }
   }
 

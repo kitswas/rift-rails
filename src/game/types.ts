@@ -302,6 +302,7 @@ export interface TextStrings {
   btnExploreClosed: (cost: number) => string;
   btnExploreHub: (cost: number) => string;
   formatCutsceneProgress: (beat: number, total: number) => string;
+  btnCutsceneSkip: string;
   formatChainLine: (actor: string, verb: string, target: string, outcome: string) => string;
   btnJump: (cost: number) => string;
   btnDesperate: (cost: number, yieldAmount: number) => string;

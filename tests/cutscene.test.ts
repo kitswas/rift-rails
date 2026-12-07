@@ -60,17 +60,17 @@ function makeEngine(
     cutscenePortrait: "cutscene-portrait",
     cutsceneBtnA: "cutscene-btn-a",
     cutsceneBtnB: "cutscene-btn-b",
+    cutsceneSkip: "cutscene-skip",
     btnExplore: "btn-explore",
     locationName: "location-name",
   };
   document.body.innerHTML = Object.entries(ids)
     .map(([key, id]) => {
-      const tag =
-        key === "cutsceneBtnA" || key === "cutsceneBtnB"
-          ? "button"
-          : key === "cutscenePortrait"
-            ? "img"
-            : "div";
+      const tag = ["cutsceneBtnA", "cutsceneBtnB", "cutsceneSkip"].includes(key)
+        ? "button"
+        : key === "cutscenePortrait"
+          ? "img"
+          : "div";
       return `<${tag} id="${id}"></${tag}>`;
     })
     .join("");
@@ -217,7 +217,7 @@ describe("interactive story dialogue", () => {
       text: "Rail Signal calls the locomotive: the Conductor chooses",
       cls: "log-lore",
     });
-    expect(document.querySelectorAll("button")).toHaveLength(2);
+    expect(document.querySelectorAll("button:not([hidden])")).toHaveLength(2);
 
     engine.advance(0);
     expect(chain.hidden).toBe(true);
@@ -230,6 +230,39 @@ describe("interactive story dialogue", () => {
     );
     engine.play("test:scene");
     expect((document.getElementById("cutscene-chain") as HTMLElement).hidden).toBe(true);
+  });
+
+  it("skips the whole tutorial and marks every waypoint scene seen", () => {
+    const voyage = makeVoyage();
+    const registry = new Registry();
+    for (const wp of [1, 2, 3]) {
+      const id = `corvus-tutorial:wp${wp}`;
+      registry.registerCutscene(id, {
+        id,
+        beats: [{ text: "Line.", choiceA: "Go", choiceB: "" }],
+      });
+    }
+    const engine = makeEngine(voyage, registry);
+    engine.play("corvus-tutorial:wp1");
+    engine.play("corvus-tutorial:wp2");
+
+    const skip = document.getElementById("cutscene-skip") as HTMLButtonElement;
+    expect(skip.hidden).toBe(false);
+    engine.skipTutorial();
+
+    expect(voyage.state.seenCutscenes).toEqual([
+      "corvus-tutorial:wp1",
+      "corvus-tutorial:wp2",
+      "corvus-tutorial:wp3",
+    ]);
+    expect(engine.activeCutscene).toBeNull();
+    expect(document.getElementById("cutscene-overlay")?.hidden).toBe(true);
+  });
+
+  it("hides the skip control for story dialogue", () => {
+    const engine = makeEngine(makeVoyage());
+    engine.playStory(makeScene(), () => {});
+    expect((document.getElementById("cutscene-skip") as HTMLButtonElement).hidden).toBe(true);
   });
 
   it("dismisses active plugin dialogue without applying a stale choice", () => {
