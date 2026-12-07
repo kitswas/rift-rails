@@ -498,6 +498,8 @@ const syncSettings = (): void => {
       ? GAME_DATA.text.btnContinue(saved.jumpCount)
       : GAME_DATA.text.btnContinueEmpty;
     ignite.disabled = !saved;
+    // No archive means no Continue: a dead primary CTA reads as a broken game.
+    ignite.hidden = !saved;
     ignite.title = saved ? "" : "No voyage in the archive yet.";
   }
   const resetBtn = btn("btn-reset-save");

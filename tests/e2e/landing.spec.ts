@@ -9,8 +9,8 @@ test.describe("redesigned landing page", () => {
     await expect(page.locator(".brief-letter")).toBeVisible();
     await expect(page.locator("#start-screen .brief-ticket")).toBeVisible();
     await expect(page.locator("#start-title")).toHaveText("Rift Rails");
-    await expect(page.locator("#btn-ignite")).toHaveText("Continue Voyage");
-    await expect(page.locator("#btn-ignite")).toBeDisabled();
+    // Without an archive there is no Continue; New Game is the only CTA.
+    await expect(page.locator("#btn-ignite")).toBeHidden();
     await expect(page.locator("#btn-new-game")).toHaveText("New Game");
     // Art is inline SVG and DOM only; no raster art on the landing page.
     expect(await page.locator("#start-screen img").count()).toBe(0);
@@ -34,7 +34,7 @@ test.describe("redesigned landing page", () => {
     page,
   }) => {
     await page.goto("/");
-    // Continue is disabled without a save, so New Game is the first stop.
+    // Continue is hidden without a save, so New Game is the first stop.
     await page.keyboard.press("Tab");
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-game");
     const outline = await page.evaluate(
