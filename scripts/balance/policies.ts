@@ -144,9 +144,23 @@ export class CompetentPolicy implements Policy {
     const desperate = actions.find((action) => action.kind === "desperate");
     const explore = actions.find((action) => action.kind === "explore");
 
+    if (phase === "MISSION_BOARD") {
+      // Accept the first offered mission; otherwise leave the board.
+      const isLeave = (action: LegalAction): boolean =>
+        action.kind === "menu" && /leave|back/i.test(driver.menu[action.index]?.label ?? "");
+      const mission = actions.find((action) => !isLeave(action));
+      const leave = actions.find(isLeave);
+      const choice = mission ?? leave ?? actions[0];
+      if (choice) return choice;
+    }
+
     if (phase === "ENCOUNTER") {
       const atHub = driver.registry.getNode(snap.dimId)?.isHub === true;
       if (atHub) {
+        const board = actions.find(
+          (action) => action.kind === "menu" && driver.menu[action.index]?.actId === "hub_mission",
+        );
+        if (board && !snap.mission) return board;
         if (driver.servicesThisHub >= this.maxServices) {
           const leave = jump ?? desperate ?? actions[0];
           if (leave) return leave;

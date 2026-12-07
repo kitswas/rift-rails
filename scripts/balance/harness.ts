@@ -331,6 +331,10 @@ export class BalanceDriver {
       this.menu.forEach((_entry, index) => actions.push({ kind: "menu", index }));
       return actions;
     }
+    if (phase === "MISSION_BOARD") {
+      this.menu.forEach((_entry, index) => actions.push({ kind: "menu", index }));
+      return actions;
+    }
     if (phase === "YARD_CATEGORY") {
       this.menu.forEach((entry, index) => {
         if (!entry.yardId) {
