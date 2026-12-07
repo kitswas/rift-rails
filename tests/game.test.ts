@@ -142,6 +142,16 @@ describe("hub layout", () => {
     const actions = GAME_DATA.nodes["hub"]?.actions ?? [];
     expect(actions.indexOf("hub_quest_easy")).toBeLessThan(actions.indexOf("hub_yard"));
   });
+
+  it("never lets a hub contract convert into more Fuel than it cost", () => {
+    const c = GAME_DATA.config;
+    // Worst case for the house: refuelling at max Engine tier.
+    const refuelPerFlux =
+      ((c.TRAVEL_BASE_FUEL_COST + c.MAX_TIER * c.TRAVEL_TIER_MULT) * c.HUB_FUEL_JUMPS_RESTORED) /
+      (c.HUB_FUEL_BASE_COST + c.MAX_TIER * c.HUB_FUEL_TIER_COST);
+    expect(c.HUB_EASY_FLUX_YIELD).toBeLessThanOrEqual(c.HUB_EASY_FUEL_COST * refuelPerFlux);
+    expect(c.HUB_HARD_FLUX_YIELD).toBeLessThanOrEqual(c.HUB_HARD_FUEL_COST * refuelPerFlux);
+  });
 });
 
 describe("depth bands", () => {
