@@ -335,7 +335,7 @@ function expectedDelta(
     : 1;
   if (p > 0) {
     for (const rule of action.produces ?? []) {
-      applyAbsolute(next, rule.res, p * rule.amount(state, GAME_DATA.config));
+      applyAbsolute(next, rule.res, p * driver.voyage.getActualYield(rule));
     }
   }
   if (p < 1) {

@@ -205,6 +205,9 @@ export type GameConfig = {
   HUB_HARD_FUEL_COST: number;
   HUB_HARD_FLUX_YIELD: number;
   WAYPOINT_HUB_INTERVAL: number;
+  /** Per-chapter growth of Hull costs and of Fuel/Flux rewards in the wilds. */
+  DEPTH_STAKE_STEP: number;
+  DEPTH_REWARD_STEP: number;
   JUMP_CHARGE_MS: number;
   JUMP_TOTAL_MS: number;
   CORVUS_FINAL_CUTSCENE: string;
