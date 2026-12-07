@@ -471,11 +471,11 @@ const syncSettings = (): void => {
   const ambSlider = document.getElementById("slider-ambient-vol") as HTMLInputElement | null;
   if (ambSlider) ambSlider.value = String(sound.ambientSliderVal);
   const ambLbl = el("lbl-ambient-vol");
-  if (ambLbl) ambLbl.textContent = `${sound.ambientSliderVal}%`;
+  if (ambLbl) ambLbl.textContent = `${Math.round(sound.ambientSliderVal)}%`;
   const sfxSlider = document.getElementById("slider-sfx-vol") as HTMLInputElement | null;
   if (sfxSlider) sfxSlider.value = String(sound.sfxSliderVal);
   const sfxLbl = el("lbl-sfx-vol");
-  if (sfxLbl) sfxLbl.textContent = `${sound.sfxSliderVal}%`;
+  if (sfxLbl) sfxLbl.textContent = `${Math.round(sound.sfxSliderVal)}%`;
   const muteBtn = btn("btn-toggle-mute");
   if (muteBtn) {
     muteBtn.textContent = `Mute Audio: ${sound.isMuted ? "ON" : "OFF"}`;

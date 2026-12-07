@@ -217,13 +217,15 @@ export class Voyage {
   enforceStateBounds(): void {
     const s = this.state;
     const maxHull = this.config.MAX_HULL;
-    s.hull = clampNum(finiteNum(s.hull, maxHull), 0, maxHull);
-    s.fuel = clampNum(finiteNum(s.fuel, 0), 0, Number.MAX_SAFE_INTEGER);
-    s.flux = clampNum(finiteNum(s.flux, 0), 0, Number.MAX_SAFE_INTEGER);
-    s.rep = clampNum(finiteNum(s.rep, 0), 0, Number.MAX_SAFE_INTEGER);
+    // Every player-facing resource is a whole number: no fractions in the HUD,
+    // the wreck screen or the save. Floor at the single state choke point.
+    s.hull = clampNum(Math.floor(finiteNum(s.hull, maxHull)), 0, maxHull);
+    s.fuel = clampNum(Math.floor(finiteNum(s.fuel, 0)), 0, Number.MAX_SAFE_INTEGER);
+    s.flux = clampNum(Math.floor(finiteNum(s.flux, 0)), 0, Number.MAX_SAFE_INTEGER);
+    s.rep = clampNum(Math.floor(finiteNum(s.rep, 0)), 0, Number.MAX_SAFE_INTEGER);
     s.engineTier = clampNum(Math.floor(finiteNum(s.engineTier, 0)), 0, this.config.MAX_TIER);
     s.weaponTier = clampNum(Math.floor(finiteNum(s.weaponTier, 0)), 0, this.config.MAX_TIER);
-    s.energy = clampNum(finiteNum(s.energy, 0), 0, this.getMaxEnergy());
+    s.energy = clampNum(Math.floor(finiteNum(s.energy, 0)), 0, this.getMaxEnergy());
     s.jumpCount = clampNum(Math.floor(finiteNum(s.jumpCount, 1)), 1, Number.MAX_SAFE_INTEGER);
   }
 

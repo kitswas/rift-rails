@@ -149,9 +149,8 @@ const WIDE_CRATE_SVG = `<svg class="crate__art" viewBox="0 0 200 80" aria-hidden
 </svg>`;
 
 function formatCargoSize(bytes: number): string {
-  return bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${(bytes / 1024).toFixed(1)} KB`;
+  // Whole kilobytes only: a manifest weight is not something to do decimals on.
+  return `${Math.round(bytes / 1024)} KB`;
 }
 
 // ---- cargo bay shelf -------------------------------------------------------

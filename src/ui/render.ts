@@ -45,7 +45,15 @@ export function renderWreck(s: SaveState, stranded: boolean, cause: string): voi
   set("wreckWaypoint", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
   const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== GAME_DATA.text.noneState);
   set("wreckBuild", GAME_DATA.text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
-  set("wreckResources", GAME_DATA.text.formatWreckResources(s.hull, s.fuel, s.flux, s.rep));
+  set(
+    "wreckResources",
+    GAME_DATA.text.formatWreckResources(
+      Math.floor(s.hull),
+      Math.floor(s.fuel),
+      Math.floor(s.flux),
+      Math.floor(s.rep),
+    ),
+  );
   set("btnNewVoyage", GAME_DATA.text.btnNewVoyage);
 }
 
@@ -63,7 +71,7 @@ export function renderVitals(s: SaveState, deps?: RenderDeps): void {
     GAME_DATA.text.formatStatPair(s.energy, GAME_DATA.config.START_ENERGY + s.engineTier),
   );
   set("statFlux", Math.floor(s.flux));
-  set("statRep", s.rep);
+  set("statRep", Math.floor(s.rep));
   set("statSector", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
   set("eqEngine", GAME_DATA.text.formatTier(s.engineTier));
   set("eqWeapon", GAME_DATA.text.formatTier(s.weaponTier));
