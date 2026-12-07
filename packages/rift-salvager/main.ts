@@ -5,11 +5,11 @@ import type { PluginLifecycle } from "../../src/game/workerProtocol";
 // the default export keeps the file importable as a normal ES module.
 //
 // Mechanic: Salvage Melt trades 10 Fuel + 1 Energy for 20 Flux. The rate
-// is deliberately lossy (hub supply contracts pay 35 Flux per 10 Fuel,
-// Safe Harvest pays 30 Flux per 1 Energy), so the decision is about
-// location and surplus: deterministic flux away from hub/res nodes when
-// fuel is surplus, at the price of the energy a jump would refresh.
-// No grants are issued, so there is no free-resource loop.
+// is deliberately lossy against the best core source (Safe Harvest pays
+// 30 Flux per 1 Energy; hub contracts are Reputation-first), so the
+// decision is about location and surplus: deterministic flux away from
+// hub/res nodes when fuel is surplus, at the price of the energy a jump
+// would refresh. No grants are issued, so there is no free-resource loop.
 // Registered ids are host-namespaced, so the action arrives as
 // "rift-salvager:salvage_melt".
 const MELT_ACTION_ID = "rift-salvager:salvage_melt";
