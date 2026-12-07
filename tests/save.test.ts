@@ -166,6 +166,22 @@ describe("migratePayload rejection", () => {
     expect(migratePayload({ ...validPayload(), storyProgress })).toBeNull();
   });
 
+  it("rejects a malformed mission route", () => {
+    const mission = {
+      id: "m1",
+      label: "Supply Run",
+      steps: ["hunt"],
+      index: 0,
+      rewardFlux: 40,
+      rewardRep: 1,
+    };
+    expect(migratePayload({ ...validPayload(), mission })).not.toBeNull();
+    expect(
+      migratePayload({ ...validPayload(), mission: { ...mission, steps: "hunt" } }),
+    ).toBeNull();
+    expect(migratePayload({ ...validPayload(), mission: { ...mission, index: -1 } })).toBeNull();
+  });
+
   it("rejects a version more than 10 above SAVE_VERSION", () => {
     expect(migratePayload({ ...validPayload(), version: SAVE_VERSION + 11 })).toBeNull();
   });

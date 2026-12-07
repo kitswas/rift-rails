@@ -59,6 +59,18 @@ function clampNum(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function isMissionRoute(v: unknown): boolean {
+  if (!isRecord(v)) return false;
+  if (typeof v["id"] !== "string" || v["id"].length > 100) return false;
+  if (typeof v["label"] !== "string" || v["label"].length > 200) return false;
+  if (!Array.isArray(v["steps"]) || v["steps"].length > 100) return false;
+  if (!v["steps"].every((step) => typeof step === "string")) return false;
+  if (!isFiniteNum(v["index"]) || v["index"] < 0) return false;
+  if (!isFiniteNum(v["rewardFlux"]) || v["rewardFlux"] < 0) return false;
+  if (!isFiniteNum(v["rewardRep"]) || v["rewardRep"] < 0) return false;
+  return true;
+}
+
 function isStoryProgress(v: unknown): v is Record<string, StoryProgress> {
   if (!isRecord(v) || Object.keys(v).length > MAX_STORY_KEYS) return false;
   for (const [key, progress] of Object.entries(v)) {
@@ -101,6 +113,26 @@ export const VOYAGE_SAVE_FIELDS = {
         ? v.filter((x): x is string => typeof x === "string" && hasNode(x))
         : current.sectorBag,
     pick: (_state, source) => source.sectorBag,
+  },
+  mission: {
+    validate: (v) => v === undefined || v === null || isMissionRoute(v),
+    restore: (v, { current, hasNode }) => {
+      if (!isRecord(v)) return current.mission;
+      const steps = Array.isArray(v["steps"])
+        ? v["steps"].filter((step): step is string => typeof step === "string" && hasNode(step))
+        : [];
+      // A route with no resolvable steps (plugin unloaded) is dropped, not truncated.
+      if (steps.length === 0) return null;
+      return {
+        id: String(v["id"]),
+        label: String(v["label"]),
+        steps,
+        index: clampNum(Math.floor(finiteNum(v["index"], 0)), 0, steps.length),
+        rewardFlux: clampNum(finiteNum(v["rewardFlux"], 0), 0, 1_000_000),
+        rewardRep: clampNum(finiteNum(v["rewardRep"], 0), 0, 1_000_000),
+      };
+    },
+    pick: (state) => (state.mission ? structuredClone(state.mission) : null),
   },
   hull: {
     validate: (v) => inRange(v, 0, 10_000),

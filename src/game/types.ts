@@ -39,10 +39,21 @@ export interface Trajectory {
   returnId: string | null;
 }
 
+/** A hub-to-hub storyline route: fixed node steps plus the next step to visit. */
+export interface MissionRoute {
+  id: string;
+  label: string;
+  steps: string[];
+  index: number;
+  rewardFlux: number;
+  rewardRep: number;
+}
+
 export interface SaveState {
   phase: Phase;
   jumpCount: number;
   sectorBag: string[];
+  mission: MissionRoute | null;
   hull: number;
   fuel: number;
   flux: number;
@@ -69,6 +80,7 @@ export interface SaveState {
 export interface SerializedVoyage {
   jumpCount: number;
   sectorBag: string[];
+  mission: MissionRoute | null;
   hull: number;
   fuel: number;
   flux: number;
@@ -290,6 +302,7 @@ export interface TextStrings {
   logEncounterTitle: (label: string, desc: string) => string;
   logGreenhouse: (yieldAmount: number) => string;
   logGoblin: (yieldAmount: number) => string;
+  logMissionComplete?: (label: string, flux: number, rep: number) => string;
   logDesperate: string;
   logDead: string;
   logStranded: string;

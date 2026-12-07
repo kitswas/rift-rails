@@ -188,6 +188,83 @@ describe("voyage evictPlugin", () => {
     expect(voyage.evictPlugin("other")).toBe(false);
     expect(voyage.state.dimId).toBe("enabled:sector");
   });
+
+  it("drops a mission route that steps through the removed plugin", () => {
+    const { voyage } = makeVoyage();
+    voyage.startMission({
+      id: "m1",
+      label: "Plugin Run",
+      steps: ["enabled:sector", "hunt"],
+      rewardFlux: 10,
+      rewardRep: 0,
+    });
+
+    expect(voyage.evictPlugin("enabled")).toBe(false);
+    expect(voyage.state.mission).toBeNull();
+  });
+});
+
+describe("mission routes", () => {
+  it("walks the fixed steps and pays the reward at the hub", () => {
+    const { voyage } = makeVoyage();
+    expect(
+      voyage.startMission({
+        id: "m1",
+        label: "Supply Run",
+        steps: ["hunt", "res", "hub"],
+        rewardFlux: 40,
+        rewardRep: 1,
+      }),
+    ).toBe(true);
+    expect(
+      voyage.startMission({
+        id: "m2",
+        label: "Second",
+        steps: ["hub"],
+        rewardFlux: 0,
+        rewardRep: 0,
+      }),
+    ).toBe(false);
+
+    const step = (target: string): void => {
+      expect(voyage.nextRouteNode()).toBe(target);
+      const travel = voyage.initiateTravel();
+      expect(travel).not.toBeNull();
+      if (!travel || travel.isNavigating) throw new Error("expected a direct route jump");
+      expect(travel.targetDimId).toBe(target);
+      voyage.completeJump(target, target);
+    };
+
+    step("hunt");
+    step("res");
+    const fluxBefore = voyage.state.flux;
+    expect(voyage.nextRouteNode()).toBe("hub");
+    const travel = voyage.initiateTravel();
+    expect(travel).not.toBeNull();
+    if (!travel || travel.isNavigating) throw new Error("expected a direct route jump");
+    const result = voyage.completeJump("hub", "Scrapyard Outpost");
+
+    expect(result.missionComplete?.id).toBe("m1");
+    expect(voyage.state.mission).toBeNull();
+    expect(voyage.state.flux).toBe(fluxBefore + 40);
+    expect(voyage.state.rep).toBe(1);
+  });
+
+  it("abandons an unfinished route at the hub without paying", () => {
+    const { voyage } = makeVoyage();
+    voyage.startMission({
+      id: "m1",
+      label: "Supply Run",
+      steps: ["hunt", "res", "maze", "hub"],
+      rewardFlux: 40,
+      rewardRep: 1,
+    });
+    voyage.completeJump("hub", "Scrapyard Outpost");
+
+    expect(voyage.state.mission).toBeNull();
+    expect(voyage.state.flux).toBe(0);
+    expect(voyage.state.rep).toBe(0);
+  });
 });
 
 describe("voyage serialize", () => {
@@ -257,6 +334,15 @@ describe("voyage serialize", () => {
     };
     voyage.state.pluginState = { plugin: { melts: 2 } };
     voyage.state.difficulty = "hard";
+    expect(
+      voyage.startMission({
+        id: "m1",
+        label: "Supply Run",
+        steps: ["hunt", "res"],
+        rewardFlux: 40,
+        rewardRep: 1,
+      }),
+    ).toBe(true);
     const saved = voyage.serialize();
 
     voyage.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);

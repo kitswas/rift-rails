@@ -119,7 +119,9 @@ export class ConduitDeck {
     return this.shuffleArray(bag);
   }
 
-  resolveNextNodeId(jumpCount: number, pop = false): DimId {
+  resolveNextNodeId(jumpCount: number, pop = false, routeStep?: string): DimId {
+    // An active mission route owns the next jump; the bag is untouched.
+    if (routeStep) return routeStep;
     const nextJump = jumpCount + 1;
     if (nextJump <= this.runway.length) {
       const fixed = this.runway[nextJump - 1];
@@ -150,7 +152,11 @@ export class ConduitDeck {
     return { id: chosenId, name: name || chosenId };
   }
 
-  getTrajectories(jumpCount: number, hasAstrolabe: boolean): Trajectory[] {
+  getTrajectories(jumpCount: number, hasAstrolabe: boolean, routeStep?: string): Trajectory[] {
+    if (routeStep) {
+      // A mission route is a fixed path: no branching, with or without the Astrolabe.
+      return [{ ...this.generateDimensionForId(routeStep), returnId: null }];
+    }
     const nextJump = jumpCount + 1;
     const isFixedPoint =
       nextJump <= this.runway.length || nextJump % this.waypointHubInterval === 0;

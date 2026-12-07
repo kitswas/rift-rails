@@ -210,6 +210,17 @@ export class PhaseMachine {
                   classes.logSuccess,
                 );
               }
+              if (jumpResult.missionComplete) {
+                const mission = jumpResult.missionComplete;
+                deps.log(
+                  text?.logMissionComplete?.(
+                    mission.label,
+                    mission.rewardFlux,
+                    mission.rewardRep,
+                  ) ?? `Mission complete: ${mission.label}.`,
+                  classes.logSuccess,
+                );
+              }
               const nodeLabel = registry.getNode(targetDimId)?.label ?? targetDimId;
               deps.log(
                 text?.logLocEnter(targetDimName, nodeLabel, jumpResult.jumpCount) ??

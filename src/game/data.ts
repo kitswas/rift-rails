@@ -299,6 +299,8 @@ export const GAME_DATA: GameData = {
     logEncounterTitle: (label, desc) => `<b>${label}:</b> ${desc}`,
     logGreenhouse: (yieldAmount) => `Greenhouse made +${yieldAmount} Fuel.`,
     logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull.`,
+    logMissionComplete: (label, flux, rep) =>
+      `Mission complete: ${label}. +${flux} Flux, +${rep} Rep.`,
     logDesperate: "DESPERATE MEASURE: Turned Hull into Fuel.",
     logDead: "TRAIN WRECKED. The voyage ends here.",
     logStranded: "STRANDED. No Fuel, Hull, or Energy.",

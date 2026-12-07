@@ -5,6 +5,7 @@ import type {
   DifficultyPreset,
   GameAction,
   GameConfig,
+  MissionRoute,
   NumericResource,
   Phase,
   ResourceKey,
@@ -37,6 +38,7 @@ export function createInitialState(config: GameConfig): SaveState {
     phase: "START",
     jumpCount: 1,
     sectorBag: [],
+    mission: null,
     hull: config.MAX_HULL,
     fuel: config.START_FUEL,
     flux: 0,
@@ -119,6 +121,9 @@ export class Voyage {
    * Returns whether this plugin owned the current Realm.
    */
   evictPlugin(pluginId: string): boolean {
+    if (this.state.mission?.steps.some((step) => isOwnedBy(step, pluginId))) {
+      this.state.mission = null;
+    }
     if (!isOwnedBy(this.state.dimId, pluginId)) return false;
     this.state.dimId = HUB_ID;
     this.state.dimName = HUB_NAME;
@@ -361,6 +366,46 @@ export class Voyage {
     return true;
   }
 
+  /** Start a storyline route; only one mission runs at a time. */
+  startMission(mission: Omit<MissionRoute, "index">): boolean {
+    if (this.state.mission || mission.steps.length === 0) return false;
+    this.state.mission = { ...mission, steps: [...mission.steps], index: 0 };
+    return true;
+  }
+
+  /** The next fixed node while a mission route runs, else undefined. */
+  nextRouteNode(): string | undefined {
+    const mission = this.state.mission;
+    return mission ? mission.steps[mission.index] : undefined;
+  }
+
+  /**
+   * One step per completed jump. The route ends at the next Mission Hub:
+   * all steps walked pays the reward, an unfinished route is abandoned.
+   */
+  private finishMission(arrivedId: string): {
+    id: string;
+    label: string;
+    rewardFlux: number;
+    rewardRep: number;
+  } | null {
+    const mission = this.state.mission;
+    if (!mission) return null;
+    if (mission.index < mission.steps.length) mission.index += 1;
+    if (this.registry.getNode(arrivedId)?.isHub !== true) return null;
+    const completed = mission.index >= mission.steps.length;
+    this.state.mission = null;
+    if (!completed) return null;
+    this.state.flux += mission.rewardFlux;
+    this.state.rep += mission.rewardRep;
+    return {
+      id: mission.id,
+      label: mission.label,
+      rewardFlux: mission.rewardFlux,
+      rewardRep: mission.rewardRep,
+    };
+  }
+
   initiateTravel():
     | { isNavigating: true; choices: Trajectory[] }
     | { isNavigating: false; targetDimId: string; targetDimName: string }
@@ -368,7 +413,11 @@ export class Voyage {
     const cost = this.getTravelCost();
     if (this.state.fuel < cost) return null;
     const hasAstrolabe = this.state.module === this.registry.getYardItem("astro")?.name;
-    const choices = this.conduit.getTrajectories(this.state.jumpCount, hasAstrolabe);
+    const choices = this.conduit.getTrajectories(
+      this.state.jumpCount,
+      hasAstrolabe,
+      this.nextRouteNode(),
+    );
     if (!hasAstrolabe && !choices[0]) return null;
     this.state.fuel -= cost;
     if (hasAstrolabe) {
@@ -390,7 +439,12 @@ export class Voyage {
   completeJump(
     targetDimId: string,
     targetDimName: string,
-  ): { jumpCount: number; greenhouseYield: number; goblinYield: number } {
+  ): {
+    jumpCount: number;
+    greenhouseYield: number;
+    goblinYield: number;
+    missionComplete: { id: string; label: string; rewardFlux: number; rewardRep: number } | null;
+  } {
     this.state.jumpCount++;
     this.state.energy = this.getMaxEnergy();
     let greenhouseYield = 0;
@@ -414,9 +468,10 @@ export class Voyage {
     this.state.targetDimId = null;
     this.state.targetDimName = null;
     this.state.isSurveyed = false;
+    const missionComplete = this.finishMission(targetDimId);
     this.enforceStateBounds();
     this.hooks.onSave?.();
-    return { jumpCount: this.state.jumpCount, greenhouseYield, goblinYield };
+    return { jumpCount: this.state.jumpCount, greenhouseYield, goblinYield, missionComplete };
   }
 
   markCutsceneSeen(id: string): void {
