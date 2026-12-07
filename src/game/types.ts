@@ -280,6 +280,7 @@ export interface TextStrings {
   btnContinue: (jump: number) => string;
   btnContinueEmpty: string;
   btnNewGame: string;
+  formatVoyageRecord: (best: number, voyages: number) => string;
   cueExplore: string;
   cueScout: string;
   cueTravel: string;

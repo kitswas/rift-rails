@@ -8,6 +8,7 @@ import { Voyage } from "./game/voyage";
 import { PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
+import { readRecords, recordVoyage } from "./game/records";
 import { EngineService } from "./game/engine";
 import type { EngineDeps } from "./game/engine";
 import { PhaseMachine } from "./game/phaseMachine";
@@ -491,6 +492,11 @@ const syncSettings = (): void => {
     muteBtn.style.borderColor = sound.isMuted ? "var(--danger)" : "";
     muteBtn.style.color = sound.isMuted ? "var(--danger)" : "";
   }
+  const recordLine = el("start-record");
+  if (recordLine) {
+    const record = readRecords(localStorage);
+    recordLine.textContent = GAME_DATA.text.formatVoyageRecord(record.bestWaypoint, record.voyages);
+  }
   const ignite = btn("btn-ignite");
   if (ignite) {
     const saved = save.hasSave() ? save.load() : null;
@@ -615,6 +621,7 @@ const deps: EngineDeps = {
   showWreck: (message) => {
     const snap = voyage.getSnapshot();
     const stranded = voyage.getPhase() === GAME_DATA.phases.stranded;
+    recordVoyage(localStorage, snap.jumpCount);
     renderWreck(snap, stranded, message);
     const screen = el("wreck-screen");
     if (screen) screen.hidden = false;
