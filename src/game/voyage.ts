@@ -274,8 +274,11 @@ export class Voyage {
       checkRules(act.produces) ??
       checkRules(act.failConsumes) ??
       (() => {
+        // Requires gate on any persisted state field (weaponTier, module, ...),
+        // not only the resources a plugin may adjust.
+        const state = this.state as unknown as Record<string, unknown>;
         for (const [k, v] of Object.entries(act.requires ?? {})) {
-          if (!ADJUSTABLE_RESOURCES.has(k)) return `unknown resource ${k}`;
+          if (!(k in state)) return `unknown requirement ${k}`;
           if (typeof v === "number" && (!Number.isFinite(v) || v < 0))
             return `invalid amount for ${k}`;
         }

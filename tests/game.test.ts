@@ -77,6 +77,15 @@ describe("voyage executeAction", () => {
     expect(voyage.canAffordAction(action)).toBe(true);
   });
 
+  it("executes deep hunt once the weapon requirement is met", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.weaponTier = GAME_DATA.config.HUNT_DEEP_WPN_REQ;
+    const result = voyage.executeAction("hunt_deep");
+    expect(result.isMenu).toBe(false);
+    if (result.isMenu) throw new Error("unexpected menu result");
+    expect(result.success).toBe(true);
+  });
+
   it("consumes energy and produces flux", () => {
     const { voyage } = makeVoyage();
     const before = { energy: voyage.state.energy, flux: voyage.state.flux };
