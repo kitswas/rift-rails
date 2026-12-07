@@ -83,7 +83,6 @@ export interface ContextualCues {
 interface CueDefinition {
   key: ContextualCueKey;
   selector: string;
-  textMatch?: RegExp;
   help: string;
   phases: readonly string[];
 }
@@ -128,8 +127,8 @@ export function createContextualCues(deps: ContextualCueDeps): ContextualCues {
     },
     {
       key: "yard",
-      selector: `#${GAME_DATA.dom.ids.encounterChoices} button`,
-      textMatch: /yard/i,
+      // By action id: any button whose label merely mentions a yard is a decoy.
+      selector: `#${GAME_DATA.dom.ids.encounterChoices} [data-act-id="hub_yard"]`,
       help: GAME_DATA.text.cueYard,
       phases: [deps.phases.encounter],
     },
@@ -164,11 +163,7 @@ export function createContextualCues(deps: ContextualCueDeps): ContextualCues {
     if (!enabled || active) return;
     for (const def of cues) {
       if (seen.has(def.key) || !def.phases.includes(phase)) continue;
-      const target = def.textMatch
-        ? Array.from(document.querySelectorAll<HTMLElement>(def.selector)).find((node) =>
-            def.textMatch?.test(node.textContent ?? ""),
-          )
-        : document.querySelector<HTMLElement>(def.selector);
+      const target = document.querySelector<HTMLElement>(def.selector);
       if (!target || (target as HTMLButtonElement).disabled) continue;
       const clear = (): void => {
         clearActive();
