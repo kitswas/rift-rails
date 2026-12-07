@@ -28,6 +28,8 @@ export interface PhaseMachineDeps {
   resources?: Partial<ResourceNames>;
   classes?: Partial<PhaseClasses>;
   showNavScreen?: (visible: boolean) => void;
+  /** Runs on every IDLE entry; focus restoration uses it to wait out a jump. */
+  onIdle?: () => void;
   schedule?: (fn: () => void, ms: number) => void;
   fx?: TransitionFXService;
   sound?: SoundFXService;
@@ -99,6 +101,9 @@ export class PhaseMachine {
     };
 
     this.hooks = {
+      [phases.idle]: {
+        onEnter: () => deps.onIdle?.(),
+      },
       [phases.encounter]: {
         onEnter: () => {
           const snap = voyage.getSnapshot();

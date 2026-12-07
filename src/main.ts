@@ -19,6 +19,7 @@ import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
+import { focusFirstEnabled } from "./ui/focus";
 import {
   createContextualCues,
   createTutorial,
@@ -539,6 +540,15 @@ const disableAllButtons = (): void => {
   });
 };
 let navReturnFocus: HTMLElement | null = null;
+let pendingFocus: HTMLElement | null = null;
+// The jump control is disabled during the jump, so restore only once IDLE is back.
+const restorePendingFocus = (): void => {
+  const target = pendingFocus;
+  pendingFocus = null;
+  if (!target) return;
+  target.focus?.();
+  if (document.activeElement !== target) el("location-name")?.focus();
+};
 const showNavScreen = (visible: boolean): void => {
   const s = el("nav-screen");
   if (!s) return;
@@ -547,14 +557,17 @@ const showNavScreen = (visible: boolean): void => {
     s.setAttribute("aria-modal", "true");
     s.setAttribute("aria-label", "Navigation choices");
     s.style.display = "flex";
+    if (!s.hasAttribute("tabindex")) s.setAttribute("tabindex", "-1");
     navReturnFocus = document.activeElement as HTMLElement | null;
-    // Choices render after this call; focus once they exist.
-    requestAnimationFrame(() => s.querySelector<HTMLButtonElement>("button")?.focus());
+    // Choices render after this call; focus the vector once it exists.
+    requestAnimationFrame(() => {
+      const node = s.querySelector<HTMLElement>(".compass-node");
+      if (node) node.focus();
+      else s.focus();
+    });
   } else {
     s.style.display = "none";
-    const returnFocus = navReturnFocus;
-    returnFocus?.focus?.();
-    if (document.activeElement !== returnFocus) el("location-name")?.focus();
+    pendingFocus = navReturnFocus;
     navReturnFocus = null;
   }
 };
@@ -744,6 +757,7 @@ const phaseMachine = new PhaseMachine({
     logSuccess: GAME_DATA.dom.classes.logSuccess ?? "log-success",
   },
   showNavScreen: deps.showNavScreen,
+  onIdle: restorePendingFocus,
   schedule: deps.schedule,
   fx,
   sound,
@@ -819,7 +833,20 @@ export const app = {
 };
 
 function bind(): void {
-  btn("btn-explore")?.addEventListener("click", () => engine.exploreNode());
+  btn("btn-explore")?.addEventListener("click", () => {
+    if (engine.exploreNode()) focusFirstEnabled(el("encounter-choices"));
+  });
+  // After a menu action the menu re-renders or closes: keep keyboard focus alive.
+  el("encounter-choices")?.addEventListener("click", () => {
+    queueMicrotask(() => {
+      const survey = btn("btn-explore") as HTMLButtonElement | null;
+      if (voyage.getPhase() === GAME_DATA.phases.idle && survey && !survey.disabled) {
+        survey.focus();
+        return;
+      }
+      focusFirstEnabled(el("encounter-choices"));
+    });
+  });
   btn("btn-travel")?.addEventListener("click", () => engine.initiateTravel());
   btn("btn-desperate")?.addEventListener("click", () => engine.desperateScavenge());
   btn("btn-forge-engine")?.addEventListener("click", () => engine.forgeUpgrade("engineTier"));
