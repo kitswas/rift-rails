@@ -23,6 +23,8 @@ interface Args {
   report: string;
   sweep?: string;
   difficulty?: DifficultyId;
+  engineTier?: number;
+  weaponTier?: number;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -49,6 +51,8 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--report") args.report = value;
     else if (key === "--sweep") args.sweep = value;
     else if (key === "--difficulty") args.difficulty = value as DifficultyId;
+    else if (key === "--engine-tier") args.engineTier = Number(value);
+    else if (key === "--weapon-tier") args.weaponTier = Number(value);
   }
   return args;
 }
@@ -264,7 +268,13 @@ async function runBatch(
   const results: RunResult[] = [];
   for (let run = 0; run < args.runs; run += 1) {
     const seed = args.seed + run * 101;
-    const driver = new BalanceDriver({ seed, plugins, difficulty: args.difficulty });
+    const driver = new BalanceDriver({
+      seed,
+      plugins,
+      difficulty: args.difficulty,
+      initialEngineTier: args.engineTier,
+      initialWeaponTier: args.weaponTier,
+    });
     const policy = makePolicy(args, seed);
     results.push(await runOnce(driver, policy, args.maxSteps, null, onDecision));
   }
@@ -326,7 +336,7 @@ async function main(): Promise<void> {
 
   console.log("Rift Rails balance report");
   console.log(
-    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"}`,
+    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"} · tiers ${args.engineTier ?? 0}/${args.weaponTier ?? 0}`,
   );
 
   if (args.sweep) {

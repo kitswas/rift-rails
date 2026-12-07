@@ -79,6 +79,9 @@ export interface BalanceOptions {
   seed: number;
   /** Test-only: override starting fuel to isolate drift measurements. */
   initialFuel?: number;
+  /** Test-only: start with Engine/Weapon tiers so late-game actions are legal. */
+  initialEngineTier?: number;
+  initialWeaponTier?: number;
   /** Bundled plugins to mount through their real lifecycle. */
   plugins?: PluginId[];
   /** Difficulty preset applied to the new voyage (default: Normal). */
@@ -281,6 +284,13 @@ export class BalanceDriver {
     this.engine.attachHooks(phaseMachine.hooks);
     this.engine.ignite();
     if (options.initialFuel !== undefined) this.voyage.state.fuel = options.initialFuel;
+    if (options.initialEngineTier !== undefined) {
+      this.voyage.state.engineTier = options.initialEngineTier;
+    }
+    if (options.initialWeaponTier !== undefined) {
+      this.voyage.state.weaponTier = options.initialWeaponTier;
+    }
+    this.voyage.enforceStateBounds();
   }
 
   /** Host-side grant handling: the same clamp the real host applies. */
