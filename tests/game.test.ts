@@ -234,6 +234,8 @@ describe("mission routes", () => {
     const { registry } = makeVoyage();
     expect(registry.getMission("supply_run")?.rewardFlux).toBe(40);
     expect(registry.getMission("vip_escort")?.repReq).toBe(2);
+    // One contract per Reputation tier, in ladder order.
+    expect(registry.listMissions().map((mission) => mission.repReq)).toEqual([0, 2, 5, 10]);
   });
 
   it("walks the fixed steps and pays the reward at the hub", () => {
