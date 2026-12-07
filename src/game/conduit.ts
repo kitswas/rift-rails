@@ -121,10 +121,8 @@ export class ConduitDeck {
 
   resolveNextNodeId(jumpCount: number, pop = false, routeStep?: string): DimId {
     const nextJump = jumpCount + 1;
-    // An active mission route owns the next jump, except at a waypoint Hub,
-    // which is a fixed point. The bag is untouched either way.
-    const route = nextJump % this.waypointHubInterval === 0 ? undefined : routeStep;
-    if (route) return route;
+    // Fixed points win: the opening runway is the tutorial, and a waypoint Hub
+    // is the mission boundary. The bag is untouched either way.
     if (nextJump <= this.runway.length) {
       const fixed = this.runway[nextJump - 1];
       if (fixed !== undefined) return fixed;
@@ -132,6 +130,7 @@ export class ConduitDeck {
     if (nextJump % this.waypointHubInterval === 0) {
       return "hub";
     }
+    if (routeStep) return routeStep;
     if (this.sectorBag.length === 0) {
       this.sectorBag = this.createShuffledSectorBag();
     } else {
@@ -156,13 +155,12 @@ export class ConduitDeck {
 
   getTrajectories(jumpCount: number, hasAstrolabe: boolean, routeStep?: string): Trajectory[] {
     const nextJump = jumpCount + 1;
-    const route = nextJump % this.waypointHubInterval === 0 ? undefined : routeStep;
-    if (route) {
-      // A mission route is a fixed path: no branching, with or without the Astrolabe.
-      return [{ ...this.generateDimensionForId(route), returnId: null }];
-    }
     const isFixedPoint =
       nextJump <= this.runway.length || nextJump % this.waypointHubInterval === 0;
+    if (routeStep && !isFixedPoint) {
+      // A mission route is a fixed path: no branching, with or without the Astrolabe.
+      return [{ ...this.generateDimensionForId(routeStep), returnId: null }];
+    }
 
     if (!hasAstrolabe) {
       const chosenId = this.resolveNextNodeId(jumpCount, true);

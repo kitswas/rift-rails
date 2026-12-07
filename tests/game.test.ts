@@ -212,6 +212,24 @@ describe("voyage evictPlugin", () => {
 });
 
 describe("mission routes", () => {
+  it("keeps the opening runway ahead of a mission route", () => {
+    const { voyage } = makeVoyage();
+    voyage.startMission({
+      id: "m1",
+      label: "Runway Guard",
+      steps: ["maze", "maze", "maze", "maze"],
+      rewardFlux: 0,
+      rewardRep: 0,
+    });
+
+    const travel = voyage.initiateTravel();
+    expect(travel).not.toBeNull();
+    if (!travel || travel.isNavigating) throw new Error("expected a direct jump");
+    // The tutorial narrates the runway nodes; a mission may not replace them.
+    expect(travel.targetDimId).toBe(GAME_DATA.runway[1]);
+    expect(voyage.nextRouteNode()).toBe("maze");
+  });
+
   it("exposes board missions through the registry", () => {
     const { registry } = makeVoyage();
     expect(registry.getMission("supply_run")?.rewardFlux).toBe(40);
@@ -238,6 +256,8 @@ describe("mission routes", () => {
         rewardRep: 0,
       }),
     ).toBe(false);
+    // Past the opening runway, where fixed tutorial nodes no longer win.
+    voyage.state.jumpCount = GAME_DATA.runway.length + 1;
 
     const step = (target: string): void => {
       expect(voyage.nextRouteNode()).toBe(target);

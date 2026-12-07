@@ -529,7 +529,8 @@ export const GAME_DATA: GameData = {
       label: "The Old Supply Line",
       desc: "Ride the abandoned supply line to the next hub.",
       repReq: 0,
-      steps: ["res", "hunt", "maze", "res", "hunt", "res", "maze", "hunt", "hub"],
+      // Four steps fit every hub-to-hub gap, including the short one after the runway.
+      steps: ["res", "hunt", "res", "hunt"],
       rewardFlux: 40,
       rewardRep: 1,
     },
@@ -538,7 +539,7 @@ export const GAME_DATA: GameData = {
       label: "VIP Escort",
       desc: "A paying passenger needs a safe road.",
       repReq: 2,
-      steps: ["hunt", "maze", "hunt", "res", "hunt", "maze", "res", "hunt", "hub"],
+      steps: ["hunt", "maze", "hunt", "res"],
       rewardFlux: 100,
       rewardRep: 1,
     },
