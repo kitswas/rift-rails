@@ -26,6 +26,7 @@ interface Args {
   engineTier?: number;
   weaponTier?: number;
   yard?: string;
+  shop: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -37,6 +38,7 @@ function parseArgs(argv: string[]): Args {
     plugins: [],
     samples: 1,
     report: "summary",
+    shop: true,
   };
   const tokens = argv.filter((token) => token !== "--");
   for (let i = 0; i < tokens.length; i += 2) {
@@ -55,6 +57,7 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--engine-tier") args.engineTier = Number(value);
     else if (key === "--weapon-tier") args.weaponTier = Number(value);
     else if (key === "--yard") args.yard = value;
+    else if (key === "--shop") args.shop = value !== "off";
   }
   return args;
 }
@@ -65,7 +68,9 @@ const ALL_BANDS = "all";
 
 function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "random") return new RandomPolicy(seed + 2);
-  if (args.policy === "competent") return new CompetentPolicy({ shop: args.yard === undefined });
+  if (args.policy === "competent") {
+    return new CompetentPolicy({ shop: args.shop && args.yard === undefined });
+  }
   const depth = POLICY_DEPTHS[args.policy];
   if (depth !== undefined) return new LookaheadPolicy({ depth, samples: args.samples });
   return new ScriptedPolicy();
