@@ -179,6 +179,10 @@ const hostDeps: HostDeps = {
       const id = pluginKey(pluginId, def.id);
       registry.registerCutscene(id, { ...def, id } as never);
     },
+    registerMission: (pluginId, def) => {
+      const id = pluginKey(pluginId, def.id);
+      registry.registerMission(id, { ...def, id } as never);
+    },
     removePlugin: (pluginId) => {
       cutscene.cancelPluginScenes(pluginId);
       for (const id of registry.listActionIds())
@@ -187,6 +191,8 @@ const hostDeps: HostDeps = {
         if (isOwnedBy(id, pluginId)) registry.unregisterNode(id);
       for (const id of registry.listCutsceneIds())
         if (isOwnedBy(id, pluginId)) registry.unregisterCutscene(id);
+      for (const id of registry.listMissionIds())
+        if (isOwnedBy(id, pluginId)) registry.unregisterMission(id);
       conduit.removePluginNodes(pluginId);
       const phase = voyage.getPhase();
       const terminal = phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded;

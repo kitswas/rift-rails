@@ -14,14 +14,14 @@ its own original cast.
 `api.registerStoryline(def)` accepts a JSON-only object shaped as follows
 (`validateStoryline` in `src/game/storyline.ts` is the authority):
 
-| Field | Rule |
-| --- | --- |
-| `id` | `/^[a-z0-9][a-z0-9_-]{0,31}$/i`; unique per plugin |
-| `title` | non-empty, at most 120 chars |
-| `description` | non-empty, at most 500 chars |
-| `start` | trigger that begins the story; `afterAction`, `afterJump`, or `onEnter` |
-| `first` | id of the entry node; this node must not have a `trigger` |
-| `nodes` | 1–16 nodes; whole definition serialized under 64 KiB |
+| Field         | Rule                                                                    |
+| ------------- | ----------------------------------------------------------------------- |
+| `id`          | `/^[a-z0-9][a-z0-9_-]{0,31}$/i`; unique per plugin                      |
+| `title`       | non-empty, at most 120 chars                                            |
+| `description` | non-empty, at most 500 chars                                            |
+| `start`       | trigger that begins the story; `afterAction`, `afterJump`, or `onEnter` |
+| `first`       | id of the entry node; this node must not have a `trigger`               |
+| `nodes`       | 1–16 nodes; whole definition serialized under 64 KiB                    |
 
 Each node has `id`, `actor` (≤80), `verb` (≤80), `target` (≤120), `outcome`
 (≤240), `text` (≤2000), optional `trigger`, and 1–2 `choices`. Choice ids must
@@ -69,6 +69,28 @@ Example (`rail-keeper`):
    branch action fires, guarding the write with `api.storage` (seed from
    storage at mount, serialize writes, keep an in-memory `Set`). Never grant
    resources or mutate the voyage.
+
+## Missions
+
+`api.registerMission(def)` adds a contract to the Mission Hub board. The board lists
+it once the player's Reputation meets `repReq`, and accepting it starts a fixed route
+of nodes for the next jumps.
+
+| Field                     | Rule                                                                     |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `id`                      | `/^[a-z0-9][a-z0-9_-]{0,31}$/i`; the host prefixes it with the plugin id |
+| `label`                   | non-empty, at most 80 chars                                              |
+| `desc`                    | optional, at most 2048 chars                                             |
+| `repReq`                  | optional non-negative Reputation gate                                    |
+| `steps`                   | 1–100 node ids, each 1–128 chars                                         |
+| `rewardFlux`, `rewardRep` | optional non-negative integers, applied when the route completes         |
+
+Steps are used verbatim. Write base nodes as `hunt`, `res`, `maze` or `hub`, and your
+own nodes fully qualified as `my-plugin:my-node`. The route never replaces the
+opening runway or a waypoint Hub, and a step only advances when that node is actually
+visited. The mission resolves at the next Mission Hub: all steps seen pays the
+reward, an unfinished route is dropped. Unloading the plugin removes its missions
+and any active route that steps through its nodes.
 
 ## Adding a plugin
 

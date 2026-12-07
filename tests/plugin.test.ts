@@ -130,18 +130,22 @@ function makeHost(
   const actions = new Map<string, unknown>();
   const nodes = new Map<string, unknown>();
   const cutscenes = new Map<string, unknown>();
+  const missions = new Map<string, unknown>();
   const registeredStories: { pluginId: string; definition: unknown }[] = [];
   const registry: RegistryLike & { getAction: (id: string) => unknown } = {
     registerAction: (pluginId, def) => void actions.set(`${pluginId}:${def.id}`, def),
     registerNode: (pluginId, def) => void nodes.set(`${pluginId}:${def.id}`, def),
     registerCutscene: (pluginId, def) =>
       void cutscenes.set(`${pluginId}:${def.id}`, { ...def, id: `${pluginId}:${def.id}` }),
+    registerMission: (pluginId, def) =>
+      void missions.set(`${pluginId}:${def.id}`, { ...def, id: `${pluginId}:${def.id}` }),
     getAction: (id) => actions.get(id),
     removePlugin: (pluginId) => {
       registryRemovals.push(pluginId);
       for (const key of actions.keys()) if (key.startsWith(`${pluginId}:`)) actions.delete(key);
       for (const key of nodes.keys()) if (key.startsWith(`${pluginId}:`)) nodes.delete(key);
       for (const key of cutscenes.keys()) if (key.startsWith(`${pluginId}:`)) cutscenes.delete(key);
+      for (const key of missions.keys()) if (key.startsWith(`${pluginId}:`)) missions.delete(key);
     },
   };
   const deps: HostDeps = {
@@ -196,6 +200,7 @@ function makeHost(
     actions,
     nodes,
     cutscenes,
+    missions,
     registeredStories,
     registryRemovals,
     logs,
@@ -405,6 +410,41 @@ describe("plugin registration", () => {
       id: "test-plugin:wp1",
       beats: definition.beats,
     });
+  });
+
+  it("registers plugin missions under the plugin namespace", () => {
+    const { host, missions } = makeHost([]);
+    const definition = {
+      id: "supply",
+      label: "Supply",
+      steps: ["hunt", "test-plugin:market"],
+      repReq: 2,
+      rewardFlux: 40,
+    };
+    (
+      host as unknown as {
+        handleMessage(id: string, message: { type: string; def: unknown }): void;
+      }
+    ).handleMessage("test-plugin", { type: "register-mission", def: definition });
+    expect(missions.get("test-plugin:supply")).toMatchObject({
+      id: "test-plugin:supply",
+      steps: ["hunt", "test-plugin:market"],
+      repReq: 2,
+    });
+  });
+
+  it("rejects a mission without steps", () => {
+    const { host, missions, logs } = makeHost([]);
+    (
+      host as unknown as {
+        handleMessage(id: string, message: { type: string; def: unknown }): void;
+      }
+    ).handleMessage("test-plugin", {
+      type: "register-mission",
+      def: { id: "bad", label: "Bad" },
+    });
+    expect(missions.size).toBe(0);
+    expect(logs).toContain("[test-plugin] rejected mission: invalid definition");
   });
 
   it("writes plugin API calls to the browser console", () => {

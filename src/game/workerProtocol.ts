@@ -22,6 +22,7 @@ export const WORKER_MSG = {
   registerNode: "register-node",
   registerStoryline: "register-storyline",
   registerCutscene: "register-cutscene",
+  registerMission: "register-mission",
   grant: "grant",
   storageGet: "storage-get",
   storageSet: "storage-set",
@@ -111,6 +112,22 @@ export interface RegisteredCutscene {
   logSummary?: string;
 }
 
+/**
+ * A mission is a fixed route of node ids offered on the Mission Hub board.
+ * Steps are used verbatim: base nodes as "hunt", plugin nodes fully qualified
+ * as "my-plugin:my-node". The host namespaces only the mission id itself.
+ */
+export interface RegisteredMission {
+  id: string;
+  label: string;
+  desc?: string;
+  repReq?: number;
+  steps: string[];
+  rewardFlux?: number;
+  rewardRep?: number;
+  [key: string]: unknown;
+}
+
 /** Worker-facing plugin API (implemented by the in-blob bridge). */
 export interface PluginApi {
   on(event: PluginEventName, fn: (payload: unknown) => void): void;
@@ -118,6 +135,7 @@ export interface PluginApi {
   registerNode(def: RegisteredNode): void;
   registerStoryline(def: RegisteredStoryline): void;
   registerCutscene(def: RegisteredCutscene): void;
+  registerMission(def: RegisteredMission): void;
   grant(op: GrantOp): Promise<{ ok: boolean; reason?: string }>;
   /** Frozen snapshot of the latest known state (cached from host pushes). */
   state(): Readonly<StateSnapshot>;
@@ -146,6 +164,7 @@ export type WorkerMessage =
   | { type: "register-node"; def: RegisteredNode }
   | { type: "register-storyline"; def: RegisteredStoryline }
   | { type: "register-cutscene"; def: RegisteredCutscene }
+  | { type: "register-mission"; def: RegisteredMission }
   | { type: "grant"; reqId: number; op: GrantOp }
   | { type: "storage-get"; reqId: number; key: string }
   | { type: "storage-set"; reqId: number; key: string; value: unknown }
@@ -195,6 +214,7 @@ export interface RegistryLike {
   registerAction(pluginId: string, def: RegisteredAction): void;
   registerNode(pluginId: string, def: RegisteredNode): void;
   registerCutscene(pluginId: string, def: RegisteredCutscene): void;
+  registerMission?(pluginId: string, def: RegisteredMission): void;
   removePlugin(pluginId: string): void;
   /** Optional action lookup, used to validate and price plugin executeAction grants. */
   getAction?(id: string): unknown;

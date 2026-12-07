@@ -25,6 +25,7 @@ import type {
   PluginRuntime,
   RegisteredAction,
   RegisteredCutscene,
+  RegisteredMission,
   RegisteredNode,
   RegisteredStoryline,
   StateSnapshot,
@@ -263,6 +264,48 @@ function parseActionDef(def: unknown): RegisteredAction | null {
     requires,
   };
   return normalized as unknown as RegisteredAction;
+}
+
+/** Validate a serializable mission definition or return null to reject. */
+function parseMissionDef(def: unknown): RegisteredMission | null {
+  if (!isRecord(def)) return null;
+  if (!isValidRegId(def.id)) return null;
+  if (
+    typeof def.label !== "string" ||
+    def.label.trim().length === 0 ||
+    def.label.length > MAX_LABEL_CHARS
+  ) {
+    return null;
+  }
+  if (def.desc !== undefined && (typeof def.desc !== "string" || def.desc.length > 2048)) {
+    return null;
+  }
+  if (def.repReq !== undefined && (typeof def.repReq !== "number" || def.repReq < 0)) return null;
+  if (!Array.isArray(def.steps) || def.steps.length === 0 || def.steps.length > 100) return null;
+  if (
+    !def.steps.every((step) => typeof step === "string" && step.length > 0 && step.length <= 128)
+  ) {
+    return null;
+  }
+  for (const field of ["rewardFlux", "rewardRep"] as const) {
+    const value = def[field];
+    if (
+      value !== undefined &&
+      (typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > MAX_GRANT_AMOUNT)
+    ) {
+      return null;
+    }
+  }
+  if (!isSerializable(def)) return null;
+  return {
+    ...clone(def),
+    id: def.id,
+    label: def.label,
+    steps: [...def.steps],
+  } as RegisteredMission;
 }
 
 /** Validate a serializable NodeDefinition (worker form) or return null to reject. */
@@ -828,6 +871,9 @@ export class PluginHost {
       case WORKER_MSG.registerCutscene:
         this.registerCutscene(id, msg.def);
         break;
+      case WORKER_MSG.registerMission:
+        this.registerMission(id, msg.def);
+        break;
       case WORKER_MSG.grant:
         this.handleGrant(id, msg.reqId, msg.op);
         break;
@@ -921,6 +967,25 @@ export class PluginHost {
     for (const waiter of waiters) {
       if (error) waiter.reject(error);
       else waiter.resolve();
+    }
+  }
+
+  private registerMission(id: string, def: RegisteredMission): void {
+    const parsed = parseMissionDef(def);
+    if (parsed === null) {
+      this.deps.log(`[${id}] rejected mission: invalid definition`);
+      return;
+    }
+    if (!this.deps.registry.registerMission) {
+      this.deps.log(`[${id}] rejected mission: host support unavailable`);
+      return;
+    }
+    try {
+      this.deps.registry.registerMission(id, parsed);
+    } catch (err) {
+      this.deps.log(
+        `[${id}] mission registration failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

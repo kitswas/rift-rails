@@ -295,6 +295,10 @@ const api: PluginApi = {
     trace("registerCutscene", def);
     post({ type: WORKER_MSG.registerCutscene, def });
   },
+  registerMission(def) {
+    trace("registerMission", def);
+    post({ type: WORKER_MSG.registerMission, def });
+  },
   grant(op) {
     trace("grant", op);
     return call({ type: WORKER_MSG.grant, op }).then((result) => {
