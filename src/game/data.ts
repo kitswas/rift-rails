@@ -437,12 +437,13 @@ export const GAME_DATA: GameData = {
       desc: "A safe depot. Open it to trade, hire crew, or take contracts.",
       exploreCost: 1,
       isHub: true,
+      // Earn first: the depot is a wall of disabled buys at 0 Flux.
       actions: [
-        "hub_yard",
+        "hub_quest_easy",
         "hub_mission",
+        "hub_yard",
         "hub_rest",
         "hub_fuel",
-        "hub_quest_easy",
         "hub_quest_hard",
       ],
     },

@@ -137,6 +137,13 @@ describe("voyage executeAction", () => {
   });
 });
 
+describe("hub layout", () => {
+  it("offers the Flux contract before the depot", () => {
+    const actions = GAME_DATA.nodes["hub"]?.actions ?? [];
+    expect(actions.indexOf("hub_quest_easy")).toBeLessThan(actions.indexOf("hub_yard"));
+  });
+});
+
 describe("depth bands", () => {
   it("raises wild stakes and rewards per chapter, but not at hubs", () => {
     const { voyage } = makeVoyage();
