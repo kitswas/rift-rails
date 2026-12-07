@@ -16,6 +16,9 @@ function makeVoyage(hooks: VoyageHooks = {}) {
   for (const node of Object.values(GAME_DATA.nodes)) {
     registry.registerNode(node.id, node);
   }
+  for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
+    registry.registerMission(id, mission);
+  }
   const config = GAME_DATA.config;
   const conduit = new ConduitDeck({
     runway: GAME_DATA.runway,
@@ -107,6 +110,10 @@ describe("voyage executeAction", () => {
     expect(voyage.executeAction("hub_yard")).toEqual({
       isMenu: true,
       menuTarget: "YARD_ROOT",
+    });
+    expect(voyage.executeAction("hub_mission")).toEqual({
+      isMenu: true,
+      menuTarget: "MISSION_BOARD",
     });
   });
 
@@ -205,6 +212,12 @@ describe("voyage evictPlugin", () => {
 });
 
 describe("mission routes", () => {
+  it("exposes board missions through the registry", () => {
+    const { registry } = makeVoyage();
+    expect(registry.getMission("supply_run")?.rewardFlux).toBe(40);
+    expect(registry.getMission("vip_escort")?.repReq).toBe(2);
+  });
+
   it("walks the fixed steps and pays the reward at the hub", () => {
     const { voyage } = makeVoyage();
     expect(

@@ -391,7 +391,11 @@ export class Voyage {
   } | null {
     const mission = this.state.mission;
     if (!mission) return null;
-    if (mission.index < mission.steps.length) mission.index += 1;
+    // Only the step that was actually visited advances: a fixed Hub jump can
+    // interrupt the route, and the pending step waits.
+    if (mission.index < mission.steps.length && mission.steps[mission.index] === arrivedId) {
+      mission.index += 1;
+    }
     if (this.registry.getNode(arrivedId)?.isHub !== true) return null;
     const completed = mission.index >= mission.steps.length;
     this.state.mission = null;

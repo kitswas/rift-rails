@@ -128,6 +128,9 @@ const registry = new Registry();
 for (const [id, node] of Object.entries(GAME_DATA.nodes)) registry.registerNode(id, node);
 for (const [id, act] of Object.entries(GAME_DATA.actions)) registry.registerAction(id, act);
 for (const [id, item] of Object.entries(GAME_DATA.yard)) registry.registerYardItem(id, item);
+for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
+  registry.registerMission(id, mission);
+}
 for (const [id, cut] of Object.entries(GAME_DATA.cutscenes)) registry.registerCutscene(id, cut);
 for (const [id, th] of Object.entries(GAME_DATA.procedural.themes)) registry.registerTheme(id, th);
 
@@ -702,6 +705,7 @@ const phaseMachine = new PhaseMachine({
     encounter: GAME_DATA.phases.encounter,
     yardRoot: GAME_DATA.phases.yard_root,
     yardCategory: GAME_DATA.phases.yard_category,
+    missionBoard: GAME_DATA.phases.mission_board,
     navigating: GAME_DATA.phases.navigating,
     jumping: GAME_DATA.phases.jumping,
     dead: GAME_DATA.phases.dead,
@@ -715,6 +719,7 @@ const phaseMachine = new PhaseMachine({
   classes: {
     btnDesperate: GAME_DATA.dom.classes.btnDesperate ?? "btn-desperate",
     btnTravel: GAME_DATA.dom.classes.btnTravel ?? "btn-travel",
+    btnAction: GAME_DATA.dom.classes.btnAction ?? "btn-action",
     logSuccess: GAME_DATA.dom.classes.logSuccess ?? "log-success",
   },
   showNavScreen: deps.showNavScreen,

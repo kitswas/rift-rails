@@ -5,6 +5,7 @@ export type ActionId = string;
 export type YardKey = string;
 export type CutsceneId = string;
 export type ThemeId = string;
+export type MissionId = string;
 export type Phase = string;
 export type NumericResource = string;
 export type StringResource = string;
@@ -37,6 +38,17 @@ export interface Trajectory {
   id: DimId;
   name: string;
   returnId: string | null;
+}
+
+/** A board offering: fixed node sequence gated by standing, pays on the hub. */
+export interface MissionDefinition {
+  id: MissionId;
+  label: string;
+  desc: string;
+  repReq: number;
+  steps: string[];
+  rewardFlux: number;
+  rewardRep: number;
 }
 
 /** A hub-to-hub storyline route: fixed node steps plus the next step to visit. */
@@ -294,6 +306,10 @@ export interface TextStrings {
   btnYardCrew: string;
   btnYardLeave: string;
   btnYardBack: string;
+  btnMissionLeave: string;
+  missionItemLabel: (label: string, desc: string, flux: number, rep: number) => string;
+  missionLockedNote: (label: string, repReq: number) => string;
+  logMissionStart: (label: string) => string;
   yardItemLabelMenu: (name: string, desc: string, cost: number) => string;
   yardReplaceWarning: (currentEq: string) => string;
   yardOwned: string;
@@ -335,6 +351,7 @@ export interface GamePhaseNames {
   stranded: Phase;
   yard_root: Phase;
   yard_category: Phase;
+  mission_board: Phase;
 }
 
 export interface GameData {
@@ -360,6 +377,7 @@ export interface GameData {
   };
   nodes: Record<NodeId, NodeDefinition>;
   yard: Record<YardKey, YardItem>;
+  missions: Record<MissionId, MissionDefinition>;
   actions: Record<ActionId, GameAction>;
   difficulties: Record<DifficultyId, DifficultyPreset>;
 }

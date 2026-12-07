@@ -39,6 +39,7 @@ export interface PhaseNames {
   encounter: Phase;
   yardRoot: Phase;
   yardCategory: Phase;
+  missionBoard: Phase;
   navigating: Phase;
   jumping: Phase;
   dead: Phase;
@@ -60,12 +61,14 @@ const DEFAULT_RESOURCES: ResourceNames = {
 export interface PhaseClasses {
   btnDesperate: string;
   btnTravel: string;
+  btnAction: string;
   logSuccess: string;
 }
 
 const DEFAULT_CLASSES: PhaseClasses = {
   btnDesperate: "btn-desperate",
   btnTravel: "btn-travel",
+  btnAction: "btn-action",
   logSuccess: "log-success",
 };
 
@@ -168,6 +171,53 @@ export class PhaseMachine {
           deps.addMenuItem(
             text?.btnYardBack ?? "Back to Categories",
             () => deps.transitionTo(phases.yardRoot),
+            classes.btnTravel,
+          );
+        },
+        onExit: () => deps.clearMenu(),
+      },
+      [phases.missionBoard]: {
+        onEnter: () => {
+          const snap = voyage.getSnapshot();
+          for (const mission of registry.listMissions()) {
+            if (mission.repReq > snap.rep) {
+              deps.log(
+                text?.missionLockedNote(mission.label, mission.repReq) ??
+                  `${mission.label} requires Reputation ${mission.repReq}.`,
+              );
+              continue;
+            }
+            deps.addMenuItem(
+              text?.missionItemLabel(
+                mission.label,
+                mission.desc,
+                mission.rewardFlux,
+                mission.rewardRep,
+              ) ?? mission.label,
+              () => {
+                voyage.startMission({
+                  id: mission.id,
+                  label: mission.label,
+                  steps: mission.steps,
+                  rewardFlux: mission.rewardFlux,
+                  rewardRep: mission.rewardRep,
+                });
+                deps.log(
+                  text?.logMissionStart(mission.label) ?? `Mission accepted: ${mission.label}.`,
+                  classes.logSuccess,
+                );
+                deps.transitionTo(phases.idle);
+                evaluateSurvival();
+              },
+              classes.btnAction,
+            );
+          }
+          deps.addMenuItem(
+            text?.btnMissionLeave ?? "Leave the board",
+            () => {
+              deps.transitionTo(phases.encounter);
+              evaluateSurvival();
+            },
             classes.btnTravel,
           );
         },

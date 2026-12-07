@@ -93,6 +93,9 @@ export function createRegistry(): Registry {
   for (const node of Object.values(GAME_DATA.nodes)) {
     registry.registerNode(node.id, node as NodeDefinition);
   }
+  for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
+    registry.registerMission(id, mission);
+  }
   return registry;
 }
 
@@ -253,6 +256,7 @@ export class BalanceDriver {
         encounter: GAME_DATA.phases.encounter ?? "ENCOUNTER",
         yardRoot: GAME_DATA.phases.yard_root ?? "YARD_ROOT",
         yardCategory: GAME_DATA.phases.yard_category ?? "YARD_CATEGORY",
+        missionBoard: GAME_DATA.phases.mission_board ?? "MISSION_BOARD",
         navigating: GAME_DATA.phases.navigating ?? "NAVIGATING",
         jumping: GAME_DATA.phases.jumping ?? "JUMPING",
         dead: GAME_DATA.phases.dead ?? "DEAD",
@@ -266,6 +270,7 @@ export class BalanceDriver {
       classes: {
         btnDesperate: GAME_DATA.dom.classes.btnDesperate ?? "btn-desperate",
         btnTravel: GAME_DATA.dom.classes.btnTravel ?? "btn-travel",
+        btnAction: GAME_DATA.dom.classes.btnAction ?? "btn-action",
         logSuccess: GAME_DATA.dom.classes.logSuccess ?? "log-success",
       },
       schedule: (fn) => fn(),

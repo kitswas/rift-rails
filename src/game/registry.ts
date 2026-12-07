@@ -3,6 +3,8 @@ import type {
   Cutscene,
   CutsceneId,
   GameAction,
+  MissionDefinition,
+  MissionId,
   NodeDefinition,
   NodeId,
   ProceduralTheme,
@@ -28,6 +30,7 @@ export class Registry {
   private readonly yard = new Map<YardKey, YardItem>();
   private readonly cutscenes = new Map<CutsceneId, Cutscene>();
   private readonly themes = new Map<ThemeId, ProceduralTheme>();
+  private readonly missions = new Map<MissionId, MissionDefinition>();
 
   // Actions
   registerAction(id: ActionId, def: GameAction): void {
@@ -78,6 +81,23 @@ export class Registry {
   }
   getYardItem(id: YardKey): YardItem | undefined {
     return this.yard.get(id);
+  }
+
+  // Missions
+  registerMission(id: MissionId, def: MissionDefinition): void {
+    register(this.missions, id, def);
+  }
+  unregisterMission(id: MissionId): void {
+    unregister(this.missions, id);
+  }
+  listMissions(): MissionDefinition[] {
+    return [...this.missions.values()];
+  }
+  listMissionIds(): MissionId[] {
+    return [...this.missions.keys()];
+  }
+  getMission(id: MissionId): MissionDefinition | undefined {
+    return this.missions.get(id);
   }
 
   // Cutscenes
