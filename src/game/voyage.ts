@@ -60,6 +60,7 @@ export function createInitialState(config: GameConfig): SaveState {
     isSurveyed: false,
     pluginState: {},
     difficulty: "normal",
+    depthStakeMult: 1,
   };
 }
 
@@ -169,7 +170,7 @@ export class Voyage {
   }
 
   getDepthStake(): number {
-    return 1 + this.getDepthBand() * this.config.DEPTH_STAKE_STEP;
+    return 1 + this.getDepthBand() * this.config.DEPTH_STAKE_STEP * this.state.depthStakeMult;
   }
 
   getDepthReward(): number {
@@ -540,6 +541,7 @@ export class Voyage {
       if (preset.startHull !== undefined) {
         this.state.hull = Math.min(this.config.MAX_HULL, preset.startHull);
       }
+      if (preset.depthStakeMult !== undefined) this.state.depthStakeMult = preset.depthStakeMult;
     }
     this.conduit.init();
   }

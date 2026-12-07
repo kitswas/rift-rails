@@ -227,6 +227,11 @@ export const VOYAGE_SAVE_FIELDS = {
     restore: (v) => (isDifficultyId(v) ? v : "normal"),
     pick: (state) => state.difficulty ?? "normal",
   },
+  depthStakeMult: {
+    validate: (v) => v === undefined || inRange(v, 0, 10),
+    restore: (v, { current }) => clampNum(finiteNum(v, current.depthStakeMult), 0, 10),
+    pick: (state) => state.depthStakeMult,
+  },
 } satisfies Record<keyof SerializedVoyage, FieldCodec>;
 
 type VoyageField = keyof SerializedVoyage;

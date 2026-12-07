@@ -481,6 +481,7 @@ export const GAME_DATA: GameData = {
       startFuel: 65,
       startHull: 100,
       huntWinRateDelta: 0.1,
+      depthStakeMult: 0.75,
     },
     hard: {
       id: "hard",
@@ -488,6 +489,7 @@ export const GAME_DATA: GameData = {
       startFuel: 35,
       startHull: 70,
       huntWinRateDelta: -0.1,
+      depthStakeMult: 1.35,
     },
   },
 

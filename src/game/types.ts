@@ -32,6 +32,8 @@ export interface DifficultyPreset {
   startHull?: number;
   /** Added to every hunt win rate, e.g. -0.1 makes fights harder. */
   huntWinRateDelta?: number;
+  /** Multiplies per-chapter Hull costs; 1 is Normal. */
+  depthStakeMult?: number;
 }
 
 export interface Trajectory {
@@ -87,6 +89,7 @@ export interface SaveState {
   isSurveyed: boolean;
   pluginState: Record<string, unknown>;
   difficulty: DifficultyId;
+  depthStakeMult: number;
 }
 
 export interface SerializedVoyage {
@@ -110,6 +113,7 @@ export interface SerializedVoyage {
   storyProgress: Record<string, StoryProgress>;
   pluginState: Record<string, unknown>;
   difficulty?: DifficultyId;
+  depthStakeMult?: number;
 }
 
 export interface StoryProgress {
