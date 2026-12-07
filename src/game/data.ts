@@ -1,3 +1,4 @@
+import { hitChance } from "./odds";
 import type { GameConfig, GameData, SaveState } from "./types";
 export const GAME_DATA: GameData = {
   config: {
@@ -19,20 +20,21 @@ export const GAME_DATA: GameData = {
     GOBLIN_HULL_YIELD: 5,
     ORC_WPN_BONUS: 1,
 
-    HUNT_WPN_MULT: 0.2,
-
     HUNT_SOLITARY_ENERGY: 1,
     HUNT_SOLITARY_WIN_RATE: 0.6,
+    HUNT_SOLITARY_MAX_CHANCE: 1,
     HUNT_SOLITARY_FLUX: 30,
     HUNT_SOLITARY_FUEL: 15,
     HUNT_SOLITARY_HULL_DMG: 20,
 
     HUNT_PACK_ENERGY: 2,
     HUNT_PACK_WIN_RATE: 0.5,
+    HUNT_PACK_MAX_CHANCE: 0.85,
     HUNT_PACK_FLUX: 60,
 
     HUNT_DEEP_ENERGY: 2,
     HUNT_DEEP_WIN_RATE: 0.3,
+    HUNT_DEEP_MAX_CHANCE: 0.75,
     HUNT_DEEP_FLUX: 90,
     HUNT_DEEP_FUEL: 25,
     HUNT_DEEP_HULL_DMG: 40,
@@ -578,9 +580,13 @@ GAME_DATA.actions = {
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: {},
     probability: (s, c) =>
-      c.HUNT_SOLITARY_WIN_RATE +
-      calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT +
-      calcHuntWinDelta(s),
+      hitChance(
+        c.HUNT_SOLITARY_WIN_RATE,
+        c.HUNT_SOLITARY_MAX_CHANCE,
+        calcEffectiveWeaponTier(s, c),
+        calcHuntWinDelta(s),
+        c.MAX_TIER,
+      ),
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_SOLITARY_ENERGY }],
     produces: [
       { res: "flux", amount: (_s, c) => c.HUNT_SOLITARY_FLUX },
@@ -595,7 +601,13 @@ GAME_DATA.actions = {
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: {},
     probability: (s, c) =>
-      c.HUNT_PACK_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT + calcHuntWinDelta(s),
+      hitChance(
+        c.HUNT_PACK_WIN_RATE,
+        c.HUNT_PACK_MAX_CHANCE,
+        calcEffectiveWeaponTier(s, c),
+        calcHuntWinDelta(s),
+        c.MAX_TIER,
+      ),
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_PACK_ENERGY }],
     produces: [{ res: "flux", amount: (_s, c) => c.HUNT_PACK_FLUX }],
     logSuccess: "Scattered the pack and collected Flux from their hides.",
@@ -606,7 +618,13 @@ GAME_DATA.actions = {
     uiClass: GAME_DATA.dom.classes.btnEnergy,
     requires: { weaponTier: GAME_DATA.config.HUNT_DEEP_WPN_REQ },
     probability: (s, c) =>
-      c.HUNT_DEEP_WIN_RATE + calcEffectiveWeaponTier(s, c) * c.HUNT_WPN_MULT + calcHuntWinDelta(s),
+      hitChance(
+        c.HUNT_DEEP_WIN_RATE,
+        c.HUNT_DEEP_MAX_CHANCE,
+        calcEffectiveWeaponTier(s, c),
+        calcHuntWinDelta(s),
+        c.MAX_TIER,
+      ),
     consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_DEEP_ENERGY }],
     produces: [
       { res: "flux", amount: (_s, c) => c.HUNT_DEEP_FLUX },
