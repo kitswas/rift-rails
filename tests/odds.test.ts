@@ -9,6 +9,11 @@ describe("hitChance", () => {
     expect(hitChance(0.3, 0.75, 3, 0, 3)).toBe(0.75);
   });
 
+  it("returns whole percentage points", () => {
+    expect(hitChance(0.3, 0.75, 2, 0, 3) * 100).toBe(66);
+    expect(hitChance(0.6, 1, 2, 0, 3) * 100).toBe(92);
+  });
+
   it("adds less with each tier", () => {
     const gain = (tier: number): number =>
       hitChance(0.6, 1, tier, 0, 3) - hitChance(0.6, 1, tier - 1, 0, 3);

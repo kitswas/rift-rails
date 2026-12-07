@@ -11,5 +11,6 @@ export function hitChance(
   const clampedTier = Math.min(Math.max(tier, 0), maxTier);
   const progress = maxTier > 0 ? Math.log1p(clampedTier) / Math.log1p(maxTier) : 1;
   const chance = base + (ceiling - base) * progress + delta;
-  return Math.min(ceiling, Math.max(0, chance));
+  // Whole percentage points only: players should never hold a fraction in mind.
+  return Math.round(Math.min(ceiling, Math.max(0, chance)) * 100) / 100;
 }

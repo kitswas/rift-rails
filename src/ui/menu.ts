@@ -119,7 +119,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
           ),
         );
         const odds = act.probability
-          ? Math.min(100, Math.max(0, Math.floor(act.probability(snap, GAME_DATA.config) * 100)))
+          ? Math.min(100, Math.max(0, Math.round(act.probability(snap, GAME_DATA.config) * 100)))
           : null;
         const fail = act.failConsumes?.length
           ? GAME_DATA.text.formatFail(
