@@ -52,6 +52,25 @@ describe("balance harness", () => {
     expect(driver.rng.state).toBe(rngBefore);
   });
 
+  it("rebuilds a menu phase on restore", () => {
+    const driver = new BalanceDriver({ seed: 5 });
+    driver.apply({ kind: "explore" });
+    const yard = driver
+      .legalActions()
+      .find((action) => action.kind === "menu" && driver.menu[action.index]?.actId === "hub_yard");
+    expect(yard).toBeDefined();
+    if (!yard) return;
+    driver.apply(yard);
+    expect(driver.phase()).toBe("YARD_ROOT");
+
+    const checkpoint = driver.checkpoint();
+    driver.apply(driver.legalActions()[0]!);
+    driver.restore(checkpoint);
+
+    expect(driver.phase()).toBe("YARD_ROOT");
+    expect(driver.legalActions().length).toBeGreaterThan(0);
+  });
+
   it("mounts plugins through their real lifecycle", () => {
     const driver = new BalanceDriver({ seed: 3, plugins: ["rift-salvager"] });
     expect(driver.pluginActions).toContain("rift-salvager:salvage_melt");

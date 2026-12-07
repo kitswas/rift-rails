@@ -534,6 +534,20 @@ export class LookaheadPolicy implements Policy {
   choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
     const micro = actions.find((action) => action.kind === "explore");
     if (micro) return micro; // surveying is always right before acting
+    // Yard menus have no terminal except their exit; scoring them loops.
+    const exit = yardExit(actions, driver);
+    if (exit) return exit;
+    // Menu clicks are free, so without a cap the depot can be entered forever.
+    const snap = driver.snapshot();
+    if (
+      driver.registry.getNode(snap.dimId)?.isHub === true &&
+      driver.servicesThisHub >= MAX_HUB_SERVICES
+    ) {
+      const leave =
+        actions.find((action) => action.kind === "jump") ??
+        actions.find((action) => action.kind === "desperate");
+      if (leave) return leave;
+    }
     if (actions.length === 1) return actions[0] as LegalAction;
     if (this.depth === 0) return this.myopic(actions, driver);
     return this.scoreActions(actions, driver).reduce((best, entry) =>

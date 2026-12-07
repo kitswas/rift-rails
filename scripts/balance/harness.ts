@@ -456,9 +456,18 @@ export class BalanceDriver {
     this.servicesThisHub = checkpoint.services;
     this.conduit.init(checkpoint.bag);
     this.menu.length = 0;
-    if (checkpoint.phase === "ENCOUNTER") {
-      this.voyage.state.phase = "IDLE";
-      this.engine.transitionTo("ENCOUNTER");
+    // Re-enter the phase so its onEnter rebuilds the menu. Menus are owned by
+    // their phase; restoring only the state left them empty.
+    const source: Record<string, string> = {
+      ENCOUNTER: "IDLE",
+      MISSION_BOARD: "ENCOUNTER",
+      YARD_ROOT: "ENCOUNTER",
+      YARD_CATEGORY: "YARD_ROOT",
+    };
+    const from = source[checkpoint.phase];
+    if (from) {
+      this.voyage.state.phase = from;
+      this.engine.transitionTo(checkpoint.phase);
     } else {
       this.voyage.state.phase = checkpoint.phase;
     }
