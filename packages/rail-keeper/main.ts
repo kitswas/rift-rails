@@ -63,6 +63,18 @@ const plugin: PluginLifecycle = {
       ],
     });
 
+    // A mission is the board-facing half of the story: the route walks the
+    // player past the line Halden tends, and the Hub pays when it holds.
+    api.registerMission({
+      id: "keepers-round",
+      label: "The Keeper's Round",
+      desc: "Walk the old line with Halden and see that it holds.",
+      repReq: 0,
+      steps: ["res", "res", "hunt", "res"],
+      rewardFlux: 30,
+      rewardRep: 1,
+    });
+
     const logged = new Set<string>();
     let tail: Promise<void> = api.storage.get(STORAGE_KEY).then(
       (saved) => {

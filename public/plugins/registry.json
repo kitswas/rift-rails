@@ -42,12 +42,12 @@
     {
       "id": "rail-keeper",
       "name": "Rail Keeper",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Narrative storyline about Keeper Halden and the damaged rail line.",
       "defaultEnabled": false,
       "source": "./rail-keeper.zip",
-      "sha256": "dd9ae90157e09657aba77e1eb465a68e79634dc662c24ad4b55967c6e475925f",
-      "bytes": 1612,
+      "sha256": "fc9f62299e3bb5045d8175e2c3aab9d357626cbf272cee24acc97e49b9ff3996",
+      "bytes": 1714,
       "minApi": 4,
       "permissions": []
     },

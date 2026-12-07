@@ -11,7 +11,7 @@ import { Registry } from "../src/game/registry";
 import { StorylineService, validateStoryline } from "../src/game/storyline";
 import type { StoryScene, StoryTrigger } from "../src/game/storyline";
 import { Voyage } from "../src/game/voyage";
-import type { RegisteredStoryline } from "../src/game/workerProtocol";
+import type { RegisteredMission, RegisteredStoryline } from "../src/game/workerProtocol";
 
 const PLUGIN_ID = "rail-keeper";
 const STORAGE_KEY = "logged-branches";
@@ -37,6 +37,7 @@ function makeVoyage(): Voyage {
 
 function mountPlugin(storage = new Map<string, unknown>()) {
   const definitions: RegisteredStoryline[] = [];
+  const missions: RegisteredMission[] = [];
   const listeners = new Map<string, Listener[]>();
   const logs: string[] = [];
   const api = {
@@ -49,6 +50,9 @@ function mountPlugin(storage = new Map<string, unknown>()) {
       definitions.push(def);
     },
     registerCutscene: () => {},
+    registerMission: (def: RegisteredMission) => {
+      missions.push(def);
+    },
     grant: vi.fn(async () => ({ ok: false as const, reason: "narrative-only" })),
     state: () => ({ phase: "IDLE" }),
     log: (msg: unknown) => {
@@ -63,7 +67,7 @@ function mountPlugin(storage = new Map<string, unknown>()) {
     },
   };
   railKeeper.mount(api as unknown as Parameters<typeof railKeeper.mount>[0]);
-  return { definitions, listeners, logs, storage, grant: api.grant };
+  return { definitions, missions, listeners, logs, storage, grant: api.grant };
 }
 
 async function fire(listeners: Map<string, Listener[]>, actionId: string, success = true) {
@@ -77,7 +81,7 @@ describe("rail-keeper manifest and bundle", () => {
     expect(parsed).toMatchObject({
       id: PLUGIN_ID,
       name: "Rail Keeper",
-      version: "1.0.0",
+      version: "1.1.0",
       minApi: 4,
       entry: "main.js",
       permissions: [],
@@ -90,6 +94,22 @@ describe("rail-keeper manifest and bundle", () => {
     expect(Object.keys(zip.files).sort()).toEqual(["main.js", "manifest.json"]);
     const manifestText = await zip.file("manifest.json")?.async("string");
     expect(parseManifest(JSON.parse(manifestText ?? "{}"))).toEqual(parseManifest(manifest));
+  });
+});
+
+describe("rail-keeper mission", () => {
+  it("registers a board mission that walks real base nodes", () => {
+    const { missions } = mountPlugin();
+    expect(missions).toHaveLength(1);
+    const mission = missions[0];
+    expect(mission).toMatchObject({
+      id: "keepers-round",
+      repReq: 0,
+      rewardFlux: 30,
+      rewardRep: 1,
+    });
+    const real = new Set(Object.keys(GAME_DATA.nodes));
+    for (const step of mission?.steps ?? []) expect(real.has(step)).toBe(true);
   });
 });
 
