@@ -3309,6 +3309,9 @@ select,
   min-width: 0;
 }
 
+/* Owns every property the global button rules set (centered flex, weight,
+   margins, hover/active effects): anything unset here leaks in from
+   button {} and fails silently. Guarded by tests/e2e/shop-entry.spec.ts. */
 button.shop-entry {
   --shop-frame: inset 0 0 0 3px var(--panel-sheen), inset 0 0 0 4px var(--border-bright);
   position: relative;
@@ -3336,6 +3339,12 @@ button.shop-entry {
 
 button.shop-entry:hover:not(:disabled) {
   border-color: var(--stamp);
+  filter: none;
+}
+
+button.shop-entry:active:not(:disabled) {
+  transform: none;
+  filter: none;
 }
 
 button.shop-entry:disabled {
