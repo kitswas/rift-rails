@@ -158,7 +158,7 @@ export function renderForge(s: SaveState, canForge: boolean): void {
             ]
               .filter(Boolean)
               .join(" "),
-            cost: `-${cost} Flux`,
+            cost: `${cost} Flux`,
             gains: ["+1 Max Energy"],
           },
     );
@@ -181,7 +181,7 @@ export function renderForge(s: SaveState, canForge: boolean): void {
             kind: "Weapon",
             name: GAME_DATA.text.forgeWeaponName,
             desc: GAME_DATA.text.forgeWeaponDesc,
-            cost: `-${cost} Flux`,
+            cost: `${cost} Flux`,
           },
     );
   }

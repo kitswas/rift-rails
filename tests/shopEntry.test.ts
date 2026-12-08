@@ -13,12 +13,13 @@ describe("renderShopEntry", () => {
   });
 
   it("renders the header, name and only the fields that exist", () => {
-    const button = render({ kind: "Module", name: "Exoplating", cost: "-24 Flux" });
+    const button = render({ kind: "Module", name: "Exoplating", cost: "24 Flux" });
     expect(button.classList.contains("shop-entry")).toBe(true);
     expect(button.querySelector(".shop-kind")?.textContent).toBe("Module");
     expect(button.querySelector(".shop-status")?.textContent).toBe("Open");
     expect(button.querySelector(".shop-name")?.textContent).toBe("Exoplating");
     expect(button.querySelectorAll(".shop-field")).toHaveLength(1);
+    expect(button.querySelector(".shop-field-value")?.textContent).toBe("24 Flux");
     expect(button.textContent).not.toContain("Requires");
     expect(button.textContent).not.toContain("Fail");
     expect(button.querySelector(".shop-stamp")).toBeNull();
@@ -38,7 +39,7 @@ describe("renderShopEntry", () => {
     const button = render({
       kind: "Contract",
       name: "VIP Escort",
-      cost: "-5 Fuel",
+      cost: "5 Fuel",
       gains: ["+4 Flux"],
       requires: ["Rep 2"],
       status: "Locked",
@@ -48,5 +49,18 @@ describe("renderShopEntry", () => {
     expect(button.textContent).toContain("Rep 2");
     expect(button.querySelector(".shop-status")?.textContent).toBe("Locked");
     expect(button.querySelector(".shop-stamp")?.textContent).toBe("Locked");
+  });
+
+  it("shows a free route with its jump count in the header", () => {
+    const button = render({
+      kind: "Route · 4 jumps",
+      name: "The Old Supply Line",
+      cost: "Free",
+      gains: ["+8 Flux", "+1 Rep"],
+    });
+    expect(button.querySelector(".shop-kind")?.textContent).toBe("Route · 4 jumps");
+    expect(button.querySelector(".shop-status")?.textContent).toBe("Open");
+    expect(button.textContent).toContain("Free");
+    expect(button.textContent).toContain("+8 Flux");
   });
 });

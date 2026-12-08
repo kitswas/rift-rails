@@ -176,10 +176,10 @@ export function createMenu(deps: MenuDeps): MenuModule {
         const routeBusy = mission.steps.length > 0 && !!snap.mission;
         b.disabled = locked || short || routeBusy;
         renderShopEntry(b, {
-          kind: mission.steps.length > 0 ? "Route" : "Contract",
+          kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} jumps` : "Contract",
           name: mission.label,
           desc: mission.desc,
-          cost: mission.costFuel > 0 ? `-${mission.costFuel} Fuel` : undefined,
+          cost: mission.costFuel > 0 ? `${mission.costFuel} Fuel` : "Free",
           gains: [
             `+${mission.rewardFlux} Flux`,
             ...(mission.rewardRep > 0 ? [`+${mission.rewardRep} Rep`] : []),
@@ -213,7 +213,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
             !owned && currentEq !== GAME_DATA.text.noneState
               ? `${item.desc} Replaces ${currentEq}.`
               : item.desc,
-          cost: `-${item.cost} Flux`,
+          cost: `${item.cost} Flux`,
           status: owned ? "Aboard" : undefined,
         });
       }

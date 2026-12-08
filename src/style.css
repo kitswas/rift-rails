@@ -3010,10 +3010,10 @@ button:disabled {
 .manual-section,
 .settings-section,
 #action-buttons button,
-#encounter-choices button,
+#encounter-choices button:not(.shop-entry),
 #btn-desperate,
-#btn-forge-engine,
-#btn-forge-weapon,
+#btn-forge-engine:not(.shop-entry),
+#btn-forge-weapon:not(.shop-entry),
 .cutscene-frame {
   background-color: var(--panel-bg);
   background-image: none;
@@ -3281,20 +3281,20 @@ select,
   color: var(--text-muted);
 }
 
-/* ================= SHOP ENTRY (wanted docket) ================= */
+/* ================= SHOP ENTRY (wanted docket, variant F) ================= */
 /* Variable columns: one on phones, two at the game's default width, more when room. */
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   align-items: stretch;
-  gap: 10px;
+  gap: 14px;
 }
 
 #encounter-choices.shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   align-items: stretch;
-  gap: 10px;
+  gap: 14px;
 }
 
 #encounter-choices.shop-grid > button {
@@ -3310,6 +3310,7 @@ select,
 }
 
 button.shop-entry {
+  --shop-frame: inset 0 0 0 3px var(--panel-sheen), inset 0 0 0 4px var(--border-bright);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -3326,9 +3327,7 @@ button.shop-entry {
   background: var(--panel-sheen);
   border: 1px solid var(--paper-ink);
   border-radius: 0;
-  box-shadow:
-    inset 0 0 0 3px var(--panel-sheen),
-    inset 0 0 0 4px var(--border-bright);
+  box-shadow: var(--shop-frame);
 }
 
 button.shop-entry:hover:not(:disabled) {
@@ -3337,7 +3336,16 @@ button.shop-entry:hover:not(:disabled) {
 
 button.shop-entry:disabled {
   cursor: not-allowed;
-  opacity: 0.65;
+  opacity: 0.5;
+  color: var(--paper-ink);
+  background: var(--panel-sheen);
+  border-color: var(--paper-ink);
+  box-shadow: var(--shop-frame);
+}
+
+button.shop-entry:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
 }
 
 .shop-head {
@@ -3347,7 +3355,7 @@ button.shop-entry:disabled {
   padding-bottom: 4px;
   border-bottom: 2px solid var(--paper-ink);
   color: var(--stamp);
-  font-size: 0.68em;
+  font-size: 9.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -3357,7 +3365,7 @@ button.shop-entry:disabled {
 }
 
 .shop-name {
-  font-size: 0.95em;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.02em;
@@ -3375,12 +3383,12 @@ button.shop-entry:disabled {
   gap: 8px;
   padding: 2px 0;
   border-bottom: 1px dotted var(--border);
-  font-size: 0.78em;
+  font-size: 11px;
 }
 
 .shop-field-label {
   color: var(--text-muted);
-  font-size: 0.85em;
+  font-size: 9.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -3395,7 +3403,7 @@ button.shop-entry:disabled {
   margin-top: auto;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.78em;
+  font-size: 11.5px;
   line-height: 1.35;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -3409,7 +3417,7 @@ button.shop-entry:disabled {
   transform: rotate(-10deg);
   border: 2px double var(--stamp);
   color: var(--stamp);
-  font-size: 0.7em;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;

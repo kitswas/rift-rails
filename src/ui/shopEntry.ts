@@ -7,7 +7,7 @@ export interface ShopEntryData {
   kind: string;
   name: string;
   desc?: string;
-  /** What the player pays, already formatted, e.g. "-2 Fuel". */
+  /** What the player pays, already formatted without a sign, e.g. "2 Fuel" or "Free". */
   cost?: string;
   /** What a successful action gives, already formatted, e.g. "+6 Hull". */
   gains?: string[];
