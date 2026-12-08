@@ -286,16 +286,12 @@ export const GAME_DATA: GameData = {
     formatChainLine: (actor, verb, target, outcome) => `${actor} ${verb} ${target}: ${outcome}`,
     btnJump: (cost) => `Rift Jump (-${cost} Fuel)`,
     btnDesperate: (cost, yieldAmount) => `Desperate Measure (-${cost}% Hull, +${yieldAmount} Fuel)`,
-    btnForgeEngine: (cost, tierMult, nextJumpCost, curFuel) => {
-      let label = `Improve Crucible Engine (${cost} Flux)\n[+1 Max Energy, +${tierMult} jump cost]`;
-      if (curFuel < nextJumpCost) {
-        label += `\n[LOW FUEL WARNING: Jump will cost ${nextJumpCost}]`;
-      }
-      return label;
-    },
-    btnForgeWeapon: (cost) => `Improve Weapon Tier (${cost} Flux)\n[+20% chance to win fights]`,
-    btnApexEngine: "Crucible Engine maxed",
-    btnApexWeapon: "Weapon Tier maxed",
+    forgeEngineName: "Improve Crucible Engine",
+    forgeWeaponName: "Improve Weapon Tier",
+    forgeEngineDesc: (jumpCost) => `More Energy per Realm. Every jump costs ${jumpCost} more Fuel.`,
+    forgeLowFuel: (nextJumpCost) => `Low Fuel: the next jump costs ${nextJumpCost}.`,
+    forgeWeaponDesc: "Better odds in every fight.",
+    forgeMaxed: "At the apex.",
 
     btnYardModules: "Browse Modules",
     btnYardCarriages: "Browse Carriages",

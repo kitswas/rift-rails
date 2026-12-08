@@ -3282,7 +3282,7 @@ select,
 }
 
 /* ================= SHOP ENTRY (wanted docket) ================= */
-#encounter-choices button.shop-entry {
+button.shop-entry {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -3303,11 +3303,11 @@ select,
     2px 3px 0 rgb(0 0 0 / 18%);
 }
 
-#encounter-choices button.shop-entry:hover:not(:disabled) {
+button.shop-entry:hover:not(:disabled) {
   border-color: var(--text-muted);
 }
 
-#encounter-choices button.shop-entry:disabled {
+button.shop-entry:disabled {
   cursor: not-allowed;
   opacity: 0.65;
 }

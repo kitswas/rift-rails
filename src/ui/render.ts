@@ -1,6 +1,7 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
 import { GAME_DATA } from "../game/data";
 import type { Cutscene, SaveState } from "../game/types";
+import { renderShopEntry } from "./shopEntry";
 
 const ids = GAME_DATA.dom.ids;
 const cls = GAME_DATA.dom.classes;
@@ -133,27 +134,56 @@ export function renderForge(s: SaveState, canForge: boolean): void {
   const FORGE_BASE = GAME_DATA.config.FORGE_BASE_FLUX_COST;
   const fe = el("btnForgeEng") as HTMLButtonElement | null;
   if (fe) {
-    const fEngCost = (s.engineTier + 1) * FORGE_BASE;
-    fe.textContent =
-      s.engineTier >= GAME_DATA.config.MAX_TIER
-        ? GAME_DATA.text.btnApexEngine
-        : GAME_DATA.text.btnForgeEngine(
-            fEngCost,
-            GAME_DATA.config.TRAVEL_TIER_MULT,
-            GAME_DATA.config.TRAVEL_BASE_FUEL_COST +
-              (s.engineTier + 1) * GAME_DATA.config.TRAVEL_TIER_MULT,
-            s.fuel,
-          );
-    fe.disabled = !canForge || s.flux < fEngCost || s.engineTier >= GAME_DATA.config.MAX_TIER;
+    const maxed = s.engineTier >= GAME_DATA.config.MAX_TIER;
+    const cost = (s.engineTier + 1) * FORGE_BASE;
+    const nextJumpCost =
+      GAME_DATA.config.TRAVEL_BASE_FUEL_COST +
+      (s.engineTier + 1) * GAME_DATA.config.TRAVEL_TIER_MULT;
+    fe.disabled = !canForge || maxed || s.flux < cost;
+    renderShopEntry(
+      fe,
+      maxed
+        ? {
+            kind: "Engine",
+            name: GAME_DATA.text.forgeEngineName,
+            desc: GAME_DATA.text.forgeMaxed,
+            status: "Maxed",
+          }
+        : {
+            kind: "Engine",
+            name: GAME_DATA.text.forgeEngineName,
+            desc: [
+              GAME_DATA.text.forgeEngineDesc(GAME_DATA.config.TRAVEL_TIER_MULT),
+              s.fuel < nextJumpCost ? GAME_DATA.text.forgeLowFuel(nextJumpCost) : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+            cost: `-${cost} Flux`,
+            gains: ["+1 Max Energy"],
+          },
+    );
   }
   const fw = el("btnForgeWpn") as HTMLButtonElement | null;
   if (fw) {
-    const fWpnCost = (s.weaponTier + 1) * FORGE_BASE;
-    fw.textContent =
-      s.weaponTier >= GAME_DATA.config.MAX_TIER
-        ? GAME_DATA.text.btnApexWeapon
-        : GAME_DATA.text.btnForgeWeapon(fWpnCost);
-    fw.disabled = !canForge || s.flux < fWpnCost || s.weaponTier >= GAME_DATA.config.MAX_TIER;
+    const maxed = s.weaponTier >= GAME_DATA.config.MAX_TIER;
+    const cost = (s.weaponTier + 1) * FORGE_BASE;
+    fw.disabled = !canForge || maxed || s.flux < cost;
+    renderShopEntry(
+      fw,
+      maxed
+        ? {
+            kind: "Weapon",
+            name: GAME_DATA.text.forgeWeaponName,
+            desc: GAME_DATA.text.forgeMaxed,
+            status: "Maxed",
+          }
+        : {
+            kind: "Weapon",
+            name: GAME_DATA.text.forgeWeaponName,
+            desc: GAME_DATA.text.forgeWeaponDesc,
+            cost: `-${cost} Flux`,
+          },
+    );
   }
   const lbl = el("lblForge");
   if (lbl) lbl.textContent = GAME_DATA.text.lblForge;

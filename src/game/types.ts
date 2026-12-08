@@ -304,10 +304,12 @@ export interface TextStrings {
   formatChainLine: (actor: string, verb: string, target: string, outcome: string) => string;
   btnJump: (cost: number) => string;
   btnDesperate: (cost: number, yieldAmount: number) => string;
-  btnForgeEngine: (cost: number, tierMult: number, nextJumpCost: number, curFuel: number) => string;
-  btnForgeWeapon: (cost: number) => string;
-  btnApexEngine: string;
-  btnApexWeapon: string;
+  forgeEngineName: string;
+  forgeWeaponName: string;
+  forgeEngineDesc: (jumpCost: number) => string;
+  forgeLowFuel: (nextJumpCost: number) => string;
+  forgeWeaponDesc: string;
+  forgeMaxed: string;
   btnYardModules: string;
   btnYardCarriages: string;
   btnYardCrew: string;
