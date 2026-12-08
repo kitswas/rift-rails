@@ -264,7 +264,7 @@ export const GAME_DATA: GameData = {
     formatVoyageRecord: (best, voyages) =>
       best > 0
         ? `Best voyage: Waypoint ${best} · ${voyages} ${voyages === 1 ? "voyage" : "voyages"}`
-        : "No voyages yet",
+        : "No completed voyages yet",
     cueExplore: "SURVEY: Spend Energy to see what you can do here.",
     cueScout: "SCOUT: Check Sensors before you act.",
     cueTravel: "RIFT JUMP: Spend Fuel to leave this Realm when Energy runs out.",
