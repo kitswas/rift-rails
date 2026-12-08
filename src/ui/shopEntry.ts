@@ -19,6 +19,8 @@ export interface ShopEntryData {
   requires?: string[];
   /** Header note when there are no odds, e.g. "Locked" or "Aboard". */
   status?: string;
+  /** Draw the rotated stamp over the entry. */
+  locked?: boolean;
 }
 
 function span(cls: string, text?: string): HTMLSpanElement {
@@ -39,7 +41,9 @@ export function renderShopEntry(button: HTMLButtonElement, entry: ShopEntryData)
 
   const head = span("shop-head");
   const status =
-    entry.odds !== null && entry.odds !== undefined ? `${entry.odds}% WIN` : (entry.status ?? "");
+    entry.odds !== null && entry.odds !== undefined
+      ? `${entry.odds}% WIN`
+      : (entry.status ?? "Open");
   head.append(span("shop-kind", entry.kind), span("shop-status", status));
 
   const fields = span("shop-fields");
@@ -51,5 +55,6 @@ export function renderShopEntry(button: HTMLButtonElement, entry: ShopEntryData)
   const children: (Node | string)[] = [head, span("shop-name", entry.name)];
   if (fields.childElementCount > 0) children.push(fields);
   if (entry.desc) children.push(span("shop-desc", entry.desc));
+  if (entry.locked) children.push(span("shop-stamp", "Locked"));
   button.replaceChildren(...children);
 }

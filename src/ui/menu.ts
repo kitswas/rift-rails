@@ -192,6 +192,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
               : routeBusy
                 ? "Route active"
                 : undefined,
+          locked,
         });
       }
     } else if (snap.phase === yardCategory) {

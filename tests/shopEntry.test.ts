@@ -16,10 +16,12 @@ describe("renderShopEntry", () => {
     const button = render({ kind: "Module", name: "Exoplating", cost: "-24 Flux" });
     expect(button.classList.contains("shop-entry")).toBe(true);
     expect(button.querySelector(".shop-kind")?.textContent).toBe("Module");
+    expect(button.querySelector(".shop-status")?.textContent).toBe("Open");
     expect(button.querySelector(".shop-name")?.textContent).toBe("Exoplating");
     expect(button.querySelectorAll(".shop-field")).toHaveLength(1);
     expect(button.textContent).not.toContain("Requires");
     expect(button.textContent).not.toContain("Fail");
+    expect(button.querySelector(".shop-stamp")).toBeNull();
   });
 
   it("shows odds in the header and hides the impossible fail branch", () => {
@@ -40,9 +42,11 @@ describe("renderShopEntry", () => {
       gains: ["+4 Flux"],
       requires: ["Rep 2"],
       status: "Locked",
+      locked: true,
     });
     expect(button.textContent).toContain("Requires");
     expect(button.textContent).toContain("Rep 2");
     expect(button.querySelector(".shop-status")?.textContent).toBe("Locked");
+    expect(button.querySelector(".shop-stamp")?.textContent).toBe("Locked");
   });
 });
