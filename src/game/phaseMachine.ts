@@ -19,6 +19,7 @@ export interface PhaseMachineDeps {
     uiClass?: string,
     actId?: ActionId,
     yardId?: YardKey,
+    missionId?: string,
   ) => string;
   clearMenu: () => void;
   registry: Registry;
@@ -183,30 +184,12 @@ export class PhaseMachine {
       },
       [phases.missionBoard]: {
         onEnter: () => {
-          const snap = voyage.getSnapshot();
           for (const mission of registry.listMissions()) {
-            if (mission.repReq > snap.rep) {
-              deps.log(
-                text?.missionLockedNote(mission.label, mission.repReq) ??
-                  `${mission.label} requires Reputation ${mission.repReq}.`,
-              );
-              continue;
-            }
             deps.addMenuItem(
-              text?.missionItemLabel(
-                mission.label,
-                mission.desc,
-                mission.rewardFlux,
-                mission.rewardRep,
-              ) ?? mission.label,
+              mission.label,
               () => {
-                voyage.startMission({
-                  id: mission.id,
-                  label: mission.label,
-                  steps: mission.steps,
-                  rewardFlux: mission.rewardFlux,
-                  rewardRep: mission.rewardRep,
-                });
+                const result = voyage.acceptMission(mission);
+                if (!result.ok) return;
                 deps.log(
                   text?.logMissionStart(mission.label) ?? `Mission accepted: ${mission.label}.`,
                   classes.logSuccess,
@@ -215,6 +198,9 @@ export class PhaseMachine {
                 evaluateSurvival();
               },
               classes.btnAction,
+              undefined,
+              undefined,
+              mission.id,
             );
           }
           deps.addMenuItem(

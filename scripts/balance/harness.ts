@@ -63,6 +63,7 @@ export interface MenuEntry {
   label: string;
   actId?: ActionId;
   yardId?: YardKey;
+  missionId?: string;
   click: () => void;
 }
 
@@ -211,8 +212,15 @@ export class BalanceDriver {
     const difficulty = options.difficulty;
     const deps: EngineDeps = {
       syncUI: () => {},
-      addMenuItem: (label, onClick, _uiClass, actId, yardId) => {
-        menu.push({ label, actId, yardId, click: onClick });
+      addMenuItem: (
+        label: string,
+        onClick: () => void,
+        _uiClass?: string,
+        actId?: string,
+        yardId?: string,
+        missionId?: string,
+      ) => {
+        menu.push({ label, actId, yardId, missionId, click: onClick });
         return String(menu.length - 1);
       },
       clearMenu: () => {
@@ -353,7 +361,18 @@ export class BalanceDriver {
       return actions;
     }
     if (phase === "MISSION_BOARD") {
-      this.menu.forEach((_entry, index) => actions.push({ kind: "menu", index }));
+      const snap = this.snapshot();
+      this.menu.forEach((entry, index) => {
+        if (!entry.missionId) {
+          actions.push({ kind: "menu", index });
+          return;
+        }
+        const mission = this.registry.getMission(entry.missionId);
+        // Mirror the UI: locked, unaffordable, or a busy route is not clickable.
+        if (!mission || mission.repReq > snap.rep || mission.costFuel > snap.fuel) return;
+        if (mission.steps.length > 0 && snap.mission) return;
+        actions.push({ kind: "menu", index });
+      });
       return actions;
     }
     if (phase === "YARD_CATEGORY") {

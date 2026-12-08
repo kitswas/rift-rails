@@ -34,11 +34,14 @@ Triggers:
 ```ts
 { event: "afterAction", actionId: "res_harvest", success: true }
 { event: "afterJump", jumpCount: 2 }
+{ event: "afterMission", missionId: "supply_delivery" }
 { event: "onEnter", phase: "ENCOUNTER" }
 ```
 
-`actionId` must be a real key of `GAME_DATA.actions` (`src/game/data.ts`); the
-host emits `afterAction` with `{ actionId, success }` (`src/main.ts`).
+`actionId` must be a real key of `GAME_DATA.actions` and `missionId` a real key
+of `GAME_DATA.missions` (`src/game/data.ts`); the host emits `afterAction` with
+`{ actionId, success }` and `afterMission` with `{ missionId, label }`
+(`src/main.ts`).
 
 ## X-verb-Y chain rule
 
@@ -73,8 +76,9 @@ Example (`rail-keeper`):
 ## Missions
 
 `api.registerMission(def)` adds a contract to the Mission Hub board. The board lists
-it once the player's Reputation meets `repReq`, and accepting it starts a fixed route
-of nodes for the next jumps.
+it once the player's Reputation meets `repReq`. An empty `steps` list is an instant
+contract that pays on acceptance; otherwise accepting it starts a fixed route of
+nodes for the next jumps.
 
 | Field                     | Rule                                                                     |
 | ------------------------- | ------------------------------------------------------------------------ |
@@ -82,8 +86,9 @@ of nodes for the next jumps.
 | `label`                   | non-empty, at most 80 chars                                              |
 | `desc`                    | optional, at most 2048 chars                                             |
 | `repReq`                  | optional non-negative Reputation gate                                    |
-| `steps`                   | 1–100 node ids, each 1–128 chars                                         |
-| `rewardFlux`, `rewardRep` | optional non-negative integers, applied when the route completes         |
+| `costFuel`                | optional non-negative Fuel paid on acceptance                            |
+| `steps`                   | 0–100 node ids, each 1–128 chars; empty means an instant contract         |
+| `rewardFlux`, `rewardRep` | optional non-negative integers, paid on acceptance or route completion    |
 
 Steps are used verbatim. Write base nodes as `hunt`, `res`, `maze` or `hub`, and your
 own nodes fully qualified as `my-plugin:my-node`. The route never replaces the

@@ -151,6 +151,7 @@ conduit.init();
 
 const voyage = new Voyage(registry, GAME_DATA.config, conduit, undefined, {
   random: () => Math.random(),
+  onMission: (mission) => bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
 });
 
 const storylines = {
@@ -373,7 +374,7 @@ storylineService = new StorylineService(voyage, {
   changed: renderStoryJournal,
   save: () => void save.saveAsync(),
 });
-for (const event of ["afterAction", "afterJump", "onEnter"] as StoryEvent[]) {
+for (const event of ["afterAction", "afterJump", "afterMission", "onEnter"] as StoryEvent[]) {
   bus.on(event, (payload) => {
     const handle = (): void => storylineService?.handleEvent(event, payload);
     if (event === "onEnter") window.setTimeout(handle, 0);

@@ -48,6 +48,9 @@ export interface MissionDefinition {
   label: string;
   desc: string;
   repReq: number;
+  /** Fuel paid on acceptance; 0 for story routes. */
+  costFuel: number;
+  /** Empty for an instant contract; otherwise a fixed hub-to-hub route. */
   steps: string[];
   rewardFlux: number;
   rewardRep: number;
@@ -202,12 +205,7 @@ export type GameConfig = {
   HUB_FUEL_BASE_COST: number;
   HUB_FUEL_TIER_COST: number;
   HUB_FUEL_JUMPS_RESTORED: number;
-  HUB_EASY_FUEL_COST: number;
-  HUB_EASY_FLUX_YIELD: number;
-  HUB_EASY_REP_YIELD: number;
-  HUB_HARD_REP_REQ: number;
-  HUB_HARD_FUEL_COST: number;
-  HUB_HARD_FLUX_YIELD: number;
+
   WAYPOINT_HUB_INTERVAL: number;
   /** Per-chapter growth of Hull costs and of Fuel/Flux rewards in the wilds. */
   DEPTH_STAKE_STEP: number;

@@ -4,7 +4,7 @@ import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
 import { Voyage } from "../src/game/voyage";
 import type { VoyageHooks } from "../src/game/voyage";
-import type { GameAction } from "../src/game/types";
+import type { GameAction, MissionDefinition } from "../src/game/types";
 
 // Voyage core with an injected registry (cherry-picked from try/svelte
 // tests/game.test.ts, which used the VoyageSession singleton instead).
@@ -31,6 +31,20 @@ function makeVoyage(hooks: VoyageHooks = {}) {
   conduit.init();
   const voyage = new Voyage(registry, config, conduit, undefined, hooks);
   return { registry, voyage };
+}
+
+function mission(
+  overrides: Partial<MissionDefinition> & Pick<MissionDefinition, "id" | "steps">,
+): MissionDefinition {
+  return {
+    label: overrides.id,
+    desc: "",
+    repReq: 0,
+    costFuel: 0,
+    rewardFlux: 0,
+    rewardRep: 0,
+    ...overrides,
+  };
 }
 
 describe("conduit plugin node names", () => {
@@ -138,19 +152,22 @@ describe("voyage executeAction", () => {
 });
 
 describe("hub layout", () => {
-  it("offers the Flux contract before the depot", () => {
+  it("serves contracts from the mission board, not the hub menu", () => {
     const actions = GAME_DATA.nodes["hub"]?.actions ?? [];
-    expect(actions.indexOf("hub_quest_easy")).toBeLessThan(actions.indexOf("hub_yard"));
+    expect(actions).toContain("hub_mission");
+    expect(actions).not.toContain("hub_quest_easy");
   });
 
-  it("never lets a hub contract convert into more Fuel than it cost", () => {
+  it("never lets an instant contract convert into more Fuel than it cost", () => {
     const c = GAME_DATA.config;
     // Worst case for the house: refuelling at max Engine tier.
     const refuelPerFlux =
       ((c.TRAVEL_BASE_FUEL_COST + c.MAX_TIER * c.TRAVEL_TIER_MULT) * c.HUB_FUEL_JUMPS_RESTORED) /
       (c.HUB_FUEL_BASE_COST + c.MAX_TIER * c.HUB_FUEL_TIER_COST);
-    expect(c.HUB_EASY_FLUX_YIELD).toBeLessThanOrEqual(c.HUB_EASY_FUEL_COST * refuelPerFlux);
-    expect(c.HUB_HARD_FLUX_YIELD).toBeLessThanOrEqual(c.HUB_HARD_FUEL_COST * refuelPerFlux);
+    for (const item of Object.values(GAME_DATA.missions)) {
+      if (item.steps.length > 0) continue;
+      expect(item.rewardFlux).toBeLessThanOrEqual(item.costFuel * refuelPerFlux);
+    }
   });
 });
 
@@ -237,13 +254,9 @@ describe("voyage evictPlugin", () => {
 
   it("drops a mission route that steps through the removed plugin", () => {
     const { voyage } = makeVoyage();
-    voyage.startMission({
-      id: "m1",
-      label: "Plugin Run",
-      steps: ["enabled:sector", "hunt"],
-      rewardFlux: 10,
-      rewardRep: 0,
-    });
+    voyage.acceptMission(
+      mission({ id: "m1", label: "Plugin Run", steps: ["enabled:sector", "hunt"], rewardFlux: 10 }),
+    );
 
     expect(voyage.evictPlugin("enabled")).toBe(false);
     expect(voyage.state.mission).toBeNull();
@@ -253,13 +266,9 @@ describe("voyage evictPlugin", () => {
 describe("mission routes", () => {
   it("keeps the opening runway ahead of a mission route", () => {
     const { voyage } = makeVoyage();
-    voyage.startMission({
-      id: "m1",
-      label: "Runway Guard",
-      steps: ["maze", "maze", "maze", "maze"],
-      rewardFlux: 0,
-      rewardRep: 0,
-    });
+    voyage.acceptMission(
+      mission({ id: "m1", label: "Runway Guard", steps: ["maze", "maze", "maze", "maze"] }),
+    );
 
     const travel = voyage.initiateTravel();
     expect(travel).not.toBeNull();
@@ -273,30 +282,29 @@ describe("mission routes", () => {
     const { registry } = makeVoyage();
     expect(registry.getMission("supply_run")?.rewardFlux).toBe(8);
     expect(registry.getMission("vip_escort")?.repReq).toBe(2);
-    // One contract per Reputation tier, in ladder order.
-    expect(registry.listMissions().map((mission) => mission.repReq)).toEqual([0, 2, 5, 10]);
+    // Instant contracts sit at the front of the Reputation ladder.
+    expect(
+      registry
+        .listMissions()
+        .filter((item) => item.steps.length === 0)
+        .map((item) => item.repReq),
+    ).toEqual([0, 2]);
   });
 
   it("walks the fixed steps and pays the reward at the hub", () => {
     const { voyage } = makeVoyage();
     expect(
-      voyage.startMission({
-        id: "m1",
-        label: "Supply Run",
-        steps: ["hunt", "res", "hub"],
-        rewardFlux: 8,
-        rewardRep: 1,
-      }),
+      voyage.acceptMission(
+        mission({
+          id: "m1",
+          label: "Supply Run",
+          steps: ["hunt", "res", "hub"],
+          rewardFlux: 8,
+          rewardRep: 1,
+        }),
+      ).ok,
     ).toBe(true);
-    expect(
-      voyage.startMission({
-        id: "m2",
-        label: "Second",
-        steps: ["hub"],
-        rewardFlux: 0,
-        rewardRep: 0,
-      }),
-    ).toBe(false);
+    expect(voyage.acceptMission(mission({ id: "m2", steps: ["hub"] })).ok).toBe(false);
     // Past the opening runway, where fixed tutorial nodes no longer win.
     voyage.state.jumpCount = GAME_DATA.runway.length + 1;
 
@@ -326,13 +334,15 @@ describe("mission routes", () => {
 
   it("abandons an unfinished route at the hub without paying", () => {
     const { voyage } = makeVoyage();
-    voyage.startMission({
-      id: "m1",
-      label: "Supply Run",
-      steps: ["hunt", "res", "maze", "hub"],
-      rewardFlux: 8,
-      rewardRep: 1,
-    });
+    voyage.acceptMission(
+      mission({
+        id: "m1",
+        label: "Supply Run",
+        steps: ["hunt", "res", "maze", "hub"],
+        rewardFlux: 8,
+        rewardRep: 1,
+      }),
+    );
     voyage.completeJump("hub", "Scrapyard Outpost");
 
     expect(voyage.state.mission).toBeNull();
@@ -409,13 +419,15 @@ describe("voyage serialize", () => {
     voyage.state.pluginState = { plugin: { melts: 2 } };
     voyage.state.difficulty = "hard";
     expect(
-      voyage.startMission({
-        id: "m1",
-        label: "Supply Run",
-        steps: ["hunt", "res"],
-        rewardFlux: 8,
-        rewardRep: 1,
-      }),
+      voyage.acceptMission(
+        mission({
+          id: "m1",
+          label: "Supply Run",
+          steps: ["hunt", "res"],
+          rewardFlux: 8,
+          rewardRep: 1,
+        }),
+      ).ok,
     ).toBe(true);
     const saved = voyage.serialize();
 

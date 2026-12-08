@@ -63,13 +63,6 @@ export const GAME_DATA: GameData = {
     HUB_FUEL_TIER_COST: 2,
     HUB_FUEL_JUMPS_RESTORED: 2,
 
-    HUB_EASY_FUEL_COST: 2,
-    HUB_EASY_FLUX_YIELD: 2,
-    HUB_EASY_REP_YIELD: 1,
-    HUB_HARD_REP_REQ: 2,
-    HUB_HARD_FUEL_COST: 5,
-    HUB_HARD_FLUX_YIELD: 4,
-
     WAYPOINT_HUB_INTERVAL: 10,
     DEPTH_STAKE_STEP: 0.15,
     DEPTH_REWARD_STEP: 0.1,
@@ -439,15 +432,8 @@ export const GAME_DATA: GameData = {
       desc: "A safe depot. Open it to trade, hire crew, or take contracts.",
       exploreCost: 1,
       isHub: true,
-      // Earn first: the depot is a wall of disabled buys at 0 Flux.
-      actions: [
-        "hub_quest_easy",
-        "hub_mission",
-        "hub_yard",
-        "hub_rest",
-        "hub_fuel",
-        "hub_quest_hard",
-      ],
+      // Contracts live on the Mission Board; the hub itself is services.
+      actions: ["hub_mission", "hub_yard", "hub_rest", "hub_fuel"],
     },
     hunt: {
       id: "hunt",
@@ -534,24 +520,37 @@ export const GAME_DATA: GameData = {
       desc: "Repairs a little Hull after every Rift Jump.",
     },
   },
+  // Empty steps = an instant contract; steps = a route that pays at the next hub.
   missions: {
+    supply_delivery: {
+      id: "supply_delivery",
+      label: "Supply Delivery",
+      desc: "Run supplies to the next station.",
+      repReq: 0,
+      costFuel: 2,
+      steps: [],
+      rewardFlux: 2,
+      rewardRep: 1,
+    },
+    vip_escort: {
+      id: "vip_escort",
+      label: "VIP Escort Contract",
+      desc: "A paying passenger needs a safe road.",
+      repReq: 2,
+      costFuel: 5,
+      steps: [],
+      rewardFlux: 4,
+      rewardRep: 1,
+    },
     supply_run: {
       id: "supply_run",
       label: "The Old Supply Line",
       desc: "Ride the abandoned supply line to the next hub.",
       repReq: 0,
+      costFuel: 0,
       // Four steps fit every hub-to-hub gap, including the short one after the runway.
       steps: ["res", "hunt", "res", "hunt"],
       rewardFlux: 8,
-      rewardRep: 1,
-    },
-    vip_escort: {
-      id: "vip_escort",
-      label: "VIP Escort",
-      desc: "A paying passenger needs a safe road.",
-      repReq: 2,
-      steps: ["hunt", "maze", "hunt", "res"],
-      rewardFlux: 20,
       rewardRep: 1,
     },
     relic_run: {
@@ -559,6 +558,7 @@ export const GAME_DATA: GameData = {
       label: "Relic Run",
       desc: "The Archive pays well for what is buried in the ruins.",
       repReq: 5,
+      costFuel: 0,
       steps: ["maze", "hunt", "maze", "res"],
       rewardFlux: 24,
       rewardRep: 2,
@@ -568,6 +568,7 @@ export const GAME_DATA: GameData = {
       label: "Long Haul",
       desc: "A sealed cargo that only a trusted conductor may carry.",
       repReq: 10,
+      costFuel: 0,
       steps: ["hunt", "maze", "hunt", "maze"],
       rewardFlux: 36,
       rewardRep: 3,
@@ -743,24 +744,6 @@ GAME_DATA.actions = {
       },
     ],
     logSuccess: "Purchased Crucible-calibrated Fuel canisters.",
-  },
-  hub_quest_easy: {
-    label: "Supply Delivery",
-    requires: {},
-    consumes: [{ res: "fuel", amount: (_s, c) => c.HUB_EASY_FUEL_COST }],
-    produces: [
-      { res: "flux", amount: (_s, c) => c.HUB_EASY_FLUX_YIELD },
-      { res: "rep", amount: (_s, c) => c.HUB_EASY_REP_YIELD },
-    ],
-    logSuccess: "Delivered cargo supplies to the Mission Hub. Earned Flux and Reputation.",
-  },
-  hub_quest_hard: {
-    label: "VIP Escort Contract",
-    uiClass: GAME_DATA.dom.classes.btnAction,
-    requires: { rep: GAME_DATA.config.HUB_HARD_REP_REQ },
-    consumes: [{ res: "fuel", amount: (_s, c) => c.HUB_HARD_FUEL_COST }],
-    produces: [{ res: "flux", amount: (_s, c) => c.HUB_HARD_FLUX_YIELD }],
-    logSuccess: "High-value VIP transported safely. Received substantial Flux bounty.",
   },
 };
 /* ========================================================

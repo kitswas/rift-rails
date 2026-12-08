@@ -3,11 +3,12 @@ import { pluginKey } from "./pluginKey";
 import type { StoryTraceEntry } from "./types";
 import type { Voyage } from "./voyage";
 
-export type StoryEvent = "afterAction" | "afterJump" | "onEnter";
+export type StoryEvent = "afterAction" | "afterJump" | "afterMission" | "onEnter";
 
 export type StoryTrigger =
   | { event: "afterAction"; actionId: string; success?: boolean }
   | { event: "afterJump"; jumpCount?: number }
+  | { event: "afterMission"; missionId: string }
   | { event: "onEnter"; phase: string };
 
 export interface StoryChoice {
@@ -75,7 +76,10 @@ function boundedText(value: unknown, max: number): value is string {
 }
 
 function parseTrigger(value: unknown): StoryTrigger | null {
-  if (!isRecord(value) || !["afterAction", "afterJump", "onEnter"].includes(String(value.event))) {
+  if (
+    !isRecord(value) ||
+    !["afterAction", "afterJump", "afterMission", "onEnter"].includes(String(value.event))
+  ) {
     return null;
   }
   const event = value.event as StoryEvent;
@@ -98,6 +102,10 @@ function parseTrigger(value: unknown): StoryTrigger | null {
       event,
       ...(value.jumpCount === undefined ? {} : { jumpCount: value.jumpCount as number }),
     };
+  }
+  if (event === "afterMission") {
+    if (!boundedText(value.missionId, 128)) return null;
+    return { event, missionId: value.missionId };
   }
   if (!boundedText(value.phase, 64) || !STORY_DIALOGUE_PHASES.has(value.phase)) return null;
   return { event, phase: value.phase };
@@ -219,6 +227,9 @@ function matches(trigger: StoryTrigger, event: StoryEvent, payload: unknown): bo
   }
   if (trigger.event === "afterJump") {
     return trigger.jumpCount === undefined || trigger.jumpCount === payload.jumpCount;
+  }
+  if (trigger.event === "afterMission") {
+    return trigger.missionId === payload.missionId;
   }
   return trigger.phase === payload.phase;
 }

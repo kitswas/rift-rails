@@ -36,7 +36,7 @@ const NODE_ACTION_PREFERENCE: Record<string, ActionId[]> = {
   res: ["res_siphon", "res_harvest"],
   hunt: ["hunt_solitary"],
   maze: ["maze_blast"],
-  hub: ["hub_quest_easy", "hub_fuel", "hub_rest"],
+  hub: ["hub_fuel", "hub_rest"],
 };
 
 /** In the depot, always head for the exit: yard menus have no other terminal. */
@@ -260,16 +260,12 @@ export class CompetentPolicy implements Policy {
       driver.servicesThisHub === 0 &&
       snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20
     ) {
-      return pick("hub_rest") ?? pick("hub_quest_easy");
+      return pick("hub_rest");
     }
     if (snap.fuel < travelCost * 2) {
       const refuel = pick("hub_fuel");
       if (refuel) return refuel;
     }
-    const easy = pick("hub_quest_easy");
-    if (easy && snap.fuel >= GAME_DATA.config.HUB_EASY_FUEL_COST + travelCost) return easy;
-    const hard = pick("hub_quest_hard");
-    if (hard && snap.fuel >= GAME_DATA.config.HUB_HARD_FUEL_COST + travelCost) return hard;
     if (
       driver.servicesThisHub === 0 &&
       snap.hull <= GAME_DATA.config.MAX_HULL - GAME_DATA.config.HUB_REST_HULL_YIELD

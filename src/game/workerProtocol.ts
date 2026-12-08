@@ -68,6 +68,7 @@ export type PluginEventName =
   | "beforeAction"
   | "afterAction"
   | "afterJump"
+  | "afterMission"
   | "onDeath"
   | "onSave";
 
@@ -75,6 +76,7 @@ export const KNOWN_EVENTS: ReadonlySet<string> = new Set([
   "beforeAction",
   "afterAction",
   "afterJump",
+  "afterMission",
   "onDeath",
   "onSave",
 ]);

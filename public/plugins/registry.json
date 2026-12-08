@@ -34,8 +34,8 @@
       "description": "Narrative storyline about Courier Sable and an unclaimed depot crate.",
       "defaultEnabled": false,
       "source": "./glass-courier.zip",
-      "sha256": "2efd73dd66c77d31688d865bba3f0a0788677a0565d458e67b0ce8afa805af24",
-      "bytes": 1632,
+      "sha256": "1e9d0c74743e516b4272a1b7f8642f5983eed872c849bc8387c238011c85e04c",
+      "bytes": 1667,
       "minApi": 5,
       "permissions": []
     },

@@ -18,8 +18,13 @@ const STORAGE_KEY = "logged-branches";
 
 type Listener = (payload: unknown) => void;
 
-function actionIdOf(trigger: StoryTrigger | undefined): string | null {
-  return trigger?.event === "afterAction" ? trigger.actionId : null;
+function fireTrigger(service: StorylineService, trigger: StoryTrigger | undefined): void {
+  if (!trigger) return;
+  if (trigger.event === "afterAction") {
+    service.handleEvent("afterAction", { actionId: trigger.actionId, success: true });
+  } else if (trigger.event === "afterMission") {
+    service.handleEvent("afterMission", { missionId: trigger.missionId });
+  }
 }
 
 function makeVoyage(): Voyage {
@@ -66,7 +71,12 @@ function mountPlugin(storage = new Map<string, unknown>()) {
   return { definitions, listeners, logs, storage, grant: api.grant };
 }
 
-async function fire(listeners: Map<string, Listener[]>, actionId: string, success = true) {
+async function fireMission(listeners: Map<string, Listener[]>, missionId: string) {
+  for (const fn of listeners.get("afterMission") ?? []) fn({ missionId });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+async function fireAction(listeners: Map<string, Listener[]>, actionId: string, success = true) {
   for (const fn of listeners.get("afterAction") ?? []) fn({ actionId, success });
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
@@ -94,53 +104,45 @@ describe("glass-courier manifest and bundle", () => {
 });
 
 describe("glass-courier storyline", () => {
-  it("registers a valid definition using real action IDs", () => {
+  it("registers a valid definition using real actions and missions", () => {
     const { definitions } = mountPlugin();
     expect(definitions).toHaveLength(1);
     const definition = validateStoryline(definitions[0]);
     expect(definition).not.toBeNull();
     if (!definition) return;
 
-    const real = new Set(Object.keys(GAME_DATA.actions));
-    const startId = actionIdOf(definition.start);
-    expect(startId).not.toBeNull();
-    expect(real.has(startId ?? "")).toBe(true);
-    expect(definition.nodes).toHaveLength(3);
-
+    expect(definition.start).toEqual({ event: "afterMission", missionId: "supply_delivery" });
     const first = definition.nodes.find((node) => node.id === definition.first);
     expect(first?.choices).toHaveLength(2);
-    const branchIds = (first?.choices ?? []).map((choice) => {
-      const branch = definition.nodes.find((node) => node.id === choice.next);
-      expect(branch?.trigger).toEqual({
-        event: "afterAction",
-        actionId: expect.any(String),
-        success: true,
-      });
-      const id = actionIdOf(branch?.trigger);
-      expect(real.has(id ?? "")).toBe(true);
-      return id;
-    });
-    expect(new Set([startId, ...branchIds]).size).toBe(3);
+    const triggers = (first?.choices ?? []).map(
+      (choice) => definition.nodes.find((node) => node.id === choice.next)?.trigger,
+    );
+    expect(triggers).toContainEqual({ event: "afterMission", missionId: "vip_escort" });
+    expect(triggers).toContainEqual({ event: "afterAction", actionId: "hub_rest", success: true });
+
+    const missions = new Set(Object.keys(GAME_DATA.missions));
+    const actions = new Set(Object.keys(GAME_DATA.actions));
+    for (const trigger of [definition.start, ...triggers]) {
+      if (!trigger) continue;
+      if (trigger.event === "afterMission") expect(missions.has(trigger.missionId)).toBe(true);
+      if (trigger.event === "afterAction") expect(actions.has(trigger.actionId)).toBe(true);
+    }
   });
 
-  it("resolves both branches from afterAction events", () => {
+  it("resolves both branches from their real events", () => {
     const { definitions } = mountPlugin();
     const definition = validateStoryline(definitions[0]);
     expect(definition).not.toBeNull();
     if (!definition) return;
     const first = definition.nodes.find((node) => node.id === definition.first);
-    const startId = actionIdOf(definition.start);
     expect(first).toBeDefined();
-    expect(startId).not.toBeNull();
-    if (!first || !startId) return;
+    if (!first) return;
 
     for (const [choiceIndex, choice] of first.choices.entries()) {
       const branch = definition.nodes.find((node) => node.id === choice.next);
-      const branchId = actionIdOf(branch?.trigger);
       expect(branch).toBeDefined();
-      expect(branchId).not.toBeNull();
       expect(branch?.choices).toHaveLength(1);
-      if (!branch || !branchId) continue;
+      if (!branch) continue;
 
       const voyage = makeVoyage();
       const scenes: StoryScene[] = [];
@@ -153,17 +155,18 @@ describe("glass-courier storyline", () => {
       });
       service.register(PLUGIN_ID, definition);
 
-      service.handleEvent("afterAction", { actionId: startId, success: false });
+      // An unrelated event never starts the story.
+      service.handleEvent("afterAction", { actionId: "hub_rest", success: true });
       expect(scenes).toHaveLength(0);
-      service.handleEvent("afterAction", { actionId: startId, success: true });
+      fireTrigger(service, definition.start);
       expect(scenes.map((scene) => scene.node.id)).toEqual([first.id]);
 
       choices[0]?.(choiceIndex);
       const key = `${PLUGIN_ID}:${definition.id}`;
       expect(voyage.state.storyProgress[key]?.waiting).toBe(true);
-      service.handleEvent("afterAction", { actionId: branchId, success: false });
+      service.handleEvent("afterJump", { jumpCount: 2 });
       expect(scenes).toHaveLength(1);
-      service.handleEvent("afterAction", { actionId: branchId, success: true });
+      fireTrigger(service, branch.trigger);
       expect(scenes.at(-1)?.node.id).toBe(branch.id);
 
       choices[1]?.(0);
@@ -177,19 +180,17 @@ describe("glass-courier storyline", () => {
 
   it("logs each branch once and remembers it across a remount", async () => {
     const first = mountPlugin();
-    await fire(first.listeners, "hub_quest_hard", false);
-    expect(first.logs).toEqual([]);
-    await fire(first.listeners, "hub_quest_hard");
-    await fire(first.listeners, "hub_quest_hard");
+    await fireMission(first.listeners, "vip_escort");
+    await fireMission(first.listeners, "vip_escort");
     expect(first.logs).toEqual([
       "glass-courier: Sable escorted the marked crate; the consignee signed in silence.",
     ]);
-    expect(first.storage.get(STORAGE_KEY)).toEqual(["hub_quest_hard"]);
+    expect(first.storage.get(STORAGE_KEY)).toEqual(["vip_escort"]);
 
     const second = mountPlugin(first.storage);
-    await fire(second.listeners, "hub_quest_hard");
+    await fireMission(second.listeners, "vip_escort");
     expect(second.logs).toEqual([]);
-    await fire(second.listeners, "hub_rest");
+    await fireAction(second.listeners, "hub_rest");
     expect(second.logs).toEqual([
       "glass-courier: Sable repaired the depot sign-lamp; the yard glowed through the night.",
     ]);

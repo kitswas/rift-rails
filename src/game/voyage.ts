@@ -5,7 +5,7 @@ import type {
   DifficultyPreset,
   GameAction,
   GameConfig,
-  MissionRoute,
+  MissionDefinition,
   NumericResource,
   Phase,
   ResourceKey,
@@ -68,6 +68,7 @@ export interface VoyageHooks {
   onTransition?: (phase: Phase) => void;
   onSound?: (kind: "success" | "damage") => void;
   onSave?: () => void;
+  onMission?: (mission: { id: string; label: string }) => void;
   random?: () => number;
 }
 
@@ -397,11 +398,41 @@ export class Voyage {
     return true;
   }
 
-  /** Start a storyline route; only one mission runs at a time. */
-  startMission(mission: Omit<MissionRoute, "index">): boolean {
-    if (this.state.mission || mission.steps.length === 0) return false;
-    this.state.mission = { ...mission, steps: [...mission.steps], index: 0 };
-    return true;
+  /** Take a contract or route from the board; a contract pays out at once. */
+  acceptMission(mission: MissionDefinition): {
+    ok: boolean;
+    completed: boolean;
+    reason?: "rep" | "fuel" | "active";
+  } {
+    if (mission.repReq > this.state.rep) return { ok: false, completed: false, reason: "rep" };
+    if (mission.costFuel > this.state.fuel) {
+      return { ok: false, completed: false, reason: "fuel" };
+    }
+    if (mission.steps.length > 0 && this.state.mission) {
+      return { ok: false, completed: false, reason: "active" };
+    }
+
+    this.state.fuel -= mission.costFuel;
+    if (mission.steps.length === 0) {
+      this.state.flux += mission.rewardFlux;
+      this.state.rep += mission.rewardRep;
+      this.enforceStateBounds();
+      this.hooks.onSave?.();
+      this.hooks.onMission?.({ id: mission.id, label: mission.label });
+      return { ok: true, completed: true };
+    }
+
+    this.state.mission = {
+      id: mission.id,
+      label: mission.label,
+      steps: [...mission.steps],
+      index: 0,
+      rewardFlux: mission.rewardFlux,
+      rewardRep: mission.rewardRep,
+    };
+    this.hooks.onSave?.();
+    this.hooks.onMission?.({ id: mission.id, label: mission.label });
+    return { ok: true, completed: false };
   }
 
   /** The next fixed node while a mission route runs, else undefined. */

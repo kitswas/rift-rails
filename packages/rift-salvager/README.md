@@ -10,7 +10,7 @@ player-initiated economy action, **Salvage Melt**, on one node,
 
 The player chooses when to pay the energy and fuel for deterministic
 flux — for example when fuel is surplus and a forge upgrade
-(75 Flux) or yard purchase is out of reach, away from hub contracts.
+(15 Flux) or yard purchase is out of reach, away from hub contracts.
 The melt count per jump is audited in plugin storage
 (`meltsThisJump`, reset on `afterJump`; `lastJump` records the jump).
 
@@ -18,20 +18,18 @@ The melt count per jump is audited in plugin storage
 
 Rates are taken from the baseline economy in `src/game/data.ts`:
 
-| Option                             | Cost                   | Yield           | Where              |
-| ---------------------------------- | ---------------------- | --------------- | ------------------ |
-| Supply Delivery (`hub_quest_easy`) | 10 Fuel                | 35 Flux + 1 Rep | Hub only           |
-| Safe Harvest (`res_harvest`)       | 1 Energy               | 30 Flux         | Resource node only |
-| **Salvage Melt**                   | **1 Energy + 10 Fuel** | **20 Flux**     | **Salvage Yard**   |
-| Refuel Canisters (`hub_fuel`)      | 20 Flux                | 30 Fuel         | Hub only           |
+| Option                        | Cost                  | Yield          | Where              |
+| ----------------------------- | --------------------- | -------------- | ------------------ |
+| Supply Delivery               | 2 Fuel                | 2 Flux + 1 Rep | Mission Board      |
+| Safe Harvest (`res_harvest`)  | 1 Energy              | 6 Flux         | Resource node only |
+| **Salvage Melt**              | **1 Energy + 2 Fuel** | **4 Flux**     | **Salvage Yard**   |
+| Refuel Canisters (`hub_fuel`) | 4 Flux                | 4 Fuel         | Hub only           |
 
-Salvage Melt is strictly worse per fuel than the hub contract and
-worse per energy than Safe Harvest, and it is also worse than the
-Safe Harvest → Refuel chain (1 Energy → 30 Flux → 30 Fuel at Tier 0) as an
-energy→fuel loop. It does not beat any baseline option in its own
-niche; its only advantage is availability: guaranteed flux at the
-Salvage Yard without combat risk, when fuel is surplus and the
-better options are not reachable. Energy is capped per jump
+Salvage Melt is worse per energy than Safe Harvest, and it does not
+beat the Safe Harvest → Refuel chain as an energy→fuel loop. Its only
+advantage is availability: guaranteed flux at the Salvage Yard without
+combat risk, when fuel is surplus and the better options are not
+reachable. Energy is capped per jump
 (2 + engine tier) and refreshes by spending fuel on a jump, so
 repeated melting is self-limiting. The plugin issues no grants,
 grants no passive income, and needs no permissions.
