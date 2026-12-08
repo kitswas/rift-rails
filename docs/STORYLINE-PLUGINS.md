@@ -95,7 +95,7 @@ and any active route that steps through its nodes.
 ## Adding a plugin
 
 1. Create `packages/<id>/manifest.json`:
-   `{ "id": "<id>", "name": "...", "version": "1.0.0", "minApi": 4,
+   `{ "id": "<id>", "name": "...", "version": "1.0.0", "minApi": 5,
    "entry": "main.js", "permissions": [], "description": "...",
    "defaultEnabled": false }`. `pnpm plugins:build` copies these fields into
    the registry and computes the zip's SHA-256.

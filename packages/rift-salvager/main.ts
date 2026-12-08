@@ -4,9 +4,9 @@ import type { PluginLifecycle } from "../../src/game/workerProtocol";
 // module, so `plugin` must be declared at top level for the host lifecycle;
 // the default export keeps the file importable as a normal ES module.
 //
-// Mechanic: Salvage Melt trades 10 Fuel + 1 Energy for 20 Flux. The rate
+// Mechanic: Salvage Melt trades 2 Fuel + 1 Energy for 4 Flux. The rate
 // is deliberately lossy against the best core source (Safe Harvest pays
-// 30 Flux per 1 Energy; hub contracts are Reputation-first), so the
+// 6 Flux per 1 Energy; hub contracts are Reputation-first), so the
 // decision is about location and surplus: deterministic flux away from
 // hub/res nodes when fuel is surplus, at the price of the energy a jump
 // would refresh. No grants are issued, so there is no free-resource loop.
@@ -19,13 +19,13 @@ const plugin: PluginLifecycle = {
     api.registerAction({
       id: "salvage_melt",
       label: "Salvage Melt",
-      desc: "Smelt 10 Fuel and 1 Energy into 20 Flux. Lossy, but works away from hub contracts.",
+      desc: "Smelt 2 Fuel and 1 Energy into 4 Flux. Lossy, but works away from hub contracts.",
       consumes: [
         { res: "energy", amount: 1 },
-        { res: "fuel", amount: 10 },
+        { res: "fuel", amount: 2 },
       ],
-      produces: [{ res: "flux", amount: 20 }],
-      logSuccess: "Salvage furnace melted fuel canisters into 20 Flux.",
+      produces: [{ res: "flux", amount: 4 }],
+      logSuccess: "Salvage furnace melted fuel canisters into 4 Flux.",
     });
 
     api.registerNode({

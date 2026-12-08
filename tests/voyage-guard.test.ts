@@ -34,15 +34,15 @@ function snapshot(voyage: Voyage) {
 describe("voyage state bounds", () => {
   it("floors fractional resources so the HUD never shows decimals", () => {
     const voyage = makeVoyage("noop", { label: "Noop", requires: {}, consumes: [] });
-    voyage.state.hull = 42.5;
-    voyage.state.fuel = 12.7;
+    voyage.state.hull = 12.5;
+    voyage.state.fuel = 7.7;
     voyage.state.flux = 9.2;
     voyage.state.rep = 1.9;
     voyage.state.energy = 1.8;
 
     voyage.enforceStateBounds();
 
-    expect(snapshot(voyage)).toMatchObject({ hull: 42, fuel: 12, flux: 9, rep: 1, energy: 1 });
+    expect(snapshot(voyage)).toMatchObject({ hull: 12, fuel: 7, flux: 9, rep: 1, energy: 1 });
   });
 });
 

@@ -19,7 +19,7 @@ The registry is the only source of plugins. There is no manual `.zip` install in
       "source": "./rift-salvager.zip",
       "sha256": "<64 lowercase hex chars>",
       "bytes": 1195,
-      "minApi": 4,
+      "minApi": 5,
       "permissions": ["voyage:adjustResource"]
     }
   ]

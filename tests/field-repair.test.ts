@@ -228,37 +228,37 @@ describe("field-repair behaviour", () => {
     expect(h.logs).toContain("field-repair: stabilizer ready");
   });
 
-  it("deploys +25 hull once at critical hull and persists the use", async () => {
+  it("deploys +5 hull once at critical hull and persists the use", async () => {
     const h = await makeHarness();
-    h.voyageState.hull = 25;
+    h.voyageState.hull = 5;
     h.voyageState.jumpCount = 3;
     await h.fire("afterAction");
 
-    expect(h.grants).toEqual([{ kind: "adjustResource", resource: "hull", amount: 25 }]);
-    expect(h.voyageState.hull).toBe(50);
-    expect(h.storage.get("stabilizer")).toEqual({ used: true, jump: 3, hullBefore: 25 });
+    expect(h.grants).toEqual([{ kind: "adjustResource", resource: "hull", amount: 5 }]);
+    expect(h.voyageState.hull).toBe(10);
+    expect(h.storage.get("stabilizer")).toEqual({ used: true, jump: 3, hullBefore: 5 });
     expect(h.logs).toContain(
-      "field-repair: emergency hull stabilizer deployed at jump 3 (hull 25, +25 hull)",
+      "field-repair: emergency hull stabilizer deployed at jump 3 (hull 5, +5 hull)",
     );
   });
 
   it("never fires twice in one session, even when hull dives again", async () => {
     const h = await makeHarness();
-    h.voyageState.hull = 25;
+    h.voyageState.hull = 5;
     await h.fire("afterAction");
     expect(h.grants).toHaveLength(1);
 
-    h.voyageState.hull = 5;
+    h.voyageState.hull = 1;
     await h.fire("afterAction");
     await h.fire("afterJump");
     expect(h.grants).toHaveLength(1);
-    expect(h.voyageState.hull).toBe(5);
+    expect(h.voyageState.hull).toBe(1);
     expect(h.logs).toContain("field-repair: stabilizer spent (jump 3)");
   });
 
   it("honours persisted usage across a plugin reload", async () => {
     const first = await makeHarness();
-    first.voyageState.hull = 20;
+    first.voyageState.hull = 4;
     await first.fire("afterAction");
     expect(first.grants).toHaveLength(1);
 
@@ -272,11 +272,11 @@ describe("field-repair behaviour", () => {
 
   it("stays silent above the critical band", async () => {
     const h = await makeHarness();
-    h.voyageState.hull = 60;
+    h.voyageState.hull = 12;
     await h.fire("afterAction");
     await h.fire("afterJump");
     expect(h.grants).toHaveLength(0);
-    expect(h.voyageState.hull).toBe(60);
+    expect(h.voyageState.hull).toBe(12);
     expect(h.storage.get("stabilizer")).toBeUndefined();
   });
 

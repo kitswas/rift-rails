@@ -190,7 +190,7 @@ describe("voyage canSurvive", () => {
 
   it("is false when stranded (low hull, no fuel, START phase)", () => {
     const { voyage } = makeVoyage();
-    voyage.state.hull = 5; // > DEATH threshold, <= DESPERATE_HULL_COST
+    voyage.state.hull = 1; // > DEATH threshold, <= DESPERATE_HULL_COST
     voyage.state.fuel = 0;
     expect(voyage.state.phase).toBe("START");
     expect(voyage.canSurvive()).toBe(false);
@@ -198,7 +198,7 @@ describe("voyage canSurvive", () => {
 
   it("is true when idle with enough energy to explore", () => {
     const { voyage } = makeVoyage();
-    voyage.state.hull = 5;
+    voyage.state.hull = 1; // too low to strip for Fuel: only Survey can save it
     voyage.state.fuel = 0;
     voyage.setPhase("IDLE");
     expect(voyage.state.energy).toBeGreaterThanOrEqual(1); // hub exploreCost
@@ -271,7 +271,7 @@ describe("mission routes", () => {
 
   it("exposes board missions through the registry", () => {
     const { registry } = makeVoyage();
-    expect(registry.getMission("supply_run")?.rewardFlux).toBe(40);
+    expect(registry.getMission("supply_run")?.rewardFlux).toBe(8);
     expect(registry.getMission("vip_escort")?.repReq).toBe(2);
     // One contract per Reputation tier, in ladder order.
     expect(registry.listMissions().map((mission) => mission.repReq)).toEqual([0, 2, 5, 10]);
@@ -284,7 +284,7 @@ describe("mission routes", () => {
         id: "m1",
         label: "Supply Run",
         steps: ["hunt", "res", "hub"],
-        rewardFlux: 40,
+        rewardFlux: 8,
         rewardRep: 1,
       }),
     ).toBe(true);
@@ -320,7 +320,7 @@ describe("mission routes", () => {
 
     expect(result.missionComplete?.id).toBe("m1");
     expect(voyage.state.mission).toBeNull();
-    expect(voyage.state.flux).toBe(fluxBefore + 40);
+    expect(voyage.state.flux).toBe(fluxBefore + 8);
     expect(voyage.state.rep).toBe(1);
   });
 
@@ -330,7 +330,7 @@ describe("mission routes", () => {
       id: "m1",
       label: "Supply Run",
       steps: ["hunt", "res", "maze", "hub"],
-      rewardFlux: 40,
+      rewardFlux: 8,
       rewardRep: 1,
     });
     voyage.completeJump("hub", "Scrapyard Outpost");
@@ -398,7 +398,7 @@ describe("voyage serialize", () => {
 
   it("round-trips every persisted field through the save codec", () => {
     const { voyage } = makeVoyage();
-    voyage.state.hull = 42;
+    voyage.state.hull = 12;
     voyage.state.fuel = 7;
     voyage.state.engineTier = 1;
     voyage.state.module = "Repair Rig";
@@ -413,7 +413,7 @@ describe("voyage serialize", () => {
         id: "m1",
         label: "Supply Run",
         steps: ["hunt", "res"],
-        rewardFlux: 40,
+        rewardFlux: 8,
         rewardRep: 1,
       }),
     ).toBe(true);

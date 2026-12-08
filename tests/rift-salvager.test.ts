@@ -98,9 +98,9 @@ describe("rift-salvager worker entry", () => {
       id: "salvage_melt",
       consumes: [
         { res: "energy", amount: 1 },
-        { res: "fuel", amount: 10 },
+        { res: "fuel", amount: 2 },
       ],
-      produces: [{ res: "flux", amount: 20 }],
+      produces: [{ res: "flux", amount: 4 }],
     });
     expect(mock.getNode()).toMatchObject({ id: "salvage_yard", actions: ["salvage_melt"] });
     expect([...mock.handlers.keys()].sort()).toEqual(["afterAction", "afterJump"]);
@@ -170,8 +170,8 @@ describe("rift-salvager actual effect", () => {
     const result = voyage.executeAction("rift-salvager:salvage_melt");
     expect(result).toMatchObject({ isMenu: false, success: true });
     expect(voyage.state.energy).toBe(before.energy - 1);
-    expect(voyage.state.fuel).toBe(before.fuel - 10);
-    expect(voyage.state.flux).toBe(before.flux + 20);
+    expect(voyage.state.fuel).toBe(before.fuel - 2);
+    expect(voyage.state.flux).toBe(before.flux + 4);
   });
 
   it("is gated by affordability: no fuel or no energy means no melt", async () => {
@@ -190,16 +190,16 @@ describe("rift-salvager actual effect", () => {
       })),
     });
 
-    voyage.state.fuel = 5;
+    voyage.state.fuel = 1;
     const lowFuel = voyage.executeAction("rift-salvager:salvage_melt");
     expect(lowFuel).toMatchObject({ isMenu: false, success: false });
-    expect(voyage.state.fuel).toBe(5);
+    expect(voyage.state.fuel).toBe(1);
 
-    voyage.state.fuel = 50;
+    voyage.state.fuel = 10;
     voyage.state.energy = 0;
     const noEnergy = voyage.executeAction("rift-salvager:salvage_melt");
     expect(noEnergy).toMatchObject({ isMenu: false, success: false });
-    expect(voyage.state.fuel).toBe(50);
+    expect(voyage.state.fuel).toBe(10);
   });
 
   it("rates the melt as a lossy conversion, below the best core Flux action", async () => {
@@ -211,7 +211,7 @@ describe("rift-salvager actual effect", () => {
       GAME_DATA.actions.res_harvest?.produces
         ?.find((r) => r.res === "flux")
         ?.amount(state, config) ?? 0;
-    expect(meltFlux).toBe(20);
+    expect(meltFlux).toBe(4);
     // Hub contracts are Reputation-first now, so Harvest is the Flux baseline.
     expect(meltFlux).toBeLessThan(harvestFlux);
   });

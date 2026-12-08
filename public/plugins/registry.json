@@ -8,9 +8,9 @@
       "description": "Narrative cutscenes with Corvus that teach the game's early mechanics.",
       "defaultEnabled": false,
       "source": "./corvus-tutorial.zip",
-      "sha256": "3f0753bd0e33309b9e68f71def645250e9ae75a1aea380168957dcb965b8d1fa",
+      "sha256": "b58ec4d998dc321dc77344325d3f34de837156f418cb8444ddd96621e66d0130",
       "bytes": 1931,
-      "minApi": 4,
+      "minApi": 5,
       "permissions": []
     },
     {
@@ -20,9 +20,9 @@
       "description": "Deploys a single-use emergency hull stabilizer when hull is critical.",
       "defaultEnabled": true,
       "source": "./field-repair.zip",
-      "sha256": "56ae8a21b6dda7d636daa886365410728818936f9af48b8a7b46afd6cbac5d19",
-      "bytes": 1341,
-      "minApi": 4,
+      "sha256": "8520677552e1cfae56beb5a1a999d3db44d756633394ed5142bc3394ebfd236f",
+      "bytes": 1337,
+      "minApi": 5,
       "permissions": [
         "voyage:adjustResource"
       ]
@@ -34,9 +34,9 @@
       "description": "Narrative storyline about Courier Sable and an unclaimed depot crate.",
       "defaultEnabled": false,
       "source": "./glass-courier.zip",
-      "sha256": "6a6c3ec4f6e0b826f420669984d0e72da9f203125f4ec76dcdda00943ede5405",
-      "bytes": 1631,
-      "minApi": 4,
+      "sha256": "2efd73dd66c77d31688d865bba3f0a0788677a0565d458e67b0ce8afa805af24",
+      "bytes": 1632,
+      "minApi": 5,
       "permissions": []
     },
     {
@@ -46,9 +46,9 @@
       "description": "Narrative storyline about Keeper Halden and the damaged rail line.",
       "defaultEnabled": false,
       "source": "./rail-keeper.zip",
-      "sha256": "fc9f62299e3bb5045d8175e2c3aab9d357626cbf272cee24acc97e49b9ff3996",
+      "sha256": "2f52c7e8513d02cd4ca88ce5979ef94e21284d81f68f36636429046e2bc5ada9",
       "bytes": 1714,
-      "minApi": 4,
+      "minApi": 5,
       "permissions": []
     },
     {
@@ -58,9 +58,9 @@
       "description": "Adds a Salvage Yard and a Salvage Melt action that turns fuel into flux.",
       "defaultEnabled": true,
       "source": "./rift-salvager.zip",
-      "sha256": "a9e7035389091a5ba72a053238769d82189f804350bf32f4ab615f511e5e30d9",
+      "sha256": "bfc3511aa9d2ba2e6aa6faa161b0415c92059d802809ff2eb10fa71bde1cf934",
       "bytes": 1195,
-      "minApi": 4,
+      "minApi": 5,
       "permissions": []
     }
   ]

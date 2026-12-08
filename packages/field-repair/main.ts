@@ -7,8 +7,8 @@ import type { PluginLifecycle } from "../../src/game/workerProtocol";
 // Mechanic: a single-use emergency hull stabilizer.
 //   * Watches hull in state snapshots on `afterAction` (post-action snapshot,
 //     i.e. after combat/drill/maze hull damage has landed) and `afterJump`.
-//   * Fires once, only when hull <= 30 (critical) and the voyage is not
-//     already DEAD/STRANDED: +25 hull via host-clamped adjustResource.
+//   * Fires once, only when hull <= 6 (critical) and the voyage is not
+//     already DEAD/STRANDED: +5 hull via host-clamped adjustResource.
 //   * Usage is persistent per voyage: `expended` is cached in memory for the
 //     session, but the authoritative "used" flag lives in api.storage, so it
 //     survives save/load and plugin reloads.
@@ -17,8 +17,8 @@ import type { PluginLifecycle } from "../../src/game/workerProtocol";
 //     charge is burned when the host refuses the grant).
 const plugin: PluginLifecycle = {
   mount(api) {
-    const CRITICAL_HULL = 30;
-    const REPAIR_AMOUNT = 25;
+    const CRITICAL_HULL = 6;
+    const REPAIR_AMOUNT = 5;
     const STORAGE_KEY = "stabilizer";
 
     const readUsed = (saved: unknown): boolean =>

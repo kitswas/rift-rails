@@ -18,12 +18,12 @@ The melt count per jump is audited in plugin storage
 
 Rates are taken from the baseline economy in `src/game/data.ts`:
 
-| Option | Cost | Yield | Where |
-| --- | --- | --- | --- |
-| Supply Delivery (`hub_quest_easy`) | 10 Fuel | 35 Flux + 1 Rep | Hub only |
-| Safe Harvest (`res_harvest`) | 1 Energy | 30 Flux | Resource node only |
-| **Salvage Melt** | **1 Energy + 10 Fuel** | **20 Flux** | **Salvage Yard** |
-| Refuel Canisters (`hub_fuel`) | 20 Flux | 30 Fuel | Hub only |
+| Option                             | Cost                   | Yield           | Where              |
+| ---------------------------------- | ---------------------- | --------------- | ------------------ |
+| Supply Delivery (`hub_quest_easy`) | 10 Fuel                | 35 Flux + 1 Rep | Hub only           |
+| Safe Harvest (`res_harvest`)       | 1 Energy               | 30 Flux         | Resource node only |
+| **Salvage Melt**                   | **1 Energy + 10 Fuel** | **20 Flux**     | **Salvage Yard**   |
+| Refuel Canisters (`hub_fuel`)      | 20 Flux                | 30 Fuel         | Hub only           |
 
 Salvage Melt is strictly worse per fuel than the hub contract and
 worse per energy than Safe Harvest, and it is also worse than the
@@ -45,14 +45,14 @@ grants no passive income, and needs no permissions.
 
 ## Manifest
 
-| field | value |
-| ----- | ----- |
-| `id` | `rift-salvager` |
-| `name` | `Rift Salvager` |
-| `version` | `1.0.0` |
-| `minApi` | `4` (host is `HOST_API_VERSION = 4`, `src/game/workerProtocol.ts`) |
-| `entry` | `main.js` |
-| `permissions` | `[]` (no `api.grant()` or network use) |
+| field         | value                                                              |
+| ------------- | ------------------------------------------------------------------ |
+| `id`          | `rift-salvager`                                                    |
+| `name`        | `Rift Salvager`                                                    |
+| `version`     | `1.0.0`                                                            |
+| `minApi`      | `5` (host is `HOST_API_VERSION = 5`, `src/game/workerProtocol.ts`) |
+| `entry`       | `main.js`                                                          |
+| `permissions` | `[]` (no `api.grant()` or network use)                             |
 
 ## Plugin API used
 

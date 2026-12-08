@@ -43,8 +43,8 @@ describe("difficulty presets", () => {
     const voyage = makeVoyage();
     voyage.resetState(GAME_DATA.difficulties.hard);
     expect(voyage.state.difficulty).toBe("hard");
-    expect(voyage.state.fuel).toBe(35);
-    expect(voyage.state.hull).toBe(70);
+    expect(voyage.state.fuel).toBe(7);
+    expect(voyage.state.hull).toBe(14);
     expect(voyage.state.depthStakeMult).toBe(GAME_DATA.difficulties.hard.depthStakeMult);
 
     voyage.resetState();

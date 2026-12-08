@@ -53,7 +53,7 @@ describe("manifest validation", () => {
 
   it("rejects plugins using the removed pre-lifecycle API", () => {
     expect(() => parseManifest({ ...VALID_MANIFEST, minApi: 3 })).toThrow(
-      /minApi must be at least 4/,
+      /minApi must be at least 5/,
     );
     expect(isCompatible({ minApi: 3 })).toBe(false);
   });

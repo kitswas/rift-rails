@@ -45,7 +45,7 @@ while the hull is still comfortable.
   single self-contained ES module stored in the zip (the host inlines the
   entry into a blob worker, so the bundle must not import anything).
 - The entry default-exports a top-level `plugin` object with required
-  `mount(api)` and `unmount()` methods; host API v4.
+  `mount(api)` and `unmount()` methods; host API v5.
 
 ## Activation
 

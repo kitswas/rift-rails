@@ -2,8 +2,8 @@
 // core game types (SaveState, GameAction, NodeDefinition) so this file
 // stays independent of the core module layout; keep in sync manually.
 
-export const HOST_API_VERSION = 4;
-export const MIN_SUPPORTED_API_VERSION = 4;
+export const HOST_API_VERSION = 5;
+export const MIN_SUPPORTED_API_VERSION = 5;
 
 /**
  * Wire message types, both directions. Single source: the host switches on

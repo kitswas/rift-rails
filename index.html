@@ -6,10 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.itch.io; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' blob: https://cdn.jsdelivr.net; font-src 'self'; object-src 'none'; base-uri 'self'"
     />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
       content="Rift Rails: The Infinite Express — command the Aethelgard Express across the infinite Ley-Rails. Keep the train fueled and intact."
@@ -31,19 +28,46 @@
     <div id="start-screen">
       <main class="title-bulkhead" aria-labelledby="start-title">
         <svg class="brief-map" viewBox="0 0 520 380" aria-hidden="true" focusable="false">
-          <rect width="520" height="380" rx="3" fill="var(--paper)" stroke="var(--paper-ink)" stroke-width="3" />
-          <circle cx="260" cy="16" r="9" fill="var(--border-bright)" stroke="var(--panel-sub-bg)" stroke-width="3" />
-          <path d="M30 80q90-60 180 20t270 10M20 220q120-80 240 10t240-20M60 320q160-90 300 0" fill="none" stroke="var(--paper-ink)" stroke-width="2" />
+          <rect
+            width="520"
+            height="380"
+            rx="3"
+            fill="var(--paper)"
+            stroke="var(--paper-ink)"
+            stroke-width="3"
+          />
+          <circle
+            cx="260"
+            cy="16"
+            r="9"
+            fill="var(--border-bright)"
+            stroke="var(--panel-sub-bg)"
+            stroke-width="3"
+          />
+          <path
+            d="M30 80q90-60 180 20t270 10M20 220q120-80 240 10t240-20M60 320q160-90 300 0"
+            fill="none"
+            stroke="var(--paper-ink)"
+            stroke-width="2"
+          />
           <circle cx="150" cy="140" r="10" fill="var(--stamp)" />
           <circle cx="350" cy="260" r="10" fill="var(--stamp)" />
-          <path d="M160 146q90 60 180 106" fill="none" stroke="var(--stamp)" stroke-width="3" stroke-dasharray="8 6" />
-          <text x="40" y="52" fill="var(--paper-ink)" font-family="Georgia, serif" font-size="28">LEY-RAIL CHART</text>
+          <path
+            d="M160 146q90 60 180 106"
+            fill="none"
+            stroke="var(--stamp)"
+            stroke-width="3"
+            stroke-dasharray="8 6"
+          />
+          <text x="40" y="52" fill="var(--paper-ink)" font-family="Georgia, serif" font-size="28">
+            LEY-RAIL CHART
+          </text>
         </svg>
         <div class="brief-ledger" aria-hidden="true">
           <h2>Fare Table</h2>
           <p>DISTANCE · FUEL · RISK</p>
-          <p>Near · 10 · Low</p>
-          <p>Deep · 25 · High</p>
+          <p>Near · 2 · Low</p>
+          <p>Deep · 5 · High</p>
         </div>
         <div class="brief-letter" aria-hidden="true">
           <p>To the new conductor —</p>
@@ -93,7 +117,9 @@
               <div id="plugin-crates" class="plugin-crates"></div>
             </section>
             <section id="plugin-scanner" class="scanner" aria-label="Cargo scanner">
-              <h2 class="scanner__head"><span>Cargo Scanner</span><span id="scanner-id">idle</span></h2>
+              <h2 class="scanner__head">
+                <span>Cargo Scanner</span><span id="scanner-id">idle</span>
+              </h2>
               <div id="scanner-body" aria-live="polite"></div>
             </section>
           </div>
@@ -113,7 +139,7 @@
       <div id="nav-vector" class="instrument" role="group" aria-label="Rift vector compass">
         <div class="dial-plate-head">
           <span class="dial-badge" aria-hidden="true">
-            <svg viewBox="0 0 8 8"><path d="M0 1h8v1H0zM0 3h8v1H0zM0 5h8v1H0zM0 7h5v1H0z"/></svg>
+            <svg viewBox="0 0 8 8"><path d="M0 1h8v1H0zM0 3h8v1H0zM0 5h8v1H0zM0 7h5v1H0z" /></svg>
           </span>
           <span class="dial-title">RIFT VECTOR</span>
         </div>
@@ -148,251 +174,227 @@
 
       <main>
         <div id="snap-slider">
-        <!-- PANE 0: SETTINGS -->
-        <div class="pane" id="pane-settings">
-          <div class="panel-card">
-            <h2>Conduit Settings</h2>
-            <div class="settings-content">
-              <div class="settings-section">
-                <h3 style="color: var(--action); letter-spacing: 1px">
-                  [ ACOUSTIC LEY SOUNDSCAPES ]
-                </h3>
-                <div class="audio-control-row">
-                  <label for="select-ambient-mode">Soundscape</label>
-                  <select id="select-ambient-mode" class="audio-select">
-                    <option value="rails" selected>
-                      Ley-Rail Rhythm (Kinetic)
-                    </option>
-                    <option value="telemetry">Bridge Telemetry (Lo-Fi)</option>
-                    <option value="rift-drift">Rift Drift (Ambient)</option>
-                    <option value="waypoint-pulse">Waypoint Pulse (Rhythmic)</option>
-                    <option value="event-horizon">Event Horizon (Sparse)</option>
-                    <option value="none">Mute Ambient (Off)</option>
-                  </select>
+          <!-- PANE 0: SETTINGS -->
+          <div class="pane" id="pane-settings">
+            <div class="panel-card">
+              <h2>Conduit Settings</h2>
+              <div class="settings-content">
+                <div class="settings-section">
+                  <h3 style="color: var(--action); letter-spacing: 1px">
+                    [ ACOUSTIC LEY SOUNDSCAPES ]
+                  </h3>
+                  <div class="audio-control-row">
+                    <label for="select-ambient-mode">Soundscape</label>
+                    <select id="select-ambient-mode" class="audio-select">
+                      <option value="rails" selected>Ley-Rail Rhythm (Kinetic)</option>
+                      <option value="telemetry">Bridge Telemetry (Lo-Fi)</option>
+                      <option value="rift-drift">Rift Drift (Ambient)</option>
+                      <option value="waypoint-pulse">Waypoint Pulse (Rhythmic)</option>
+                      <option value="event-horizon">Event Horizon (Sparse)</option>
+                      <option value="none">Mute Ambient (Off)</option>
+                    </select>
+                  </div>
+                  <div class="audio-control-row">
+                    <label for="slider-ambient-vol">Ambient Vol</label>
+                    <input
+                      type="range"
+                      id="slider-ambient-vol"
+                      class="audio-slider"
+                      min="0"
+                      max="100"
+                      value="100"
+                    />
+                    <span id="lbl-ambient-vol">100%</span>
+                  </div>
+                  <div class="audio-control-row">
+                    <label for="slider-sfx-vol">Subsystem SFX</label>
+                    <input
+                      type="range"
+                      id="slider-sfx-vol"
+                      class="audio-slider"
+                      min="0"
+                      max="100"
+                      value="100"
+                    />
+                    <span id="lbl-sfx-vol">100%</span>
+                  </div>
+                  <button id="btn-toggle-mute" class="btn-action" style="margin-top: 8px">
+                    Mute Audio: OFF
+                  </button>
                 </div>
-                <div class="audio-control-row">
-                  <label for="slider-ambient-vol">Ambient Vol</label>
+
+                <div class="settings-section">
+                  <h3 style="color: var(--success); letter-spacing: 1px">
+                    [ LOCAL ARCHIVE // ONLINE ]
+                  </h3>
+                  <p>
+                    <b>Auto-Save Status:</b> Active. Voyage telemetry is automatically stored to
+                    your conduit after every Rift Jump.
+                  </p>
+                  <p style="font-size: 0.85em; color: var(--text-muted); margin-top: 6px">
+                    A wreck or stranding ends the voyage; the archive clears when you acknowledge
+                    the loss.
+                  </p>
+                  <button
+                    id="btn-reset-save"
+                    class="btn-new-game"
+                    style="margin-top: 14px"
+                  ></button>
+                  <button id="btn-export-save" class="btn-new-game" type="button">
+                    Export Save
+                  </button>
+                  <button id="btn-import-save" class="btn-new-game" type="button">
+                    Import Save
+                  </button>
                   <input
-                    type="range"
-                    id="slider-ambient-vol"
-                    class="audio-slider"
-                    min="0"
-                    max="100"
-                    value="100"
+                    id="input-import-save"
+                    type="file"
+                    accept=".json,application/json"
+                    hidden
                   />
-                  <span id="lbl-ambient-vol">100%</span>
+                  <p id="save-archive-status" role="status" aria-live="polite"></p>
                 </div>
-                <div class="audio-control-row">
-                  <label for="slider-sfx-vol">Subsystem SFX</label>
-                  <input
-                    type="range"
-                    id="slider-sfx-vol"
-                    class="audio-slider"
-                    min="0"
-                    max="100"
-                    value="100"
-                  />
-                  <span id="lbl-sfx-vol">100%</span>
-                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 1: SENSORS -->
+          <div class="pane" id="pane-sensors">
+            <div class="panel-card">
+              <h2>Sensors & Telemetry</h2>
+              <div id="art-display">
+                <div id="art-glyph">:: SCANNING ::</div>
+                <span id="art-label">SIGNAL LOCKED</span>
+              </div>
+              <h2>Atmospheric Reading</h2>
+              <div class="telemetry-grid">
+                <button type="button" class="hud-cell" data-inspect="reputation">
+                  <span>Reputation</span>
+                  <span id="stat-rep"></span>
+                </button>
+                <button type="button" class="hud-cell" data-inspect="sector-node">
+                  <span>Sector Node</span>
+                  <span id="dim-type-codex"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 2: TACTICAL BRIDGE & CUTSCENE LOG -->
+          <div class="pane" id="pane-bridge">
+            <div class="panel-card">
+              <h2 id="location-name" tabindex="-1"></h2>
+              <h3 id="location-type"></h3>
+
+              <div id="story-log" role="log" aria-live="polite"></div>
+
+              <div id="action-buttons">
+                <button id="btn-explore" class="btn-energy"></button>
+                <button id="btn-travel" class="btn-travel"></button>
+              </div>
+              <button id="btn-desperate" class="btn-desperate" style="display: none"></button>
+              <div id="encounter-choices"></div>
+            </div>
+          </div>
+
+          <!-- PANE 3: WORKSHOP -->
+          <div class="pane" id="pane-forge">
+            <div class="panel-card" id="right-panel">
+              <h2>Train Configuration</h2>
+              <div class="train-setup-grid">
+                <button type="button" class="hud-cell" data-inspect="crucible-engine">
+                  <span>Crucible Engine</span>
+                  <span id="equip-engine"></span>
+                </button>
+                <button type="button" class="hud-cell" data-inspect="weapon-tier">
+                  <span>Weapon Tier</span>
+                  <span id="equip-weapon"></span>
+                </button>
+                <button type="button" class="hud-cell" data-inspect="module">
+                  <span>Module</span>
+                  <span id="equip-module"></span>
+                </button>
+                <button type="button" class="hud-cell" data-inspect="carriage">
+                  <span>Carriage</span>
+                  <span id="equip-carriage"></span>
+                </button>
                 <button
-                  id="btn-toggle-mute"
-                  class="btn-action"
-                  style="margin-top: 8px"
+                  type="button"
+                  class="hud-cell"
+                  style="grid-column: span 2"
+                  data-inspect="crew"
                 >
-                  Mute Audio: OFF
+                  <span>Crew</span>
+                  <span id="equip-crew"></span>
                 </button>
               </div>
 
-              <div class="settings-section">
-                <h3 style="color: var(--success); letter-spacing: 1px">
-                  [ LOCAL ARCHIVE // ONLINE ]
-                </h3>
-                <p>
-                  <b>Auto-Save Status:</b> Active. Voyage telemetry is
-                  automatically stored to your conduit after every Rift Jump.
-                </p>
-                <p
-                  style="
-                    font-size: 0.85em;
-                    color: var(--text-muted);
-                    margin-top: 6px;
-                  "
-                >
-                  A wreck or stranding ends the voyage; the archive clears
-                  when you acknowledge the loss.
-                </p>
-                <button
-                  id="btn-reset-save"
-                  class="btn-new-game"
-                  style="margin-top: 14px"
-                ></button>
-                <button id="btn-export-save" class="btn-new-game" type="button">Export Save</button>
-                <button id="btn-import-save" class="btn-new-game" type="button">Import Save</button>
-                <input
-                  id="input-import-save"
-                  type="file"
-                  accept=".json,application/json"
-                  hidden
-                />
-                <p id="save-archive-status" role="status" aria-live="polite"></p>
-              </div>
+              <h4 style="margin: 6px 0" id="lbl-forge"></h4>
+              <button id="btn-forge-engine"></button>
+              <button id="btn-forge-weapon"></button>
             </div>
           </div>
-        </div>
 
-        <!-- PANE 1: SENSORS -->
-        <div class="pane" id="pane-sensors">
-          <div class="panel-card">
-            <h2>Sensors & Telemetry</h2>
-            <div id="art-display">
-              <div id="art-glyph">:: SCANNING ::</div>
-              <span id="art-label">SIGNAL LOCKED</span>
-            </div>
-            <h2>Atmospheric Reading</h2>
-            <div class="telemetry-grid">
-              <button type="button" class="hud-cell" data-inspect="reputation">
-                <span>Reputation</span>
-                <span id="stat-rep"></span>
-              </button>
-              <button type="button" class="hud-cell" data-inspect="sector-node">
-                <span>Sector Node</span>
-                <span id="dim-type-codex"></span>
-              </button>
-            </div>
-          </div>
-        </div>
+          <!-- PANE 4: MANUAL -->
+          <div class="pane" id="pane-manual">
+            <div class="panel-card">
+              <h2>Operations Manual</h2>
+              <div class="manual-content">
+                <div class="manual-section">
+                  <h3>[1] How a Turn Goes</h3>
+                  <p>1. <b>SURVEY:</b> Spend Energy to see what you can do here.</p>
+                  <p>
+                    2. <b>RESOLVE:</b> Get Fuel, collect Flux, hunt beasts, or trade at a Mission
+                    Hub.
+                  </p>
+                  <p>3. <b>IMPROVE:</b> Spend Flux to improve the Train.</p>
+                  <p>
+                    4. <b>RIFT JUMP:</b> When Energy runs out, spend Fuel to travel to a new Realm.
+                    Energy refills after each jump.
+                  </p>
+                </div>
 
-        <!-- PANE 2: TACTICAL BRIDGE & CUTSCENE LOG -->
-        <div class="pane" id="pane-bridge">
-          <div class="panel-card">
-            <h2 id="location-name" tabindex="-1"></h2>
-            <h3 id="location-type"></h3>
+                <div class="manual-section">
+                  <h3>[2] What the Gauges Mean</h3>
+                  <p>• <b>Hull:</b> The Train's outer shell. At zero, the Train is wrecked.</p>
+                  <p>
+                    • <b>Fuel:</b> What the Train spends to travel. It does not refill on its own.
+                  </p>
+                  <p>
+                    • <b>Energy:</b> Points you spend on actions. They refill after every Rift Jump.
+                  </p>
+                  <p>
+                    • <b>Flux:</b> The game's currency. Earn it from Encounters. Spend it on
+                    improvements, repairs, and Fuel.
+                  </p>
+                </div>
 
+                <div class="manual-section">
+                  <h3>[3] Improving the Crucible Engine</h3>
+                  <p>• A stronger <b>Crucible Engine</b> gives you more Energy.</p>
+                  <p>
+                    • It also makes every <b>Rift Jump</b> cost more Fuel. Save Fuel before
+                    improving it.
+                  </p>
+                </div>
 
-            <div id="story-log" role="log" aria-live="polite"></div>
+                <div class="manual-section">
+                  <h3>[4] When You Are Stuck</h3>
+                  <p>
+                    • If you cannot pay for a Rift Jump, use a
+                    <b>Desperate Measure</b> to turn Hull into Fuel.
+                  </p>
+                </div>
 
-            <div id="action-buttons">
-              <button id="btn-explore" class="btn-energy"></button>
-              <button id="btn-travel" class="btn-travel"></button>
-            </div>
-            <button
-              id="btn-desperate"
-              class="btn-desperate"
-              style="display: none"
-            ></button>
-            <div id="encounter-choices"></div>
-          </div>
-        </div>
-
-        <!-- PANE 3: WORKSHOP -->
-        <div class="pane" id="pane-forge">
-          <div class="panel-card" id="right-panel">
-            <h2>Train Configuration</h2>
-            <div class="train-setup-grid">
-              <button type="button" class="hud-cell" data-inspect="crucible-engine">
-                <span>Crucible Engine</span>
-                <span id="equip-engine"></span>
-              </button>
-              <button type="button" class="hud-cell" data-inspect="weapon-tier">
-                <span>Weapon Tier</span>
-                <span id="equip-weapon"></span>
-              </button>
-              <button type="button" class="hud-cell" data-inspect="module">
-                <span>Module</span>
-                <span id="equip-module"></span>
-              </button>
-              <button type="button" class="hud-cell" data-inspect="carriage">
-                <span>Carriage</span>
-                <span id="equip-carriage"></span>
-              </button>
-              <button
-                type="button"
-                class="hud-cell"
-                style="grid-column: span 2"
-                data-inspect="crew"
-              >
-                <span>Crew</span>
-                <span id="equip-crew"></span>
-              </button>
-            </div>
-
-            <h4 style="margin: 6px 0" id="lbl-forge"></h4>
-            <button id="btn-forge-engine"></button>
-            <button id="btn-forge-weapon"></button>
-          </div>
-        </div>
-
-        <!-- PANE 4: MANUAL -->
-        <div class="pane" id="pane-manual">
-          <div class="panel-card">
-            <h2>Operations Manual</h2>
-            <div class="manual-content">
-              <div class="manual-section">
-                <h3>[1] How a Turn Goes</h3>
-                <p>
-                  1. <b>SURVEY:</b> Spend Energy to see what you can do here.
-                </p>
-                <p>
-                  2. <b>RESOLVE:</b> Get Fuel, collect Flux, hunt beasts, or
-                  trade at a Mission Hub.
-                </p>
-                <p>
-                  3. <b>IMPROVE:</b> Spend Flux to improve the Train.
-                </p>
-                <p>
-                  4. <b>RIFT JUMP:</b> When Energy runs out, spend Fuel to
-                  travel to a new Realm. Energy refills after each jump.
-                </p>
-              </div>
-
-              <div class="manual-section">
-                <h3>[2] What the Gauges Mean</h3>
-                <p>
-                  • <b>Hull:</b> The Train's outer shell. At zero, the Train is
-                  wrecked.
-                </p>
-                <p>
-                  • <b>Fuel:</b> What the Train spends to travel. It does not
-                  refill on its own.
-                </p>
-                <p>
-                  • <b>Energy:</b> Points you spend on actions. They refill after
-                  every Rift Jump.
-                </p>
-                <p>
-                  • <b>Flux:</b> The game's currency. Earn it from Encounters.
-                  Spend it on improvements, repairs, and Fuel.
-                </p>
-              </div>
-
-              <div class="manual-section">
-                <h3>[3] Improving the Crucible Engine</h3>
-                <p>
-                  • A stronger <b>Crucible Engine</b> gives you more Energy.
-                </p>
-                <p>
-                  • It also makes every <b>Rift Jump</b> cost more Fuel. Save
-                  Fuel before improving it.
-                </p>
-              </div>
-
-              <div class="manual-section">
-                <h3>[4] When You Are Stuck</h3>
-                <p>
-                  • If you cannot pay for a Rift Jump, use a
-                  <b>Desperate Measure</b> to turn Hull into Fuel.
-                </p>
-              </div>
-
-              <div class="manual-section">
-                <h3>[5] Story Journal</h3>
-                <div id="story-journal" role="log" aria-live="polite">
-                  <p>Stories installed by active plugins appear here.</p>
+                <div class="manual-section">
+                  <h3>[5] Story Journal</h3>
+                  <div id="story-journal" role="log" aria-live="polite">
+                    <p>Stories installed by active plugins appear here.</p>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
         </div>
       </main>
 
@@ -462,22 +464,9 @@
         <p id="cutscene-chain" class="cutscene-chain" hidden></p>
         <div id="cutscene-body" class="cutscene-text" aria-live="polite"></div>
         <div id="cutscene-choices" class="cutscene-options">
-          <button
-            class="btn-cutscene-choice"
-            id="cutscene-skip"
-            type="button"
-            hidden
-          ></button>
-          <button
-            class="btn-cutscene-choice"
-            id="cutscene-btn-a"
-            type="button"
-          ></button>
-          <button
-            class="btn-cutscene-choice"
-            id="cutscene-btn-b"
-            type="button"
-          ></button>
+          <button class="btn-cutscene-choice" id="cutscene-skip" type="button" hidden></button>
+          <button class="btn-cutscene-choice" id="cutscene-btn-a" type="button"></button>
+          <button class="btn-cutscene-choice" id="cutscene-btn-b" type="button"></button>
         </div>
       </section>
     </div>

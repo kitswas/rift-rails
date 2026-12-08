@@ -40,9 +40,9 @@ function validPayload(): Record<string, unknown> {
   return {
     jumpCount: 3,
     sectorBag: ["hunt"],
-    hull: 80,
-    fuel: 40,
-    flux: 10,
+    hull: 16,
+    fuel: 8,
+    flux: 2,
     rep: 1,
     energy: 2,
     engineTier: 1,

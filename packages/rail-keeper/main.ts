@@ -71,7 +71,7 @@ const plugin: PluginLifecycle = {
       desc: "Walk the old line with Halden and see that it holds.",
       repReq: 0,
       steps: ["res", "res", "hunt", "res"],
-      rewardFlux: 30,
+      rewardFlux: 6,
       rewardRep: 1,
     });
 
