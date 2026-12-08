@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROTOTYPE · Shop Entry</title>
+    <!--
+      THROWAWAY PROTOTYPE. Question: what should one reusable shop-entry row look like
+      across the Mission Board, Hub services, Depot, Forge and Crew?
+      Three structural variants, switchable with ?variant=A|B|C or ArrowLeft/ArrowRight.
+      Not production code. Tokens mirror src/style.css.
+    -->
+    <style>
+      :root {
+        --bg: #0d1118;
+        --panel-bg: #efe4c8;
+        --panel-sub-bg: #e6d9b8;
+        --panel-sheen: #f7eed7;
+        --wood: #6b3328;
+        --wood-shadow: #30120e;
+        --wood-text: #f3e2bd;
+        --paper: #e8dcc0;
+        --paper-ink: #34281c;
+        --stamp: #8c3b32;
+        --text: #34281c;
+        --text-muted: #6b5a44;
+        --border: #b49f79;
+        --border-bright: #8a7454;
+        --danger: #a02c28;
+        --warning: #9a6b1f;
+        --success: #3f6b45;
+        --energy: #5b4a7a;
+        --action: #8c3b32;
+        --info: #3d667a;
+        --gold: #d6a343;
+        --font-mono: Georgia, "Times New Roman", serif;
+        --radius: 8px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px 20px 110px;
+        background: var(--bg);
+        color: var(--panel-bg);
+        font-family: var(--font-mono);
+      }
+      .proto-head {
+        max-width: 760px;
+        margin: 0 auto 18px;
+      }
+      .proto-head .kicker {
+        margin: 0;
+        color: var(--gold);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+      }
+      .proto-head h1 {
+        margin: 6px 0 4px;
+        font-size: 28px;
+        letter-spacing: 0.02em;
+      }
+      .proto-head .sub {
+        margin: 0;
+        max-width: 62ch;
+        color: #b9a98a;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .board {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 16px;
+        background: var(--wood);
+        border: 2px solid var(--wood-shadow);
+        border-radius: var(--radius);
+        box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%), 0 10px 30px rgb(0 0 0 / 45%);
+      }
+      .board section {
+        margin: 0 0 14px;
+        padding: 12px 14px 14px;
+        background: var(--paper);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        box-shadow: 0 1px 0 rgb(255 255 255 / 40%) inset;
+      }
+      .board section:last-child {
+        margin-bottom: 0;
+      }
+      .board h2 {
+        margin: 0 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px dashed var(--border);
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .shop-entry {
+        font-family: inherit;
+        text-align: left;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .shop-entry[aria-disabled="true"] {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .shop-entry:focus-visible {
+        outline: 2px solid var(--action);
+        outline-offset: 2px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .chip {
+        padding: 1px 7px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--text-muted);
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .chip--gain {
+        color: var(--success);
+        border-color: var(--success);
+      }
+      .chip--risk {
+        color: var(--danger);
+        border-color: var(--danger);
+      }
+      .chip--rep {
+        color: var(--info);
+        border-color: var(--info);
+      }
+      .chip--owned {
+        color: var(--gold);
+        border-color: var(--gold);
+      }
+
+      /* Variant A: ledger rows, one number column, no boxes. */
+      [data-variant="A"] .shop-row {
+        display: block;
+        width: 100%;
+        padding: 10px 2px;
+        background: transparent;
+        border: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      [data-variant="A"] .shop-row:last-child {
+        border-bottom: 0;
+      }
+      [data-variant="A"] .row-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      [data-variant="A"] .row-name {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      [data-variant="A"] .row-price {
+        color: var(--action);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      [data-variant="A"] .row-desc {
+        display: block;
+        margin-top: 2px;
+        color: var(--text-muted);
+        font-size: 12.5px;
+        line-height: 1.4;
+      }
+      [data-variant="A"] .row-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 6px;
+      }
+
+      /* Variant B: ticket stubs with a perforated price rail. */
+      [data-variant="B"] .shop-stub {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 92px;
+        width: 100%;
+        margin-bottom: 10px;
+        padding: 0;
+        overflow: hidden;
+        background: var(--panel-sheen);
+        border: 1px solid var(--border-bright);
+        border-radius: 6px;
+        box-shadow: 0 1px 0 var(--border);
+      }
+      [data-variant="B"] .shop-stub:last-child {
+        margin-bottom: 0;
+      }
+      [data-variant="B"] .stub-main {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 14px;
+        border-right: 2px dashed var(--border);
+      }
+      [data-variant="B"] .stub-name {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      [data-variant="B"] .stub-desc {
+        color: var(--text-muted);
+        font-size: 12.5px;
+        line-height: 1.4;
+      }
+      [data-variant="B"] .stub-rail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        background: var(--panel-sub-bg);
+        text-align: center;
+      }
+      [data-variant="B"] .stub-price {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--action);
+        line-height: 1;
+      }
+      [data-variant="B"] .stub-unit {
+        color: var(--text-muted);
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      /* Poster family shared: square grid and readable text scales. */
+      .shop-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 14px;
+      }
+      .shop-card .card-name {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: 0.02em;
+      }
+      .shop-card .card-desc {
+        display: -webkit-box;
+        overflow: hidden;
+        color: var(--text-muted);
+        font-size: 11.5px;
+        line-height: 1.35;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+      }
+      .shop-card .card-price {
+        color: var(--stamp);
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .shop-card .chips {
+        justify-content: center;
+        gap: 4px;
+      }
+      .shop-card .chip {
+        padding: 0 5px;
+        border-color: var(--border);
+        font-size: 9.5px;
+      }
+      .poster-kicker {
+        color: var(--stamp);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+      .poster-price-label {
+        color: var(--text-muted);
+        font-size: 9px;
+        letter-spacing: 0.14em;
+      }
+
+      /* Variant C: square wanted posters on a noticeboard. */
+      :is([data-variant="C"], [data-variant="G"]) .shop-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        padding: 16px 14px 14px;
+        overflow: hidden;
+        aspect-ratio: 1 / 1;
+        color: var(--paper-ink);
+        text-align: center;
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(circle at 9px 9px, var(--border-bright) 0 2px, transparent 2.5px),
+          radial-gradient(
+            circle at calc(100% - 9px) 9px,
+            var(--border-bright) 0 2px,
+            transparent 2.5px
+          ),
+          radial-gradient(
+            circle at 9px calc(100% - 9px),
+            var(--border-bright) 0 2px,
+            transparent 2.5px
+          ),
+          radial-gradient(
+            circle at calc(100% - 9px) calc(100% - 9px),
+            var(--border-bright) 0 2px,
+            transparent 2.5px
+          );
+        border: 1px solid var(--paper-ink);
+        border-radius: 2px;
+        box-shadow:
+          inset 0 0 0 4px var(--paper),
+          inset 0 0 0 5px var(--border-bright),
+          0 2px 0 rgb(0 0 0 / 25%);
+      }
+      [data-variant="C"] .shop-card:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      [data-variant="C"] .shop-card .card-glyph {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--border-bright);
+        border-radius: 50%;
+        color: var(--paper-ink);
+        font-size: 16px;
+        line-height: 1;
+      }
+      [data-variant="C"] .card-foot {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        margin-top: auto;
+        padding-top: 6px;
+        border-top: 1px dashed var(--border-bright);
+      }
+      [data-variant="C"] .poster-stamp {
+        position: absolute;
+        top: 43%;
+        right: -8px;
+        padding: 2px 8px;
+        transform: rotate(-14deg);
+        border: 2px double var(--stamp);
+        color: var(--stamp);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        opacity: 0.75;
+      }
+      [data-variant="C"] .poster-note {
+        color: var(--text-muted);
+        font-size: 9.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      /* Variant D: mugshot. Portrait leads, the record follows. */
+      [data-variant="D"] .shop-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        aspect-ratio: 1 / 1;
+        padding: 0;
+        overflow: hidden;
+        color: var(--paper-ink);
+        text-align: left;
+        background: var(--paper);
+        border: 1px solid var(--paper-ink);
+        border-radius: 2px;
+        box-shadow:
+          inset 0 0 0 4px var(--paper),
+          inset 0 0 0 5px var(--border-bright),
+          0 2px 0 rgb(0 0 0 / 25%);
+      }
+      [data-variant="D"] .mug {
+        position: relative;
+        display: grid;
+        flex: 1 1 52%;
+        place-items: center;
+        border-bottom: 2px solid var(--paper-ink);
+        background:
+          repeating-linear-gradient(0deg, transparent 0 18px, rgb(52 40 28 / 12%) 18px 19px),
+          repeating-linear-gradient(90deg, transparent 0 18px, rgb(52 40 28 / 12%) 18px 19px),
+          var(--panel-sub-bg);
+      }
+      [data-variant="D"] .mug-glyph {
+        color: var(--stamp);
+        font-size: 44px;
+        line-height: 1;
+      }
+      [data-variant="D"] .mug-stamp {
+        position: absolute;
+        top: 10px;
+        right: 8px;
+        padding: 1px 6px;
+        transform: rotate(8deg);
+        border: 2px double var(--stamp);
+        color: var(--stamp);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      [data-variant="D"] .mug-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 4px;
+        padding: 10px 12px 12px;
+      }
+      [data-variant="D"] .mug-foot {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 5px;
+        border-top: 1px dashed var(--border-bright);
+      }
+      [data-variant="D"] .shop-card .chips {
+        justify-content: flex-start;
+      }
+
+      /* Variant E: broadsheet. Masthead first, price as a sealed line. */
+      [data-variant="E"] .shop-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        aspect-ratio: 1 / 1;
+        padding: 14px 14px 12px;
+        color: var(--paper-ink);
+        text-align: left;
+        background: var(--paper);
+        border: 1px solid var(--paper-ink);
+        box-shadow:
+          inset 0 0 0 4px var(--paper),
+          inset 0 0 0 5px var(--border-bright),
+          0 2px 0 rgb(0 0 0 / 25%);
+      }
+      [data-variant="E"] .broad-mast {
+        color: var(--paper-ink);
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-align: center;
+        text-transform: uppercase;
+      }
+      [data-variant="E"] .broad-rule {
+        height: 6px;
+        border-top: 2px solid var(--paper-ink);
+        border-bottom: 1px solid var(--paper-ink);
+      }
+      [data-variant="E"] .shop-card .chips {
+        justify-content: flex-start;
+      }
+      [data-variant="E"] .broad-reward {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 6px;
+        border-top: 1px dashed var(--border-bright);
+      }
+
+      /* Variant F: docket. Bureaucratic form with a field list. */
+      [data-variant="F"] .shop-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        aspect-ratio: 1 / 1;
+        padding: 12px;
+        color: var(--paper-ink);
+        text-align: left;
+        background: var(--panel-sheen);
+        border: 1px solid var(--paper-ink);
+        box-shadow:
+          inset 0 0 0 3px var(--panel-sheen),
+          inset 0 0 0 4px var(--border-bright);
+      }
+      [data-variant="F"] .docket-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 4px;
+        border-bottom: 2px solid var(--paper-ink);
+        color: var(--stamp);
+        font-size: 9.5px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      [data-variant="F"] .docket-fields {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      [data-variant="F"] .docket-fields > span {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 2px 0;
+        border-bottom: 1px dotted var(--border);
+        font-size: 11px;
+      }
+      [data-variant="F"] .docket-fields i {
+        color: var(--text-muted);
+        font-size: 9.5px;
+        font-style: normal;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      [data-variant="F"] .docket-fields b {
+        font-weight: 700;
+      }
+      [data-variant="F"] .shop-card .card-desc {
+        margin-top: auto;
+        -webkit-line-clamp: 2;
+      }
+      [data-variant="F"] .docket-stamp {
+        position: absolute;
+        right: 10px;
+        bottom: 46px;
+        padding: 2px 8px;
+        transform: rotate(-10deg);
+        border: 2px double var(--stamp);
+        color: var(--stamp);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        opacity: 0.8;
+      }
+
+      /* Variant G: poster docket. C's frame, F's field list. */
+      [data-variant="G"] .shop-card {
+        gap: 6px;
+      }
+      [data-variant="G"] .docket-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding-bottom: 4px;
+        border-bottom: 2px solid var(--paper-ink);
+        color: var(--stamp);
+        font-size: 9.5px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      [data-variant="G"] .card-name {
+        font-size: 16px;
+      }
+      [data-variant="G"] .docket-fields {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        margin-top: 2px;
+        text-align: left;
+      }
+      [data-variant="G"] .docket-fields > span {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 2px 0;
+        border-bottom: 1px dotted var(--border);
+        font-size: 11px;
+      }
+      [data-variant="G"] .docket-fields i {
+        color: var(--text-muted);
+        font-size: 9.5px;
+        font-style: normal;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      [data-variant="G"] .docket-fields b {
+        font-weight: 700;
+      }
+      [data-variant="G"] .card-desc {
+        -webkit-line-clamp: 2;
+      }
+
+      .proto-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 10px;
+        transform: translateX(-50%);
+        background: var(--panel-bg);
+        color: var(--text);
+        border: 2px solid var(--wood-shadow);
+        border-radius: 999px;
+        box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+      }
+      .proto-bar button {
+        width: 32px;
+        height: 32px;
+        background: var(--panel-sub-bg);
+        border: 1px solid var(--border-bright);
+        border-radius: 50%;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      .proto-bar button:hover {
+        background: var(--panel-sheen);
+      }
+      .proto-bar strong {
+        min-width: 170px;
+        text-align: center;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="proto-head">
+      <p class="kicker">PROTOTYPE · THROWAWAY</p>
+      <h1>Shop Entry Component</h1>
+      <p class="sub">
+        One reusable row for the Mission Board, Hub services, Depot, Forge and Crew.
+        Three structural variants. Switch with the bar below or ArrowLeft / ArrowRight.
+      </p>
+    </header>
+    <main id="stage" class="board" data-variant="A"></main>
+    <nav class="proto-bar" aria-label="Prototype variant switcher">
+      <button id="prev" type="button" aria-label="Previous variant">←</button>
+      <strong id="variant-label">A · Ledger rows</strong>
+      <button id="next" type="button" aria-label="Next variant">→</button>
+    </nav>
+    <script>
+      const SECTIONS = [
+        {
+          title: "Mission Board · Contracts and routes",
+          entries: [
+            {
+              name: "Supply Delivery",
+              desc: "Run supplies to the next station.",
+              price: 2,
+              unit: "Fuel",
+              chips: [
+                { kind: "gain", text: "+2 Flux" },
+                { kind: "gain", text: "+1 Rep" },
+              ],
+              meta: ["Contract"],
+              state: "ok",
+            },
+            {
+              name: "VIP Escort Contract",
+              desc: "A paying passenger needs a safe road.",
+              price: 5,
+              unit: "Fuel",
+              chips: [{ kind: "gain", text: "+4 Flux" }],
+              meta: ["Contract"],
+              requires: ["Rep 2"],
+              state: "locked",
+            },
+            {
+              name: "The Old Supply Line",
+              desc: "Ride the abandoned supply line to the next hub.",
+              price: 0,
+              unit: "Free",
+              chips: [
+                { kind: "gain", text: "+8 Flux" },
+                { kind: "gain", text: "+1 Rep" },
+              ],
+              meta: ["Route · 4 jumps"],
+              state: "ok",
+            },
+            {
+              name: "The Keeper's Round",
+              desc: "Walk the old line with Halden and see that it holds.",
+              price: 0,
+              unit: "Free",
+              chips: [
+                { kind: "gain", text: "+6 Flux" },
+                { kind: "gain", text: "+1 Rep" },
+              ],
+              meta: ["Route · 4 jumps"],
+              state: "ok",
+            },
+          ],
+        },
+        {
+          title: "Hub · Services",
+          entries: [
+            {
+              name: "Dockyard Repairs",
+              desc: "Patch the outer Hull.",
+              price: 4,
+              unit: "Flux",
+              chips: [{ kind: "gain", text: "+6 Hull" }],
+              meta: [],
+              state: "ok",
+            },
+            {
+              name: "Refuel Canisters",
+              desc: "Two jumps of Crucible Fuel.",
+              price: 4,
+              unit: "Flux",
+              chips: [{ kind: "gain", text: "+4 Fuel" }],
+              meta: [],
+              state: "ok",
+            },
+          ],
+        },
+        {
+          title: "Depot · Modules",
+          entries: [
+            {
+              name: "Astrolabe",
+              desc: "Choose your path when the rails split during a Rift Jump.",
+              price: 10,
+              unit: "Flux",
+              chips: [],
+              meta: ["Module"],
+              state: "ok",
+            },
+            {
+              name: "Exoplating",
+              desc: "All Hull damage is reduced by 30%.",
+              price: 24,
+              unit: "Flux",
+              chips: [],
+              meta: ["Module"],
+              state: "ok",
+            },
+            {
+              name: "Dimensional Map",
+              desc: "Salvage ruins without taking damage.",
+              price: 30,
+              unit: "Flux",
+              chips: [],
+              meta: ["Module"],
+              state: "locked",
+            },
+          ],
+        },
+        {
+          title: "Forge · Train improvements",
+          entries: [
+            {
+              name: "Improve Crucible Engine",
+              desc: "More Energy per Realm, but every jump costs more Fuel.",
+              price: 15,
+              unit: "Flux",
+              chips: [
+                { kind: "gain", text: "+1 Max Energy" },
+                { kind: "risk", text: "+2 Jump cost" },
+              ],
+              meta: ["Tier 1"],
+              state: "ok",
+            },
+            {
+              name: "Improve Weapon Tier",
+              desc: "Better odds in every fight.",
+              price: 15,
+              unit: "Flux",
+              chips: [{ kind: "gain", text: "+20% win chance" }],
+              meta: ["Tier 1"],
+              state: "ok",
+            },
+          ],
+        },
+        {
+          title: "Depot · Crew",
+          entries: [
+            {
+              name: "Orc Gunner",
+              desc: "Adds +1 to your Weapon Tier.",
+              price: 40,
+              unit: "Flux",
+              chips: [],
+              meta: ["Crew"],
+              state: "locked",
+            },
+            {
+              name: "Goblin Engineer",
+              desc: "Repairs a little Hull after every Rift Jump.",
+              price: 44,
+              unit: "Flux",
+              chips: [],
+              meta: ["Crew"],
+              state: "locked",
+            },
+          ],
+        },
+      ];
+
+      const VARIANTS = {
+        C: "Wanted posters",
+        D: "Mugshots",
+        E: "Broadsheet",
+        F: "Docket",
+        G: "Poster docket",
+      };
+      const GRID_VARIANTS = new Set(["C", "D", "E", "F", "G"]);
+      const KEYS = Object.keys(VARIANTS);
+
+      const chips = (entry) =>
+        entry.chips
+          .map((chip) => `<span class="chip chip--${chip.kind}">${chip.text}</span>`)
+          .join("");
+
+      const priceLabel = (entry) => (entry.price === 0 ? "Free" : `${entry.price} ${entry.unit}`);
+
+      function entryMarkup(variant, entry) {
+        const disabled = entry.state === "locked" ? ' aria-disabled="true"' : "";
+        const meta = [...entry.meta, ...(entry.state === "locked" ? ["Unavailable"] : [])]
+          .map((text) => `<span class="chip">${text}</span>`)
+          .join("");
+        if (variant === "A") {
+          return `
+            <button class="shop-entry shop-row" type="button"${disabled}>
+              <span class="row-head">
+                <span class="row-name">${entry.name}</span>
+                <span class="row-price">${priceLabel(entry)}</span>
+              </span>
+              <span class="row-desc">${entry.desc}</span>
+              <span class="row-meta chips">${chips(entry)}${meta}</span>
+            </button>`;
+        }
+        if (variant === "B") {
+          return `
+            <button class="shop-entry shop-stub" type="button"${disabled}>
+              <span class="stub-main">
+                <span class="stub-name">${entry.name}</span>
+                <span class="stub-desc">${entry.desc}</span>
+                <span class="chips">${chips(entry)}${meta}</span>
+              </span>
+              <span class="stub-rail">
+                <span class="stub-price">${entry.price === 0 ? "0" : entry.price}</span>
+                <span class="stub-unit">${entry.price === 0 ? "Free" : entry.unit}</span>
+              </span>
+            </button>`;
+        }
+        if (variant === "C") {
+          const kicker = entry.meta[0] ?? "Manifest";
+          const note = entry.meta.slice(1).join(" · ");
+          const stamp = entry.state === "locked" ? "LOCKED" : "";
+          return `
+            <button class="shop-entry shop-card" type="button"${disabled}>
+              ${stamp ? `<span class="poster-stamp" aria-hidden="true">${stamp}</span>` : ""}
+              <span class="poster-kicker">${kicker}</span>
+              <span class="card-glyph" aria-hidden="true">✦</span>
+              <span class="card-name">${entry.name}</span>
+              <span class="card-desc">${entry.desc}</span>
+              <span class="chips">${chips(entry)}</span>
+              ${note ? `<span class="poster-note">${note}</span>` : ""}
+              <span class="card-foot">
+                <span class="poster-price-label">${entry.price === 0 ? "Free" : "Cost"}</span>
+                <span class="card-price">${priceLabel(entry)}</span>
+              </span>
+            </button>`;
+        }
+        if (variant === "D") {
+          return `
+            <button class="shop-entry shop-card" type="button"${disabled}>
+              <span class="mug">
+                <span class="mug-glyph" aria-hidden="true">✦</span>
+                ${entry.state === "locked" ? `<span class="mug-stamp">Locked</span>` : ""}
+              </span>
+              <span class="mug-body">
+                <span class="poster-kicker">${entry.meta[0] ?? "Manifest"}</span>
+                <span class="card-name">${entry.name}</span>
+                <span class="card-desc">${entry.desc}</span>
+                <span class="mug-foot">
+                  <span class="chips">${chips(entry)}</span>
+                  <span class="card-price">${priceLabel(entry)}</span>
+                </span>
+              </span>
+            </button>`;
+        }
+        if (variant === "E") {
+          return `
+            <button class="shop-entry shop-card" type="button"${disabled}>
+              <span class="broad-mast">${entry.meta[0] ?? "Notice"}</span>
+              <span class="broad-rule" aria-hidden="true"></span>
+              <span class="card-name">${entry.name}</span>
+              <span class="card-desc">${entry.desc}</span>
+              <span class="chips">${chips(entry)}</span>
+              <span class="broad-reward">
+                <span class="poster-price-label">${entry.price === 0 ? "Free" : "Cost"}</span>
+                <span class="card-price">${priceLabel(entry)}</span>
+              </span>
+            </button>`;
+        }
+        if (variant === "F") {
+          return `
+            <button class="shop-entry shop-card" type="button"${disabled}>
+              <span class="docket-head">
+                <span>${entry.meta[0] ?? "Manifest"}</span>
+                <span>${entry.state === "locked" ? "Locked" : "Open"}</span>
+              </span>
+              <span class="card-name">${entry.name}</span>
+              <span class="docket-fields">
+                <span><i>Cost</i><b>${priceLabel(entry)}</b></span>
+                <span><i>Gain</i><b>${entry.chips.map((chip) => chip.text).join(" ") || "None"}</b></span>
+                ${
+                  (entry.requires ?? []).length
+                    ? `<span><i>Requires</i><b>${entry.requires.join(" · ")}</b></span>`
+                    : ""
+                }
+              </span>
+              <span class="card-desc">${entry.desc}</span>
+              ${entry.state === "locked" ? `<span class="docket-stamp">Locked</span>` : ""}
+            </button>`;
+        }
+        return `
+          <button class="shop-entry shop-card" type="button"${disabled}>
+            <span class="docket-head">
+              <span>${entry.meta[0] ?? "Manifest"}</span>
+              <span>${entry.state === "locked" ? "Locked" : "Open"}</span>
+            </span>
+            <span class="card-name">${entry.name}</span>
+            <span class="card-desc">${entry.desc}</span>
+            <span class="docket-fields">
+              <span><i>Cost</i><b>${priceLabel(entry)}</b></span>
+              <span><i>Gain</i><b>${entry.chips.map((chip) => chip.text).join(" ") || "None"}</b></span>
+              <span><i>Notes</i><b>${entry.meta.slice(1).join(" · ") || "None"}</b></span>
+            </span>
+          </button>`;
+      }
+
+      function render() {
+        const params = new URLSearchParams(location.search);
+        const requested = (params.get("variant") || "A").toUpperCase();
+        const variant = VARIANTS[requested] ? requested : "A";
+        const stage = document.getElementById("stage");
+        stage.dataset.variant = variant;
+        stage.innerHTML = SECTIONS.map((section) => {
+          const entries = section.entries.map((entry) => entryMarkup(variant, entry)).join("");
+          const body = GRID_VARIANTS.has(variant)
+            ? `<div class="shop-grid">${entries}</div>`
+            : entries;
+          return `<section><h2>${section.title}</h2>${body}</section>`;
+        }).join("");
+        document.getElementById("variant-label").textContent = `${variant} · ${VARIANTS[variant]}`;
+      }
+
+      function setVariant(next) {
+        if (!VARIANTS[next]) return;
+        history.replaceState(null, "", `?variant=${next}`);
+        render();
+      }
+
+      function cycle(delta) {
+        const current = new URLSearchParams(location.search).get("variant") || "A";
+        const index = KEYS.indexOf(current.toUpperCase());
+        const next = KEYS[(index + delta + KEYS.length) % KEYS.length];
+        setVariant(next);
+      }
+
+      document.getElementById("prev").addEventListener("click", () => cycle(-1));
+      document.getElementById("next").addEventListener("click", () => cycle(1));
+      window.addEventListener("keydown", (event) => {
+        if (event.target.closest("input, textarea, [contenteditable]")) return;
+        if (event.key === "ArrowLeft") cycle(-1);
+        if (event.key === "ArrowRight") cycle(1);
+      });
+      render();
+    </script>
+  </body>
+</html>
