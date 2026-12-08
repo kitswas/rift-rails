@@ -496,9 +496,7 @@ const syncSettings = (): void => {
   if (sfxLbl) sfxLbl.textContent = `${Math.round(sound.sfxSliderVal)}%`;
   const muteBtn = btn("btn-toggle-mute");
   if (muteBtn) {
-    muteBtn.textContent = `Mute Audio: ${sound.isMuted ? "ON" : "OFF"}`;
-    muteBtn.style.borderColor = sound.isMuted ? "var(--danger)" : "";
-    muteBtn.style.color = sound.isMuted ? "var(--danger)" : "";
+    muteBtn.setAttribute("aria-checked", String(!sound.isMuted));
   }
   const recordLine = el("start-record");
   if (recordLine) {
@@ -996,9 +994,7 @@ function bind(): void {
   const muteBtn = btn("btn-toggle-mute");
   muteBtn?.addEventListener("click", () => {
     const isMuted = sound.toggleMute();
-    muteBtn.textContent = `Mute Audio: ${isMuted ? "ON" : "OFF"}`;
-    muteBtn.style.borderColor = isMuted ? "var(--danger)" : "";
-    muteBtn.style.color = isMuted ? "var(--danger)" : "";
+    muteBtn.setAttribute("aria-checked", String(!isMuted));
   });
 
   btn("btn-ignite")?.addEventListener("click", () => {

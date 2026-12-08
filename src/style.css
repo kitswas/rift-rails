@@ -50,6 +50,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);
@@ -2615,6 +2619,11 @@ button:disabled {
     animation-duration: 0.01ms !important;
   }
 
+  .mute-switch .mute-knob,
+  .mute-switch .mute-icon {
+    transition: none !important;
+  }
+
   .screen-shake {
     animation: none !important;
   }
@@ -2879,6 +2888,62 @@ button:disabled {
   color: var(--action);
   border-color: var(--action);
   background: rgb(140 59 50 / 8%);
+}
+
+/* Mute switch: full-width pill, label centered, solid knob under the active icon. */
+.mute-switch {
+  position: relative;
+  min-height: 42px;
+  justify-content: space-between;
+  padding-inline: 10px;
+  border-radius: 999px;
+  margin-bottom: 0;
+  box-shadow: inset 0 1px 3px rgb(52 40 28 / 0.18);
+}
+
+.mute-switch .mute-label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.85em;
+  font-weight: 700;
+  text-transform: none;
+  color: var(--paper-ink);
+}
+
+.mute-switch .mute-icon {
+  width: 20px;
+  height: 20px;
+  position: relative;
+  z-index: 1;
+  color: var(--paper-ink);
+  opacity: 0.55;
+  transition:
+    opacity 0.15s ease-out,
+    color 0.15s ease-out;
+}
+
+.mute-switch[aria-checked="true"] .mute-icon-on,
+.mute-switch[aria-checked="false"] .mute-icon-off {
+  color: #fff4d6;
+  opacity: 1;
+}
+
+.mute-switch .mute-knob {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 34px;
+  height: 34px;
+  transform: translateY(-50%);
+  border: 1px solid rgb(52 40 28 / 0.25);
+  border-radius: 50%;
+  background: var(--action);
+  box-shadow: 0 1px 3px rgb(52 40 28 / 0.35);
+  transition: left 0.18s ease-out;
+}
+
+.mute-switch[aria-checked="false"] .mute-knob {
+  left: calc(100% - 37px);
 }
 
 .btn-desperate {
