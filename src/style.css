@@ -3314,8 +3314,11 @@ button.shop-entry {
   position: relative;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 6px;
   width: 100%;
+  margin: 0;
   aspect-ratio: 1 / 1;
   padding: 12px;
   overflow: hidden;
@@ -3323,6 +3326,7 @@ button.shop-entry {
   text-align: left;
   text-transform: none;
   letter-spacing: 0;
+  font-weight: 400;
   line-height: 1.3;
   background: var(--panel-sheen);
   border: 1px solid var(--paper-ink);
@@ -3336,11 +3340,14 @@ button.shop-entry:hover:not(:disabled) {
 
 button.shop-entry:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
-  color: var(--paper-ink);
-  background: var(--panel-sheen);
+  color: color-mix(in srgb, var(--paper-ink) 45%, var(--text-muted));
+  background: color-mix(in srgb, var(--panel-sheen) 70%, var(--paper));
   border-color: var(--paper-ink);
   box-shadow: var(--shop-frame);
+}
+
+button.shop-entry:disabled .shop-head {
+  color: color-mix(in srgb, var(--stamp) 45%, var(--text-muted));
 }
 
 button.shop-entry:focus-visible {
