@@ -3282,6 +3282,33 @@ select,
 }
 
 /* ================= SHOP ENTRY (wanted docket) ================= */
+/* Variable columns: one on phones, two at the game's default width, more when room. */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: stretch;
+  gap: 10px;
+}
+
+#encounter-choices.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: stretch;
+  gap: 10px;
+}
+
+#encounter-choices.shop-grid > button {
+  margin: 0;
+}
+
+#encounter-choices.shop-grid > button:not(.shop-entry) {
+  grid-column: 1 / -1;
+}
+
+.shop-grid > * {
+  min-width: 0;
+}
+
 button.shop-entry {
   display: flex;
   flex-direction: column;

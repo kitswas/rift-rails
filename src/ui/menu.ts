@@ -101,6 +101,10 @@ export function createMenu(deps: MenuDeps): MenuModule {
     const snap = voyage.getSnapshot();
     const encounter = GAME_DATA.phases.encounter;
     const yardCategory = GAME_DATA.phases.yard_category;
+    hostEl.classList.toggle(
+      "shop-grid",
+      snap.phase === GAME_DATA.phases.mission_board || snap.phase === yardCategory,
+    );
     if (snap.phase === encounter) {
       for (const node of Array.from(hostEl.children)) {
         const b = node as HTMLButtonElement;
