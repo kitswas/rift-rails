@@ -106,6 +106,13 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!act) continue;
         const reqStrs: string[] = [];
         for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
+          const current = (snap as unknown as Record<string, unknown>)[rKey];
+          const met =
+            typeof rVal === "number"
+              ? typeof current === "number" && current >= rVal
+              : current === rVal;
+          // Only unmet requirements earn screen space.
+          if (met) continue;
           reqStrs.push(
             typeof rVal === "number"
               ? `Req: ${rVal} ${GAME_DATA.resources[rKey] ?? rKey}`
@@ -121,16 +128,18 @@ export function createMenu(deps: MenuDeps): MenuModule {
         const odds = act.probability
           ? Math.min(100, Math.max(0, Math.round(act.probability(snap, GAME_DATA.config) * 100)))
           : null;
-        const fail = act.failConsumes?.length
-          ? GAME_DATA.text.formatFail(
-              act.failConsumes.map((rule) =>
-                GAME_DATA.text.formatResVal(
-                  voyage.getActualCost(rule),
-                  GAME_DATA.resources[rule.res] ?? rule.res,
+        // At 100% there is no failure branch left to warn about.
+        const fail =
+          act.failConsumes?.length && (odds === null || odds < 100)
+            ? GAME_DATA.text.formatFail(
+                act.failConsumes.map((rule) =>
+                  GAME_DATA.text.formatResVal(
+                    voyage.getActualCost(rule),
+                    GAME_DATA.resources[rule.res] ?? rule.res,
+                  ),
                 ),
-              ),
-            )
-          : null;
+              )
+            : null;
         const prodStrs = (act.produces ?? []).map((rule) =>
           GAME_DATA.text.formatResVal(
             rule.amount(snap, GAME_DATA.config),

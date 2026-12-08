@@ -71,7 +71,7 @@ describe("createMenu", () => {
     expect(b.disabled).toBe(true);
   });
 
-  it("renders win odds and fail cost as notes, clamped to 100", () => {
+  it("renders win odds clamped to 100 and hides the impossible fail branch", () => {
     const raid = {
       ...ACT,
       id: "raid",
@@ -88,9 +88,45 @@ describe("createMenu", () => {
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.textContent).toContain("100%");
     expect(b.textContent).toContain("WIN");
-    expect(b.textContent).toContain("FAIL: -20 Hull");
+    // At certainty the failure branch can never fire, so it is not shown.
+    expect(b.textContent).not.toContain("FAIL");
     expect(b.textContent).not.toContain("-100%");
     expect(b.querySelector(".action-rail")).not.toBeNull();
+  });
+
+  it("shows the fail cost while failure is still possible", () => {
+    const raid = {
+      ...ACT,
+      id: "raid",
+      label: "Raid",
+      probability: () => 0.6,
+      failConsumes: [{ res: "hull", amount: () => 20 }],
+    } as unknown as GameAction;
+    const deps = makeDeps();
+    deps.registry.getAction.mockReturnValue(raid);
+    deps.voyage.getActualCost.mockImplementation((rule) => rule?.amount() ?? 3);
+    const menu = createMenu(deps);
+    menu.addMenuItem("Raid", () => {}, undefined, "raid");
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    expect(b.textContent).toContain("60%");
+    expect(b.textContent).toContain("FAIL: -20 Hull");
+  });
+
+  it("only lists unmet requirements", () => {
+    const gated = { ...ACT, requires: { weaponTier: 2 } } as unknown as GameAction;
+    const deps = makeDeps();
+    deps.registry.getAction.mockReturnValue(gated);
+    const menu = createMenu(deps);
+    menu.addMenuItem("Gated", () => {}, undefined, "gated");
+
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    expect(b.textContent).toContain("Req: 2");
+
+    deps.voyage.getSnapshot.mockReturnValue({ ...SNAP, weaponTier: 2 } as SaveState);
+    menu.syncActiveMenu();
+    expect(b.textContent).not.toContain("Req:");
   });
 
   it("disables yard items the player cannot afford and marks owned ones", () => {
