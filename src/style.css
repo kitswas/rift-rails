@@ -1766,6 +1766,7 @@ button:disabled {
 
 .audio-slider {
   flex: 1;
+  min-width: 0;
   accent-color: var(--action);
   cursor: pointer;
 }
@@ -2968,6 +2969,85 @@ button:disabled {
   color: var(--text);
   border-color: var(--border-bright);
   background: transparent;
+}
+
+/* Local archive actions */
+.archive-status-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.archive-status-line > span:last-child {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settings-section p.archive-status-line {
+  margin: 10px 0 6px;
+}
+
+.settings-section p.archive-muted {
+  margin-top: 8px;
+  line-height: 1.45;
+  text-align: justify;
+}
+
+.archive-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgb(63 107 69 / 0.18);
+}
+
+.archive-muted {
+  font-size: 0.85em;
+}
+
+.btn-new-game.archive-primary {
+  background: var(--action);
+  color: #fff4d6;
+  border-color: var(--action);
+  gap: 8px;
+  margin-top: 14px;
+  min-height: 40px;
+  padding-block: 7px;
+}
+
+.archive-primary svg,
+.archive-btn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.archive-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn-new-game.archive-btn {
+  gap: 8px;
+  margin-bottom: 0;
+  min-width: 0;
+  min-height: 40px;
+  padding-block: 7px;
+}
+
+.archive-feedback {
+  margin-top: 8px;
+  color: var(--success);
+  font-weight: 700;
+}
+
+.archive-feedback:empty {
+  display: none;
 }
 
 .nav-tab.active {

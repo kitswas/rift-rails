@@ -515,7 +515,8 @@ const syncSettings = (): void => {
     ignite.title = saved ? "" : "No voyage in the archive yet.";
   }
   const resetBtn = btn("btn-reset-save");
-  if (resetBtn) resetBtn.textContent = GAME_DATA.text.btnNewGame;
+  const resetLabel = resetBtn?.querySelector<HTMLElement>(".archive-btn-label");
+  if (resetLabel) resetLabel.textContent = GAME_DATA.text.btnNewGame;
   const lblForge = el("lbl-forge");
   if (lblForge) lblForge.textContent = GAME_DATA.text.lblForge;
   const navTitle = el("lbl-nav-title");

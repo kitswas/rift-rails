@@ -266,32 +266,92 @@
                   <h3 style="color: var(--success); letter-spacing: 1px">
                     [ LOCAL ARCHIVE // ONLINE ]
                   </h3>
-                  <p>
-                    <b>Auto-Save Status:</b> Active. Voyage telemetry is automatically stored to
-                    your conduit after every Rift Jump.
+                  <p class="archive-status-line">
+                    <span class="archive-dot" aria-hidden="true"></span>
+                    <span
+                      ><b>Auto-Save Active</b>
+                      <span class="archive-muted">Stored after every Rift Jump</span></span
+                    >
                   </p>
-                  <p style="font-size: 0.85em; color: var(--text-muted); margin-top: 6px">
-                    A wreck or stranding ends the voyage; the archive clears when you acknowledge
-                    the loss.
+                  <p class="archive-muted">
+                    Wreck or stranding ends the voyage and clears the archive.
                   </p>
                   <button
                     id="btn-reset-save"
-                    class="btn-new-game"
-                    style="margin-top: 14px"
-                  ></button>
-                  <button id="btn-export-save" class="btn-new-game" type="button">
-                    Export Save
+                    class="btn-new-game archive-primary"
+                    type="button"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+                      <path d="M20 3v5h-5" />
+                    </svg>
+                    <span class="archive-btn-label">New Game</span>
                   </button>
-                  <button id="btn-import-save" class="btn-new-game" type="button">
-                    Import Save
-                  </button>
+                  <div class="archive-actions">
+                    <button
+                      id="btn-export-save"
+                      class="btn-new-game archive-btn"
+                      type="button"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path d="M12 3v11" />
+                        <path d="m7 10 5 5 5-5" />
+                        <path d="M4 21h16" />
+                      </svg>
+                      <span>Export Save</span>
+                    </button>
+                    <button
+                      id="btn-import-save"
+                      class="btn-new-game archive-btn"
+                      type="button"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path d="M12 14V3" />
+                        <path d="m7 8 5-5 5 5" />
+                        <path d="M4 21h16" />
+                      </svg>
+                      <span>Import Save</span>
+                    </button>
+                  </div>
                   <input
                     id="input-import-save"
                     type="file"
                     accept=".json,application/json"
                     hidden
                   />
-                  <p id="save-archive-status" role="status" aria-live="polite"></p>
+                  <p
+                    id="save-archive-status"
+                    class="archive-feedback"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
                 </div>
               </div>
             </div>
