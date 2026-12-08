@@ -3280,3 +3280,89 @@ select,
 #encounter-choices button.action-ticket:disabled .action-chip-gain {
   color: var(--text-muted);
 }
+
+/* ================= SHOP ENTRY (wanted docket) ================= */
+#encounter-choices button.shop-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.3;
+  background: var(--panel-sheen);
+  border: 1px solid var(--border-bright);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 3px var(--panel-sheen),
+    inset 0 0 0 4px var(--border-bright),
+    2px 3px 0 rgb(0 0 0 / 18%);
+}
+
+#encounter-choices button.shop-entry:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+#encounter-choices button.shop-entry:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.shop-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--paper-ink);
+  color: var(--action);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.shop-status {
+  color: var(--text-muted);
+}
+
+.shop-name {
+  font-size: 0.95em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.shop-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shop-field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dotted var(--border);
+  font-size: 0.78em;
+}
+
+.shop-field-label {
+  color: var(--text-muted);
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shop-field-value {
+  font-weight: 700;
+  text-align: right;
+}
+
+.shop-desc {
+  color: var(--text-muted);
+  font-size: 0.78em;
+}

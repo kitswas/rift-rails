@@ -3,10 +3,11 @@ import { GAME_DATA } from "../game/data";
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
 import { el } from "./dom";
+import { renderShopEntry } from "./shopEntry";
 
 export interface MenuDeps {
   voyage: Pick<Voyage, "getSnapshot" | "getActualCost" | "canAffordAction">;
-  registry: Pick<Registry, "getAction" | "getYardItem">;
+  registry: Pick<Registry, "getAction" | "getMission" | "getYardItem">;
 }
 
 export interface MenuModule {
@@ -16,6 +17,7 @@ export interface MenuModule {
     uiClass?: string,
     actId?: string,
     yardId?: string,
+    missionId?: string,
   ): string;
   clearMenu(): void;
   syncActiveMenu(): void;
@@ -71,9 +73,10 @@ export function createMenu(deps: MenuDeps): MenuModule {
     uiClass?: string,
     actId?: string,
     yardId?: string,
+    missionId?: string,
   ): string => {
     const hostEl = el("encounter-choices");
-    const id = actId ?? yardId ?? `menu-${menuSeq++}`;
+    const id = actId ?? yardId ?? missionId ?? `menu-${menuSeq++}`;
     if (!hostEl) return id;
     const b = document.createElement("button");
     b.type = "button";
@@ -81,6 +84,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
     if (uiClass) b.className = uiClass;
     if (actId) b.dataset.actId = actId;
     if (yardId) b.dataset.yardId = yardId;
+    if (missionId) b.dataset.missionId = missionId;
     b.addEventListener("click", onClick);
     hostEl.appendChild(b);
     return id;
@@ -156,6 +160,36 @@ export function createMenu(deps: MenuDeps): MenuModule {
         });
         b.disabled = !voyage.canAffordAction(act);
       }
+    } else if (snap.phase === GAME_DATA.phases.mission_board) {
+      for (const node of Array.from(hostEl.children)) {
+        const b = node as HTMLButtonElement;
+        const missionId = b.dataset.missionId;
+        if (!missionId) continue;
+        const mission = registry.getMission(missionId);
+        if (!mission) continue;
+        const locked = mission.repReq > snap.rep;
+        const short = mission.costFuel > snap.fuel;
+        const routeBusy = mission.steps.length > 0 && !!snap.mission;
+        b.disabled = locked || short || routeBusy;
+        renderShopEntry(b, {
+          kind: mission.steps.length > 0 ? "Route" : "Contract",
+          name: mission.label,
+          desc: mission.desc,
+          cost: mission.costFuel > 0 ? `-${mission.costFuel} Fuel` : undefined,
+          gains: [
+            `+${mission.rewardFlux} Flux`,
+            ...(mission.rewardRep > 0 ? [`+${mission.rewardRep} Rep`] : []),
+          ],
+          requires: mission.repReq > 0 ? [`${mission.repReq} Rep`] : [],
+          status: locked
+            ? "Locked"
+            : short
+              ? "Short on Fuel"
+              : routeBusy
+                ? "Route active"
+                : undefined,
+        });
+      }
     } else if (snap.phase === yardCategory) {
       for (const node of Array.from(hostEl.children)) {
         const b = node as HTMLButtonElement;
@@ -163,18 +197,20 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!yardId) continue;
         const item = registry.getYardItem(yardId);
         if (!item) continue;
-        let label = GAME_DATA.text.yardItemLabelMenu(item.name, item.desc, item.cost);
         const currentEq =
           (snap as unknown as Record<string, string>)[item.type] ?? GAME_DATA.text.noneState;
-        if (currentEq === item.name) {
-          label += `\n${GAME_DATA.text.yardOwned}`;
-          b.disabled = true;
-        } else {
-          if (currentEq !== GAME_DATA.text.noneState)
-            label += `\n${GAME_DATA.text.yardReplaceWarning(currentEq)}`;
-          b.disabled = snap.flux < item.cost;
-        }
-        b.textContent = label;
+        const owned = currentEq === item.name;
+        b.disabled = owned || snap.flux < item.cost;
+        renderShopEntry(b, {
+          kind: GAME_DATA.resources[item.type] ?? item.type,
+          name: item.name,
+          desc:
+            !owned && currentEq !== GAME_DATA.text.noneState
+              ? `${item.desc} Replaces ${currentEq}.`
+              : item.desc,
+          cost: `-${item.cost} Flux`,
+          status: owned ? "Aboard" : undefined,
+        });
       }
     }
   };
