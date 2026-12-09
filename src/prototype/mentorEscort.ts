@@ -102,6 +102,7 @@ const STEPS: StepDef[] = [
 ];
 
 const CSS = `
+.proto-hl { outline: 3px solid #d6a343 !important; outline-offset: 2px; box-shadow: 0 0 18px rgb(214 163 67 / 0.55) !important; }
 .proto-panel { position: fixed; right: 12px; top: 84px; z-index: 60; width: 288px; max-width: calc(100vw - 24px); background: #efe4c8; color: #34281c; border: 2px solid #30120e; border-radius: 8px; padding: 12px 14px; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }
 .proto-panel .proto-head { display: flex; gap: 10px; align-items: center; }
 .proto-panel img { width: 44px; height: 44px; border-radius: 50%; background: #30120e; object-fit: cover; }
@@ -122,7 +123,7 @@ export interface MentorEscortDeps {
 
 export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
   const { voyage, engine, cutscene } = deps;
-  const highlightClass = GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight";
+  const highlightClass = "proto-hl";
   const loreClass = GAME_DATA.dom.classes.logLore ?? "log-lore";
 
   // Mentor-only feel: shipped waypoint cutscenes stay off in this prototype.
