@@ -1143,3 +1143,12 @@ engine.init();
 if (typeof location !== "undefined" && new URLSearchParams(location.search).has("debug")) {
   (globalThis as unknown as { __rift?: unknown }).__rift = app;
 }
+// Throwaway mentor-escort prototype: real game, dev builds only.
+if (import.meta.env.DEV && typeof location !== "undefined") {
+  const proto = new URLSearchParams(location.search).get("mentor-escort");
+  if (proto === "1") {
+    void import("./prototype/mentorEscort").then((mod) =>
+      mod.startMentorEscortPrototype({ voyage, engine, cutscene }),
+    );
+  }
+}
