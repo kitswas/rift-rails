@@ -170,6 +170,8 @@ export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
     if ((target as HTMLButtonElement).disabled) return;
     target.classList.add(highlightClass);
     highlighted = target;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }
   function render(reaction?: string): void {
     const def = current();
