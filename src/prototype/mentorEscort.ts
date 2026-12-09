@@ -103,6 +103,7 @@ const STEPS: StepDef[] = [
 
 const CSS = `
 .proto-hl { outline: 3px solid #d6a343 !important; outline-offset: 2px; box-shadow: 0 0 18px rgb(214 163 67 / 0.55) !important; }
+body.proto-only-escort [data-mission-id]:not([data-mission-id="corvus-tutorial:escort-corvus"]) { display: none !important; }
 .proto-panel { position: fixed; right: 12px; top: 84px; z-index: 60; width: 288px; max-width: calc(100vw - 24px); background: #efe4c8; color: #34281c; border: 2px solid #30120e; border-radius: 8px; padding: 12px 14px; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }
 .proto-panel .proto-head { display: flex; gap: 10px; align-items: center; }
 .proto-panel img { width: 44px; height: 44px; border-radius: 50%; background: #30120e; object-fit: cover; }
@@ -134,6 +135,7 @@ export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
+  document.body.classList.add("proto-only-escort");
   localStorage.removeItem("rift_rails_auto_save");
   sessionStorage.clear();
 
@@ -186,6 +188,7 @@ export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
     panel.querySelector("[data-skip]")?.addEventListener("click", () => {
       finished = true;
       clearHighlight();
+      document.body.classList.remove("proto-only-escort");
       panel.hidden = true;
       engine.log("Corvus settles into silence. The voyage is yours.", loreClass);
     });
@@ -198,6 +201,7 @@ export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
   function finish(paid: boolean): void {
     finished = true;
     clearHighlight();
+    document.body.classList.remove("proto-only-escort");
     panel.hidden = false;
     panel.innerHTML =
       `<div class="proto-head"><img src="assets/corvus.svg" alt="" aria-hidden="true">` +
