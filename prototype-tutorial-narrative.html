@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<!--
+  THROWAWAY PROTOTYPE — not for production. Delete after the question is answered.
+  Concept: "The Veiled Fare" — Narrative-Adventure Tutorial.
+  Question answered: Can a first-time conductor learn the whole core loop inside a
+  branching illustrated tale, where every prose choice lights the real verb button
+  that advances it, and the consequences are narrated only after the press?
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Veiled Fare — Rift Rails Narrative Tutorial (Throwaway Prototype)</title>
+<style>
+  /* Tokens skimmed from src/style.css — mahogany boards, paper notes, engraved ink. */
+  :root {
+    --wood: #6b3328; --wood-shadow: #30120e; --wood-text: #f3e2bd; --wood-accent: #f2c9b6;
+    --panel-bg: #efe4c8; --panel-sub-bg: #e6d9b8; --panel-sheen: #f7eed7; --paper: #e8dcc0;
+    --ink: #34281c; --paper-ink: #34281c; --text-muted: #6b5a44;
+    --border: #b49f79; --border-bright: #8a7454; --stamp: #8c3b32;
+    --danger: #a02c28; --success: #3f6b45; --warning: #9a6b1f;
+    --energy: #5b4a7a; --info: #3d667a; --gold: #d6a343; --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100dvh; font-family: var(--serif); color: var(--ink);
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / 3%) 0 1px, transparent 1px 9px),
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 18%) 0 1px, transparent 1px 6px), var(--wood-shadow);
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 14px; }
+  :focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+
+  /* Mahogany header + chapter ticks */
+  .topbar {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--wood) 88%, #000), var(--wood));
+    color: var(--wood-text); border: 1px solid var(--wood-shadow);
+    box-shadow: 6px 6px 0 rgb(0 0 0 / 45%), inset 0 0 0 3px rgb(255 255 255 / 6%); padding: 16px 18px 12px;
+  }
+  .topbar-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 18px; }
+  .brand { flex: 1 1 320px; min-width: 0; }
+  .kicker { margin: 0; font-size: .68rem; letter-spacing: .22em; text-transform: uppercase; color: var(--wood-accent); }
+  .brand h1 { margin: 4px 0 2px; font-size: clamp(1.7rem, 4vw, 2.5rem); font-weight: 400; line-height: 1.05; }
+  .brand .sub { margin: 0; font-style: italic; font-size: .92rem; color: var(--wood-text); max-width: 58ch; }
+  .proto-stamp {
+    display: inline-block; margin-top: 8px; padding: 3px 9px; transform: rotate(-2deg);
+    border: 2px double var(--wood-accent); border-radius: 3px; color: var(--wood-accent);
+    font-size: .66rem; letter-spacing: .18em; text-transform: uppercase;
+  }
+  .hdr-btn {
+    padding: 9px 14px; border: 1px solid var(--wood-accent); background: transparent; color: var(--wood-text);
+    font-family: var(--serif); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; min-height: 44px;
+  }
+  .hdr-btn:hover { background: var(--wood-text); color: var(--wood-shadow); }
+  .ticks { margin-top: 14px; border-top: 1px solid rgb(243 226 189 / 35%); padding-top: 10px; }
+  .ticks ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .ticks li {
+    display: flex; align-items: center; gap: 7px; padding: 5px 10px 5px 6px;
+    border: 1px solid rgb(243 226 189 / 35%); color: rgb(243 226 189 / 62%);
+    font-size: .72rem; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .tick-rn {
+    display: grid; place-items: center; width: 26px; height: 26px; flex: none;
+    border: 1px solid var(--border-bright); background: var(--panel-sub-bg); color: var(--ink);
+    font-size: .72rem; font-weight: 700; letter-spacing: 0;
+  }
+  .ticks li.is-done { color: var(--wood-text); border-color: var(--gold); }
+  .ticks li.is-done .tick-rn { background: var(--success); color: #fff; border-color: var(--success); }
+  .ticks li.is-current { color: var(--wood-shadow); background: var(--gold); border-color: var(--gold); font-weight: 700; }
+  .ticks li.is-current .tick-rn { background: var(--panel-sheen); border-color: var(--ink); }
+
+  /* Compact HUD gauges (integers only) */
+  .hud {
+    margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px;
+    background: var(--panel-sub-bg); border: 1px solid var(--border-bright);
+    box-shadow: 4px 4px 0 rgb(0 0 0 / 35%); padding: 8px;
+  }
+  .hud-cell { position: relative; padding: 7px 9px 7px 16px; background: var(--panel-bg); border: 1px solid var(--border); }
+  .hud-cell::before {
+    content: ""; position: absolute; left: 5px; top: 50%; width: 6px; height: 6px;
+    translate: 0 -50%; border: 1px solid var(--border-bright); background: var(--panel-sub-bg);
+  }
+  .hud-cell.wide { grid-column: span 2; }
+  .hud-label { display: block; font-size: .64rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+  .hud-value { display: block; font-size: 1.3rem; font-weight: 700; line-height: 1.15; }
+  .hud-value.small { font-size: .95rem; padding-top: 3px; }
+  .hud-note { display: block; font-size: .7rem; font-style: italic; color: var(--stamp); }
+  .pips { display: flex; gap: 3px; margin-top: 2px; }
+  .pip { width: 14px; height: 6px; border: 1px solid var(--energy); background: transparent; }
+  .pip.on { background: var(--energy); }
+
+  /* Layout: story panel + conductor's frame */
+  .layout { display: grid; gap: 14px; margin-top: 14px; align-items: start; }
+  @media (min-width: 920px) {
+    .layout { grid-template-columns: minmax(0, 1.55fr) minmax(320px, .95fr); }
+    .frame-panel { position: sticky; top: 14px; }
+  }
+  .panel { background: var(--panel-bg); border: 1px solid var(--border-bright); box-shadow: 6px 6px 0 rgb(0 0 0 / 40%); padding: 16px 18px 18px; }
+  .scene-art { border: 1px solid var(--ink); box-shadow: inset 0 0 0 3px var(--panel-sub-bg); line-height: 0; }
+  .scene-art svg { width: 100%; height: auto; display: block; }
+  .art-caption { margin: 7px 0 0; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted); }
+  .chapter-kicker { margin: 14px 0 2px; font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; color: var(--stamp); }
+  .story-panel h2 { margin: 0 0 10px; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 400; }
+  .story-panel h2:focus { outline: none; }
+  .speaker-row { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+  .avatar {
+    display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%;
+    background: var(--wood); color: var(--wood-text); border: 2px solid var(--ink); font-size: 1.15rem; font-weight: 700;
+  }
+  .speaker-name { margin: 0; font-weight: 700; letter-spacing: .04em; }
+  .speaker-role { margin: 1px 0 0; font-size: .8rem; font-style: italic; color: var(--text-muted); }
+  .prose { margin: 0; font-size: 1.07rem; line-height: 1.68; max-width: 68ch; }
+  .choices-title { margin: 18px 0 8px; font-size: .74rem; letter-spacing: .18em; text-transform: uppercase; border-top: 1px solid var(--ink); padding-top: 12px; }
+  .choices { display: grid; gap: 9px; }
+  .choice-btn {
+    text-align: left; padding: 12px 14px; border: 2px solid var(--ink); background: var(--panel-sheen);
+    color: var(--ink); font-family: var(--serif); font-size: 1rem; line-height: 1.4; cursor: pointer;
+    box-shadow: 3px 3px 0 var(--panel-sub-bg); min-height: 48px; transition: transform .15s ease, background-color .15s ease;
+  }
+  .choice-btn:hover:not(:disabled) { background: var(--paper); transform: translateX(3px); }
+  .choice-btn .choice-hint { display: block; margin-top: 4px; font-size: .78rem; font-style: italic; color: var(--info); }
+  .choice-btn.chosen { border-color: var(--stamp); background: color-mix(in srgb, var(--gold) 22%, var(--panel-sheen)); }
+  .choice-btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+  .hint { margin: 10px 0 0; font-size: .82rem; font-style: italic; color: var(--text-muted); }
+  .hint b { color: var(--ink); font-style: normal; }
+  .consequence {
+    margin-top: 16px; padding: 12px 14px; background: var(--panel-sub-bg);
+    border-left: 5px solid var(--success); border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  }
+  .consequence h3 { margin: 0 0 5px; font-size: .72rem; letter-spacing: .18em; text-transform: uppercase; color: var(--success); }
+  .consequence p { margin: 0; line-height: 1.6; font-size: 1rem; }
+  .continue-btn {
+    margin-top: 14px; padding: 12px 22px; min-height: 48px; border: 2px solid var(--ink);
+    background: var(--wood); color: var(--wood-text); font-family: var(--serif);
+    font-size: .95rem; letter-spacing: .06em; cursor: pointer; box-shadow: 3px 3px 0 var(--wood-shadow);
+  }
+  .continue-btn:hover { background: var(--stamp); }
+  .epilogue { margin-top: 16px; padding: 18px 14px 14px; text-align: center; border: 3px double var(--stamp); background: var(--panel-sheen); }
+  .epi-stamp {
+    display: inline-block; margin: 0 0 8px; padding: 4px 12px; transform: rotate(-3deg);
+    border: 3px double var(--stamp); border-radius: 50%; color: var(--stamp);
+    font-weight: 700; letter-spacing: .22em; font-size: .8rem;
+  }
+  .epilogue h3 { margin: 0 0 8px; font-size: 1.5rem; font-weight: 400; }
+  .epilogue p { margin: 0 auto 12px; max-width: 56ch; line-height: 1.6; }
+  .epilogue .continue-btn { margin-top: 2px; }
+
+  /* Conductor's frame: mock verbs */
+  .frame-panel h2 { margin: 0; font-size: 1.05rem; letter-spacing: .14em; text-transform: uppercase; }
+  .frame-sub { margin: 5px 0 10px; font-size: .85rem; font-style: italic; color: var(--text-muted); }
+  .needed {
+    margin: 0 0 12px; padding: 9px 11px; font-size: .9rem; line-height: 1.45;
+    background: color-mix(in srgb, var(--info) 14%, var(--panel-bg)); border: 1px dashed var(--info); color: var(--ink);
+  }
+  .needed b { color: var(--info); }
+  .verb-list { display: grid; gap: 7px; }
+  .verb-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 10px 12px; min-height: 56px; border: 2px solid var(--ink); background: var(--paper);
+    color: var(--ink); font-family: var(--serif); cursor: not-allowed;
+  }
+  .verb-main { flex: 1 1 auto; min-width: 0; }
+  .verb-name { display: block; font-weight: 700; font-size: .98rem; letter-spacing: .03em; }
+  .verb-note { display: block; font-size: .76rem; font-style: italic; color: var(--text-muted); margin-top: 2px; }
+  .verb-cost { display: block; font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--stamp); margin-top: 3px; }
+  .chip {
+    flex: none; padding: 3px 8px; border: 1px solid var(--border-bright); background: var(--panel-sub-bg);
+    font-size: .62rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted);
+  }
+  .verb-btn.locked { opacity: .52; }
+  .verb-btn.ready { cursor: pointer; background: var(--panel-sheen); border-color: var(--stamp); animation: readyPulse 1.1s ease-in-out infinite alternate; }
+  .verb-btn.ready:hover { background: var(--paper); }
+  .verb-btn.ready .chip { background: var(--stamp); border-color: var(--stamp); color: #fff; }
+  .verb-btn.done { border-color: var(--success); cursor: not-allowed; }
+  .verb-btn.done .chip { background: var(--success); border-color: var(--success); color: #fff; }
+  .verb-btn:disabled { box-shadow: none; }
+  @keyframes readyPulse { from { box-shadow: 0 0 0 0 rgb(214 163 67 / 0%); } to { box-shadow: 0 0 0 5px rgb(214 163 67 / 45%); } }
+  .ledger { margin-top: 16px; border-top: 1px solid var(--ink); padding-top: 10px; }
+  .ledger h3 { margin: 0 0 7px; font-size: .74rem; letter-spacing: .18em; text-transform: uppercase; }
+  .ledger ul { list-style: none; margin: 0; padding: 0; max-height: 176px; overflow-y: auto; }
+  .ledger li { padding: 6px 8px; margin-bottom: 5px; font-size: .82rem; line-height: 1.45; background: var(--panel-sub-bg); border-left: 3px solid var(--border-bright); }
+  .ledger .delta { color: var(--stamp); font-weight: 700; }
+  footer.note { text-align: center; color: var(--wood-text); font-size: .8rem; font-style: italic; padding: 16px 6px 4px; }
+  @media (max-width: 600px) {
+    .wrap { padding: 9px; } .hud { grid-template-columns: repeat(3, 1fr); }
+    .hud-cell.wide { grid-column: span 3; } .panel { padding: 13px; } .prose { font-size: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <p class="kicker">Rift Rails · Tutorial Prototype</p>
+        <h1>The Veiled Fare</h1>
+        <p class="sub">A branching tale aboard the train. Choose in the story — then press the one lit button on the frame. That press is the lesson.</p>
+        <span class="proto-stamp">Throwaway prototype</span>
+      </div>
+      <button type="button" class="hdr-btn" id="btnRestartTop">Restart tale</button>
+    </div>
+    <nav class="ticks" aria-label="Chapter progress"><ol id="ticks"></ol></nav>
+  </header>
+
+  <section class="hud" aria-label="Train stores and gauges">
+    <div class="hud-cell wide"><span class="hud-label">Location</span><span class="hud-value small" id="hudLocation">Cinder Dock</span><span class="hud-note" id="hudContract">No contract yet</span></div>
+    <div class="hud-cell"><span class="hud-label">Energy</span><span class="hud-value" id="hudEnergy">5</span><span class="pips" id="hudEnergyPips" aria-hidden="true"></span></div>
+    <div class="hud-cell"><span class="hud-label">Fuel</span><span class="hud-value" id="hudFuel">2</span></div>
+    <div class="hud-cell"><span class="hud-label">Flux</span><span class="hud-value" id="hudFlux">6</span></div>
+    <div class="hud-cell"><span class="hud-label">Hull</span><span class="hud-value" id="hudHull">20</span></div>
+    <div class="hud-cell"><span class="hud-label">Engine</span><span class="hud-value" id="hudEngine">1</span></div>
+    <div class="hud-cell"><span class="hud-label">Weapons</span><span class="hud-value" id="hudWeapons">1</span></div>
+  </section>
+
+  <main class="layout">
+    <section class="panel story-panel" aria-labelledby="sceneTitle">
+      <div class="scene-art">
+        <svg viewBox="0 0 800 340" role="img" aria-label="Illustrated scene aboard the train" focusable="false">
+          <defs>
+            <symbol id="trainArt" viewBox="0 0 230 112">
+              <rect x="2" y="82" width="226" height="9" fill="#30120e"></rect>
+              <rect x="0" y="34" width="150" height="50" rx="7" fill="#6b3328" stroke="#30120e" stroke-width="3"></rect>
+              <rect x="146" y="10" width="62" height="74" rx="6" fill="#543026" stroke="#30120e" stroke-width="3"></rect>
+              <rect x="18" y="8" width="17" height="30" fill="#34281c" stroke="#30120e" stroke-width="2"></rect>
+              <circle cx="74" cy="26" r="10" fill="#d6a343" stroke="#30120e" stroke-width="2"></circle>
+              <rect x="158" y="24" width="26" height="22" fill="#efe4c8" stroke="#30120e" stroke-width="2"></rect>
+              <rect x="18" y="46" width="24" height="20" fill="#efe4c8" stroke="#30120e" stroke-width="2"></rect>
+              <rect x="54" y="46" width="24" height="20" fill="#efe4c8" stroke="#30120e" stroke-width="2"></rect>
+              <rect x="90" y="46" width="24" height="20" fill="#efe4c8" stroke="#30120e" stroke-width="2"></rect>
+              <circle cx="34" cy="94" r="14" fill="#34281c" stroke="#d6a343" stroke-width="2"></circle>
+              <circle cx="84" cy="94" r="14" fill="#34281c" stroke="#d6a343" stroke-width="2"></circle>
+              <circle cx="168" cy="94" r="14" fill="#34281c" stroke="#d6a343" stroke-width="2"></circle>
+              <circle cx="202" cy="94" r="14" fill="#34281c" stroke="#d6a343" stroke-width="2"></circle>
+              <circle cx="10" cy="44" r="7" fill="#f1cf80" stroke="#30120e" stroke-width="2"></circle>
+            </symbol>
+          </defs>
+          <g data-art="dock">
+            <rect width="800" height="340" fill="#41313e"></rect><circle cx="688" cy="58" r="30" fill="#efe4c8"></circle>
+            <rect x="560" y="118" width="16" height="170" fill="#30120e"></rect><rect x="470" y="150" width="196" height="12" fill="#30120e"></rect>
+            <rect x="590" y="162" width="54" height="34" fill="#6b3328" stroke="#efe4c8" stroke-width="2"></rect>
+            <rect y="288" width="800" height="52" fill="#2b1b16"></rect><rect x="40" y="306" width="720" height="5" fill="#b49f79"></rect>
+            <use href="#trainArt" x="90" y="178" width="300" height="146"></use>
+            <rect x="470" y="214" width="150" height="74" fill="#543026" stroke="#efe4c8" stroke-width="2"></rect>
+            <text x="486" y="244" fill="#efe4c8" font-family="Georgia, serif" font-size="17" letter-spacing="3">CINDER DOCK</text>
+          </g>
+          <g data-art="depot" hidden>
+            <rect width="800" height="340" fill="#5a3423"></rect>
+            <rect x="452" y="96" width="280" height="192" fill="#543026" stroke="#30120e" stroke-width="3"></rect>
+            <path d="M436 104 L592 58 L748 104 Z" fill="#6b3328" stroke="#30120e" stroke-width="3"></path>
+            <rect x="486" y="150" width="212" height="34" fill="#efe4c8"></rect>
+            <text x="592" y="173" fill="#34281c" font-family="Georgia, serif" font-size="19" letter-spacing="4" text-anchor="middle">DEPOT</text>
+            <rect x="520" y="210" width="58" height="78" fill="#efe4c8"></rect><rect x="612" y="210" width="58" height="78" fill="#efe4c8"></rect>
+            <rect x="448" y="244" width="52" height="44" fill="#6b3328" stroke="#efe4c8" stroke-width="2"></rect>
+            <rect y="288" width="800" height="52" fill="#2b1b16"></rect><rect x="40" y="306" width="720" height="5" fill="#b49f79"></rect>
+            <use href="#trainArt" x="60" y="184" width="300" height="146"></use>
+          </g>
+          <g data-art="survey" hidden>
+            <rect width="800" height="340" fill="#b9bfa4"></rect>
+            <path d="M120 288 L200 120 L280 288 Z" fill="#8a7454"></path><path d="M600 288 L690 140 L770 288 Z" fill="#8a7454"></path>
+            <ellipse cx="250" cy="120" rx="250" ry="44" fill="#ffffff" opacity=".45"></ellipse>
+            <ellipse cx="560" cy="170" rx="290" ry="52" fill="#ffffff" opacity=".4"></ellipse>
+            <ellipse cx="400" cy="228" rx="340" ry="46" fill="#ffffff" opacity=".38"></ellipse>
+            <rect y="288" width="800" height="52" fill="#6b5a44"></rect><rect x="40" y="306" width="720" height="5" fill="#efe4c8"></rect>
+            <use href="#trainArt" x="250" y="196" width="300" height="146"></use>
+          </g>
+          <g data-art="gather" hidden>
+            <rect width="800" height="340" fill="#7a5636"></rect>
+            <rect x="610" y="130" width="34" height="158" fill="#543026" stroke="#30120e" stroke-width="2"></rect>
+            <rect x="672" y="168" width="28" height="120" fill="#543026" stroke="#30120e" stroke-width="2"></rect>
+            <circle cx="627" cy="104" r="24" fill="#efe4c8" opacity=".8"></circle>
+            <circle cx="652" cy="76" r="32" fill="#efe4c8" opacity=".6"></circle><circle cx="686" cy="130" r="20" fill="#efe4c8" opacity=".7"></circle>
+            <circle cx="540" cy="272" r="24" fill="#d6a343" stroke="#30120e" stroke-width="2"></circle>
+            <circle cx="584" cy="280" r="18" fill="#b49f79" stroke="#30120e" stroke-width="2"></circle>
+            <rect y="288" width="800" height="52" fill="#4a3421"></rect><rect x="40" y="306" width="720" height="5" fill="#efe4c8"></rect>
+            <use href="#trainArt" x="110" y="192" width="300" height="146"></use>
+          </g>
+          <g data-art="hunt" hidden>
+            <rect width="800" height="340" fill="#4f3d26"></rect><rect y="238" width="800" height="102" fill="#3a2c18"></rect>
+            <path d="M80 300 L110 238 M150 306 L176 244 M300 304 L326 242 M460 306 L484 246" stroke="#d6a343" stroke-width="5" stroke-linecap="round"></path>
+            <path d="M566 196 Q600 160 660 176 Q716 162 728 202 Q736 238 692 248 L596 250 Q556 240 566 196 Z" fill="#241612"></path>
+            <path d="M690 182 Q714 138 742 146 M712 188 Q742 158 762 176" stroke="#241612" stroke-width="11" fill="none" stroke-linecap="round"></path>
+            <circle cx="716" cy="206" r="6" fill="#f1cf80"></circle>
+            <rect x="590" y="246" width="14" height="52" fill="#241612"></rect><rect x="676" y="246" width="14" height="52" fill="#241612"></rect>
+            <rect x="40" y="312" width="720" height="5" fill="#b49f79"></rect>
+            <use href="#trainArt" x="70" y="198" width="300" height="146"></use>
+          </g>
+          <g data-art="jump" hidden>
+            <rect width="800" height="340" fill="#1d1626"></rect>
+            <circle cx="90" cy="60" r="3" fill="#fff"></circle><circle cx="220" cy="40" r="2" fill="#fff"></circle>
+            <circle cx="640" cy="52" r="3" fill="#fff"></circle><circle cx="730" cy="110" r="2" fill="#fff"></circle>
+            <circle cx="420" cy="34" r="2" fill="#fff"></circle><circle cx="150" cy="130" r="2" fill="#fff"></circle>
+            <path d="M520 20 L470 130 L530 138 L452 262 L512 268 L468 330" fill="none" stroke="#f1cf80" stroke-width="9" stroke-linejoin="round"></path>
+            <path d="M520 20 L470 130 L530 138 L452 262 L512 268 L468 330" fill="none" stroke="#8c3b32" stroke-width="3" stroke-linejoin="round"></path>
+            <rect y="292" width="800" height="48" fill="#120d1a"></rect>
+            <g transform="rotate(-3 300 260)"><use href="#trainArt" x="150" y="190" width="300" height="146"></use></g>
+          </g>
+          <g data-art="hub" hidden>
+            <rect width="800" height="340" fill="#33404f"></rect>
+            <rect x="520" y="110" width="64" height="178" fill="#543026" stroke="#30120e" stroke-width="2"></rect>
+            <path d="M508 114 L552 66 L596 114 Z" fill="#6b3328"></path>
+            <rect x="620" y="150" width="56" height="138" fill="#543026" stroke="#30120e" stroke-width="2"></rect>
+            <path d="M608 154 L648 112 L688 154 Z" fill="#6b3328"></path>
+            <rect x="538" y="134" width="14" height="18" fill="#f1cf80"></rect><rect x="538" y="176" width="14" height="18" fill="#f1cf80"></rect>
+            <rect x="636" y="176" width="14" height="18" fill="#f1cf80"></rect>
+            <circle cx="470" cy="226" r="10" fill="#f1cf80" stroke="#30120e" stroke-width="2"></circle>
+            <rect x="466" y="236" width="8" height="52" fill="#30120e"></rect>
+            <rect y="288" width="800" height="52" fill="#22303d"></rect><rect x="40" y="306" width="720" height="5" fill="#b49f79"></rect>
+            <use href="#trainArt" x="110" y="190" width="300" height="146"></use>
+          </g>
+        </svg>
+      </div>
+      <p class="art-caption" id="artCaption">Cinder Dock</p>
+      <p class="chapter-kicker" id="chapterKicker">Chapter I</p>
+      <h2 id="sceneTitle" tabindex="-1">A Veiled Fare</h2>
+      <div class="speaker-row">
+        <span class="avatar" id="speakerInitial" aria-hidden="true">C</span>
+        <div><p class="speaker-name" id="speakerName">Master Corvus</p><p class="speaker-role" id="speakerRole">Veiled passenger</p></div>
+      </div>
+      <p class="prose" id="prose" aria-live="polite">Loading the tale…</p>
+      <div class="consequence" id="consequence" role="status" hidden>
+        <h3>Afterwards</h3><p id="consequenceText"></p>
+      </div>
+      <div class="epilogue" id="epilogue" hidden>
+        <p class="epi-stamp">Delivered</p>
+        <h3>the rails are yours</h3>
+        <p>Corvus is delivered to Lantern Hub. In the full game this is where free play begins: survey new Realms, gather Fuel and Flux, hunt only when it is worth the Hull, improve at every depot, and jump onward — here, and at every hub, the depot and the mission board wait for you. This prototype stops at the platform edge.</p>
+        <button type="button" class="continue-btn" id="btnRestartEnd">Begin the tale again</button>
+      </div>
+      <div id="choicesWrap">
+        <h3 class="choices-title">Choose — then press the one lit button</h3>
+        <div class="choices" id="choices"></div>
+        <p class="hint"><b>How to read this page:</b> a story choice never does anything by itself. It lights the matching verb on the conductor’s frame. Only that press moves the tale — exactly as a real verb will.</p>
+      </div>
+      <button type="button" class="continue-btn" id="btnContinue" hidden>Continue the tale →</button>
+    </section>
+
+    <aside class="panel frame-panel" aria-label="Conductor's frame — actions">
+      <h2>Conductor’s Frame</h2>
+      <p class="frame-sub">Mock game verbs. Locked until the tale asks for them; only one lights at a time.</p>
+      <p class="needed" id="neededBox" role="status">Read the tale, then choose a course.</p>
+      <div class="verb-list" id="verbList"></div>
+      <section class="ledger" aria-label="Action ledger">
+        <h3>Ledger</h3><ul id="ledger"></ul>
+      </section>
+    </aside>
+  </main>
+  <footer class="note">Throwaway prototype · one self-contained file · in-memory state only — refresh and the tale forgets.</footer>
+</div>
+
+<script>
+"use strict";
+/* Verbs (the mock buttons on the conductor's frame) */
+const VERBS = {
+  board: { name: "Mission Board", note: "Take contracts at a hub", cost: () => "No cost" },
+  depot: { name: "Depot", note: "Buy upgrades at a hub", cost: () => "No cost" },
+  survey: { name: "Survey", note: "Look before you act", cost: () => "1 Energy" },
+  gatherFuel: { name: "Gather Fuel", note: "Siphon vapors and salvage", cost: () => "Free" },
+  gatherFlux: { name: "Gather Flux", note: "Scavenge saleable Flux", cost: () => "Free" },
+  hunt: { name: "Hunt Beast", note: "Win salvage — risk Hull", cost: () => "Risk Hull" },
+  improveEngine: { name: "Improve Engine", note: "Improve the train", cost: (s) => "6 Flux · now Engine " + s.engine },
+  improveWeapons: { name: "Improve Weapons", note: "Improve the train", cost: (s) => "6 Flux · now Weapons " + s.weapons },
+  jump: { name: "Rift Jump", note: "Burn Fuel · Energy refills", cost: (s) => (s.engine >= 2 ? 5 : 6) + " Fuel" }
+};
+const VERB_ORDER = ["board", "depot", "survey", "gatherFuel", "gatherFlux", "hunt", "improveEngine", "improveWeapons", "jump"];
+const NUM_KEYS = ["energy", "fuel", "flux", "hull", "engine", "weapons"];
+const NUM_LABELS = { energy: "Energy", fuel: "Fuel", flux: "Flux", hull: "Hull", engine: "Engine", weapons: "Weapons" };
+
+function freshState() {
+  return {
+    energy: 5, maxEnergy: 5, fuel: 2, flux: 6, hull: 20, maxHull: 20, engine: 1, weapons: 1,
+    location: "Cinder Dock", contract: false, delivered: false, surveyed: false, ended: false,
+    log: [{ head: "Prologue", detail: "Docked at Cinder · stores counted" }]
+  };
+}
+function riftJump(s, charted) {
+  const cost = s.engine >= 2 ? 5 : 6;
+  s.fuel -= cost; s.energy = s.maxEnergy; s.location = "Lantern Hub"; s.delivered = true;
+  if (charted) s.flux += 2;
+  return "The Rift takes the train like a struck match takes a wick. You land in Lantern light, " + cost
+    + " Fuel spent, Energy refilled to " + s.energy + " — that refill happens at every jump. Corvus steps down onto the platform, delivered at last. "
+    + (charted ? "Corvus also tips you 2 Flux for charting the tearing so calmly. " : "") + "The veil does not look back.";
+}
+
+/* The tale: every choice maps to a real verb, then reconverges */
+const SCENES = [
+  {
+    tick: "I", short: "Fare", art: "dock", title: "A Veiled Fare", place: "Cinder Dock — docked at the hub",
+    speaker: "Master Corvus", role: "Veiled passenger", initial: "C",
+    prose: "Cinder Dock smells of hot brass and rain. To your left, the depot; to your right, a mission board curling in the damp. Beside your train waits a tall figure in a veil. “I need passage to Lantern Hub,” Corvus says, “before the mist learns my name.” You know nothing of rails, rifts, or this passenger. That is fine — the board will teach you first, by putting a contract in your hand.",
+    choices: [
+      { label: "Read the veiled contract on the mission board", verb: "board",
+        apply: (s) => { s.contract = true; s.flux += 2; s.location = "Cinder Dock · Corvus aboard"; return "The board stamps your palm beside the contract, and presses 2 Flux of earnest money into your purse. Corvus bows like a closing door. Note the depot and the board behind you: at every hub, both wait — contracts here, upgrades there. The train rolls out of the yard."; } },
+      { label: "Ask the veil its destination, then sign", verb: "board",
+        apply: (s) => { s.contract = true; s.fuel += 2; s.location = "Cinder Dock · Corvus aboard"; return "“Lantern Hub,” Corvus says, and presses a fuel chit into your glove (+2 Fuel). You sign beneath the veil’s silhouette. Same road, different first kindness — the contract is yours either way, and every hub keeps its board and its depot for the return journey."; } }
+    ]
+  },
+  {
+    tick: "II", short: "Depot", art: "depot", title: "The Depot Bench", place: "Cinder Dock — the depot",
+    speaker: "The Depot Keeper", role: "At the counter, sliding your stores back", initial: "D",
+    prose: "Before the rails take you, the depot keeper slides your counted Flux across the counter. “Spend it here, conductor, or spend Hull out there. Flux buys a better train.” Improving is a verb like any other: choose what to improve, pay the Flux, and feel it later when it matters. Out in a Realm you will practice the same verbs at your own bench; at a hub, the depot does it properly.",
+    choices: [
+      { label: "Fit a stronger engine", verb: "improveEngine",
+        apply: (s) => { s.flux -= 6; s.engine += 1; s.location = "Yard road · leaving Cinder"; return "The new engine coughs, steadies, and settles into a deeper note (−6 Flux, Engine now " + s.engine + "). You will feel this at the Rift: a stronger engine burns 5 Fuel for a jump instead of 6. The rails unspool toward the Amber Wastes."; } },
+      { label: "Mount a heavier weapon", verb: "improveWeapons",
+        apply: (s) => { s.flux -= 6; s.weapons += 1; s.location = "Yard road · leaving Cinder"; return "The weapon mounts with a sound like a book slamming (−6 Flux, Weapons now " + s.weapons + "). Something horned is moving in the brass grass ahead. You would rather meet it improved. The rails unspool toward the Amber Wastes."; } }
+    ]
+  },
+  {
+    tick: "III", short: "Survey", art: "survey", title: "Survey the Amber Realm", place: "The Amber Wastes — first Realm",
+    speaker: "Master Corvus", role: "Veiled passenger, at the glass", initial: "C",
+    prose: "The yard road ends where the world thins. Amber mist closes over the rails, and a train rolling blind is only firewood with ambitions. “Survey,” Corvus murmurs. Looking properly costs 1 Energy — and Energy refills in full at every Rift Jump. Survey first, conductor: before you gather, hunt, or leap.",
+    choices: [
+      { label: "Survey the drifting Realm through the glass", verb: "survey",
+        apply: (s) => { s.energy -= 1; s.surveyed = true; s.location = "Amber Wastes"; return "For 1 Energy (−1 EN), the mist resolves into honest shapes: a fuel vent sighing to starboard, brass scraps glinting below, and low shapes moving through the grass. Nothing gathered blindly. Nothing hunted blindly. That is what Survey buys."; } },
+      { label: "Let Corvus name the mists — then verify each shape", verb: "survey",
+        apply: (s) => { s.energy -= 1; s.flux += 1; s.surveyed = true; s.location = "Amber Wastes"; return "Corvus names three drifts in a voice like turning pages, and points out a brass cache under the fourth (+1 Flux). Your own Survey (1 Energy) confirms every shape before you trust it. The vent, the scraps, and the low shapes are all real."; } }
+    ]
+  },
+  {
+    tick: "IV", short: "Gather", art: "gather", title: "Siphon & Scavenge", place: "Amber Wastes — a rich, poor place",
+    speaker: "Narrator", role: "The conductor’s log", initial: "N",
+    prose: "The surveyed Realm offers two honest wages. Pale vapors sigh from the vent — siphoned, they become Fuel, and Fuel is what a Rift Jump burns. Brass scraps lie in the grass — sold, they become Flux, and Flux is what improvements cost. A conductor learns to want both, and to choose which want comes first.",
+    choices: [
+      { label: "Siphon the pale vapors into the tanks", verb: "gatherFuel",
+        apply: (s) => { s.fuel += 6; return "The siphon sings a thin, grateful note and the tanks fill (+6 Fuel). A Rift Jump costs 6 Fuel — 5 if you fitted that stronger engine. You could already afford the leap to Lantern Hub, though a prudent conductor keeps a little spare in the tank."; } },
+      { label: "Scavenge brass scraps and sell them on the spot", verb: "gatherFlux",
+        apply: (s) => { s.flux += 8; s.fuel += 2; return "Armfuls of brass, kicked clean and sold to a patient fence who travels with the mist (+8 Flux). Dripping scrap yields a little unburnt vapor besides (+2 Fuel). Your purse is heavier; your tanks are merely hopeful."; } }
+    ]
+  },
+  {
+    tick: "V", short: "Beast", art: "hunt", title: "The Beast in the Brass Grass", place: "Amber Wastes — something is moving",
+    speaker: "Narrator", role: "The conductor’s log", initial: "N",
+    prose: "Something horned walks out of the grass, curious and hungry, and stops to consider your train the way weather considers a house. Beasts guard rich ground. Hunting one can win Flux and salvage — but beasts bite back, and Hull is the only thing standing between your passengers and the dark. Your weapons matter here. So does judgment.",
+    choices: [
+      { label: "Hunt the beast head-on, weapons ready", verb: "hunt",
+        apply: (s) => { const strong = s.weapons >= 2; if (strong) { s.flux += 5; s.fuel += 3; s.hull -= 2; } else { s.flux += 3; s.fuel += 2; s.hull -= 3; } return strong ? "Your heavier weapon speaks first and the beast folds like wet canvas (−2 Hull, +5 Flux, +3 Fuel of salvage). The depot investment just paid for itself in front of a witness. Corvus applauds, once, with two gloved fingertips." : "It is a near thing (−3 Hull, +3 Flux, +2 Fuel). The beast dies annoyed and you live to count the salvage, but the Hull plates will remember this. A heavier weapon would have made it shorter — the depot offers that, back at any hub."; } },
+      { label: "Avoid the beast and siphon its glowing trail instead", verb: "gatherFuel",
+        apply: (s) => { s.fuel += 4; s.flux += 1; return "You give the creature its grass and take its leavings: a glowing trail of shed vapor, siphoned clean (+4 Fuel, +1 Flux), Hull untouched. It watches you go with the dignity of a landlord. Knowing when not to hunt is a conductor’s verb too."; } }
+    ]
+  },
+  {
+    tick: "VI", short: "Jump", art: "jump", title: "The Rift Opens", place: "Above the Amber Wastes",
+    speaker: "Master Corvus", role: "Veiled passenger, gripping the rail", initial: "C",
+    prose: "Lantern Hub waits on the other side of a tear the colour of struck glass. A Rift Jump burns Fuel — 6, or 5 with a stronger engine — and when you land, your spent Energy refills in full. That is the rhythm of every journey: spend, leap, refill. Corvus grips the rail beside you. “Spend the fuel, conductor. I will be expected.”",
+    choices: [
+      { label: "Burn the fuel and jump for Lantern Hub", verb: "jump", apply: (s) => riftJump(s, false) },
+      { label: "Let Corvus chart the tearing, then jump", verb: "jump", apply: (s) => riftJump(s, true) }
+    ]
+  },
+  {
+    tick: "VII", short: "Hub", art: "hub", title: "Lantern Hub", place: "Lantern Hub — first hub reached",
+    speaker: "Narrator", role: "The conductor’s log, platform edge", initial: "N",
+    prose: "Lantern Hub opens its lamps one by one, like a harbour considering a ship. Corvus descends, and the veil gathers the light the way deep water gathers a stone. “You asked for nothing,” the passenger says, “and learned everything: look, gather, improve, risk only what is worth it, then leap.” Ahead, the depot yard and a fresh mission board. The delivery is made — press one last lit button to close the tale.",
+    choices: [
+      { label: "Roll into the depot yard, delivered and paid", verb: "depot",
+        apply: (s) => { s.flux += 2; s.ended = true; return "At the depot your contract is stamped DELIVERED, and the sorted salvage Corvus left at your step sells for +2 Flux. The veil is gone between one lamp-flare and the next — yet the bench, the yard, and the board remain, as they will at every hub from here on."; } },
+      { label: "Read the fresh contracts on the hub board", verb: "board",
+        apply: (s) => { s.flux += 3; s.ended = true; return "The board stamps DELIVERED beneath your name and pays the contract openly (+3 Flux). Fresh contracts curl beside the old ones, each with a destination, a purse, and a veil that is definitely just a hat. Corvus has already vanished into the lamps."; } }
+    ]
+  }
+];
+
+/* In-memory state + flow: prose choice -> lit verb -> narrated consequence */
+let state = freshState(), sceneIndex = 0, phase = "choose", pending = null, lastVerb = null, lastOutcome = "";
+const $ = (id) => document.getElementById(id);
+const els = {
+  ticks: $("ticks"), location: $("hudLocation"), contract: $("hudContract"), energy: $("hudEnergy"),
+  energyPips: $("hudEnergyPips"), fuel: $("hudFuel"), flux: $("hudFlux"), hull: $("hudHull"),
+  engine: $("hudEngine"), weapons: $("hudWeapons"), caption: $("artCaption"), kicker: $("chapterKicker"),
+  title: $("sceneTitle"), speakerInitial: $("speakerInitial"), speakerName: $("speakerName"),
+  speakerRole: $("speakerRole"), prose: $("prose"), choicesWrap: $("choicesWrap"), choices: $("choices"),
+  consequence: $("consequence"), consequenceText: $("consequenceText"), epilogue: $("epilogue"),
+  continueBtn: $("btnContinue"), needed: $("neededBox"), verbList: $("verbList"), ledger: $("ledger")
+};
+function fmtDeltas(before) {
+  const parts = [];
+  for (const key of NUM_KEYS) { const d = state[key] - before[key]; if (d !== 0) parts.push((d > 0 ? "+" : "−") + Math.abs(d) + " " + NUM_LABELS[key]); }
+  return parts.length ? parts.join(" · ") : "No stores changed";
+}
+function renderHUD() {
+  els.location.textContent = state.location;
+  els.contract.textContent = !state.contract ? "No contract yet" : state.delivered ? "Contract delivered · Lantern Hub" : "Contract · Lantern Hub";
+  els.energy.textContent = String(state.energy); els.fuel.textContent = String(state.fuel);
+  els.flux.textContent = String(state.flux); els.hull.textContent = String(state.hull);
+  els.engine.textContent = String(state.engine); els.weapons.textContent = String(state.weapons);
+  let pips = ""; for (let i = 0; i < state.maxEnergy; i++) pips += '<span class="pip' + (i < state.energy ? " on" : "") + '"></span>';
+  els.energyPips.innerHTML = pips;
+}
+function renderTicks() {
+  els.ticks.innerHTML = SCENES.map((scene, i) => {
+    const done = state.ended || i < sceneIndex, current = !state.ended && i === sceneIndex;
+    const cls = done ? "is-done" : current ? "is-current" : "", aria = current ? ' aria-current="step"' : "";
+    return '<li class="' + cls + '"' + aria + '><span class="tick-rn">' + scene.tick + '</span><span>' + scene.short + "</span></li>";
+  }).join("");
+}
+function renderScene() {
+  const scene = SCENES[sceneIndex];
+  document.querySelectorAll("[data-art]").forEach((g) => { g.hidden = g.dataset.art !== scene.art; });
+  els.caption.textContent = scene.place;
+  els.kicker.textContent = "Chapter " + scene.tick + " of VII · " + scene.place;
+  els.title.textContent = scene.title; els.speakerInitial.textContent = scene.initial;
+  els.speakerName.textContent = scene.speaker; els.speakerRole.textContent = scene.role; els.prose.textContent = scene.prose;
+}
+function renderChoices() {
+  const scene = SCENES[sceneIndex], show = phase === "choose" || phase === "act";
+  els.choicesWrap.hidden = !show;
+  els.consequence.hidden = !(phase === "consequence" || phase === "ended");
+  els.epilogue.hidden = phase !== "ended"; els.continueBtn.hidden = phase !== "consequence";
+  if (phase === "consequence" || phase === "ended") els.consequenceText.textContent = lastOutcome;
+  if (!show) { els.choices.innerHTML = ""; return; }
+  els.choices.innerHTML = scene.choices.map((choice, i) => {
+    const verb = VERBS[choice.verb], chosen = phase === "act" && pending === choice;
+    const hint = phase === "act" ? (chosen ? "Chosen — now press the lit “" + verb.name + "” button on the frame →" : "Not this path — the tale follows the chosen course.") : "Lights the “" + verb.name + "” button · " + verb.cost(state);
+    return '<button type="button" class="choice-btn' + (chosen ? " chosen" : "") + '" data-choice="' + i + '"' + (phase === "act" ? " disabled" : "") + (chosen ? ' aria-pressed="true"' : "") + '><span>' + (chosen ? "Chosen · " : "") + choice.label + '</span><span class="choice-hint">' + hint + "</span></button>";
+  }).join("");
+}
+function renderVerbs() {
+  els.verbList.innerHTML = VERB_ORDER.map((id) => {
+    const verb = VERBS[id], demanded = phase === "act" && pending && pending.verb === id;
+    const done = (phase === "consequence" || phase === "ended") && lastVerb === id;
+    const chip = demanded ? "Ready" : done ? "Done" : "Locked";
+    const note = demanded ? "The tale asks for this — press it." : done ? "Done for this beat." : "Locked until the story asks.";
+    const cls = demanded ? "ready" : done ? "done" : "locked";
+    return '<button type="button" class="verb-btn ' + cls + '" data-verb="' + id + '"' + (demanded ? "" : " disabled") + ' aria-label="' + verb.name + '. ' + note + '"><span class="verb-main"><span class="verb-name">' + verb.name + '</span><span class="verb-note">' + note + '</span><span class="verb-cost">' + verb.cost(state) + '</span></span><span class="chip">' + chip + "</span></button>";
+  }).join("");
+  if (phase === "act" && pending) els.needed.innerHTML = "The tale asks for <b>" + VERBS[pending.verb].name + "</b>. Press the one lit button on the frame — the story continues only after you do.";
+  else if (phase === "choose") els.needed.textContent = "Next: choose a course in the tale on the left. Exactly one button here will light up.";
+  else if (phase === "ended") els.needed.textContent = "Delivered. In the full game, free play opens here — depot, board, and rails yours.";
+  else els.needed.textContent = "Beat complete. Continue the tale when you are ready.";
+}
+function renderLedger() {
+  els.ledger.innerHTML = state.log.slice().reverse().map((e) => "<li><strong>" + e.head + "</strong> — " + e.detail + "</li>").join("");
+}
+function renderAll() { renderHUD(); renderTicks(); renderScene(); renderChoices(); renderVerbs(); renderLedger(); }
+
+function selectChoice(index) {
+  if (phase !== "choose") return;
+  pending = SCENES[sceneIndex].choices[index]; if (!pending) return;
+  phase = "act"; renderAll();
+  const lit = els.verbList.querySelector(".verb-btn.ready"); if (lit) lit.focus();
+}
+function performVerb(id) {
+  if (phase !== "act" || !pending || pending.verb !== id) return;
+  const scene = SCENES[sceneIndex], before = {};
+  for (const key of NUM_KEYS) before[key] = state[key];
+  lastOutcome = pending.apply(state); lastVerb = id;
+  state.log.push({ head: "Chapter " + scene.tick + " · " + VERBS[id].name, detail: '<span class="delta">' + fmtDeltas(before) + "</span>" });
+  phase = state.ended ? "ended" : "consequence"; renderAll();
+  if (phase === "ended") $("btnRestartEnd").focus(); else els.continueBtn.focus();
+}
+function continueTale() {
+  if (phase !== "consequence") return;
+  sceneIndex += 1; if (sceneIndex >= SCENES.length) sceneIndex = SCENES.length - 1;
+  pending = null; lastVerb = null; lastOutcome = ""; phase = "choose"; renderAll(); els.title.focus();
+}
+function resetTale() {
+  state = freshState(); sceneIndex = 0; phase = "choose"; pending = null; lastVerb = null; lastOutcome = "";
+  renderAll(); els.title.focus();
+}
+document.addEventListener("click", (event) => {
+  const verbBtn = event.target.closest("[data-verb]");
+  if (verbBtn) { performVerb(verbBtn.dataset.verb); return; }
+  const choiceBtn = event.target.closest("[data-choice]");
+  if (choiceBtn) { selectChoice(Number(choiceBtn.dataset.choice)); return; }
+  if (event.target.closest("#btnContinue")) { continueTale(); return; }
+  if (event.target.closest("#btnRestartTop") || event.target.closest("#btnRestartEnd")) resetTale();
+});
+renderAll();
+</script>
+</body>
+</html>

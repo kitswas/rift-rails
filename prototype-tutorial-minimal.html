@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<!--
+  THROWAWAY PROTOTYPE — DO NOT SHIP. DO NOT EXTEND INTO GAME CODE.
+  Concept: ONE CHIP (radical minimalism)
+  Question answered: Can a first-time conductor learn the core loop
+  (Survey -> gather -> Improve -> Rift Jump) from a single pulsing
+  NEXT control and integer gauges alone, with almost no instructional text?
+  Self-contained, in-memory state only, no persistence, no external assets.
+  Served by the existing vite dev server at /prototype-tutorial-minimal.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rift Rails — Minimal Tutorial Prototype</title>
+<style>
+  :root {
+    --bg: #0d1118;
+    --wood: #6b3328;
+    --wood-shadow: #30120e;
+    --wood-text: #f3e2bd;
+    --paper: #efe4c8;
+    --paper-sub: #e6d9b8;
+    --ink: #34281c;
+    --ink-muted: #6b5a44;
+    --border: #b49f79;
+    --gold: #d6a343;
+    --gold-light: #f1cf80;
+    --danger: #a02c28;
+    --energy: #5b4a7a;
+    --success: #3f6b45;
+    --stamp: #8c3b32;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+  .wrap {
+    width: min(720px, 100%);
+    padding: 10px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- thin progress ribbon: lesson count, nothing else ---------- */
+  .ribbon {
+    display: flex;
+    gap: 3px;
+    height: 5px;
+  }
+  .ribbon i {
+    flex: 1;
+    background: #2a2f3a;
+    border-radius: 3px;
+    transition: background .35s ease;
+  }
+  .ribbon i.on { background: var(--gold); }
+  .ribbon.bare i { background: transparent; }
+  .ribbon.bare { height: 5px; }
+
+  /* ---------- compact HUD gauges: icons + integers only ---------- */
+  .hud {
+    background: var(--wood);
+    border: 1px solid var(--wood-shadow);
+    border-radius: var(--radius);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 4px 14px rgb(0 0 0 / 45%);
+    color: var(--wood-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+  }
+  .gauge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 58px;
+    padding: 3px 7px;
+    border-radius: 20px;
+    background: rgb(0 0 0 / 18%);
+    transition: background .25s ease, transform .25s ease;
+  }
+  .gauge svg { width: 15px; height: 15px; flex: none; }
+  .gauge b {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .gauge.bump { background: rgb(214 163 67 / 38%); transform: scale(1.1); }
+  .gauge.hurt { background: rgb(160 44 40 / 55%); }
+  .en-pips { display: flex; gap: 2px; margin-left: 1px; }
+  .en-pips i { width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / 22%); }
+  .en-pips i.on { background: var(--gold-light); }
+  .hull-mini {
+    width: 44px; height: 5px; border-radius: 3px;
+    background: rgb(0 0 0 / 35%); overflow: hidden; margin-left: 1px;
+  }
+  .hull-mini i { display: block; height: 100%; background: var(--gold-light); transition: width .3s ease; }
+  .spacer { flex: 1; }
+  .engine-chip {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 12px; letter-spacing: .04em;
+  }
+  .engine-chip svg { width: 15px; height: 15px; }
+  .engine-chip b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .guide-toggle {
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: .18em;
+    color: var(--wood-text);
+    background: rgb(0 0 0 / 18%);
+    border: 1px solid rgb(243 226 189 / 35%);
+    border-radius: 20px;
+    padding: 5px 9px;
+    cursor: pointer;
+  }
+  .guide-toggle[aria-pressed="false"] { opacity: .55; }
+  .guide-toggle:focus-visible, .act:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+
+  /* ---------- the one NEXT chip ---------- */
+  .next-row { display: flex; align-items: center; justify-content: center; min-height: 30px; }
+  .next-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 16px 5px 9px;
+    font-size: 13px;
+    letter-spacing: .22em;
+    box-shadow: 0 3px 10px rgb(0 0 0 / 40%);
+  }
+  .next-chip .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--gold);
+    animation: dotpulse 1.6s ease-in-out infinite;
+  }
+  .next-chip b { letter-spacing: .1em; font-weight: 700; }
+  @keyframes dotpulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: .65; } }
+
+  /* ---------- realm scene ---------- */
+  .scene {
+    position: relative;
+    height: clamp(185px, 34vh, 260px);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: #39445e;
+    transition: background 1s ease;
+    box-shadow: inset 0 0 60px rgb(0 0 0 / 30%);
+  }
+  .scene .ridge { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; }
+  .scene .train-svg {
+    position: absolute; left: 50%; bottom: 12%;
+    transform: translateX(-50%);
+    width: min(300px, 62%);
+    filter: drop-shadow(0 6px 6px rgb(0 0 0 / 35%));
+  }
+  .scene .realm-mark {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    color: rgb(247 238 215 / 85%);
+    font-size: 15px; letter-spacing: .35em; text-indent: .35em;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 60%);
+    font-variant-numeric: tabular-nums;
+  }
+  .hub-decor {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; opacity: .8;
+  }
+  .hub-decor svg { width: 22px; height: 22px; }
+  .veil {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 38%, rgb(13 17 24 / 10%), rgb(13 17 24 / 78%) 78%),
+      repeating-linear-gradient(97deg, rgb(247 238 215 / 5%) 0 14px, transparent 14px 34px);
+    backdrop-filter: blur(1.5px);
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity .6s ease;
+  }
+  .veil svg { width: 46px; height: 46px; opacity: .55; }
+  .veil.gone { opacity: 0; pointer-events: none; }
+  .node {
+    position: absolute;
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 2px solid rgb(247 238 215 / 90%);
+    background: rgb(0 0 0 / 25%);
+    transform: translate(-50%, -50%) scale(0);
+    transition: transform .35s ease, opacity .35s ease, background .35s ease;
+    opacity: 0;
+  }
+  .node.revealed { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  .node.used { background: transparent; border-color: rgb(247 238 215 / 35%); opacity: .4; }
+  .node.siphon { box-shadow: 0 0 12px rgb(214 163 67 / 70%); }
+  .node.harvest { box-shadow: 0 0 12px rgb(241 207 128 / 70%); }
+  .node.hunt { box-shadow: 0 0 12px rgb(160 44 40 / 80%); }
+  .corvus {
+    position: absolute; right: 10px; bottom: 10px;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: #17110d; border: 1px solid rgb(247 238 215 / 45%);
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity .5s ease;
+  }
+  .corvus svg { width: 18px; height: 18px; }
+  .corvus.gone { opacity: 0; }
+
+  /* ---------- tiny status word under the scene ---------- */
+  .status-row { display: flex; justify-content: center; height: 20px; }
+  .status {
+    font-size: 13px; letter-spacing: .25em; text-indent: .25em;
+    color: var(--gold-light);
+    opacity: 0; transition: opacity .2s ease;
+    font-variant-numeric: tabular-nums;
+  }
+  .status.show { opacity: 1; }
+
+  /* ---------- action bar: six single-word controls ---------- */
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .act {
+    font-family: inherit;
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 11px 4px 8px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    box-shadow: 0 3px 0 #a68e62, 0 6px 12px rgb(0 0 0 / 35%);
+    transition: opacity .18s ease, filter .18s ease, transform .1s ease;
+  }
+  .act svg { width: 21px; height: 21px; }
+  .act .word { font-size: 13px; letter-spacing: .06em; }
+  .act .cost {
+    position: absolute; top: 5px; right: 7px;
+    display: inline-flex; align-items: center; gap: 2px;
+    font-size: 11px; font-weight: 700; color: var(--stamp);
+    font-variant-numeric: tabular-nums;
+  }
+  .act .cost svg { width: 10px; height: 10px; }
+  .act.is-off { opacity: .42; filter: saturate(.4); }
+  .act.dim { opacity: .18; filter: brightness(.8); }
+  .act.next-control {
+    background: var(--paper);
+    border-color: var(--gold);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 3px 0 #a68e62, 0 0 0 0 rgb(214 163 67 / 0%); }
+    50% { transform: scale(1.045); box-shadow: 0 3px 0 #a68e62, 0 0 0 7px rgb(214 163 67 / 22%); }
+  }
+  .free-note {
+    text-align: center;
+    font-size: 11px; letter-spacing: .3em; text-indent: .3em;
+    color: rgb(243 226 189 / 55%);
+    min-height: 14px;
+  }
+
+  @media (max-width: 480px) {
+    .gauge { min-width: 0; padding: 3px 6px; }
+    .gauge b { font-size: 15px; }
+    .hull-mini { display: none; }
+    .engine-chip span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .act.next-control { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .next-chip .dot { outline: 2px solid var(--gold); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- lesson progress: segments only -->
+  <div class="ribbon" id="ribbon" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+
+  <!-- HUD gauges -->
+  <div class="hud" role="group" aria-label="Train resources">
+    <div class="gauge" id="g-en" title="Energy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f1cf80" stroke-width="2" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="#f1cf80" stroke="none"/></svg>
+      <b id="v-en">3</b>
+      <span class="en-pips" id="en-pips" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    </div>
+    <div class="gauge" id="g-fuel" title="Fuel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#d6a343" stroke-width="2" aria-hidden="true"><path d="M12 3c3.5 4.2 6 7.3 6 10.2A6 6 0 0 1 6 13.2C6 10.3 8.5 7.2 12 3z" fill="#d6a343" fill-opacity=".35"/></svg>
+      <b id="v-fuel">2</b>
+    </div>
+    <div class="gauge" id="g-flux" title="Flux">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f1cf80" stroke-width="2" aria-hidden="true"><path d="M12 2.5 20 12 12 21.5 4 12z" fill="#f1cf80" fill-opacity=".3"/><path d="M4 12h16M12 2.5 8.5 12 12 21.5 15.5 12z"/></svg>
+      <b id="v-flux">0</b>
+    </div>
+    <div class="gauge" id="g-hull" title="Hull">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f3e2bd" stroke-width="2" aria-hidden="true"><path d="M12 3l7 2.5V11c0 5-3 8.4-7 10-4-1.6-7-5-7-10V5.5z"/></svg>
+      <b id="v-hull">10</b>
+      <span class="hull-mini" aria-hidden="true"><i id="hull-fill" style="width:100%"></i></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="engine-chip" title="Engine tier">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f3e2bd" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+      <span>ENG</span><b id="v-eng">1</b>
+    </div>
+    <button class="guide-toggle" id="guide-toggle" type="button" aria-pressed="true" title="Guidance on/off">GUIDE ●</button>
+  </div>
+
+  <!-- the single NEXT objective -->
+  <div class="next-row">
+    <div class="next-chip" id="next-chip" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span>NEXT</span><b id="next-word">Jump</b>
+    </div>
+  </div>
+
+  <!-- realm scene -->
+  <div class="scene" id="scene">
+    <div class="realm-mark" id="realm-mark">⌂</div>
+    <div class="hub-decor" id="hub-decor" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f3e2bd" stroke-width="1.8"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f3e2bd" stroke-width="1.8"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4a3 3 0 0 1 6 0M9 10h6M9 14h6M9 18h4"/></svg>
+    </div>
+    <svg class="ridge" viewBox="0 0 720 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 78 L90 40 L170 70 L260 30 L350 66 L450 36 L540 72 L630 44 L720 68 V120 H0 Z" fill="rgb(13 17 24 / 38%)"/>
+      <path d="M0 100 L120 74 L250 96 L380 70 L520 98 L640 80 L720 94 V120 H0 Z" fill="rgb(13 17 24 / 55%)"/>
+    </svg>
+    <span class="node siphon" id="node-siphon" style="left:22%;top:34%" aria-hidden="true"></span>
+    <span class="node harvest" id="node-harvest" style="left:76%;top:28%" aria-hidden="true"></span>
+    <span class="node hunt" id="node-hunt" style="left:64%;top:52%" aria-hidden="true"></span>
+    <svg class="train-svg" viewBox="0 0 300 110" aria-hidden="true">
+      <rect x="18" y="58" width="10" height="34" fill="#6b3328"/>
+      <rect x="14" y="50" width="18" height="10" rx="2" fill="#8c3b32"/>
+      <path d="M30 60 V38 q0-6 8-6 h52 l14 12 v16 z" fill="#6b3328"/>
+      <rect x="38" y="40" width="16" height="12" fill="#f1cf80" opacity=".9"/>
+      <rect x="58" y="40" width="16" height="12" fill="#f1cf80" opacity=".9"/>
+      <rect x="104" y="48" width="92" height="26" rx="10" fill="#8a4a3a"/>
+      <rect x="104" y="48" width="92" height="9" rx="4" fill="#6b3328"/>
+      <rect x="196" y="42" width="40" height="32" rx="4" fill="#6b3328"/>
+      <rect x="203" y="49" width="26" height="13" fill="#efe4c8"/>
+      <rect x="236" y="52" width="46" height="22" rx="4" fill="#54302a"/>
+      <rect x="243" y="57" width="12" height="9" fill="#f1cf80" opacity=".85"/>
+      <rect x="259" y="57" width="12" height="9" fill="#f1cf80" opacity=".85"/>
+      <rect x="10" y="76" width="278" height="6" rx="3" fill="#30120e"/>
+      <circle cx="48" cy="88" r="11" fill="#30120e"/><circle cx="48" cy="88" r="4" fill="#b49f79"/>
+      <circle cx="92" cy="88" r="11" fill="#30120e"/><circle cx="92" cy="88" r="4" fill="#b49f79"/>
+      <circle cx="150" cy="88" r="11" fill="#30120e"/><circle cx="150" cy="88" r="4" fill="#b49f79"/>
+      <circle cx="216" cy="88" r="11" fill="#30120e"/><circle cx="216" cy="88" r="4" fill="#b49f79"/>
+      <circle cx="262" cy="88" r="11" fill="#30120e"/><circle cx="262" cy="88" r="4" fill="#b49f79"/>
+      <circle id="plume" cx="23" cy="34" r="6" fill="#efe4c8" opacity=".75"/>
+      <circle cx="12" cy="24" r="8" fill="#efe4c8" opacity=".45"/>
+      <circle cx="30" cy="18" r="5" fill="#efe4c8" opacity=".6"/>
+    </svg>
+    <div class="veil" id="veil" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#efe4c8" stroke-width="1.6"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    </div>
+    <div class="corvus" id="corvus" title="Master Corvus">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f3e2bd" stroke-width="1.8" aria-hidden="true"><path d="M4 10a8 8 0 0 1 16 0v3c0 4-3.5 7-8 7s-8-3-8-7z" fill="#0d1118"/><path d="M6.5 11.5 10 9l4 4.5M17.5 11.5 14 9l-2 2.5" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="status-row"><div class="status" id="status" aria-live="polite"></div></div>
+
+  <!-- actions -->
+  <div class="actions" role="group" aria-label="Conductor actions">
+    <button class="act" type="button" data-act="survey" aria-label="Survey, costs 1 energy">
+      <span class="cost"><span>1</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="#5b4a7a"/></svg></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#34281c" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span class="word">Survey</span>
+    </button>
+    <button class="act" type="button" data-act="siphon" aria-label="Siphon fuel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#34281c" stroke-width="1.8" aria-hidden="true"><path d="M12 3c3.5 4.2 6 7.3 6 10.2A6 6 0 0 1 6 13.2C6 10.3 8.5 7.2 12 3z"/></svg>
+      <span class="word">Siphon</span>
+    </button>
+    <button class="act" type="button" data-act="harvest" aria-label="Harvest flux">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#34281c" stroke-width="1.8" aria-hidden="true"><path d="M12 2.5 20 12 12 21.5 4 12z"/><path d="M4 12h16M12 2.5 8.5 12 12 21.5 15.5 12z"/></svg>
+      <span class="word">Harvest</span>
+    </button>
+    <button class="act" type="button" data-act="hunt" aria-label="Hunt beast, risks hull">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#34281c" stroke-width="1.8" aria-hidden="true"><path d="M5 20c8 0 13-4.5 14-14-8 .5-13 4-14.5 10L3 19z"/><path d="M5 20 12 13M3 5l3 2M8 3.5l1.5 3M14 3l.5 3.5"/></svg>
+      <span class="word">Hunt</span>
+    </button>
+    <button class="act" type="button" data-act="improve" aria-label="Improve engine">
+      <span class="cost"><span id="improve-cost">5</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 12 12 21.5 4 12z" fill="#8c3b32"/></svg></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#34281c" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+      <span class="word">Improve</span>
+    </button>
+    <button class="act" type="button" data-act="jump" aria-label="Rift jump, costs 2 fuel">
+      <span class="cost"><span>2</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.2 6 7.3 6 10.2A6 6 0 0 1 6 13.2C6 10.3 8.5 7.2 12 3z" fill="#8c3b32"/></svg></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#34281c" stroke-width="1.8" aria-hidden="true"><path d="M4 16c5-9 11-12 16-12-1 6-3 11-9 15l-2-4-5 1z"/><circle cx="17" cy="5" r="1.4" fill="#34281c"/></svg>
+      <span class="word">Jump</span>
+    </button>
+  </div>
+
+  <div class="free-note" id="free-note" aria-hidden="true"></div>
+</div>
+
+<script>
+"use strict";
+/* In-memory only. No persistence, no network. Integers everywhere. */
+const SURVEY_COST = 1, JUMP_COST = 2, SIPHON_FUEL = 3;
+const HARVEST_FLUX = 4, HUNT_FLUX = 3, HUNT_HULL = 1;
+const STEPS = ["jump", "survey", "siphon", "harvest", "hunt", "improve", "jump"];
+const LABELS = { jump: "Jump", survey: "Survey", siphon: "Siphon", harvest: "Harvest", hunt: "Hunt", improve: "Improve" };
+const SKIES = [
+  "linear-gradient(#2b2333, #54302a)",   /* hub */
+  "linear-gradient(#27304d, #5b4a7a)",   /* I */
+  "linear-gradient(#173a3f, #3d667a)",   /* II */
+  "linear-gradient(#3a2418, #9a6b1f)",   /* III */
+  "linear-gradient(#1d2b1e, #3f6b45)",   /* IV */
+  "linear-gradient(#33212b, #8c3b32)"    /* V+ */
+];
+
+let S;
+function resetState() {
+  S = {
+    en: 3, enMax: 3, fuel: 2, flux: 0,
+    hull: 10, hullMax: 10, engine: 1,
+    realm: 0,            /* 0 = hub, >=1 = realm number */
+    surveyed: false,
+    nodes: { siphon: true, harvest: true, hunt: true },
+    step: 0, guidance: true, done: false
+  };
+}
+resetState();
+
+const $ = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll(".act")];
+const segs = [...document.querySelectorAll("#ribbon i")];
+const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
+const roman = n => ROMAN[n - 1] || String(n);
+const improveCost = () => 5 * S.engine;
+let statusTimer = null;
+
+function can(act) {
+  switch (act) {
+    case "survey":  return S.realm >= 1 && !S.surveyed && S.en >= SURVEY_COST;
+    case "siphon":  return S.surveyed && S.nodes.siphon;
+    case "harvest": return S.surveyed && S.nodes.harvest;
+    case "hunt":    return S.surveyed && S.nodes.hunt;
+    case "improve": return S.flux >= improveCost();
+    case "jump":    return S.fuel >= JUMP_COST;
+    default: return false;
+  }
+}
+
+function bump(gaugeId, cls) {
+  const g = $(gaugeId);
+  if (!g) return;
+  g.classList.add(cls || "bump");
+  setTimeout(() => g.classList.remove(cls || "bump"), 450);
+}
+
+function setStatus(text, gaugeId, cls) {
+  const el = $("status");
+  el.textContent = text;
+  el.classList.add("show");
+  if (gaugeId) bump(gaugeId, cls);
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => el.classList.remove("show"), 1100);
+}
+
+function doAction(act) {
+  if (act === "survey") {
+    S.en -= SURVEY_COST; S.surveyed = true;
+    setStatus("◉ ◉ ◉", "g-en");
+  } else if (act === "siphon") {
+    S.nodes.siphon = false; S.fuel += SIPHON_FUEL;
+    setStatus("+" + SIPHON_FUEL, "g-fuel");
+  } else if (act === "harvest") {
+    S.nodes.harvest = false; S.flux += HARVEST_FLUX;
+    setStatus("+" + HARVEST_FLUX, "g-flux");
+  } else if (act === "hunt") {
+    S.nodes.hunt = false; S.flux += HUNT_FLUX;
+    S.hull = Math.max(0, S.hull - HUNT_HULL);
+    setStatus("+" + HUNT_FLUX + "  −" + HUNT_HULL, "g-hull", "hurt");
+    bump("g-flux");
+  } else if (act === "improve") {
+    S.flux -= improveCost(); S.engine += 1;
+    const plume = $("plume");
+    if (plume) plume.setAttribute("r", String(5 + S.engine));
+    setStatus("+" + "1", "g-flux");
+  } else if (act === "jump") {
+    S.fuel -= JUMP_COST; S.realm += 1;
+    S.surveyed = false;
+    S.nodes = { siphon: true, harvest: true, hunt: true };
+    S.en = S.enMax;                                   /* energy refills each jump */
+    S.hull = Math.min(S.hullMax, S.hull + 1);          /* quiet patch-up en route */
+    setStatus("→ " + roman(S.realm), "g-en");
+  }
+}
+
+function dimFlash(btn) {
+  btn.classList.add("dim");
+  setTimeout(() => btn.classList.remove("dim"), 220);
+  setStatus("·");
+}
+
+function handle(act, btn) {
+  const guided = S.guidance && !S.done;
+  if (guided && STEPS[S.step] !== act) { dimFlash(btn); return; }
+  if (!can(act)) { dimFlash(btn); return; }
+  doAction(act);
+  if (guided) {
+    S.step += 1;
+    if (S.step >= STEPS.length) { S.done = true; S.step = STEPS.length; }
+  }
+  render();
+}
+
+function render() {
+  /* integers only */
+  $("v-en").textContent = S.en;
+  $("v-fuel").textContent = S.fuel;
+  $("v-flux").textContent = S.flux;
+  $("v-hull").textContent = S.hull;
+  $("v-eng").textContent = S.engine;
+  $("improve-cost").textContent = improveCost();
+  $("hull-fill").style.width = Math.round((S.hull / S.hullMax) * 100) + "%";
+  [...$("en-pips").children].forEach((p, i) => p.classList.toggle("on", i < S.en));
+
+  /* scene */
+  $("scene").style.background = SKIES[Math.min(S.realm, SKIES.length - 1)];
+  $("realm-mark").textContent = S.realm === 0 ? "⌂" : roman(S.realm);
+  $("hub-decor").hidden = S.realm !== 0;
+  $("veil").classList.toggle("gone", !(S.realm >= 1 && !S.surveyed));
+  $("corvus").classList.toggle("gone", S.realm >= 2);   /* Corvus rides the early game only */
+  for (const key of ["siphon", "harvest", "hunt"]) {
+    const n = $("node-" + key);
+    n.classList.toggle("revealed", S.surveyed && S.realm >= 1);
+    n.classList.toggle("used", !S.nodes[key]);
+  }
+
+  /* guidance chrome */
+  const guided = S.guidance && !S.done;
+  $("next-chip").hidden = !guided;
+  if (guided) $("next-word").textContent = LABELS[STEPS[S.step]];
+  $("ribbon").classList.toggle("bare", !S.guidance);
+  segs.forEach((s, i) => s.classList.toggle("on", S.guidance && i < (S.done ? STEPS.length : S.step)));
+  $("free-note").textContent = S.done ? "· · ·" : "";
+  const t = $("guide-toggle");
+  t.setAttribute("aria-pressed", String(S.guidance));
+  t.textContent = S.guidance ? "GUIDE ●" : "GUIDE ○";
+
+  /* controls: pulsing correct one, dimmed unavailable ones */
+  for (const b of buttons) {
+    const act = b.dataset.act;
+    b.classList.toggle("next-control", guided && STEPS[S.step] === act);
+    b.classList.toggle("is-off", !can(act));
+    b.setAttribute("aria-disabled", String(!can(act)));
+  }
+}
+
+buttons.forEach(b => b.addEventListener("click", () => handle(b.dataset.act, b)));
+
+$("guide-toggle").addEventListener("click", () => {
+  S.guidance = !S.guidance;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
