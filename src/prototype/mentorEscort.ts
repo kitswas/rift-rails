@@ -111,8 +111,9 @@ const CSS = `
 .proto-panel p { font-size: 13px; line-height: 1.45; margin: 10px 0 0; }
 .proto-panel .proto-react { font-style: italic; color: #6b5a44; }
 .proto-panel .proto-meta { font-size: 11px; color: #6b5a44; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; white-space: nowrap; }
-.proto-panel .proto-meta button { background: transparent; color: #6b5a44; border: 0; padding: 0 2px; line-height: 1.2; cursor: pointer; font: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 3px; align-self: center; }
-.proto-panel .proto-meta button:hover { color: #8c3b32; }
+.proto-panel .proto-meta span { flex: none; }
+.proto-panel .proto-meta button { flex: none; width: auto; height: auto; min-height: 0; background: #e6d9b8; color: #34281c; border: 1px solid #8a7454; border-radius: 999px; padding: 1px 8px; line-height: 1.3; cursor: pointer; font: inherit; font-size: 11px; }
+.proto-panel .proto-meta button:hover { background: #efe4c8; }
 @media (max-width: 600px) { .proto-panel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; } }
 `;
 
