@@ -1040,3 +1040,13 @@ engine.init();
 if (typeof location !== "undefined" && new URLSearchParams(location.search).has("debug")) {
   (globalThis as unknown as { __rift?: unknown }).__rift = app;
 }
+// Throwaway tutorial prototypes: real game, dev builds only.
+if (import.meta.env.DEV && typeof location !== "undefined") {
+  const proto = new URLSearchParams(location.search).get("tutorial-proto");
+  if (proto) {
+    void import("./prototype/tutorialDirector").then((mod) => {
+      const found = mod.TUTORIAL_VARIANTS.find((v) => v.key === proto);
+      if (found) mod.startTutorialPrototype(found.key, { voyage, engine, cutscene });
+    });
+  }
+}
