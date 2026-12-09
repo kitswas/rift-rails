@@ -177,8 +177,9 @@ export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
       `<p>${def.request}</p>` +
       (reaction ? `<p class="proto-react">${reaction}</p>` : "") +
       `<p class="proto-meta"><span>Step ${Math.min(index + 1, STEPS.length)} of ${STEPS.length}</span>` +
-      `<button type="button" data-dismiss>Dismiss</button></p>`;
-    panel.querySelector("[data-dismiss]")?.addEventListener("click", () => {
+      (index === 0 ? `<button type="button" data-skip>Skip tutorial</button>` : "") +
+      `</p>`;
+    panel.querySelector("[data-skip]")?.addEventListener("click", () => {
       finished = true;
       clearHighlight();
       panel.hidden = true;
@@ -201,11 +202,10 @@ export function startMentorEscortPrototype(deps: MentorEscortDeps): void {
         ? `<p>The spires of the Sanctuary. Delivered intact, Conductor — contract settled, ticket stamped.</p>` +
           `<p class="proto-react">Final counsel: take the depot master's Astrolabe before the rails split. The board still lists work for a conductor who has done this once.</p>`
         : `<p>The escort window has closed, Conductor. The rails ahead are unwatched — survey, act, improve, jump.</p>`) +
-      `<p class="proto-meta"><span>Tutorial prototype complete</span>` +
-      `<button type="button" data-dismiss>Dismiss</button></p>`;
-    panel.querySelector("[data-dismiss]")?.addEventListener("click", () => {
+      `<p class="proto-meta"><span>Tutorial prototype complete</span></p>`;
+    window.setTimeout(() => {
       panel.hidden = true;
-    });
+    }, 8000);
   }
 
   const timer = window.setInterval(() => {
