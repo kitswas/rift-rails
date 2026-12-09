@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createContextualCues,
+  createMentorTutorial,
   createTutorial,
   tutorialDefaultEnabled,
+  MENTOR_SEEN_KEY,
   TUTORIAL_PLUGIN_ID,
 } from "../src/game/tutorial";
-import type { ContextualCueDeps, TutorialDeps } from "../src/game/tutorial";
+import type { MentorDeps, TutorialDeps } from "../src/game/tutorial";
+import type { SaveState } from "../src/game/types";
 import { ENABLED_KEY } from "../src/game/pluginSettings";
 
 function makeDeps(overrides: Partial<TutorialDeps> = {}) {
@@ -82,106 +84,124 @@ describe("createTutorial", () => {
   });
 });
 
-describe("createContextualCues", () => {
-  function makeCueDeps() {
+describe("createMentorTutorial", () => {
+  function makeMentor() {
     document.body.innerHTML = `
+      <section id="mentor-panel" hidden>
+        <img src="assets/corvus.svg" alt="" />
+        <p id="mentor-request"></p>
+        <p id="mentor-reaction" hidden></p>
+        <p><span id="mentor-step"></span>
+        <button id="mentor-skip" type="button">Skip tutorial</button></p>
+      </section>
       <button id="btn-explore"></button>
-      <button id="tab-sensors"></button>
       <button id="btn-travel"></button>
-      <button id="tab-forge"></button>
       <div id="encounter-choices">
-        <button class="decoy-yard">Dockyard Repairs</button>
         <button data-act-id="hub_mission">Visit the mission board</button>
-        <button data-act-id="hub_yard">Visit the depot</button>
-      </div>
-      <button data-mission-id="corvus-tutorial:escort-corvus">Escort Master Corvus</button>
-      <button data-inspect="hull"></button>
-    `;
+        <button data-mission-id="corvus-tutorial:escort-corvus">Escort Master Corvus</button>
+        <button data-mission-id="supply_run">The Old Supply Line</button>
+        <button data-act-id="res_siphon">Siphon Vapors</button>
+      </div>`;
+    const state = {
+      jumpCount: 1,
+      phase: "IDLE",
+      isSurveyed: false,
+      energy: 2,
+      fuel: 5,
+      flux: 0,
+      rep: 0,
+      mission: null,
+      completedMissions: [] as string[],
+      seenCutscenes: [] as string[],
+    } as unknown as SaveState;
     const listeners = new Map<string, (payload: unknown) => void>();
     const logs: string[] = [];
     const store = new Map<string, string>();
-    const deps: ContextualCueDeps = {
+    const deps: MentorDeps = {
+      voyage: { getSnapshot: () => ({ ...state }) },
       bus: { on: (event, cb) => listeners.set(event, cb) },
       storage: {
         getItem: (key) => store.get(key) ?? null,
         setItem: (key, value) => void store.set(key, value),
         removeItem: (key) => void store.delete(key),
       },
-      schedule: (fn) => fn(),
-      cueClass: "contextual-cue",
-      helpClass: "log-help",
       log: (text) => logs.push(text),
-      phases: { idle: "IDLE", encounter: "ENCOUNTER", missionBoard: "MISSION_BOARD" },
+      highlightClass: "tutorial-highlight",
+      loreClass: "log-lore",
     };
-    return { cues: createContextualCues(deps), listeners, logs };
+    const emit = (event: string): void => listeners.get(event)?.({});
+    return { mentor: createMentorTutorial(deps), state, emit, logs, store };
   }
 
-  it("shows one cue at a time and advances on the next phase entry", () => {
-    const { cues, listeners, logs } = makeCueDeps();
-    cues.enable();
+  it("walks survey -> board with highlight moving and skip only at step 1", () => {
+    const { mentor, state, emit } = makeMentor();
+    mentor.enable();
+    expect(document.getElementById("mentor-panel")?.hidden).toBe(false);
+    expect(document.getElementById("mentor-request")?.textContent).toContain(
+      "The Crucible needs Fuel",
+    );
+    expect(document.getElementById("btn-explore")?.classList.contains("tutorial-highlight")).toBe(
+      true,
+    );
+    expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(false);
 
-    listeners.get("onEnter")?.({ phase: "IDLE" });
-    expect(document.querySelectorAll(".contextual-cue")).toHaveLength(1);
-    expect(document.getElementById("btn-explore")?.classList.contains("contextual-cue")).toBe(true);
-    expect(logs).toEqual(["SURVEY: Spend Energy to see what you can do here."]);
-
-    listeners.get("onEnter")?.({ phase: "IDLE" });
-    expect(document.querySelectorAll(".contextual-cue")).toHaveLength(1);
-    expect(document.getElementById("btn-explore")?.classList.contains("contextual-cue")).toBe(true);
-    expect(logs).toHaveLength(1);
-
-    document.getElementById("btn-explore")?.click();
-    expect(document.querySelectorAll(".contextual-cue")).toHaveLength(0);
-
-    listeners.get("onEnter")?.({ phase: "IDLE" });
-    expect(document.getElementById("tab-sensors")?.classList.contains("contextual-cue")).toBe(true);
-    expect(logs).toHaveLength(2);
-
-    cues.disable();
-    expect(document.querySelectorAll(".contextual-cue")).toHaveLength(0);
-  });
-
-  it("highlights the depot action, not a button that merely mentions a yard", () => {
-    const { cues, listeners } = makeCueDeps();
-    cues.enable();
-
-    // Clear every idle cue first; the depot one only fires in ENCOUNTER,
-    // after the mission-board cue that precedes it.
-    while (document.querySelector(".contextual-cue")) {
-      document.querySelector<HTMLElement>(".contextual-cue")?.click();
-      listeners.get("onEnter")?.({ phase: "IDLE" });
-    }
-
-    listeners.get("onEnter")?.({ phase: "ENCOUNTER" });
-    expect(
-      document.querySelector('[data-act-id="hub_mission"]')?.classList.contains("contextual-cue"),
-    ).toBe(true);
-
-    document.querySelector<HTMLElement>('[data-act-id="hub_mission"]')?.click();
-    listeners.get("onEnter")?.({ phase: "ENCOUNTER" });
-    expect(
-      document.querySelector('[data-act-id="hub_yard"]')?.classList.contains("contextual-cue"),
-    ).toBe(true);
-    expect(document.querySelector(".decoy-yard")?.classList.contains("contextual-cue")).toBe(false);
-  });
-
-  it("points at the mission board, then at the escort card on the board", () => {
-    const { cues, listeners, logs } = makeCueDeps();
-    cues.enable();
-
-    listeners.get("onEnter")?.({ phase: "ENCOUNTER" });
-    expect(
-      document.querySelector('[data-act-id="hub_mission"]')?.classList.contains("contextual-cue"),
-    ).toBe(true);
-    expect(logs).toEqual(["MISSION BOARD: Take Corvus's escort before you jump."]);
-
-    document.querySelector<HTMLElement>('[data-act-id="hub_mission"]')?.click();
-    listeners.get("onEnter")?.({ phase: "MISSION_BOARD" });
+    state.isSurveyed = true;
+    state.phase = "ENCOUNTER";
+    emit("onEnter");
+    expect(document.getElementById("mentor-request")?.textContent).toContain("Mission Board");
+    expect(document.getElementById("mentor-reaction")?.textContent).toContain("Hardly inspiring");
     expect(
       document
-        .querySelector('[data-mission-id="corvus-tutorial:escort-corvus"]')
-        ?.classList.contains("contextual-cue"),
+        .querySelector('[data-act-id="hub_mission"]')
+        ?.classList.contains("tutorial-highlight"),
     ).toBe(true);
-    expect(logs).toContain("ESCORT: Accept Corvus's contract to start the route.");
+    expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(true);
+  });
+
+  it("gates the board to the escort at waypoint 1 and expires it after", () => {
+    const { mentor, state } = makeMentor();
+    mentor.enable();
+    expect(mentor.boardVisible("corvus-tutorial:escort-corvus", state)).toBe(true);
+    expect(mentor.boardVisible("supply_run", state)).toBe(false);
+    state.jumpCount = 2;
+    expect(mentor.boardVisible("corvus-tutorial:escort-corvus", state)).toBe(false);
+    expect(mentor.boardVisible("supply_run", state)).toBe(true);
+  });
+
+  it("finishes on escort payout and records seen", () => {
+    const { mentor, state, emit, store } = makeMentor();
+    mentor.enable();
+    state.completedMissions = ["corvus-tutorial:escort-corvus"];
+    emit("onEnter");
+    expect(document.getElementById("mentor-request")?.textContent).toContain("ticket is stamped");
+    expect(store.get(MENTOR_SEEN_KEY)).toBe("1");
+    expect(mentor.boardVisible("supply_run", state)).toBe(true);
+  });
+
+  it("skip at step 1 hides the panel and records seen", () => {
+    const { mentor, emit, logs, store } = makeMentor();
+    mentor.enable();
+    document.getElementById("mentor-skip")?.click();
+    expect(document.getElementById("mentor-panel")?.hidden).toBe(true);
+    expect(store.get(MENTOR_SEEN_KEY)).toBe("1");
+    expect(logs.some((line) => line.includes("silence"))).toBe(true);
+    emit("onEnter");
+    expect(document.getElementById("mentor-panel")?.hidden).toBe(true);
+  });
+
+  it("never shows for legacy wp5-seen saves", () => {
+    const { mentor, state } = makeMentor();
+    state.seenCutscenes = ["wp5"];
+    mentor.enable();
+    expect(document.getElementById("mentor-panel")?.hidden).toBe(true);
+    expect(mentor.boardVisible("supply_run", state)).toBe(true);
+  });
+
+  it("expires missed steps by waypoint window instead of trapping", () => {
+    const { mentor, state, emit } = makeMentor();
+    mentor.enable();
+    state.jumpCount = 3;
+    emit("onEnter");
+    expect(document.getElementById("mentor-request")?.textContent).toContain("rattling rod");
   });
 });

@@ -17,55 +17,57 @@ const tutorialActive = (page: Page): Promise<boolean> =>
     return app?.host?.isPluginActive("corvus-tutorial") ?? false;
   });
 
-test.describe("optional Corvus tutorial", () => {
-  test("starts enabled by default and registers its dialogue from the plugin", async ({ page }) => {
+test.describe("optional Corvus mentor tutorial", () => {
+  test("guides survey -> board -> escort acceptance on real controls", async ({ page }) => {
     await page.goto("/?debug");
     await page.locator("#btn-new-game").click();
     await expect(page.locator("#enable-tutorial")).toBeChecked();
     await page.locator("#btn-depart").click();
 
-    await expect(page.locator("#cutscene-overlay")).toBeVisible();
-    await expect(page.locator("#cutscene-speaker")).toHaveText("MASTER CORVUS // VEILED SCHOLAR");
-    await expect(page.locator("#cutscene-body")).toContainText(
-      "My business takes me to the Sanctuary",
-    );
-    expect(await tutorialActive(page)).toBe(true);
-    // Click through wp1 beats until the cutscene overlay closes itself;
-    // capped so a broken plugin fails the test instead of hanging it.
-    for (let beat = 0; beat < 10; beat++) {
-      if (!(await page.locator("#cutscene-overlay").isVisible())) break;
-      await page.locator("#cutscene-btn-a").click();
-    }
     await expect(page.locator("#cutscene-overlay")).toBeHidden();
+    await expect(page.locator("#mentor-panel")).toBeVisible();
+    expect(await tutorialActive(page)).toBe(true);
+    await expect(page.locator("#mentor-request")).toContainText("The Crucible needs Fuel");
+    await expect(page.locator("#mentor-skip")).toBeVisible();
+    await expect(page.locator("#btn-explore")).toHaveClass(/tutorial-highlight/);
 
-    // One contextual cue at a time, on a real control, logged once as help.
-    await expect(page.locator(".contextual-cue")).toHaveCount(1);
-    await expect(page.locator("#btn-explore")).toHaveClass(/contextual-cue/);
-    await expect(page.locator("#story-log")).toContainText("SURVEY: Spend Energy");
-    await expect(page.locator("#story-log")).not.toContainText("SCOUT: Open Sensors");
-    await expect(page.locator("#story-log")).not.toContainText("RIFT JUMP: Spend Fuel");
-    await expect(page.locator("#story-log")).not.toContainText("IMPROVE: Spend Flux");
-    await expect(page.locator("#story-log")).not.toContainText("INSPECT: Select a HUD stat");
-
-    // Clicking the cued control clears it; the next phase may show one new cue.
     await page.locator("#btn-explore").click();
-    await expect(page.locator("#btn-explore")).not.toHaveClass(/contextual-cue/);
-    expect(await page.locator(".contextual-cue").count()).toBeLessThanOrEqual(1);
+    await expect(page.locator("#mentor-request")).toContainText("Mission Board");
+    await expect(page.locator("#mentor-skip")).toBeHidden();
+    await expect(page.locator('[data-act-id="hub_mission"]')).toHaveClass(/tutorial-highlight/);
 
-    // Surveying the first hub cues the Mission Board — the way to Corvus's escort.
-    await expect(page.locator('[data-act-id="hub_mission"]')).toHaveClass(/contextual-cue/);
-    await expect(page.locator("#story-log")).toContainText("MISSION BOARD: Take Corvus's escort");
+    await page.locator('[data-act-id="hub_mission"]').click();
+    // Only Corvus's card is offered while the tutorial runs at waypoint 1.
+    await expect(page.locator('[data-mission-id="corvus-tutorial:escort-corvus"]')).toBeVisible();
+    await expect(page.locator('[data-mission-id="supply_run"]')).toBeHidden();
+    await expect(page.locator('[data-mission-id="corvus-tutorial:escort-corvus"]')).toHaveClass(
+      /tutorial-highlight/,
+    );
+
+    await page.locator('[data-mission-id="corvus-tutorial:escort-corvus"]').click();
+    await expect(page.locator("#story-log")).toContainText(
+      "Mission accepted: Escort Master Corvus",
+    );
+    await expect(page.locator("#mentor-request")).toContainText("Rift Jump will refill");
   });
 
-  test("does not start Corvus dialogue when unchecked for a new game", async ({ page }) => {
+  test("skip at the first step hides the mentor for the voyage", async ({ page }) => {
+    await page.goto("/?debug");
+    await depart(page, true);
+    await expect(page.locator("#mentor-panel")).toBeVisible();
+    await page.locator("#mentor-skip").click();
+    await expect(page.locator("#mentor-panel")).toBeHidden();
+    await expect(page.locator("#story-log")).toContainText("Corvus settles into silence");
+  });
+
+  test("does not show the mentor when unchecked for a new game", async ({ page }) => {
     await page.goto("/?debug");
     await depart(page, false);
     await expect(page.locator("#game-container")).toBeVisible();
 
     expect(await tutorialActive(page)).toBe(false);
-    await expect(page.locator("#cutscene-overlay")).toBeHidden();
-    await expect(page.locator("#story-log .log-help")).toHaveCount(0);
-    await expect(page.locator(".contextual-cue")).toHaveCount(0);
+    await expect(page.locator("#mentor-panel")).toBeHidden();
+    await expect(page.locator("#btn-explore")).not.toHaveClass(/tutorial-highlight/);
   });
 
   test("keeps the new-game checkbox choice through a reload", async ({ page }) => {
@@ -81,7 +83,6 @@ test.describe("optional Corvus tutorial", () => {
 
     await expect(page.locator("#game-container")).toBeVisible();
     expect(await tutorialActive(page)).toBe(false);
-    await expect(page.locator("#cutscene-overlay")).toBeHidden();
-    await expect(page.locator("#story-log .log-help")).toHaveCount(0);
+    await expect(page.locator("#mentor-panel")).toBeHidden();
   });
 });

@@ -4,7 +4,7 @@ import { CutsceneEngine } from "../src/game/cutscene";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
 import type { StoryScene } from "../src/game/storyline";
-import type { CutsceneId, Phase } from "../src/game/types";
+import type { Phase } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
 function makeVoyage() {
@@ -47,7 +47,6 @@ function makeEngine(
     voyage.setPhase(phase);
     return true;
   },
-  firstCutsceneId?: CutsceneId,
   logs: { text: string; cls?: string }[] = [],
 ): CutsceneEngine {
   const ids = {
@@ -60,13 +59,12 @@ function makeEngine(
     cutscenePortrait: "cutscene-portrait",
     cutsceneBtnA: "cutscene-btn-a",
     cutsceneBtnB: "cutscene-btn-b",
-    cutsceneSkip: "cutscene-skip",
     btnExplore: "btn-explore",
     locationName: "location-name",
   };
   document.body.innerHTML = Object.entries(ids)
     .map(([key, id]) => {
-      const tag = ["cutsceneBtnA", "cutsceneBtnB", "cutsceneSkip"].includes(key)
+      const tag = ["cutsceneBtnA", "cutsceneBtnB"].includes(key)
         ? "button"
         : key === "cutscenePortrait"
           ? "img"
@@ -86,12 +84,11 @@ function makeEngine(
       get: (key) => document.getElementById(ids[key as keyof typeof ids] ?? ""),
       getActiveElement: () => document.activeElement,
     },
-    firstCutsceneId,
   });
 }
 
 const WP3 = {
-  id: "corvus-tutorial:wp3",
+  id: "test-plugin:scene",
   beats: [{ text: "Waypoint three.", choiceA: "Continue", choiceB: "" }],
 };
 
@@ -100,58 +97,6 @@ function makeRegistryWith(id: string, cutscene: typeof WP3): Registry {
   registry.registerCutscene(id, cutscene);
   return registry;
 }
-
-describe("firstCutscene", () => {
-  it("does not fall back to another plugin when the configured scene is missing", () => {
-    const registry = makeRegistryWith("other-plugin:scene", {
-      ...WP3,
-      id: "other-plugin:scene",
-    });
-    const engine = makeEngine(makeVoyage(), registry, undefined, "corvus-tutorial:wp1");
-
-    expect(engine.firstCutscene()).toBeNull();
-  });
-});
-
-describe("cutsceneForJump", () => {
-  it("returns the namespaced wp3 cutscene at jump 3 when unseen", () => {
-    const voyage = makeVoyage();
-    voyage.state.jumpCount = 3;
-    const engine = makeEngine(voyage, makeRegistryWith("corvus-tutorial:wp3", WP3));
-    expect(engine.cutsceneForJump(3, [])).toBe("corvus-tutorial:wp3");
-  });
-
-  it("returns null once the wp3 cutscene has been seen", () => {
-    const voyage = makeVoyage();
-    voyage.state.jumpCount = 3;
-    const engine = makeEngine(voyage, makeRegistryWith("corvus-tutorial:wp3", WP3));
-    expect(engine.cutsceneForJump(3, ["corvus-tutorial:wp3"])).toBeNull();
-  });
-
-  it("returns null for a legacy bare wp3 entry in seenCutscenes", () => {
-    const voyage = makeVoyage();
-    voyage.state.jumpCount = 3;
-    const engine = makeEngine(voyage, makeRegistryWith("corvus-tutorial:wp3", WP3));
-    expect(engine.cutsceneForJump(3, ["wp3"])).toBeNull();
-  });
-
-  it("returns null when the registry has no wp3 cutscene", () => {
-    const voyage = makeVoyage();
-    voyage.state.jumpCount = 3;
-    const engine = makeEngine(voyage);
-    expect(engine.cutsceneForJump(3, [])).toBeNull();
-  });
-
-  it("returns null when only a prefix-mismatched cutscene is registered", () => {
-    const voyage = makeVoyage();
-    voyage.state.jumpCount = 3;
-    const engine = makeEngine(
-      voyage,
-      makeRegistryWith("other-plugin:wp3", { ...WP3, id: "other-plugin:wp3" }),
-    );
-    expect(engine.cutsceneForJump(3, [])).toBeNull();
-  });
-});
 
 describe("interactive story dialogue", () => {
   it("falls back to IDLE when the interrupted phase cannot resume", () => {
@@ -169,12 +114,12 @@ describe("interactive story dialogue", () => {
     expect(voyage.getPhase()).toBe("IDLE");
   });
 
-  it("recognizes legacy unnamespaced Corvus cutscene saves", () => {
+  it("recognizes legacy unnamespaced cutscene saves", () => {
     const engine = makeEngine(makeVoyage());
-    expect(engine.hasSeen("corvus-tutorial:wp1", ["wp1"])).toBe(true);
+    expect(engine.hasSeen("fixture-plugin:wp1", ["wp1"])).toBe(true);
   });
 
-  it("routes the selected button to the story and does not mark it as a Corvus cutscene", () => {
+  it("routes the selected button to the story and does not mark it seen", () => {
     const voyage = makeVoyage();
     const engine = makeEngine(voyage);
     let selected = -1;
@@ -207,7 +152,7 @@ describe("interactive story dialogue", () => {
 
   it("renders the actor-verb-target chain line and logs it as backlog", () => {
     const logs: { text: string; cls?: string }[] = [];
-    const engine = makeEngine(makeVoyage(), new Registry(), undefined, undefined, logs);
+    const engine = makeEngine(makeVoyage(), new Registry(), undefined, logs);
     engine.playStory(makeScene(), () => {});
 
     const chain = document.getElementById("cutscene-chain") as HTMLElement;
@@ -230,39 +175,6 @@ describe("interactive story dialogue", () => {
     );
     engine.play("test:scene");
     expect((document.getElementById("cutscene-chain") as HTMLElement).hidden).toBe(true);
-  });
-
-  it("skips the whole tutorial and marks every waypoint scene seen", () => {
-    const voyage = makeVoyage();
-    const registry = new Registry();
-    for (const wp of [1, 2, 3]) {
-      const id = `corvus-tutorial:wp${wp}`;
-      registry.registerCutscene(id, {
-        id,
-        beats: [{ text: "Line.", choiceA: "Go", choiceB: "" }],
-      });
-    }
-    const engine = makeEngine(voyage, registry);
-    engine.play("corvus-tutorial:wp1");
-    engine.play("corvus-tutorial:wp2");
-
-    const skip = document.getElementById("cutscene-skip") as HTMLButtonElement;
-    expect(skip.hidden).toBe(false);
-    engine.skipTutorial();
-
-    expect(voyage.state.seenCutscenes).toEqual([
-      "corvus-tutorial:wp1",
-      "corvus-tutorial:wp2",
-      "corvus-tutorial:wp3",
-    ]);
-    expect(engine.activeCutscene).toBeNull();
-    expect(document.getElementById("cutscene-overlay")?.hidden).toBe(true);
-  });
-
-  it("hides the skip control for story dialogue", () => {
-    const engine = makeEngine(makeVoyage());
-    engine.playStory(makeScene(), () => {});
-    expect((document.getElementById("cutscene-skip") as HTMLButtonElement).hidden).toBe(true);
   });
 
   it("dismisses active plugin dialogue without applying a stale choice", () => {

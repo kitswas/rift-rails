@@ -434,7 +434,7 @@ describe("voyage serialize", () => {
 
   it("round-trips serialize and loadState without changing hull", () => {
     const { voyage } = makeVoyage();
-    voyage.markCutsceneSeen(GAME_DATA.config.CORVUS_FINAL_CUTSCENE);
+    voyage.markCutsceneSeen("some-plugin:scene");
     const before = voyage.serialize();
     voyage.loadState(JSON.parse(JSON.stringify(before)) as typeof before);
     const after = voyage.serialize();
@@ -498,8 +498,8 @@ describe("voyage serialize", () => {
 
   it("stores the final cutscene in the seen list", () => {
     const { voyage } = makeVoyage();
-    voyage.markCutsceneSeen(GAME_DATA.config.CORVUS_FINAL_CUTSCENE);
-    expect(voyage.getSnapshot().seenCutscenes).toContain(GAME_DATA.config.CORVUS_FINAL_CUTSCENE);
+    voyage.markCutsceneSeen("some-plugin:scene");
+    expect(voyage.getSnapshot().seenCutscenes).toContain("some-plugin:scene");
   });
 
   it("preserves legacy saves containing the old final cutscene id", () => {

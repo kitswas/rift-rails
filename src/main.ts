@@ -21,7 +21,7 @@ import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
 import { focusFirstEnabled } from "./ui/focus";
 import {
-  createContextualCues,
+  createMentorTutorial,
   createTutorial,
   tutorialDefaultEnabled,
   TUTORIAL_PLUGIN_ID,
@@ -243,6 +243,14 @@ const tutorial = createTutorial({
   getRegistryUrl: () => registryUrl,
 });
 const setTutorialForNewGame = tutorial.setTutorialForNewGame;
+const mentor = createMentorTutorial({
+  voyage,
+  bus,
+  storage: localStorage,
+  log: (text, cls) => appendLog(text, cls),
+  highlightClass: GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight",
+  loreClass: GAME_DATA.dom.classes.logLore ?? "log-lore",
+});
 
 const save = new SaveSystem({
   storage: localStorage,
@@ -368,12 +376,9 @@ cutscene = new CutsceneEngine({
   },
   formatProgress: GAME_DATA.text.formatCutsceneProgress,
   formatChainLine: GAME_DATA.text.formatChainLine,
-  skipLabel: GAME_DATA.text.btnCutsceneSkip,
-  tutorialHighlightClass: GAME_DATA.dom.classes.tutorialHighlight,
   logLoreClass: GAME_DATA.dom.classes.logLore,
   dialoguePhase: GAME_DATA.phases.dialogue,
   idlePhase: GAME_DATA.phases.idle,
-  firstCutsceneId: pluginKey(TUTORIAL_PLUGIN_ID, "wp1"),
 });
 
 storylineService = new StorylineService(voyage, {
@@ -674,11 +679,6 @@ const deps: EngineDeps = {
     if (game) game.style.display = started ? "flex" : "none";
   },
   scrollStarted: () => engine.scrollToPane(2),
-  onExploreSurveyed: () => {
-    btn("btn-explore")?.classList.remove(
-      GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight",
-    );
-  },
   readPaletteVar: (type, variable) => {
     const classes: Record<string, string> = {
       damage: GAME_DATA.dom.classes.logDamage ?? "log-damage",
@@ -714,7 +714,6 @@ engine = new EngineService({
   sound,
   fx,
   art,
-  cutscene,
   text: GAME_DATA.text,
   glossary: HUD_GLOSSARY,
   transitions: GAME_DATA.transitions,
@@ -771,10 +770,9 @@ const phaseMachine = new PhaseMachine({
   },
   showNavScreen: deps.showNavScreen,
   onIdle: restorePendingFocus,
-  schedule: deps.schedule,
   fx,
   sound,
-  cutscene,
+  missionFilter: (missionId, snap) => mentor.boardVisible(missionId, snap),
 });
 engine.attachHooks(phaseMachine.hooks);
 
@@ -811,23 +809,6 @@ engine.attachHooks(phaseMachine.hooks);
     return success;
   };
 }
-
-const contextualCues = createContextualCues({
-  bus,
-  storage: sessionStorage,
-  schedule: (fn) => {
-    if (deps.schedule) deps.schedule(fn, 0);
-    else window.setTimeout(fn, 0);
-  },
-  cueClass: GAME_DATA.dom.classes.contextualCue ?? "contextual-cue",
-  helpClass: GAME_DATA.dom.classes.logHelp ?? "log-help",
-  log: (text, cls) => appendLog(text, cls),
-  phases: {
-    idle: GAME_DATA.phases.idle,
-    encounter: GAME_DATA.phases.encounter,
-    missionBoard: GAME_DATA.phases.mission_board,
-  },
-});
 
 fx.bindCanvas(document.getElementById("fx-canvas") as HTMLCanvasElement | null);
 fx.bindArtGlyph(el("art-glyph"));
@@ -866,7 +847,7 @@ function bind(): void {
   btn("btn-forge-engine")?.addEventListener("click", () => engine.forgeUpgrade("engineTier"));
   btn("btn-forge-weapon")?.addEventListener("click", () => engine.forgeUpgrade("weaponTier"));
   btn("btn-reset-save")?.addEventListener("click", () => {
-    contextualCues.reset();
+    mentor.resetSeen();
     engine.resetGame(true);
   });
   const importSaveInput = document.getElementById("input-import-save") as HTMLInputElement | null;
@@ -932,7 +913,7 @@ function bind(): void {
         if (save.hasSave()) save.clear();
         const tutorialOn =
           (document.getElementById("enable-tutorial") as HTMLInputElement | null)?.checked ?? true;
-        contextualCues.reset();
+        mentor.resetSeen();
         try {
           sessionStorage.setItem(TUTORIAL_CHOICE_KEY, String(tutorialOn));
         } catch {
@@ -951,10 +932,9 @@ function bind(): void {
         refreshPluginsPanel();
         engine.ignite();
         if (tutorialEnabled) {
-          contextualCues.enable();
-          contextualCues.showPhase(voyage.getPhase());
+          mentor.enable();
         } else {
-          contextualCues.disable();
+          mentor.disable();
         }
         // Hide only the manifest: showStarted() owns the title screen now.
         const departure = el("departure-screen");
@@ -972,12 +952,11 @@ function bind(): void {
     })();
   });
   btn("btn-new-voyage")?.addEventListener("click", () => {
-    contextualCues.reset();
+    mentor.resetSeen();
     engine.resetGame(false);
   });
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
   btn("cutscene-btn-b")?.addEventListener("click", () => cutscene.advance(1));
-  btn("cutscene-skip")?.addEventListener("click", () => cutscene.skipTutorial());
   document.addEventListener("keydown", (e) => cutscene.trapFocus(e));
   document.addEventListener("keydown", trapNavTab);
   document.addEventListener("focusin", (e) => cutscene.trapFocus(e));
@@ -1060,10 +1039,9 @@ function bind(): void {
         refreshPluginsPanel();
         engine.ignite();
         if (tutorialOn) {
-          contextualCues.enable();
-          contextualCues.showPhase(voyage.getPhase());
+          mentor.enable();
         } else {
-          contextualCues.disable();
+          mentor.disable();
         }
         window.setTimeout(() => storylineService?.start(), 180);
       } catch (err) {

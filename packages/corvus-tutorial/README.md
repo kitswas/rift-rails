@@ -1,11 +1,12 @@
 # Corvus Tutorial Plugin
 
-Bundled, optional tutorial plugin. Registers Master Corvus's waypoint dialogue
-through `api.registerCutscene` and his one-shot escort route through
-`api.registerMission`; disabling the plugin removes both. The escort steps
-(`res`, `res`, `hunt`) match the fixed opening runway, so accepting it at the
-first hub pays at the Sanctuary hub.
-Uses host API v5 lifecycle: `plugin.mount(api)` registers scenes and
+Bundled, optional tutorial plugin. Registers only the escort contract through
+`api.registerMission`: steps `res`, `res`, `hunt` matching the fixed opening
+runway, paying at the wp5 Sanctuary hub, once per voyage. Guidance lives in
+the core mentor panel (`src/game/tutorial.ts`), which needs DOM access
+plugins do not have; the panel is driven by this mission's acceptance and
+payout.
+Uses host API v5 lifecycle: `plugin.mount(api)` registers the mission and
 `plugin.unmount()` runs before worker shutdown.
 
 The departure-manifest **Escort Master Corvus** checkbox controls this plugin

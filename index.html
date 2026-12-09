@@ -539,6 +539,23 @@
       </div>
     </section>
 
+    <!-- MENTOR PANEL (Corvus tutorial) -->
+    <section id="mentor-panel" class="mentor-panel" aria-live="polite" aria-label="Master Corvus" hidden>
+      <div class="mentor-head">
+        <img class="mentor-portrait" src="assets/corvus.svg" alt="" aria-hidden="true" />
+        <div>
+          <p class="mentor-tag">MASTER CORVUS</p>
+          <h3 class="mentor-name">Veiled Scholar</h3>
+        </div>
+      </div>
+      <p id="mentor-request" class="mentor-request"></p>
+      <p id="mentor-reaction" class="mentor-reaction" hidden></p>
+      <p class="mentor-meta">
+        <span id="mentor-step"></span>
+        <button id="mentor-skip" type="button" hidden>Skip tutorial</button>
+      </p>
+    </section>
+
     <!-- CUTSCENE OVERLAY CONTAINER -->
     <div
       id="cutscene-overlay"
@@ -558,14 +575,13 @@
         />
         <div class="cutscene-header">
           <span class="cutscene-speaker" id="cutscene-speaker">
-            <span aria-hidden="true">⚜</span> MASTER CORVUS // VEILED SCHOLAR
+            <span aria-hidden="true">⚜</span> SIGNAL
           </span>
           <span id="cutscene-progress" class="cutscene-pips"></span>
         </div>
         <p id="cutscene-chain" class="cutscene-chain" hidden></p>
         <div id="cutscene-body" class="cutscene-text" aria-live="polite"></div>
         <div id="cutscene-choices" class="cutscene-options">
-          <button class="btn-cutscene-choice" id="cutscene-skip" type="button" hidden></button>
           <button class="btn-cutscene-choice" id="cutscene-btn-a" type="button"></button>
           <button class="btn-cutscene-choice" id="cutscene-btn-b" type="button"></button>
         </div>

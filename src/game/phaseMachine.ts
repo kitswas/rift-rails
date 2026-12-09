@@ -1,10 +1,16 @@
-import type { ActionId, Phase, StateHook, TextStrings, Trajectory, YardKey } from "./types";
+import type {
+  ActionId,
+  Phase,
+  SaveState,
+  StateHook,
+  TextStrings,
+  Trajectory,
+  YardKey,
+} from "./types";
 import type { Registry } from "./registry";
 import type { Voyage } from "./voyage";
 import type { TransitionFXService } from "./fx";
 import type { SoundFXService } from "./audio";
-import type { CutsceneEngine } from "./cutscene";
-
 export interface PhaseMachineDeps {
   transitionTo: (phase: Phase) => boolean;
   executeAction: (actId: ActionId) => void;
@@ -31,10 +37,10 @@ export interface PhaseMachineDeps {
   showNavScreen?: (visible: boolean) => void;
   /** Runs on every IDLE entry; focus restoration uses it to wait out a jump. */
   onIdle?: () => void;
-  schedule?: (fn: () => void, ms: number) => void;
   fx?: TransitionFXService;
   sound?: SoundFXService;
-  cutscene?: CutsceneEngine;
+  /** Board gate (mentor tutorial): false hides the mission while the tutorial runs. */
+  missionFilter?: (missionId: string, snap: SaveState) => boolean;
 }
 
 export interface PhaseNames {
@@ -96,11 +102,6 @@ export class PhaseMachine {
       const next = voyage.evaluateSurvival();
       if (next) deps.transitionTo(next);
     };
-    const schedule = (fn: () => void, ms: number): void => {
-      if (deps.schedule) deps.schedule(fn, ms);
-      else fn();
-    };
-
     this.hooks = {
       [phases.idle]: {
         onEnter: () => deps.onIdle?.(),
@@ -184,9 +185,11 @@ export class PhaseMachine {
       },
       [phases.missionBoard]: {
         onEnter: () => {
-          const done = new Set(voyage.getSnapshot().completedMissions);
+          const snap = voyage.getSnapshot();
+          const done = new Set(snap.completedMissions);
           for (const mission of registry.listMissions()) {
             if (mission.once && done.has(mission.id)) continue;
+            if (deps.missionFilter && !deps.missionFilter(mission.id, snap)) continue;
             deps.addMenuItem(
               mission.label,
               () => {
@@ -285,16 +288,6 @@ export class PhaseMachine {
             () => {
               deps.transitionTo(phases.idle);
               evaluateSurvival();
-              const currentSnap = voyage.getSnapshot();
-              const nextCutscene = deps.cutscene?.cutsceneForJump(
-                currentSnap.jumpCount,
-                currentSnap.seenCutscenes ?? [],
-              );
-              if (nextCutscene) {
-                schedule(() => {
-                  deps.cutscene?.play(nextCutscene);
-                }, 150);
-              }
             },
           );
         },

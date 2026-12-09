@@ -134,5 +134,6 @@ steps through its nodes.
 `defaultEnabled: false` means the registry entry is **not** loaded on a first
 run. Enable it in **Settings → Plugins**; the download, hash check and toggle
 behavior are described in [Plugin registry](PLUGIN-REGISTRY.md). The Corvus
-tutorial is a special case with its own start-screen checkbox
-(`src/game/tutorial.ts`).
+tutorial is a special case: the plugin registers only his escort mission,
+while the core mentor panel (`src/game/tutorial.ts`) guides the voyage from
+its acceptance to its payout. Its departure-manifest checkbox enables both.

@@ -53,12 +53,9 @@ describe("corvus-tutorial bundle", () => {
     const zippedMain = await zip.file("main.js")?.async("text");
     expect(zippedManifest).toBe(readFileSync("packages/corvus-tutorial/manifest.json", "utf8"));
     // main.js is esbuild output; CI enforces it matches the sources.
-    expect(zippedMain).toContain("registerCutscene");
     expect(zippedMain).toContain("registerMission");
+    expect(zippedMain).not.toContain("registerCutscene");
     expect(zippedMain).toContain("escort-corvus");
-    for (const id of ["wp1", "wp2", "wp3", "wp4", "wp5"]) {
-      expect(zippedMain).toContain(`"${id}"`);
-    }
 
     const manifest = parseManifest(JSON.parse(zippedManifest ?? "{}"));
     expect(manifest.id).toBe("corvus-tutorial");
@@ -66,9 +63,9 @@ describe("corvus-tutorial bundle", () => {
     expect(isCompatible(manifest)).toBe(true);
   });
 
-  it("registers the escort as a one-shot mission matching the runway", () => {
+  it("registers only the escort mission; guidance lives in the core mentor", () => {
     const { cutscenes, missions } = mountCorvus();
-    expect(cutscenes.map((cut) => cut.id)).toEqual(["wp1", "wp2", "wp3", "wp4", "wp5"]);
+    expect(cutscenes).toEqual([]);
     expect(missions).toHaveLength(1);
     expect(missions[0]).toMatchObject({
       id: "escort-corvus",
@@ -78,8 +75,5 @@ describe("corvus-tutorial bundle", () => {
       rewardRep: 1,
       once: true,
     });
-    // wp1 must send the player to the board before the first jump.
-    expect(cutscenes[0]?.beats[1]?.text).toContain("Mission Board");
-    expect(cutscenes[0]?.beats[1]?.text).toContain("accept my escort");
   });
 });

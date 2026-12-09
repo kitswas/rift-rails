@@ -5,7 +5,6 @@ import type { SaveSystem } from "./save";
 import type { SoundFXService } from "./audio";
 import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
-import type { CutsceneEngine } from "./cutscene";
 import type {
   ActionId,
   DifficultyPreset,
@@ -79,7 +78,6 @@ export interface EngineServiceDeps {
   sound?: SoundFXService;
   fx?: TransitionFXService;
   art?: DioramaPipelineService;
-  cutscene?: CutsceneEngine;
   text?: TextStrings;
   glossary?: Record<string, string>;
   transitions: Record<string, Phase[]>;
@@ -99,7 +97,6 @@ export class EngineService {
   private readonly sound: SoundFXService | undefined;
   private readonly fx: TransitionFXService | undefined;
   private readonly art: DioramaPipelineService | undefined;
-  private readonly cutscene: CutsceneEngine | undefined;
   private readonly text: TextStrings | undefined;
   private readonly glossary: Record<string, string> | undefined;
   private readonly transitions: Record<string, Phase[]>;
@@ -115,7 +112,6 @@ export class EngineService {
     this.sound = deps.sound;
     this.fx = deps.fx;
     this.art = deps.art;
-    this.cutscene = deps.cutscene;
     this.text = deps.text;
     this.glossary = deps.glossary;
     this.transitions = deps.transitions;
@@ -403,20 +399,6 @@ export class EngineService {
       }, 50);
     } else {
       this.deps.scrollStarted?.();
-    }
-    const snap = this.voyage.getSnapshot();
-    const firstId = this.cutscene?.firstCutscene();
-    if (
-      this.voyage.getPhase() === this.phaseOf("idle") &&
-      snap.jumpCount === 1 &&
-      firstId &&
-      !this.cutscene?.hasSeen(firstId, snap.seenCutscenes ?? [])
-    ) {
-      const play = (): void => {
-        this.cutscene?.play(firstId);
-      };
-      if (this.deps.schedule) this.deps.schedule(play, 120);
-      else play();
     }
   }
 
