@@ -120,7 +120,7 @@ export const GAME_DATA: GameData = {
   transitions: {
     START: ["IDLE", "DIALOGUE"],
     IDLE: ["DIALOGUE", "ENCOUNTER", "NAVIGATING", "JUMPING", "DEAD", "STRANDED", "IDLE"],
-    DIALOGUE: ["IDLE", "DEAD", "STRANDED"],
+    DIALOGUE: ["IDLE", "ENCOUNTER", "DEAD", "STRANDED"],
     ENCOUNTER: [
       "IDLE",
       "DIALOGUE",

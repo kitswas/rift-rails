@@ -1,7 +1,7 @@
 // THROWAWAY PROTOTYPE. Question: how should a first-time player be guided
 // through the real core loop (survey -> board -> contract -> jump -> gather)
 // by each of five presentation lenses? Variants run on the live game page via
-// ?tutorial-proto=mentor|minimal|drills|narrative|diegetic, drive the real
+// ?tutorial-proto=mentor|mentor-narrative|minimal|drills|narrative|diegetic, drive the real
 // voyage state, and reset the save on load. Dev-only: main.ts imports this
 // module dynamically and only when import.meta.env.DEV is true.
 import { GAME_DATA } from "../game/data";
@@ -11,10 +11,17 @@ import type { Voyage } from "../game/voyage";
 import type { SaveState } from "../game/types";
 import type { StoryScene } from "../game/storyline";
 
-export type TutorialVariant = "mentor" | "minimal" | "drills" | "narrative" | "diegetic";
+export type TutorialVariant =
+  | "mentor"
+  | "mentor-narrative"
+  | "minimal"
+  | "drills"
+  | "narrative"
+  | "diegetic";
 
 export const TUTORIAL_VARIANTS: Array<{ key: TutorialVariant; name: string }> = [
   { key: "mentor", name: "Mentor companion" },
+  { key: "mentor-narrative", name: "Mentor + narrative" },
   { key: "minimal", name: "Minimal NEXT chip" },
   { key: "drills", name: "Practice drills" },
   { key: "narrative", name: "Narrative choices" },
@@ -205,7 +212,8 @@ export function startTutorialPrototype(variant: TutorialVariant, deps: TutorialD
   let panel: HTMLDivElement | null = null;
   let chip: HTMLDivElement | null = null;
   let guideOn = true;
-  if (variant === "mentor" || variant === "drills") {
+  const isNarrative = variant === "narrative" || variant === "mentor-narrative";
+  if (variant === "mentor" || variant === "mentor-narrative" || variant === "drills") {
     panel = document.createElement("div");
     panel.className = "proto-panel";
     panel.dataset.protoUi = "true";
@@ -250,7 +258,7 @@ export function startTutorialPrototype(variant: TutorialVariant, deps: TutorialD
     if (
       variant === "diegetic" ||
       (variant === "minimal" && !guideOn) ||
-      (variant === "narrative" && narrativeOpen)
+      (isNarrative && narrativeOpen)
     ) {
       clearHighlight();
       return;
@@ -320,7 +328,7 @@ export function startTutorialPrototype(variant: TutorialVariant, deps: TutorialD
     base = voyage.getSnapshot();
     attempts = 0;
     clearHighlight();
-    if (variant === "narrative") playScene(current());
+    if (isNarrative) playScene(current());
     renderPanel();
     renderChip();
   }
@@ -329,7 +337,7 @@ export function startTutorialPrototype(variant: TutorialVariant, deps: TutorialD
     clearHighlight();
     if (variant === "diegetic") {
       engine.log("The loop is yours now: survey, act, improve, jump.", loreClass);
-    } else if (variant === "narrative") {
+    } else if (isNarrative) {
       playScene({
         ...current(),
         scene: {
@@ -396,7 +404,7 @@ export function startTutorialPrototype(variant: TutorialVariant, deps: TutorialD
     const snap = voyage.getSnapshot();
     const def = current();
     const overlay = document.getElementById("cutscene-overlay");
-    const sceneOpen = variant === "narrative" && narrativeOpen && overlay && !overlay.hidden;
+    const sceneOpen = isNarrative && narrativeOpen && overlay && !overlay.hidden;
     if (def.done(snap, base) && !sceneOpen) {
       ticks = [...ticks, def.word];
       if (variant === "diegetic") engine.log(def.react, loreClass);
@@ -407,7 +415,7 @@ export function startTutorialPrototype(variant: TutorialVariant, deps: TutorialD
         return;
       }
       enterStep();
-      if (variant === "mentor") renderPanel(def.react);
+      if (variant === "mentor" || variant === "mentor-narrative") renderPanel(def.react);
     }
     applyHighlight();
     renderChip();
