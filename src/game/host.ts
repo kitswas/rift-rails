@@ -281,6 +281,7 @@ function parseMissionDef(def: unknown): RegisteredMission | null {
     return null;
   }
   if (def.repReq !== undefined && (typeof def.repReq !== "number" || def.repReq < 0)) return null;
+  if (def.once !== undefined && typeof def.once !== "boolean") return null;
   if (!Array.isArray(def.steps) || def.steps.length === 0 || def.steps.length > 100) return null;
   if (
     !def.steps.every((step) => typeof step === "string" && step.length > 0 && step.length <= 128)

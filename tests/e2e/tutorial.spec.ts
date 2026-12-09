@@ -26,7 +26,9 @@ test.describe("optional Corvus tutorial", () => {
 
     await expect(page.locator("#cutscene-overlay")).toBeVisible();
     await expect(page.locator("#cutscene-speaker")).toHaveText("MASTER CORVUS // VEILED SCHOLAR");
-    await expect(page.locator("#cutscene-body")).toContainText("The Crucible needs Fuel");
+    await expect(page.locator("#cutscene-body")).toContainText(
+      "My business takes me to the Sanctuary",
+    );
     expect(await tutorialActive(page)).toBe(true);
     // Click through wp1 beats until the cutscene overlay closes itself;
     // capped so a broken plugin fails the test instead of hanging it.
@@ -49,6 +51,10 @@ test.describe("optional Corvus tutorial", () => {
     await page.locator("#btn-explore").click();
     await expect(page.locator("#btn-explore")).not.toHaveClass(/contextual-cue/);
     expect(await page.locator(".contextual-cue").count()).toBeLessThanOrEqual(1);
+
+    // Surveying the first hub cues the Mission Board — the way to Corvus's escort.
+    await expect(page.locator('[data-act-id="hub_mission"]')).toHaveClass(/contextual-cue/);
+    await expect(page.locator("#story-log")).toContainText("MISSION BOARD: Take Corvus's escort");
   });
 
   test("does not start Corvus dialogue when unchecked for a new game", async ({ page }) => {

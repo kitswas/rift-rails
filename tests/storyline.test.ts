@@ -66,6 +66,15 @@ describe("storyline definitions", () => {
     expect(validateStoryline(story)).toMatchObject({ id: "lost-lantern", first: "signal" });
   });
 
+  it("accepts afterMissionComplete as a start trigger", () => {
+    expect(
+      validateStoryline({
+        ...story,
+        start: { event: "afterMissionComplete", missionId: "supply_run" },
+      }),
+    ).not.toBeNull();
+  });
+
   it("requires safe phases for on-enter triggers", () => {
     expect(
       validateStoryline({ ...story, start: { event: "onEnter", phase: "IDLE" } }),
@@ -131,6 +140,25 @@ describe("storyline progression", () => {
       "answer",
       "record",
     ]);
+  });
+
+  it("starts on mission completion, not on acceptance", () => {
+    const voyage = makeVoyage();
+    const scenes: StoryScene[] = [];
+    const service = new StorylineService(voyage, {
+      show: (scene) => scenes.push(scene),
+    });
+    service.register("fixture-plugin", {
+      ...story,
+      start: { event: "afterMissionComplete", missionId: "supply_run" },
+    });
+
+    service.handleEvent("afterMission", { missionId: "supply_run" });
+    expect(scenes).toHaveLength(0);
+    service.handleEvent("afterMissionComplete", { missionId: "other" });
+    expect(scenes).toHaveLength(0);
+    service.handleEvent("afterMissionComplete", { missionId: "supply_run" });
+    expect(scenes.map((scene) => scene.node.id)).toEqual(["signal"]);
   });
 
   it("defers a triggered scene until the game enters a dialogue-safe phase", () => {

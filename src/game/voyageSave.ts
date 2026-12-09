@@ -118,11 +118,14 @@ export const VOYAGE_SAVE_FIELDS = {
     validate: (v) => v === undefined || v === null || isMissionRoute(v),
     restore: (v, { current, hasNode }) => {
       if (!isRecord(v)) return current.mission;
-      const steps = Array.isArray(v["steps"])
-        ? v["steps"].filter((step): step is string => typeof step === "string" && hasNode(step))
-        : [];
-      // A route with no resolvable steps (plugin unloaded) is dropped, not truncated.
-      if (steps.length === 0) return null;
+      const rawSteps = Array.isArray(v["steps"]) ? v["steps"] : [];
+      const steps = rawSteps.filter(
+        (step): step is string => typeof step === "string" && hasNode(step),
+      );
+      // A route with any unresolvable step (plugin unloaded) is dropped, not
+      // truncated: truncating would let the clamped index pay for a step
+      // that was never walked.
+      if (steps.length === 0 || steps.length !== rawSteps.length) return null;
       return {
         id: String(v["id"]),
         label: String(v["label"]),
@@ -133,6 +136,14 @@ export const VOYAGE_SAVE_FIELDS = {
       };
     },
     pick: (state) => (state.mission ? structuredClone(state.mission) : null),
+  },
+  completedMissions: {
+    validate: (v) => v === undefined || isStringArray(v),
+    restore: (v, { current }) =>
+      Array.isArray(v)
+        ? v.filter((x): x is string => typeof x === "string")
+        : [...current.completedMissions],
+    pick: (state) => [...state.completedMissions],
   },
   hull: {
     validate: (v) => inRange(v, 0, 10_000),

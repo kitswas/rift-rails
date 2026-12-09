@@ -92,6 +92,7 @@ function migrate(parsed: unknown): PersistedPayload | null {
   const cloned = deepClonePayload(parsed) as Record<string, unknown>;
   cloned["pluginState"] ??= {};
   cloned["storyProgress"] ??= {};
+  cloned["completedMissions"] ??= [];
   // Optional field with a default: pre-difficulty saves stay valid, no version bump.
   cloned["difficulty"] ??= "normal";
   if (!isValidPayload(cloned)) return null;

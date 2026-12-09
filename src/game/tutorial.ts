@@ -4,6 +4,7 @@ import { GAME_DATA } from "./data";
 import { pluginSettings } from "./pluginSettings";
 import type { PluginRegistry } from "./pluginRegistry";
 import { fetchVerifiedPluginZip } from "./pluginRegistry";
+import { pluginKey } from "./pluginKey";
 
 export const TUTORIAL_PLUGIN_ID = "corvus-tutorial";
 export const TUTORIAL_CHOICE_KEY = "rift.tutorial.next-game";
@@ -64,7 +65,15 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
 }
 
 /** Contextual, first-time-only cues on the real controls the tutorial plugin talks about. */
-export type ContextualCueKey = "explore" | "scout" | "travel" | "forge" | "yard" | "inspect";
+export type ContextualCueKey =
+  | "explore"
+  | "scout"
+  | "travel"
+  | "forge"
+  | "board"
+  | "accept"
+  | "yard"
+  | "inspect";
 
 export const CONTEXTUAL_CUE_SEEN_KEY = "rift.tutorial.cues.seen";
 
@@ -75,7 +84,7 @@ export interface ContextualCueDeps {
   cueClass: string;
   helpClass: string;
   log: (text: string, cls: string) => void;
-  phases: { idle: string; encounter: string };
+  phases: { idle: string; encounter: string; missionBoard: string };
 }
 
 export interface ContextualCues {
@@ -129,6 +138,18 @@ export function createContextualCues(deps: ContextualCueDeps): ContextualCues {
       selector: `#${GAME_DATA.dom.ids.tabForge}`,
       help: GAME_DATA.text.cueForge,
       phases: [deps.phases.idle],
+    },
+    {
+      key: "board",
+      selector: `#${GAME_DATA.dom.ids.encounterChoices} [data-act-id="hub_mission"]`,
+      help: GAME_DATA.text.cueBoard,
+      phases: [deps.phases.encounter],
+    },
+    {
+      key: "accept",
+      selector: `[data-mission-id="${pluginKey(TUTORIAL_PLUGIN_ID, "escort-corvus")}"]`,
+      help: GAME_DATA.text.cueAccept,
+      phases: [deps.phases.missionBoard],
     },
     {
       key: "yard",

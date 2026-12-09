@@ -332,6 +332,42 @@ describe("mission routes", () => {
     expect(voyage.state.rep).toBe(1);
   });
 
+  it("completes the Corvus escort route at the Sanctuary hub and lists it once", () => {
+    const completed: string[] = [];
+    const { voyage } = makeVoyage({
+      onMissionComplete: (mission) => completed.push(mission.id),
+    });
+    expect(
+      voyage.acceptMission(
+        mission({
+          id: "corvus-tutorial:escort-corvus",
+          label: "Escort Master Corvus",
+          steps: ["res", "res", "hunt"],
+          rewardFlux: 6,
+          rewardRep: 1,
+          once: true,
+        }),
+      ).ok,
+    ).toBe(true);
+
+    // The escort walks the fixed runway: res, res, hunt, then the hub pays.
+    voyage.completeJump("res", "Res One");
+    voyage.completeJump("res", "Res Two");
+    voyage.completeJump("hunt", "Wilds");
+    const result = voyage.completeJump("hub", "Sanctuary");
+
+    expect(result.missionComplete?.id).toBe("corvus-tutorial:escort-corvus");
+    expect(voyage.state.flux).toBe(6);
+    expect(voyage.state.rep).toBe(1);
+    expect(voyage.state.completedMissions).toEqual(["corvus-tutorial:escort-corvus"]);
+    expect(completed).toEqual(["corvus-tutorial:escort-corvus"]);
+    expect(
+      voyage.acceptMission(
+        mission({ id: "corvus-tutorial:escort-corvus", steps: ["res"], once: true }),
+      ),
+    ).toMatchObject({ ok: false, reason: "done" });
+  });
+
   it("abandons an unfinished route at the hub without paying", () => {
     const { voyage } = makeVoyage();
     voyage.acceptMission(
@@ -418,6 +454,7 @@ describe("voyage serialize", () => {
     };
     voyage.state.pluginState = { plugin: { melts: 2 } };
     voyage.state.difficulty = "hard";
+    voyage.state.completedMissions = ["corvus-tutorial:escort-corvus"];
     expect(
       voyage.acceptMission(
         mission({
@@ -434,6 +471,29 @@ describe("voyage serialize", () => {
     voyage.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
 
     expect(voyage.serialize()).toEqual(saved);
+  });
+
+  it("drops a saved route with any unresolvable step instead of truncating it", () => {
+    const { voyage } = makeVoyage();
+    voyage.acceptMission(
+      mission({ id: "m1", label: "Supply Run", steps: ["hunt", "res"], rewardFlux: 8 }),
+    );
+    voyage.completeJump("hunt", "Wilds");
+    const saved = voyage.serialize();
+    saved.mission = {
+      id: "m1",
+      label: "Supply Run",
+      steps: ["hunt", "missing-plugin:sector"],
+      index: 1,
+      rewardFlux: 8,
+      rewardRep: 0,
+    };
+
+    voyage.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
+
+    // Truncating to ["hunt"] at index 1 would pay at the next hub for a
+    // step that was never walked; the whole route must drop instead.
+    expect(voyage.getSnapshot().mission).toBeNull();
   });
 
   it("stores the final cutscene in the seen list", () => {

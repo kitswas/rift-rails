@@ -67,6 +67,12 @@ describe("migratePayload rejection", () => {
     expect(migratePayload(validPayload())?.jumpCount).toBe(3);
   });
 
+  it("defaults completedMissions for old saves and rejects non-string entries", () => {
+    expect(migratePayload(validPayload())?.completedMissions).toEqual([]);
+    expect(migratePayload({ ...validPayload(), completedMissions: ["m1", 7] })).toBeNull();
+    expect(migratePayload({ ...validPayload(), completedMissions: "m1" })).toBeNull();
+  });
+
   it("rejects jumpCount below 1", () => {
     expect(migratePayload({ ...validPayload(), jumpCount: 0 })).toBeNull();
   });

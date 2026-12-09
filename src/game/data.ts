@@ -271,6 +271,8 @@ export const GAME_DATA: GameData = {
     cueForge: "IMPROVE: Spend Flux to improve the Train.",
     cueYard: "DEPOT: Visit the depot master at a Mission Hub to outfit the Train.",
     cueInspect: "INSPECT: Select a HUD stat to learn what it means.",
+    cueBoard: "MISSION BOARD: Take Corvus's escort before you jump.",
+    cueAccept: "ESCORT: Accept Corvus's contract to start the route.",
     noneState: "None",
     formatTier: (val) => `Tier ${val}`,
     formatPct: (val) => `${val}%`,
@@ -315,6 +317,7 @@ export const GAME_DATA: GameData = {
     logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull.`,
     logMissionComplete: (label, flux, rep) =>
       `Mission complete: ${label}. +${flux} Flux, +${rep} Rep.`,
+    logMissionStep: (label, done, total) => `Route ${label}: ${done} of ${total} stops walked.`,
     logDesperate: "DESPERATE MEASURE: Turned Hull into Fuel.",
     logDead: "TRAIN WRECKED. The voyage ends here.",
     logStranded: "STRANDED. No Fuel, Hull, or Energy.",

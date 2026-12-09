@@ -69,6 +69,7 @@ export type PluginEventName =
   | "afterAction"
   | "afterJump"
   | "afterMission"
+  | "afterMissionComplete"
   | "onDeath"
   | "onSave";
 
@@ -77,6 +78,7 @@ export const KNOWN_EVENTS: ReadonlySet<string> = new Set([
   "afterAction",
   "afterJump",
   "afterMission",
+  "afterMissionComplete",
   "onDeath",
   "onSave",
 ]);
@@ -127,6 +129,7 @@ export interface RegisteredMission {
   steps: string[];
   rewardFlux?: number;
   rewardRep?: number;
+  once?: boolean;
   [key: string]: unknown;
 }
 

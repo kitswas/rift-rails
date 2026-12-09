@@ -54,6 +54,8 @@ export interface MissionDefinition {
   steps: string[];
   rewardFlux: number;
   rewardRep: number;
+  /** Pay once per voyage; the board stops listing it after payout. */
+  once?: boolean;
 }
 
 /** A hub-to-hub storyline route: fixed node steps plus the next step to visit. */
@@ -64,6 +66,7 @@ export interface MissionRoute {
   index: number;
   rewardFlux: number;
   rewardRep: number;
+  once?: boolean;
 }
 
 export interface SaveState {
@@ -71,6 +74,7 @@ export interface SaveState {
   jumpCount: number;
   sectorBag: string[];
   mission: MissionRoute | null;
+  completedMissions: string[];
   hull: number;
   fuel: number;
   flux: number;
@@ -99,6 +103,7 @@ export interface SerializedVoyage {
   jumpCount: number;
   sectorBag: string[];
   mission: MissionRoute | null;
+  completedMissions?: string[];
   hull: number;
   fuel: number;
   flux: number;
@@ -289,6 +294,8 @@ export interface TextStrings {
   cueForge: string;
   cueYard: string;
   cueInspect: string;
+  cueBoard: string;
+  cueAccept: string;
   noneState: string;
   formatTier: (val: number) => string;
   formatPct: (val: number) => string;
@@ -328,6 +335,7 @@ export interface TextStrings {
   logGreenhouse: (yieldAmount: number) => string;
   logGoblin: (yieldAmount: number) => string;
   logMissionComplete?: (label: string, flux: number, rep: number) => string;
+  logMissionStep?: (label: string, done: number, total: number) => string;
   logDesperate: string;
   logDead: string;
   logStranded: string;

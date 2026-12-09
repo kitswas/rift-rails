@@ -152,6 +152,13 @@ conduit.init();
 const voyage = new Voyage(registry, GAME_DATA.config, conduit, undefined, {
   random: () => Math.random(),
   onMission: (mission) => bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
+  onMissionComplete: (mission) =>
+    bus.emit("afterMissionComplete", {
+      missionId: mission.id,
+      label: mission.label,
+      rewardFlux: mission.rewardFlux,
+      rewardRep: mission.rewardRep,
+    }),
 });
 
 const storylines = {
@@ -374,7 +381,13 @@ storylineService = new StorylineService(voyage, {
   changed: renderStoryJournal,
   save: () => void save.saveAsync(),
 });
-for (const event of ["afterAction", "afterJump", "afterMission", "onEnter"] as StoryEvent[]) {
+for (const event of [
+  "afterAction",
+  "afterJump",
+  "afterMission",
+  "afterMissionComplete",
+  "onEnter",
+] as StoryEvent[]) {
   bus.on(event, (payload) => {
     const handle = (): void => storylineService?.handleEvent(event, payload);
     if (event === "onEnter") window.setTimeout(handle, 0);
@@ -812,6 +825,7 @@ const contextualCues = createContextualCues({
   phases: {
     idle: GAME_DATA.phases.idle,
     encounter: GAME_DATA.phases.encounter,
+    missionBoard: GAME_DATA.phases.mission_board,
   },
 });
 

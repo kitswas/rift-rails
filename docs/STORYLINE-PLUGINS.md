@@ -19,7 +19,7 @@ its own original cast.
 | `id`          | `/^[a-z0-9][a-z0-9_-]{0,31}$/i`; unique per plugin                      |
 | `title`       | non-empty, at most 120 chars                                            |
 | `description` | non-empty, at most 500 chars                                            |
-| `start`       | trigger that begins the story; `afterAction`, `afterJump`, or `onEnter` |
+| `start`       | trigger that begins the story; `afterAction`, `afterJump`, `afterMission`, `afterMissionComplete`, or `onEnter` |
 | `first`       | id of the entry node; this node must not have a `trigger`               |
 | `nodes`       | 1–16 nodes; whole definition serialized under 64 KiB                    |
 
@@ -35,12 +35,15 @@ Triggers:
 { event: "afterAction", actionId: "res_harvest", success: true }
 { event: "afterJump", jumpCount: 2 }
 { event: "afterMission", missionId: "supply_delivery" }
+{ event: "afterMissionComplete", missionId: "my-plugin:my-route" }
 { event: "onEnter", phase: "ENCOUNTER" }
 ```
 
 `actionId` must be a real key of `GAME_DATA.actions` and `missionId` a real key
-of `GAME_DATA.missions` (`src/game/data.ts`); the host emits `afterAction` with
-`{ actionId, success }` and `afterMission` with `{ missionId, label }`
+of `GAME_DATA.missions` (`src/game/data.ts`) or a registered mission id; the
+host emits `afterAction` with `{ actionId, success }`, `afterMission` with
+`{ missionId, label }` on acceptance, and `afterMissionComplete` with
+`{ missionId, label, rewardFlux, rewardRep }` when the mission pays
 (`src/main.ts`).
 
 ## X-verb-Y chain rule
@@ -75,10 +78,10 @@ Example (`rail-keeper`):
 
 ## Missions
 
-`api.registerMission(def)` adds a contract to the Mission Hub board. The board lists
-it once the player's Reputation meets `repReq`. An empty `steps` list is an instant
-contract that pays on acceptance; otherwise accepting it starts a fixed route of
-nodes for the next jumps.
+`api.registerMission(def)` adds a route to the Mission Hub board. The board lists
+it once the player's Reputation meets `repReq`. Accepting it starts a fixed route
+of nodes for the next jumps; instant contracts (empty `steps`) are core data only
+and cannot be registered by plugins.
 
 | Field                     | Rule                                                                     |
 | ------------------------- | ------------------------------------------------------------------------ |
@@ -87,15 +90,17 @@ nodes for the next jumps.
 | `desc`                    | optional, at most 2048 chars                                             |
 | `repReq`                  | optional non-negative Reputation gate                                    |
 | `costFuel`                | optional non-negative Fuel paid on acceptance                            |
-| `steps`                   | 0–100 node ids, each 1–128 chars; empty means an instant contract         |
-| `rewardFlux`, `rewardRep` | optional non-negative integers, paid on acceptance or route completion    |
+| `steps`                   | 1–100 node ids, each 1–128 chars                                            |
+| `once`                    | optional boolean; pay once per voyage, then leave the board                 |
+| `rewardFlux`, `rewardRep` | optional non-negative integers, paid when the route completes               |
 
 Steps are used verbatim. Write base nodes as `hunt`, `res`, `maze` or `hub`, and your
 own nodes fully qualified as `my-plugin:my-node`. The route never replaces the
 opening runway or a waypoint Hub, and a step only advances when that node is actually
 visited. The mission resolves at the next Mission Hub: all steps seen pays the
-reward, an unfinished route is dropped. Unloading the plugin removes its missions
-and any active route that steps through its nodes.
+reward, an unfinished route is dropped. `afterMissionComplete` fires only on
+payout. Unloading the plugin removes its missions and any active route that
+steps through its nodes.
 
 ## Adding a plugin
 

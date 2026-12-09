@@ -91,8 +91,10 @@ describe("createContextualCues", () => {
       <button id="tab-forge"></button>
       <div id="encounter-choices">
         <button class="decoy-yard">Dockyard Repairs</button>
+        <button data-act-id="hub_mission">Visit the mission board</button>
         <button data-act-id="hub_yard">Visit the depot</button>
       </div>
+      <button data-mission-id="corvus-tutorial:escort-corvus">Escort Master Corvus</button>
       <button data-inspect="hull"></button>
     `;
     const listeners = new Map<string, (payload: unknown) => void>();
@@ -109,7 +111,7 @@ describe("createContextualCues", () => {
       cueClass: "contextual-cue",
       helpClass: "log-help",
       log: (text) => logs.push(text),
-      phases: { idle: "IDLE", encounter: "ENCOUNTER" },
+      phases: { idle: "IDLE", encounter: "ENCOUNTER", missionBoard: "MISSION_BOARD" },
     };
     return { cues: createContextualCues(deps), listeners, logs };
   }
@@ -143,7 +145,8 @@ describe("createContextualCues", () => {
     const { cues, listeners } = makeCueDeps();
     cues.enable();
 
-    // Clear every idle cue first; the depot one only fires in ENCOUNTER.
+    // Clear every idle cue first; the depot one only fires in ENCOUNTER,
+    // after the mission-board cue that precedes it.
     while (document.querySelector(".contextual-cue")) {
       document.querySelector<HTMLElement>(".contextual-cue")?.click();
       listeners.get("onEnter")?.({ phase: "IDLE" });
@@ -151,8 +154,34 @@ describe("createContextualCues", () => {
 
     listeners.get("onEnter")?.({ phase: "ENCOUNTER" });
     expect(
+      document.querySelector('[data-act-id="hub_mission"]')?.classList.contains("contextual-cue"),
+    ).toBe(true);
+
+    document.querySelector<HTMLElement>('[data-act-id="hub_mission"]')?.click();
+    listeners.get("onEnter")?.({ phase: "ENCOUNTER" });
+    expect(
       document.querySelector('[data-act-id="hub_yard"]')?.classList.contains("contextual-cue"),
     ).toBe(true);
     expect(document.querySelector(".decoy-yard")?.classList.contains("contextual-cue")).toBe(false);
+  });
+
+  it("points at the mission board, then at the escort card on the board", () => {
+    const { cues, listeners, logs } = makeCueDeps();
+    cues.enable();
+
+    listeners.get("onEnter")?.({ phase: "ENCOUNTER" });
+    expect(
+      document.querySelector('[data-act-id="hub_mission"]')?.classList.contains("contextual-cue"),
+    ).toBe(true);
+    expect(logs).toEqual(["MISSION BOARD: Take Corvus's escort before you jump."]);
+
+    document.querySelector<HTMLElement>('[data-act-id="hub_mission"]')?.click();
+    listeners.get("onEnter")?.({ phase: "MISSION_BOARD" });
+    expect(
+      document
+        .querySelector('[data-mission-id="corvus-tutorial:escort-corvus"]')
+        ?.classList.contains("contextual-cue"),
+    ).toBe(true);
+    expect(logs).toContain("ESCORT: Accept Corvus's contract to start the route.");
   });
 });

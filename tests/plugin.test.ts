@@ -420,6 +420,7 @@ describe("plugin registration", () => {
       steps: ["hunt", "test-plugin:market"],
       repReq: 2,
       rewardFlux: 40,
+      once: true,
     };
     (
       host as unknown as {
@@ -430,7 +431,22 @@ describe("plugin registration", () => {
       id: "test-plugin:supply",
       steps: ["hunt", "test-plugin:market"],
       repReq: 2,
+      once: true,
     });
+  });
+
+  it("rejects a mission with a non-boolean once flag", () => {
+    const { host, missions, logs } = makeHost([]);
+    (
+      host as unknown as {
+        handleMessage(id: string, message: { type: string; def: unknown }): void;
+      }
+    ).handleMessage("test-plugin", {
+      type: "register-mission",
+      def: { id: "bad", label: "Bad", steps: ["hunt"], once: "yes" },
+    });
+    expect(missions.size).toBe(0);
+    expect(logs).toContain("[test-plugin] rejected mission: invalid definition");
   });
 
   it("rejects a mission without steps", () => {

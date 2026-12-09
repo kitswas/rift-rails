@@ -39,6 +39,7 @@ export function createInitialState(config: GameConfig): SaveState {
     jumpCount: 1,
     sectorBag: [],
     mission: null,
+    completedMissions: [],
     hull: config.MAX_HULL,
     fuel: config.START_FUEL,
     flux: 0,
@@ -69,6 +70,12 @@ export interface VoyageHooks {
   onSound?: (kind: "success" | "damage") => void;
   onSave?: () => void;
   onMission?: (mission: { id: string; label: string }) => void;
+  onMissionComplete?: (mission: {
+    id: string;
+    label: string;
+    rewardFlux: number;
+    rewardRep: number;
+  }) => void;
   random?: () => number;
 }
 
@@ -102,6 +109,7 @@ export class Voyage {
     this.conduit = conduit;
     this.state = cloneState(initial ?? createInitialState(config));
     this.state.storyProgress ??= {};
+    this.state.completedMissions ??= [];
     this.hooks = hooks;
   }
 
@@ -402,8 +410,11 @@ export class Voyage {
   acceptMission(mission: MissionDefinition): {
     ok: boolean;
     completed: boolean;
-    reason?: "rep" | "fuel" | "active";
+    reason?: "rep" | "fuel" | "active" | "done";
   } {
+    if (mission.once && this.state.completedMissions.includes(mission.id)) {
+      return { ok: false, completed: false, reason: "done" };
+    }
     if (mission.repReq > this.state.rep) return { ok: false, completed: false, reason: "rep" };
     if (mission.costFuel > this.state.fuel) {
       return { ok: false, completed: false, reason: "fuel" };
@@ -416,9 +427,18 @@ export class Voyage {
     if (mission.steps.length === 0) {
       this.state.flux += mission.rewardFlux;
       this.state.rep += mission.rewardRep;
+      if (mission.once && !this.state.completedMissions.includes(mission.id)) {
+        this.state.completedMissions.push(mission.id);
+      }
       this.enforceStateBounds();
       this.hooks.onSave?.();
       this.hooks.onMission?.({ id: mission.id, label: mission.label });
+      this.hooks.onMissionComplete?.({
+        id: mission.id,
+        label: mission.label,
+        rewardFlux: mission.rewardFlux,
+        rewardRep: mission.rewardRep,
+      });
       return { ok: true, completed: true };
     }
 
@@ -429,6 +449,7 @@ export class Voyage {
       index: 0,
       rewardFlux: mission.rewardFlux,
       rewardRep: mission.rewardRep,
+      ...(mission.once ? { once: true } : {}),
     };
     this.hooks.onSave?.();
     this.hooks.onMission?.({ id: mission.id, label: mission.label });
@@ -464,6 +485,9 @@ export class Voyage {
     if (!completed) return null;
     this.state.flux += mission.rewardFlux;
     this.state.rep += mission.rewardRep;
+    if (mission.once && !this.state.completedMissions.includes(mission.id)) {
+      this.state.completedMissions.push(mission.id);
+    }
     return {
       id: mission.id,
       label: mission.label,
@@ -535,6 +559,7 @@ export class Voyage {
     this.state.targetDimName = null;
     this.state.isSurveyed = false;
     const missionComplete = this.finishMission(targetDimId);
+    if (missionComplete) this.hooks.onMissionComplete?.(missionComplete);
     this.enforceStateBounds();
     this.hooks.onSave?.();
     return { jumpCount: this.state.jumpCount, greenhouseYield, goblinYield, missionComplete };

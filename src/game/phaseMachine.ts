@@ -184,7 +184,9 @@ export class PhaseMachine {
       },
       [phases.missionBoard]: {
         onEnter: () => {
+          const done = new Set(voyage.getSnapshot().completedMissions);
           for (const mission of registry.listMissions()) {
+            if (mission.once && done.has(mission.id)) continue;
             deps.addMenuItem(
               mission.label,
               () => {
@@ -259,6 +261,18 @@ export class PhaseMachine {
                     mission.rewardFlux,
                     mission.rewardRep,
                   ) ?? `Mission complete: ${mission.label}.`,
+                  classes.logSuccess,
+                );
+              }
+              const activeMission = voyage.getSnapshot().mission;
+              if (activeMission && activeMission.steps.length > 0) {
+                deps.log(
+                  text?.logMissionStep?.(
+                    activeMission.label,
+                    activeMission.index,
+                    activeMission.steps.length,
+                  ) ??
+                    `Route ${activeMission.label}: ${activeMission.index} of ${activeMission.steps.length} stops walked.`,
                   classes.logSuccess,
                 );
               }
