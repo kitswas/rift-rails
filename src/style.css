@@ -1544,14 +1544,6 @@ h2 {
   }
 }
 
-.tutorial-highlight,
-.contextual-cue {
-  border-color: var(--action) !important;
-  box-shadow:
-    0 0 0 2px rgb(var(--action-rgb) / 0.35),
-    0 0 18px rgb(var(--action-rgb) / 0.28) !important;
-}
-
 /* ================= BUTTONS & CONTROLS ================= */
 button {
   background-color: #131824;
@@ -3110,12 +3102,6 @@ button:disabled {
   letter-spacing: 0.12em;
   border-bottom: 1px solid var(--border);
   padding-bottom: 3px;
-}
-
-.tutorial-highlight,
-.contextual-cue {
-  border-color: var(--action) !important;
-  box-shadow: 0 0 0 2px rgb(140 59 50 / 35%) !important;
 }
 
 /* Wood substrate, paper notes pinned on top */

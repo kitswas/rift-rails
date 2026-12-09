@@ -1,10 +1,9 @@
-import type { Cutscene, CutsceneId, Phase } from "./types";
+import type { Cutscene, Phase } from "./types";
 import type { Registry } from "./registry";
 import type { Voyage } from "./voyage";
 import type { SoundFXService } from "./audio";
 import type { StoryScene } from "./storyline";
-import { parsePluginKey, pluginKey } from "./pluginKey";
-import { TUTORIAL_PLUGIN_ID } from "./tutorial";
+import { parsePluginKey } from "./pluginKey";
 
 export interface CutsceneRefGetter {
   get: (key: string) => HTMLElement | null;
@@ -20,20 +19,10 @@ export interface CutsceneDeps {
   refs: CutsceneRefGetter;
   formatProgress?: (beat: number, total: number) => string;
   formatChainLine?: (actor: string, verb: string, target: string, outcome: string) => string;
-  skipLabel?: string;
-  tutorialHighlightClass?: string;
   logLoreClass?: string;
   dialoguePhase?: Phase;
   idlePhase?: Phase;
-  firstCutsceneId?: CutsceneId;
 }
-
-/**
- * Waypoint cutscenes are keyed by the namespaced ids the host assigns when a
- * plugin registers them (e.g. `corvus-tutorial:wp3`). Bare ids never exist in
- * the registry.
- */
-const WAYPOINT_ID_PREFIX = pluginKey(TUTORIAL_PLUGIN_ID, "wp");
 
 interface QueuedScene {
   cutscene: Cutscene;
@@ -49,7 +38,7 @@ export class CutsceneEngine {
   returnFocus: Element | null = null;
   private readonly pending: QueuedScene[] = [];
   private activeChoice: ((choiceIndex: number) => void) | null = null;
-  private activeSpeaker = "MASTER CORVUS // VEILED SCHOLAR";
+  private activeSpeaker = "SIGNAL";
   private activeChain: string | null = null;
   private activeStory = false;
   private activePluginId: string | null = null;
@@ -68,12 +57,9 @@ export class CutsceneEngine {
     target: string,
     outcome: string,
   ) => string;
-  private readonly skipLabel: string;
-  private readonly tutorialHighlightClass: string;
   private readonly logLoreClass: string;
   private readonly dialoguePhase: Phase;
   private readonly idlePhase: Phase;
-  private readonly firstCutsceneId: CutsceneId | undefined;
 
   constructor(deps: CutsceneDeps) {
     this.registry = deps.registry;
@@ -87,12 +73,9 @@ export class CutsceneEngine {
     this.formatChainLine =
       deps.formatChainLine ??
       ((actor, verb, target, outcome) => `${actor} ${verb} ${target}: ${outcome}`);
-    this.skipLabel = deps.skipLabel ?? "Skip tutorial";
-    this.tutorialHighlightClass = deps.tutorialHighlightClass ?? "tutorial-highlight";
     this.logLoreClass = deps.logLoreClass ?? "log-lore";
     this.dialoguePhase = deps.dialoguePhase ?? "DIALOGUE";
     this.idlePhase = deps.idlePhase ?? "IDLE";
-    this.firstCutsceneId = deps.firstCutsceneId;
   }
 
   private el(key: string): HTMLElement | null {
@@ -105,24 +88,7 @@ export class CutsceneEngine {
   ): boolean {
     if (seen.includes(cutsceneId)) return true;
     const parsed = parsePluginKey(cutsceneId);
-    return parsed?.pluginId === TUTORIAL_PLUGIN_ID && seen.includes(parsed.localId);
-  }
-
-  /** Waypoint lookup: the tutorial's namespaced wp cutscene for this jump, if unseen. */
-  cutsceneForJump(jumpCount: number, seen?: readonly string[]): string | null {
-    const seenList = seen ?? [];
-    const id = `${WAYPOINT_ID_PREFIX}${jumpCount}`;
-    if (this.registry.getCutscene(id) && !this.hasSeen(id, seenList)) return id;
-    return null;
-  }
-
-  firstCutscene(): string | null {
-    if (this.firstCutsceneId !== undefined) {
-      return this.registry.getCutscene(this.firstCutsceneId) ? this.firstCutsceneId : null;
-    }
-    const wp1 = `${WAYPOINT_ID_PREFIX}1`;
-    if (this.registry.getCutscene(wp1)) return wp1;
-    return this.registry.listCutsceneIds()[0] ?? null;
+    return parsed !== null && seen.includes(parsed.localId);
   }
 
   trapFocus(event: Event): void {
@@ -130,7 +96,7 @@ export class CutsceneEngine {
     const kb = event as KeyboardEvent;
     if (kb.key === "Tab") {
       event.preventDefault();
-      const focusables = ["cutsceneSkip", "cutsceneBtnA", "cutsceneBtnB"]
+      const focusables = ["cutsceneBtnA", "cutsceneBtnB"]
         .map((key) => this.el(key))
         .filter((node): node is HTMLElement => node !== null && !node.hidden);
       if (focusables.length === 0) return;
@@ -151,10 +117,6 @@ export class CutsceneEngine {
     }
   }
 
-  showExploreHint(): void {
-    this.el("btnExplore")?.classList.add(this.tutorialHighlightClass);
-  }
-
   play(cutsceneId: string): void {
     const resolved = this.registry.getCutscene(cutsceneId);
     if (!resolved) {
@@ -165,7 +127,7 @@ export class CutsceneEngine {
     const parsed = parsePluginKey(cutsceneId);
     this.enqueue({
       cutscene: resolved,
-      speaker: "MASTER CORVUS // VEILED SCHOLAR",
+      speaker: "SIGNAL",
       ...(parsed ? { pluginId: parsed.pluginId } : {}),
     });
   }
@@ -189,17 +151,6 @@ export class CutsceneEngine {
       onChoice,
       pluginId: scene.pluginId,
     });
-  }
-
-  /** Skip the tutorial for this voyage: every waypoint scene is marked seen. */
-  skipTutorial(): void {
-    for (const id of this.registry.listCutsceneIds()) {
-      if (id.startsWith(WAYPOINT_ID_PREFIX)) this.voyage.markCutsceneSeen(id);
-    }
-    for (let i = this.pending.length - 1; i >= 0; i--) {
-      if (this.pending[i]?.pluginId === TUTORIAL_PLUGIN_ID) this.pending.splice(i, 1);
-    }
-    if (this.activePluginId === TUTORIAL_PLUGIN_ID && !this.activeStory) this.close();
   }
 
   cancelPluginScenes(pluginId: string): void {
@@ -280,11 +231,6 @@ export class CutsceneEngine {
       btnB.innerText = beat.choiceB ? `[B] "${beat.choiceB}"` : "";
       btnB.hidden = !beat.choiceB;
     }
-    const skip = this.el("cutsceneSkip");
-    if (skip) {
-      skip.hidden = this.activePluginId !== TUTORIAL_PLUGIN_ID || this.activeStory;
-      skip.innerText = skip.hidden ? "" : this.skipLabel;
-    }
   }
 
   advance(choiceIndex = 0): void {
@@ -328,7 +274,6 @@ export class CutsceneEngine {
     this.activeChain = null;
     this.activeStory = false;
     this.activePluginId = null;
-    if (cutscene?.id === this.firstCutscene()) this.showExploreHint();
     const returnFocus = this.returnFocus as HTMLElement | null;
     let focusRestored = false;
     if (

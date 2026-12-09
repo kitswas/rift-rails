@@ -4,24 +4,17 @@
 import type { PluginLifecycle } from "../../src/game/workerProtocol";
 import type { GameAction, NodeDefinition, SaveState } from "../../src/game/types";
 import type { Registry } from "../../src/game/registry";
-import corvusTutorial from "../../packages/corvus-tutorial/main";
 import fieldRepair from "../../packages/field-repair/main";
 import glassCourier from "../../packages/glass-courier/main";
 import railKeeper from "../../packages/rail-keeper/main";
 import riftSalvager from "../../packages/rift-salvager/main";
 import type { HarnessBus } from "./bus";
 
-export type PluginId =
-  | "rift-salvager"
-  | "field-repair"
-  | "corvus-tutorial"
-  | "rail-keeper"
-  | "glass-courier";
+export type PluginId = "rift-salvager" | "field-repair" | "rail-keeper" | "glass-courier";
 
 const PLUGIN_SOURCES: Record<PluginId, PluginLifecycle> = {
   "rift-salvager": riftSalvager,
   "field-repair": fieldRepair,
-  "corvus-tutorial": corvusTutorial,
   "rail-keeper": railKeeper,
   "glass-courier": glassCourier,
 };

@@ -3,7 +3,6 @@ import type { Registry } from "./registry";
 import type { Voyage } from "./voyage";
 import type { TransitionFXService } from "./fx";
 import type { SoundFXService } from "./audio";
-import type { CutsceneEngine } from "./cutscene";
 
 export interface PhaseMachineDeps {
   transitionTo: (phase: Phase) => boolean;
@@ -31,10 +30,8 @@ export interface PhaseMachineDeps {
   showNavScreen?: (visible: boolean) => void;
   /** Runs on every IDLE entry; focus restoration uses it to wait out a jump. */
   onIdle?: () => void;
-  schedule?: (fn: () => void, ms: number) => void;
   fx?: TransitionFXService;
   sound?: SoundFXService;
-  cutscene?: CutsceneEngine;
 }
 
 export interface PhaseNames {
@@ -96,11 +93,6 @@ export class PhaseMachine {
       const next = voyage.evaluateSurvival();
       if (next) deps.transitionTo(next);
     };
-    const schedule = (fn: () => void, ms: number): void => {
-      if (deps.schedule) deps.schedule(fn, ms);
-      else fn();
-    };
-
     this.hooks = {
       [phases.idle]: {
         onEnter: () => deps.onIdle?.(),
@@ -285,16 +277,6 @@ export class PhaseMachine {
             () => {
               deps.transitionTo(phases.idle);
               evaluateSurvival();
-              const currentSnap = voyage.getSnapshot();
-              const nextCutscene = deps.cutscene?.cutsceneForJump(
-                currentSnap.jumpCount,
-                currentSnap.seenCutscenes ?? [],
-              );
-              if (nextCutscene) {
-                schedule(() => {
-                  deps.cutscene?.play(nextCutscene);
-                }, 150);
-              }
             },
           );
         },

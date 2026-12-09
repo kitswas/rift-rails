@@ -110,7 +110,6 @@ export function createRegistry(): Registry {
 
 type EngineFX = NonNullable<EngineServiceDeps["fx"]>;
 type EngineSound = NonNullable<EngineServiceDeps["sound"]>;
-type EngineCutscene = NonNullable<EngineServiceDeps["cutscene"]>;
 
 // Jump effects are the only async step in the loop; the stub completes them
 // synchronously so a run is a pure function of its seed.
@@ -135,15 +134,6 @@ function soundStub(): EngineSound {
     playDialogueChime: () => {},
     silenceOnDeath: () => {},
   } as unknown as EngineSound;
-}
-
-function cutsceneStub(): EngineCutscene {
-  return {
-    firstCutscene: () => null,
-    hasSeen: () => true,
-    cutsceneForJump: () => null,
-    play: () => {},
-  } as unknown as EngineCutscene;
 }
 
 interface GrantRequest {
@@ -289,10 +279,8 @@ export class BalanceDriver {
         btnAction: GAME_DATA.dom.classes.btnAction ?? "btn-action",
         logSuccess: GAME_DATA.dom.classes.logSuccess ?? "log-success",
       },
-      schedule: (fn) => fn(),
       fx: fxStub(),
       sound: soundStub(),
-      cutscene: cutsceneStub(),
     });
     this.engine.attachHooks(phaseMachine.hooks);
     this.engine.ignite();

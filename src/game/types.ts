@@ -217,7 +217,6 @@ export type GameConfig = {
   DEPTH_REWARD_STEP: number;
   JUMP_CHARGE_MS: number;
   JUMP_TOTAL_MS: number;
-  CORVUS_FINAL_CUTSCENE: string;
   FX_STAR_COUNT: number;
   FX_VIBRATE_PATTERN: number[];
 };
@@ -288,14 +287,6 @@ export interface TextStrings {
   btnContinueEmpty: string;
   btnNewGame: string;
   formatVoyageRecord: (best: number, voyages: number) => string;
-  cueExplore: string;
-  cueScout: string;
-  cueTravel: string;
-  cueForge: string;
-  cueYard: string;
-  cueInspect: string;
-  cueBoard: string;
-  cueAccept: string;
   noneState: string;
   formatTier: (val: number) => string;
   formatPct: (val: number) => string;
@@ -307,7 +298,6 @@ export interface TextStrings {
   btnExploreClosed: (cost: number) => string;
   btnExploreHub: (cost: number) => string;
   formatCutsceneProgress: (beat: number, total: number) => string;
-  btnCutsceneSkip: string;
   formatChainLine: (actor: string, verb: string, target: string, outcome: string) => string;
   btnJump: (cost: number) => string;
   btnDesperate: (cost: number, yieldAmount: number) => string;

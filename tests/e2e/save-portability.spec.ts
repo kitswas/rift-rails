@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 test("exports and imports the save archive", async ({ page }) => {
   await page.goto("/?debug");
   await page.locator("#btn-new-game").click();
-  await page.locator("#enable-tutorial").uncheck();
   await page.locator("#btn-depart").click();
   await expect(page.locator("#game-container")).toBeVisible();
   await page.locator("#tab-settings").click();

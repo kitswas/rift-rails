@@ -332,7 +332,7 @@ describe("mission routes", () => {
     expect(voyage.state.rep).toBe(1);
   });
 
-  it("completes the Corvus escort route at the Sanctuary hub and lists it once", () => {
+  it("pays a once route once and refuses it afterwards", () => {
     const completed: string[] = [];
     const { voyage } = makeVoyage({
       onMissionComplete: (mission) => completed.push(mission.id),
@@ -340,8 +340,8 @@ describe("mission routes", () => {
     expect(
       voyage.acceptMission(
         mission({
-          id: "corvus-tutorial:escort-corvus",
-          label: "Escort Master Corvus",
+          id: "escort-run",
+          label: "Escort Run",
           steps: ["res", "res", "hunt"],
           rewardFlux: 6,
           rewardRep: 1,
@@ -350,21 +350,19 @@ describe("mission routes", () => {
       ).ok,
     ).toBe(true);
 
-    // The escort walks the fixed runway: res, res, hunt, then the hub pays.
+    // The route walks the fixed runway: res, res, hunt, then the hub pays.
     voyage.completeJump("res", "Res One");
     voyage.completeJump("res", "Res Two");
     voyage.completeJump("hunt", "Wilds");
     const result = voyage.completeJump("hub", "Sanctuary");
 
-    expect(result.missionComplete?.id).toBe("corvus-tutorial:escort-corvus");
+    expect(result.missionComplete?.id).toBe("escort-run");
     expect(voyage.state.flux).toBe(6);
     expect(voyage.state.rep).toBe(1);
-    expect(voyage.state.completedMissions).toEqual(["corvus-tutorial:escort-corvus"]);
-    expect(completed).toEqual(["corvus-tutorial:escort-corvus"]);
+    expect(voyage.state.completedMissions).toEqual(["escort-run"]);
+    expect(completed).toEqual(["escort-run"]);
     expect(
-      voyage.acceptMission(
-        mission({ id: "corvus-tutorial:escort-corvus", steps: ["res"], once: true }),
-      ),
+      voyage.acceptMission(mission({ id: "escort-run", steps: ["res"], once: true })),
     ).toMatchObject({ ok: false, reason: "done" });
   });
 
@@ -434,7 +432,7 @@ describe("voyage serialize", () => {
 
   it("round-trips serialize and loadState without changing hull", () => {
     const { voyage } = makeVoyage();
-    voyage.markCutsceneSeen(GAME_DATA.config.CORVUS_FINAL_CUTSCENE);
+    voyage.markCutsceneSeen("some-plugin:scene");
     const before = voyage.serialize();
     voyage.loadState(JSON.parse(JSON.stringify(before)) as typeof before);
     const after = voyage.serialize();
@@ -454,7 +452,7 @@ describe("voyage serialize", () => {
     };
     voyage.state.pluginState = { plugin: { melts: 2 } };
     voyage.state.difficulty = "hard";
-    voyage.state.completedMissions = ["corvus-tutorial:escort-corvus"];
+    voyage.state.completedMissions = ["done-run"];
     expect(
       voyage.acceptMission(
         mission({
@@ -496,13 +494,13 @@ describe("voyage serialize", () => {
     expect(voyage.getSnapshot().mission).toBeNull();
   });
 
-  it("stores the final cutscene in the seen list", () => {
+  it("stores a seen cutscene id in the seen list", () => {
     const { voyage } = makeVoyage();
-    voyage.markCutsceneSeen(GAME_DATA.config.CORVUS_FINAL_CUTSCENE);
-    expect(voyage.getSnapshot().seenCutscenes).toContain(GAME_DATA.config.CORVUS_FINAL_CUTSCENE);
+    voyage.markCutsceneSeen("some-plugin:scene");
+    expect(voyage.getSnapshot().seenCutscenes).toContain("some-plugin:scene");
   });
 
-  it("preserves legacy saves containing the old final cutscene id", () => {
+  it("preserves legacy saves containing bare seen ids", () => {
     const { voyage } = makeVoyage();
     voyage.markCutsceneSeen("wp5");
     expect(voyage.getSnapshot().seenCutscenes).toContain("wp5");

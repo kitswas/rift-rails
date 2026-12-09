@@ -20,13 +20,6 @@ import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
 import { focusFirstEnabled } from "./ui/focus";
-import {
-  createContextualCues,
-  createTutorial,
-  tutorialDefaultEnabled,
-  TUTORIAL_PLUGIN_ID,
-  TUTORIAL_CHOICE_KEY,
-} from "./game/tutorial";
 import { DioramaPipelineService } from "./game/art";
 import type { ArtBridgeHandle, ArtDeps } from "./game/art";
 import { TransitionFXService } from "./game/fx";
@@ -235,14 +228,6 @@ const hostDeps: HostDeps = {
   getMaxEnergy: () => voyage.getMaxEnergy(),
 };
 const host = new PluginHost(hostDeps);
-const tutorial = createTutorial({
-  host,
-  bundledPluginsReady: () => bundledPluginsReady,
-  refresh: () => refreshPluginsPanel(),
-  getRegistry: () => pluginRegistryRef,
-  getRegistryUrl: () => registryUrl,
-});
-const setTutorialForNewGame = tutorial.setTutorialForNewGame;
 
 const save = new SaveSystem({
   storage: localStorage,
@@ -368,12 +353,9 @@ cutscene = new CutsceneEngine({
   },
   formatProgress: GAME_DATA.text.formatCutsceneProgress,
   formatChainLine: GAME_DATA.text.formatChainLine,
-  skipLabel: GAME_DATA.text.btnCutsceneSkip,
-  tutorialHighlightClass: GAME_DATA.dom.classes.tutorialHighlight,
   logLoreClass: GAME_DATA.dom.classes.logLore,
   dialoguePhase: GAME_DATA.phases.dialogue,
   idlePhase: GAME_DATA.phases.idle,
-  firstCutsceneId: pluginKey(TUTORIAL_PLUGIN_ID, "wp1"),
 });
 
 storylineService = new StorylineService(voyage, {
@@ -467,18 +449,6 @@ window.addEventListener("resize", () => {
   artResizeTimer = window.setTimeout(syncSensors, ART_RESIZE_DEBOUNCE_MS);
 });
 const syncSettings = (): void => {
-  try {
-    const savedTutorialChoice = sessionStorage.getItem(TUTORIAL_CHOICE_KEY);
-    const tutorialToggle = document.getElementById("enable-tutorial") as HTMLInputElement | null;
-    if (tutorialToggle) {
-      tutorialToggle.checked =
-        savedTutorialChoice !== null
-          ? savedTutorialChoice !== "false"
-          : tutorialDefaultEnabled(readRecords(localStorage).voyages);
-    }
-  } catch {
-    // Keep the checked-by-default option if session storage is unavailable.
-  }
   const prefs = save.loadAudioPrefs();
   if (prefs) sound.applyPrefs(prefs);
   const sel = document.getElementById("select-ambient-mode") as HTMLSelectElement | null;
@@ -674,11 +644,6 @@ const deps: EngineDeps = {
     if (game) game.style.display = started ? "flex" : "none";
   },
   scrollStarted: () => engine.scrollToPane(2),
-  onExploreSurveyed: () => {
-    btn("btn-explore")?.classList.remove(
-      GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight",
-    );
-  },
   readPaletteVar: (type, variable) => {
     const classes: Record<string, string> = {
       damage: GAME_DATA.dom.classes.logDamage ?? "log-damage",
@@ -714,7 +679,6 @@ engine = new EngineService({
   sound,
   fx,
   art,
-  cutscene,
   text: GAME_DATA.text,
   glossary: HUD_GLOSSARY,
   transitions: GAME_DATA.transitions,
@@ -771,10 +735,8 @@ const phaseMachine = new PhaseMachine({
   },
   showNavScreen: deps.showNavScreen,
   onIdle: restorePendingFocus,
-  schedule: deps.schedule,
   fx,
   sound,
-  cutscene,
 });
 engine.attachHooks(phaseMachine.hooks);
 
@@ -811,23 +773,6 @@ engine.attachHooks(phaseMachine.hooks);
     return success;
   };
 }
-
-const contextualCues = createContextualCues({
-  bus,
-  storage: sessionStorage,
-  schedule: (fn) => {
-    if (deps.schedule) deps.schedule(fn, 0);
-    else window.setTimeout(fn, 0);
-  },
-  cueClass: GAME_DATA.dom.classes.contextualCue ?? "contextual-cue",
-  helpClass: GAME_DATA.dom.classes.logHelp ?? "log-help",
-  log: (text, cls) => appendLog(text, cls),
-  phases: {
-    idle: GAME_DATA.phases.idle,
-    encounter: GAME_DATA.phases.encounter,
-    missionBoard: GAME_DATA.phases.mission_board,
-  },
-});
 
 fx.bindCanvas(document.getElementById("fx-canvas") as HTMLCanvasElement | null);
 fx.bindArtGlyph(el("art-glyph"));
@@ -866,7 +811,6 @@ function bind(): void {
   btn("btn-forge-engine")?.addEventListener("click", () => engine.forgeUpgrade("engineTier"));
   btn("btn-forge-weapon")?.addEventListener("click", () => engine.forgeUpgrade("weaponTier"));
   btn("btn-reset-save")?.addEventListener("click", () => {
-    contextualCues.reset();
     engine.resetGame(true);
   });
   const importSaveInput = document.getElementById("input-import-save") as HTMLInputElement | null;
@@ -930,32 +874,9 @@ function bind(): void {
           return;
         }
         if (save.hasSave()) save.clear();
-        const tutorialOn =
-          (document.getElementById("enable-tutorial") as HTMLInputElement | null)?.checked ?? true;
-        contextualCues.reset();
-        try {
-          sessionStorage.setItem(TUTORIAL_CHOICE_KEY, String(tutorialOn));
-        } catch {
-          // Checkbox state may not survive reload; continue anyway.
-        }
-        let tutorialEnabled = tutorialOn;
-        try {
-          await setTutorialForNewGame(tutorialOn);
-        } catch (err) {
-          logHook.onLog(
-            `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
-          );
-          tutorialEnabled = false;
-        }
         voyageActive = true;
         refreshPluginsPanel();
         engine.ignite();
-        if (tutorialEnabled) {
-          contextualCues.enable();
-          contextualCues.showPhase(voyage.getPhase());
-        } else {
-          contextualCues.disable();
-        }
         // Hide only the manifest: showStarted() owns the title screen now.
         const departure = el("departure-screen");
         if (departure) departure.hidden = true;
@@ -972,12 +893,10 @@ function bind(): void {
     })();
   });
   btn("btn-new-voyage")?.addEventListener("click", () => {
-    contextualCues.reset();
     engine.resetGame(false);
   });
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
   btn("cutscene-btn-b")?.addEventListener("click", () => cutscene.advance(1));
-  btn("cutscene-skip")?.addEventListener("click", () => cutscene.skipTutorial());
   document.addEventListener("keydown", (e) => cutscene.trapFocus(e));
   document.addEventListener("keydown", trapNavTab);
   document.addEventListener("focusin", (e) => cutscene.trapFocus(e));
@@ -1045,26 +964,9 @@ function bind(): void {
             saved.enabledPlugins ?? readEnabled(),
           );
         }
-        let tutorialOn = host.isPluginActive(TUTORIAL_PLUGIN_ID);
-        if (tutorialOn) {
-          try {
-            await host.waitUntilReady(TUTORIAL_PLUGIN_ID);
-          } catch (err) {
-            logHook.onLog(
-              `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
-            );
-            tutorialOn = false;
-          }
-        }
         voyageActive = true;
         refreshPluginsPanel();
         engine.ignite();
-        if (tutorialOn) {
-          contextualCues.enable();
-          contextualCues.showPhase(voyage.getPhase());
-        } else {
-          contextualCues.disable();
-        }
         window.setTimeout(() => storylineService?.start(), 180);
       } catch (err) {
         const error = el("start-error");
@@ -1124,12 +1026,7 @@ bundledPluginsReady = loadPluginRegistry(registryUrl)
     pluginRegistryRef = registry;
     const panel = mountPluginsPanel(host, pluginHooks, registry);
     refreshPluginsPanel = panel.refresh;
-    // The Corvus tutorial is onboarding with its own checkbox, not cargo.
-    const cargoRegistry = {
-      version: registry.version,
-      plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
-    };
-    const crates = mountPluginCrates(host, pluginHooks, cargoRegistry, registryUrl);
+    const crates = mountPluginCrates(host, pluginHooks, registry, registryUrl);
     const loaded = registry.plugins.length
       ? await loadRegistryPlugins(host, pluginHooks, registry, registryUrl)
       : [];

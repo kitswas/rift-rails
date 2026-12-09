@@ -69,8 +69,6 @@ export const GAME_DATA: GameData = {
 
     JUMP_CHARGE_MS: 900,
     JUMP_TOTAL_MS: 1250,
-    // Waypoint cutscene after which Master Corvus has disembarked.
-    CORVUS_FINAL_CUTSCENE: "corvus-tutorial:wp5",
     FX_STAR_COUNT: 220,
     FX_VIBRATE_PATTERN: [35, 45, 100],
   },
@@ -175,8 +173,6 @@ export const GAME_DATA: GameData = {
       screenShake: "screen-shake",
       chromaticFlash: "chromatic-flash",
       fxActive: "active",
-      tutorialHighlight: "tutorial-highlight",
-      contextualCue: "contextual-cue",
     },
     ids: {
       startScreen: "start-screen",
@@ -265,14 +261,6 @@ export const GAME_DATA: GameData = {
       best > 0
         ? `Best voyage: Waypoint ${best} · ${voyages} ${voyages === 1 ? "voyage" : "voyages"}`
         : "No completed voyages yet",
-    cueExplore: "SURVEY: Spend Energy to see what you can do here.",
-    cueScout: "SCOUT: Check Sensors before you act.",
-    cueTravel: "RIFT JUMP: Spend Fuel to leave this Realm when Energy runs out.",
-    cueForge: "IMPROVE: Spend Flux to improve the Train.",
-    cueYard: "DEPOT: Visit the depot master at a Mission Hub to outfit the Train.",
-    cueInspect: "INSPECT: Select a HUD stat to learn what it means.",
-    cueBoard: "MISSION BOARD: Take Corvus's escort before you jump.",
-    cueAccept: "ESCORT: Accept Corvus's contract to start the route.",
     noneState: "None",
     formatTier: (val) => `Tier ${val}`,
     formatPct: (val) => `${val}%`,
@@ -284,7 +272,6 @@ export const GAME_DATA: GameData = {
     btnExploreClosed: (cost) => `${GAME_DATA.text.exploreName(false)} (-${cost} EN)`,
     btnExploreHub: (cost) => `${GAME_DATA.text.exploreName(true)} (-${cost} EN)`,
     formatCutsceneProgress: (beat, total) => `Beat ${beat} of ${total}`,
-    btnCutsceneSkip: "Skip tutorial",
     formatChainLine: (actor, verb, target, outcome) => `${actor} ${verb} ${target}: ${outcome}`,
     btnJump: (cost) => `Rift Jump (-${cost} Fuel)`,
     btnDesperate: (cost, yieldAmount) => `Desperate Measure (-${cost}% Hull, +${yieldAmount} Fuel)`,

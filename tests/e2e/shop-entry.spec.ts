@@ -13,7 +13,6 @@ import type { Page } from "@playwright/test";
 async function openMissionBoard(page: Page): Promise<void> {
   await page.goto("/?debug");
   await page.locator("#btn-new-game").click();
-  await page.locator("#enable-tutorial").uncheck();
   await page.locator("#btn-depart").click();
   await page.locator("#btn-explore").click();
   await page.locator('#encounter-choices button[data-act-id="hub_mission"]').click();
@@ -119,7 +118,6 @@ test.describe("shop entry docket", () => {
   test("forge entries carry the docket surface and justified rows", async ({ page }) => {
     await page.goto("/?debug");
     await page.locator("#btn-new-game").click();
-    await page.locator("#enable-tutorial").uncheck();
     await page.locator("#btn-depart").click();
     await page.locator("#tab-forge").click();
 

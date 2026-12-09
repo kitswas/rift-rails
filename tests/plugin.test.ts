@@ -11,7 +11,7 @@ import type {
   VoyageLike,
 } from "../src/game/workerProtocol";
 import type { GameAction, NodeDefinition } from "../src/game/types";
-import corvusManifest from "../packages/corvus-tutorial/manifest.json";
+import railKeeperManifest from "../packages/rail-keeper/manifest.json";
 
 const VALID_MANIFEST = {
   id: "test-plugin",
@@ -36,9 +36,9 @@ describe("manifest validation", () => {
     ]);
   });
 
-  it("accepts the bundled Corvus tutorial manifest targeting HOST_API_VERSION", () => {
-    const manifest = parseManifest(corvusManifest);
-    expect(manifest.id).toBe("corvus-tutorial");
+  it("accepts the bundled Rail Keeper manifest targeting HOST_API_VERSION", () => {
+    const manifest = parseManifest(railKeeperManifest);
+    expect(manifest.id).toBe("rail-keeper");
     expect(manifest.entry).toBe("main.js");
     expect(manifest.minApi).toBe(HOST_API_VERSION);
     expect(isCompatible(manifest)).toBe(true);

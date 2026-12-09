@@ -133,6 +133,4 @@ steps through its nodes.
 
 `defaultEnabled: false` means the registry entry is **not** loaded on a first
 run. Enable it in **Settings → Plugins**; the download, hash check and toggle
-behavior are described in [Plugin registry](PLUGIN-REGISTRY.md). The Corvus
-tutorial is a special case with its own start-screen checkbox
-(`src/game/tutorial.ts`).
+behavior are described in [Plugin registry](PLUGIN-REGISTRY.md).
