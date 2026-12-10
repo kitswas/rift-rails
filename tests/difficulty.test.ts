@@ -24,10 +24,10 @@ function makeVoyage(): Voyage {
 }
 
 describe("difficulty presets", () => {
-  it("Normal is the unmodified game", () => {
+  it("Normal only lowers starting hull", () => {
     const preset = GAME_DATA.difficulties.normal;
     expect(preset.startFuel).toBeUndefined();
-    expect(preset.startHull).toBeUndefined();
+    expect(preset.startHull).toBe(7);
     expect(preset.huntWinRateDelta ?? 0).toBe(0);
   });
 
