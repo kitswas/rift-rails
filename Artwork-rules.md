@@ -36,3 +36,20 @@ Draw water as a simple filled rectangle across the scene so terrain naturally si
 
 10. **Real Depth Rendering**
 Make foreground objects sharp and detailed. Make distant objects soft, faded, and simplified.
+
+## Decisions
+
+- **Dedicated artwork per noun, no aliases.** `606749e` (2026-08-14) is
+  titled "dedicated artworks for all nouns (No Aliases)" and fixed the
+  gallery's inverted-tree/foliage bug alongside it. A noun without dedicated
+  artwork is therefore a defect to fix in data or painting, never a silent
+  fallback to another scene. Status: genesis-settled.
+- **Vector foreground, dithered background.** Chosen by the maintainer on
+  2026-11-15. Status: user-explicit.
+- **postMessage bridge.** `file://` opaque origins block direct iframe calls,
+  so the game talks to the artwork browser over `postMessage`
+  (`f8fb63f`, 2026-10-31). The hidden bridge iframe
+  skips the gallery build. Status: agent-accepted.
+- **Mobile playability constrains art.** An artwork direction was rejected as
+  "horrendous" partly because "game must be playable on mobile"
+  (2026-11-22). Status: user-explicit.

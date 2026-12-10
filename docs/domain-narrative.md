@@ -2,6 +2,14 @@
 
 Every glossary term appears here as one `X verb Y` triplet. Each line after the first in a section reuses one participant from the line before, the way a storyline scene keeps its chain.
 
+## Decisions
+
+- **The chain rule is the glossary's admission test.** Each term must fit an
+  X-verb-Y chain here; a term that cannot fit is ill-formed and is reworked
+  or cut (2026-11-27, maintainer-explicit; `dd35c38`,
+  `2078a32`). The HUD glossary is generated from `Glossary.md` so the two
+  cannot drift (2026-11-28).
+
 ## Voyage and realms
 
 - **Rift Rails** carries **Voyage**.

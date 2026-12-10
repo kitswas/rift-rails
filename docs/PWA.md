@@ -69,3 +69,35 @@ npx playwright screenshot --viewport-size="192,192" icon.html public/icons/icon-
 
 Repeat with the matching viewport for 512, 512 maskable and 180. Delete
 `icon.html` afterwards.
+
+## Decisions
+
+Citations give the date (IST) each decision was recorded in session.
+
+- **Autosave on jump arrival, deliberately.** The save system landed in
+  `fa4f29a` (2026-08-18) including the saved `sectorBag`; `4370584` restricted
+  autosave to jump arrival to "prevent lost encounter states and drained
+  energy on reload". Mission acceptance also saves (`src/game/voyage.ts`), but
+  other mid-realm progress (actions, forge, purchases after the last save
+  point) is replayed from that save point if the tab closes; that loss is the
+  accepted consequence. The jump-storage Settings wording was
+  maintainer-dictated (2026-12-08); the copy does not spell out
+  the mid-realm loss. Status: user-explicit copy, settled in the save
+  system's first week (`4370584`).
+- **Saved sector bag is filtered, not reshuffled.** `fddb650` deepened the
+  save codec: `sectorBag` restores filtered to still-registered nodes, and
+  plugins mount before load so their nodes survive. Reshuffling on load was
+  an agent-council option never put to the maintainer. Status: agent-accepted
+  in council, never user-ruled; OPEN if revisiting designer-iteration pain.
+- **Existing saves may be purged.** "Feel free to purge existing saves for
+  now" (2026-12-06). Status: user-explicit.
+- **Wreck keeps the archive until acknowledged.** A terminal save reopens the
+  wreck screen on reload instead of clearing storage (`3769117`). Status:
+  agent-accepted. Note the Settings copy ("clears the archive") does not match
+  this behaviour; code-phase copy fix owed.
+- **Export/import instead of origin migration.** Same-site detection never
+  moves `localStorage`, so cross-origin save portability is explicit
+  export/import (2026-12-06). Status: agent-accepted.
+- **No service worker.** Minimal PWA on a top-level origin; full offline
+  support waits until audio and plugin assets are same-origin or deliberately
+  cached (`ff68bc5`). Status: agent-accepted.

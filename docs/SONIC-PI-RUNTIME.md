@@ -42,3 +42,19 @@ pnpm check:sonic-pi
 5. Commit the runtime, hashes and docs together, then run the full check suite.
 
 Run `pnpm check:sonic-pi` afterwards; it must pass offline.
+
+## Decisions
+
+- **Vendoring is build-time only (Option A).** A 2026-11-26 council compared
+  vendoring pinned files with a SHA-256 manifest (A), git submodule (B), and
+  CI-build-plus-auto-commit (C); A won, C was rejected, B was not chosen
+  (2026-11-26). Landed in `2bbbbc9`: 17 files pinned so
+  mutable upstream URLs cannot mix revisions, while runtime audio still
+  fetches engine and samples from jsDelivr. Status: agent-accepted.
+- **Sonic Pi is the only audio engine.** The maintainer directed "use sonic
+  pi for all game audio" (2026-11-23) after asking about Strudel
+  and SuperCollider alternatives (2026-11-23); no browser-runtime rationale was
+  recorded at the time. Web Audio synthesis was replaced in `7d670a9`. Every track was rewritten as
+  a standalone `.rb` file, including recreating the pre-Sonic-Pi jump sweeps
+  after the maintainer rejected the replacement sound (2026-11-24). Status:
+  user-explicit.

@@ -20,7 +20,7 @@ The registry is the only source of plugins. There is no manual `.zip` install in
       "sha256": "<64 lowercase hex chars>",
       "bytes": 1195,
       "minApi": 5,
-      "permissions": ["voyage:adjustResource"]
+      "permissions": []
     }
   ]
 }
@@ -65,3 +65,29 @@ The browser's Content Security Policy applies to registry and zip fetches. A cus
 ## No manual install
 
 The old file-picker and stored-zip path were removed. Plugins can only come from the registry.
+
+## Decisions
+
+- **Host API version chain.** v1 `85416f6` (worker sandbox), v2 `1d15016`
+  (storyline registration), v3 `d208f05` (cutscene registration), v4 `06e9612`
+  (lifecycle break: `plugin.mount(api)`/`unmount()` only), v5 `b9f3bc4`
+  (resource units ÷5). Only the v4 and v5 commits carry `BREAKING CHANGE` notes.
+  Status: recorded in commit bodies.
+- **No backward compatibility for the lifecycle break.** "Nothing existing.
+  NO backward compat" (2026-11-09, after asking for
+  `plugin.mount()`/`unmount()` the same day); an assistant-proposed
+  compatibility adapter was passed over. Status: user-explicit.
+- **Registry is the sole runtime truth.** The maintainer dismissed a November
+  registry session's output as "half-baked" (2026-11-24), then
+  settled the current model on 2026-12-06: the registry is the only source
+  that can be centralised and audited, and the host cross-checks manifests
+  against it (2026-12-06). Earlier manual `.zip` install was
+  removed in `a806ec7`. Status: user-explicit (December ruling).
+- **Permissions are a closed, flat set.** The four `voyage:*` permissions
+  landed with the plugin system in `85416f6`; `net:fetch` joined them the
+  same day in `fc9d8c0`; the `*` wildcard is also accepted
+  (`src/game/pluginPermissions.ts`). Permissions are declared per plugin and
+  validated by the host; there is no per-permission enable toggle — the host
+  grants the whole plugin. Status: agent-assumed; the maintainer asked whether
+  permissions form a tree with per-permission toggles (2026-12-06)
+  and no ruling or acceptance followed the agent's flat answer (2026-12-06).

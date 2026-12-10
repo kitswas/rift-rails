@@ -102,6 +102,41 @@ reward, an unfinished route is dropped. `afterMissionComplete` fires only on
 payout. Unloading the plugin removes its missions and any active route that
 steps through its nodes.
 
+## Decisions
+
+Citations give the date (IST) each decision was recorded in session.
+
+- **Mentor panel replaces tutorial cutscenes; generic engine remains.** The
+  maintainer chose the step-by-step mentor panel over waypoint cutscenes for
+  the tutorial and asked for Corvus' old cutscene dialogue back inside the
+  mentor lines (2026-12-09). `2f59155`
+  removed waypoint cutscenes, contextual cues, and skip machinery while
+  keeping the generic plugin cutscene engine (registration only; playback
+  owed, see below). Status: user-explicit.
+- **Corvus ignoring the player is deliberate.** Corvus' unresponsive choices
+  are flavour, not a branching defect (2026-11-07).
+  Status: user-explicit.
+- **Cutscene playback for plugins is owed, design open.** Plugin-facing
+  `registerCutscene(def)` arrived in `d208f05` (host API v3). An internal
+  `playCutscene` core implementation existed in `main.ts` at `85416f6` and was
+  removed the same day in `194396a` during the EngineService rewire, leaving
+  plugin registration with no playback caller. The
+  maintainer ruled on 2026-12-10 that the cutscene system should be available
+  to plugins (2026-12-10). No playback API shape was ever recorded;
+  designing it (informed by the removed internal implementation) is owed in a
+  later code phase.
+  Status: OPEN design, settled intent.
+- **Storyline DSL genesis.** `1d15016` (2026-11-09) introduced
+  `StoryNode{actor, verb, target, outcome, text, trigger?, choices 1–2}` with the
+  X-verb-Y step string as prototype, capped at 16 nodes / 64 KiB. The formal
+  chain rule landed in `a806ec7`. Status: agent-accepted (2026-11-09, user
+  asked for a proper storyline system).
+- **Route missions.** Routes pay only when every step is walked, bypass the
+  sector bag and Astrolabe branching, and never replace the runway or a
+  waypoint Hub (`ebe7c1c`, `21613af`). Route length is contested: the current
+  4-step base routes (the Corvus plugin route is 3 steps) versus a 9-step
+  hub-to-hub route the maintainer questioned on 2026-12-08. Status: OPEN.
+
 ## Adding a plugin
 
 1. Create `packages/<id>/manifest.json`:

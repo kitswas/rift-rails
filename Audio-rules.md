@@ -35,3 +35,18 @@ Game code asks for named sounds, never for synth parameters. Changing the engine
 
 12. **The Runtime Is Pinned**
 The Sonic Pi web runtime in `public/sonic-pi/` is vendored with a SHA-256 manifest and checked in CI, so builds need no network. `pnpm audio:sonic-pi` refreshes it manually. The sound engine and samples still come from the CDN at runtime.
+
+## Decisions
+
+- **Sonic Pi first.** The maintainer directed "use sonic pi for all game
+  audio" (2026-11-23), after asking about Strudel and SuperCollider
+  alternatives (2026-11-23). Status: user-explicit.
+- **Borrowed example tracks are rejected.** The Acid Walk example was removed
+  over licence uncertainty (`65d7113`; 2026-11-24) and replaced
+  with original tracks named by the agent (2026-11-24) and approved by ear by the
+  maintainer (2026-11-24). Rule 2 above codifies this. Status: user-explicit.
+- **Vendoring scope.** Pinning 17 runtime files for offline CI while runtime
+  audio still fetches from jsDelivr was the accepted council option A
+  (2026-11-26); the submodule option was not chosen and
+  CI-auto-commit was rejected (2026-11-26). See
+  [Sonic Pi runtime](docs/SONIC-PI-RUNTIME.md). Status: agent-accepted.

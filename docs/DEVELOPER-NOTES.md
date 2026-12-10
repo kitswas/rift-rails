@@ -25,12 +25,13 @@ DEVELOPER NOTES: THE ENERGY & SECTOR ECONOMY
      harvesting, combat, and upgrading without opening RNG death spirals.
    - Sector Cadence: Hubs are fixed at recurring waypoints to provide reliable
      tension-relief harbors. Deep-void nodes between Hubs are drawn from a
-     balanced bag shuffle to eliminate dry streaks.
+     balanced bag shuffle. The bag guarantees each node's composition per
+     shuffle; it does not pace the order nodes appear in.
    - Tier-Scaled Mission Hub Economy: refueling scales with Engine Tier so
      that heavier industrial trains can replenish proportional jump fuel.
    - Biofuel Coherence: Solitary voidbeasts yield Energy Crystals (fuel + flux)
      so combat-oriented conductors do not face sudden fuel dead-ends.
-     Packs yield pelts and beast parts of purely economic market value.
+     Packs yield Flux only, and a failed pack attack deals no Hull damage.
 
 3. ENGAGING GAMEPLAY & BOUNDED RATIONALITY
    - Designed for human decision horizons (immediate 1-3 step lookahead)
@@ -51,6 +52,52 @@ DEVELOPER NOTES: THE ENERGY & SECTOR ECONOMY
    - verifyPaletteIntegrity(): Ensure log colour types remain visually distinct.
    - assertInvariants(): Runs after every UI update. Verifies mathematically
      impossible states (e.g., negative energy) haven't occurred.
-   - State mutations strictly flow through Engine.transitionTo().
+   - Voyage mutates its state directly. UI phase changes flow through
+     EngineService.transitionTo() (`src/game/engine.ts`); the phase machine
+     consumes it through an injected dependency.
 ========================================================
 ```
+
+## Decisions
+
+Provenance for the economy rules above. Status tags: **user-explicit** (settled
+by the maintainer in session), **agent-accepted** (agent-proposed, accepted in
+session), **agent-assumed** (never confirmed), **genesis-settled** (present in
+the root commit or its first-week successors), **OPEN** (recorded question, no
+ruling yet). Citations give the date (IST) each decision was recorded.
+
+- **Endless voyage, no finale.** The game is infinite from the root commit
+  `8d792e7`, whose `index.html` is titled "Rift Rails: The Infinite Express";
+  DEVELOPER NOTES §2 in `cad9605` promises
+  "a mathematically infinite run (with good play)". No commit in the full
+  history proposes a finale, victory, or chapter ending. Status: genesis-settled.
+- **Runway, bag, and hub cadence.** `ac95508` introduced the opening runway,
+  the shuffled sector bag, and periodic Hub waypoints to "prevent early RNG
+  softlocks and pacing droughts". Status: genesis-settled; the runway array
+  itself is unchanged since.
+- **Resource rescale ×⅕.** The maintainer asked for smaller numbers that are
+  easier to hold in mind (2026-12-08) and approved changing
+  "whatever is required right now. Including the api" (2026-12-08). Landed in
+  `b9f3bc4`: every exchange ratio preserved, Energy/tiers/Waypoints/Reputation/
+  probabilities unscaled, API v5 break. Status: user-explicit.
+- **Hull is a percentage.** From the root commit (`8d792e7` renders `100%` and
+  "-25% Hull"). Reaffirmed 2026-12-10. The rescale set
+  `MAX_HULL` to 20 without updating the percent rendering; restoring
+  `hull / MAX_HULL × 100` is owed in a later code phase. Status: user-explicit.
+- **Integers only, user-facing.** No decimals in player-facing numbers
+  (2026-12-07; `0ff5623`, `66d89e9`). Status: user-explicit.
+  Known gap: encounter gain chips render raw amounts instead of depth-scaled
+  yields (`src/ui/menu.ts`), a later code-phase fix.
+- **Pacing target.** One Hub-to-Hub leg should take 15–20 minutes, built on a
+  guaranteed break-even option versus a risk-for-profit option
+  (2026-12-07). Status: user-explicit. No timer metric exists in
+  the balance harness yet; waypoint counts are the current proxy.
+- **Economy items are genesis-era; prices were rescaled once.** Exoplating,
+  Dimensional Map, Greenhouse, Orc Gunner, Goblin Engineer, and Desperate
+  Measure all appear in the POC `8d792e7`; the Astrolabe module followed a
+  day later in `2efa2d0`. No commit between 2026-08-16 and 2026-12-05 revises
+  yard items, forge costs, or hub prices; `b9f3bc4` then rescaled every
+  number ÷5 (forge base cost 75→15, hub repair 20→4). A 2026-12-06 audit found
+  Deep Drill strictly dominated by Safe Harvest.
+  Status: genesis-settled for item origins (rescale user-explicit above);
+  the Deep Drill finding is agent-assumed, unverified by the maintainer.

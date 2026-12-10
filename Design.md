@@ -46,3 +46,22 @@ UI rules for Rift Rails. Art follows `Artwork-rules.md`; sound follows `Audio-ru
 
 15. **Proof Before Done**
     Compare the result to these rules, capture a rendered screenshot at ≥601px and ≤600px plus the reduced-motion state, then run `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm check:docs` and `pnpm test` after the last edit. DOM assertions alone are not visual proof; unverified design is unfinished design. A component ported from a prototype must also be checked against the host stylesheet's base-element rules — declarations the component does not set are inherited, and declarations it sets can be outranked, both failing silently — so assert computed layout values (alignment, widths, background, border, shadow) in a real browser (`tests/e2e/`), not only DOM text in jsdom.
+
+## Decisions
+
+- **Principles only.** This document was created on the maintainer's
+  instruction that the codebase is the single source of truth
+  (2026-11-24); an implementation-details version
+  (paths, token lists, commands) was explicitly rejected (2026-11-24). Rule
+  15's check commands are the one concrete exception already in the document.
+  Status: user-explicit.
+- **Boards and paper, not metal plates.** Panels started as machined metal
+  plates (2026-11-24); "can we make panels wooden? cards paper
+  notes?" (2026-11-25) replaced them, with teak-or-mahogany colour — "Not birch
+  or oak" (2026-11-25) — and a paper conversion that lost status colour-coding
+  was rejected (2026-11-25). Rule 6 above codifies the result as mahogany
+  boards. Status: user-explicit.
+- **Palette separation is agent-assumed.** The neutral-components /
+  realm-colours-as-data split (rule 5) entered through an agent proposal
+  ("separate neutral UI surfaces from realm accents", 2026-11-05)
+  and was never explicitly confirmed by the maintainer. Status: agent-assumed.
