@@ -63,9 +63,13 @@ describe("difficulty presets", () => {
     if (!action.probability) throw new Error("hunt_solitary has no probability");
     const base = action.probability(voyage.state, GAME_DATA.config);
     voyage.state.difficulty = "easy";
-    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base + 0.1);
+    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(
+      base + (GAME_DATA.difficulties.easy.huntWinRateDelta ?? 0),
+    );
     voyage.state.difficulty = "hard";
-    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base - 0.1);
+    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(
+      base + (GAME_DATA.difficulties.hard.huntWinRateDelta ?? 0),
+    );
   });
 
   it("round-trips difficulty through save and load", () => {

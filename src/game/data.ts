@@ -456,7 +456,7 @@ export const GAME_DATA: GameData = {
       label: "Easy",
       startFuel: 13,
       startHull: 20,
-      huntWinRateDelta: 0.1,
+      huntWinRateDelta: 0.3,
     },
     hard: {
       id: "hard",
