@@ -111,3 +111,12 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   (`f20af62`, agent-added, unruled) was removed 2026-12-10; difficulty
   presets (start Fuel/Hull, hunt win delta) are the only difficulty
   mechanism.
+- **Difficulty presets calibrated by lookahead depth.** On 2026-12-10 the
+  maintainer ruled the same target for every matched cell — median 20
+  waypoints, wp20 50%, 1000 runs at seed 1: casual lookahead d0 on Easy,
+  d1 on Normal, d2 on Hard (expert d3 on Hard is a ceiling check only).
+  Calibration: Easy `huntWinRateDelta` 0.1→0.3 (d0: median 15/wp20 17.0% →
+  20/53.0%); Normal gained `startHull` 7 (d1: 41/100% → 21/54.0%); Hard
+  `startHull` 14→6 (d2: 36/87.5% → 20/50.8%). Status: user-explicit
+  target 2026-12-10; exact values are the smallest single-field changes
+  landing in tolerance.
