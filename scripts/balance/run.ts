@@ -255,7 +255,7 @@ function reportRuns(label: string, results: RunResult[]): void {
   const reached = (target: number): string =>
     `${((waypoints.filter((waypoint) => waypoint >= target).length / waypoints.length) * 100).toFixed(1)}%`;
   const totals = actionCounts(results);
-  const rare = (["desperate", "res_drill"] as const)
+  const rare = (["desperate"] as const)
     .filter((key) => (totals[key] ?? 0) > 0)
     .map((key) => `${key} ${totals[key]}`)
     .join(" ");
