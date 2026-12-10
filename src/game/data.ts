@@ -64,8 +64,6 @@ export const GAME_DATA: GameData = {
     HUB_FUEL_JUMPS_RESTORED: 2,
 
     WAYPOINT_HUB_INTERVAL: 10,
-    DEPTH_STAKE_STEP: 0.15,
-    DEPTH_REWARD_STEP: 0.1,
 
     JUMP_CHARGE_MS: 900,
     JUMP_TOTAL_MS: 1250,
@@ -459,7 +457,6 @@ export const GAME_DATA: GameData = {
       startFuel: 13,
       startHull: 20,
       huntWinRateDelta: 0.1,
-      depthStakeMult: 0.75,
     },
     hard: {
       id: "hard",
@@ -467,7 +464,6 @@ export const GAME_DATA: GameData = {
       startFuel: 7,
       startHull: 14,
       huntWinRateDelta: -0.1,
-      depthStakeMult: 1.35,
     },
   },
 

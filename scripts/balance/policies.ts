@@ -330,7 +330,7 @@ export class CompetentPolicy implements Policy {
       if (!def) continue;
       const fuel = (def.produces ?? [])
         .filter((rule) => rule.res === "fuel")
-        .reduce((sum, rule) => sum + driver.voyage.getActualYield(rule), 0);
+        .reduce((sum, rule) => sum + rule.amount(snap, GAME_DATA.config), 0);
       if (fuel > (best?.fuel ?? 0)) best = { action, fuel };
     }
     return best?.action;
@@ -432,7 +432,7 @@ function expectedDelta(
     : 1;
   if (p > 0) {
     for (const rule of action.produces ?? []) {
-      applyAbsolute(next, rule.res, p * driver.voyage.getActualYield(rule));
+      applyAbsolute(next, rule.res, p * rule.amount(state, GAME_DATA.config));
     }
   }
   if (p < 1) {

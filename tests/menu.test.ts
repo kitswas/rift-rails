@@ -21,7 +21,6 @@ function makeDeps(overrides: Partial<MenuDeps> = {}) {
   const voyage = {
     getSnapshot: vi.fn(() => SNAP),
     getActualCost: vi.fn((_rule?: { amount: () => number }) => 3),
-    getActualYield: vi.fn((rule?: { amount: () => number }) => (rule?.amount() ?? 0) * 2),
     canAffordAction: vi.fn(() => true),
   };
   const registry = {
@@ -72,7 +71,7 @@ describe("createMenu", () => {
     expect(b.disabled).toBe(true);
   });
 
-  it("shows depth-scaled gains, not raw amounts", () => {
+  it("shows gains from rule amounts", () => {
     const harvest = {
       ...ACT,
       id: "harvest",
@@ -85,9 +84,7 @@ describe("createMenu", () => {
     menu.addMenuItem("Harvest", () => {}, undefined, "harvest");
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
-    // Stub getActualYield doubles the raw amount, as depth scaling does.
-    expect(b.textContent).toContain("+12 Flux");
-    expect(deps.voyage.getActualYield).toHaveBeenCalled();
+    expect(b.textContent).toContain("+6 Flux");
   });
 
   it("renders win odds clamped to 100 and hides the impossible fail branch", () => {
@@ -154,7 +151,6 @@ describe("createMenu", () => {
       voyage: {
         getSnapshot: vi.fn(() => yardSnap),
         getActualCost: vi.fn(() => 3),
-        getActualYield: vi.fn(() => 0),
         canAffordAction: vi.fn(() => true),
       },
     });

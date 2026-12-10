@@ -171,25 +171,14 @@ describe("hub layout", () => {
   });
 });
 
-describe("depth bands", () => {
-  it("raises wild stakes and rewards per chapter, but not at hubs", () => {
+describe("flat costs", () => {
+  it("hull costs stay flat however deep the run gets", () => {
     const { voyage } = makeVoyage();
-    voyage.state.jumpCount = 11;
+    voyage.state.jumpCount = 99;
     voyage.state.dimId = "res";
     const hullRule = { res: "hull", amount: () => 10 };
-    const fluxRule = { res: "flux", amount: () => 30 };
 
-    expect(voyage.getDepthBand()).toBe(1);
-    expect(voyage.getActualCost(hullRule)).toBe(
-      Math.round(10 * (1 + GAME_DATA.config.DEPTH_STAKE_STEP)),
-    );
-    expect(voyage.getActualYield(fluxRule)).toBe(
-      Math.floor(30 * (1 + GAME_DATA.config.DEPTH_REWARD_STEP)),
-    );
-
-    voyage.state.dimId = "hub";
     expect(voyage.getActualCost(hullRule)).toBe(10);
-    expect(voyage.getActualYield(fluxRule)).toBe(30);
   });
 });
 

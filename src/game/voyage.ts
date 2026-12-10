@@ -66,7 +66,6 @@ export function createInitialState(config: GameConfig): SaveState {
     isSurveyed: false,
     pluginState: {},
     difficulty: "normal",
-    depthStakeMult: 1,
   };
 }
 
@@ -182,41 +181,11 @@ export class Voyage {
     return rawAmount;
   }
 
-  /** Chapters survived: every Hub interval raises the stakes. */
-  getDepthBand(): number {
-    return Math.max(0, Math.floor((this.state.jumpCount - 1) / this.config.WAYPOINT_HUB_INTERVAL));
-  }
-
-  getDepthStake(): number {
-    return 1 + this.getDepthBand() * this.config.DEPTH_STAKE_STEP * this.state.depthStakeMult;
-  }
-
-  getDepthReward(): number {
-    return 1 + this.getDepthBand() * this.config.DEPTH_REWARD_STEP;
-  }
-
-  private inHub(): boolean {
-    return this.registry.getNode(this.state.dimId)?.isHub === true;
-  }
-
   getActualCost(rule: {
     res: NumericResource;
     amount: (s: SaveState, c: GameConfig) => number;
   }): number {
-    const cost = this.applyMitigation(rule.res, rule.amount(this.state, this.config));
-    // Deeper rails hurt more; Mission Hubs stay safe.
-    if (rule.res !== "hull" || this.inHub()) return cost;
-    return Math.round(cost * this.getDepthStake());
-  }
-
-  /** Reward side of the same band: deeper Realms pay for their risk. */
-  getActualYield(rule: {
-    res: NumericResource;
-    amount: (s: SaveState, c: GameConfig) => number;
-  }): number {
-    const yieldAmount = rule.amount(this.state, this.config);
-    if (this.inHub() || (rule.res !== "fuel" && rule.res !== "flux")) return yieldAmount;
-    return Math.floor(yieldAmount * this.getDepthReward());
+    return this.applyMitigation(rule.res, rule.amount(this.state, this.config));
   }
 
   private node(): { exploreCost: number; actions: ActionId[] } {
@@ -354,7 +323,7 @@ export class Voyage {
     if (success) {
       if (act.produces) {
         for (const rule of act.produces) {
-          this.addRes(rule.res, this.getActualYield(rule));
+          this.addRes(rule.res, rule.amount(this.state, this.config));
         }
       }
       sound = "success";
@@ -616,7 +585,6 @@ export class Voyage {
       if (preset.startHull !== undefined) {
         this.state.hull = Math.min(this.config.MAX_HULL, preset.startHull);
       }
-      if (preset.depthStakeMult !== undefined) this.state.depthStakeMult = preset.depthStakeMult;
     }
     this.conduit.init();
   }

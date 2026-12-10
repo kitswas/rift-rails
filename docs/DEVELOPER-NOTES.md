@@ -87,8 +87,7 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   `hull / MAX_HULL × 100` since 2026-12-10. Status: user-explicit.
 - **Integers only, user-facing.** No decimals in player-facing numbers
   (2026-12-07; `0ff5623`, `66d89e9`). Status: user-explicit.
-  Encounter gain chips render depth-scaled yields (`getActualYield`) since
-  2026-12-10.
+  Encounter gain chips render rule amounts directly since 2026-12-10.
 - **Pacing target.** One Hub-to-Hub leg should take 15–20 minutes, built on a
   guaranteed break-even option versus a risk-for-profit option
   (2026-12-07). Status: user-explicit. No timer metric exists in
@@ -105,8 +104,10 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   (`12,15,18,24` gave identical competent/scripted outcomes; harness
   policies never drill at tier 0–1, and drill is unaffordable at tier 0
   because explore leaves 1 of 2 starting Energy). 15 is the minimal
-  non-dominated value: hub repair prices 3 Hull at 2 Flux (break-even
-  >14), and the break-even rises to 15 at depth band 2, where Hull stake
-  (+15%/band) outgrows reward (+10%/band).
+  non-dominated value: hub repair prices 3 Hull at 2 Flux, so break-even
+  is >14 at every depth.
   Status: genesis-settled for item origins (rescale user-explicit above);
-  the Deep Drill reprice is user-explicit 2026-12-10.
+  the Deep Drill reprice is user-explicit 2026-12-10. Depth-band scaling
+  (`f20af62`, agent-added, unruled) was removed 2026-12-10; difficulty
+  presets (start Fuel/Hull, hunt win delta) are the only difficulty
+  mechanism.

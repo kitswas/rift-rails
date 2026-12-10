@@ -32,8 +32,6 @@ export interface DifficultyPreset {
   startHull?: number;
   /** Added to every hunt win rate, e.g. -0.1 makes fights harder. */
   huntWinRateDelta?: number;
-  /** Multiplies per-chapter Hull costs; 1 is Normal. */
-  depthStakeMult?: number;
 }
 
 export interface Trajectory {
@@ -96,7 +94,6 @@ export interface SaveState {
   isSurveyed: boolean;
   pluginState: Record<string, unknown>;
   difficulty: DifficultyId;
-  depthStakeMult: number;
 }
 
 export interface SerializedVoyage {
@@ -121,7 +118,6 @@ export interface SerializedVoyage {
   storyProgress: Record<string, StoryProgress>;
   pluginState: Record<string, unknown>;
   difficulty?: DifficultyId;
-  depthStakeMult?: number;
 }
 
 export interface StoryProgress {
@@ -212,9 +208,6 @@ export type GameConfig = {
   HUB_FUEL_JUMPS_RESTORED: number;
 
   WAYPOINT_HUB_INTERVAL: number;
-  /** Per-chapter growth of Hull costs and of Fuel/Flux rewards in the wilds. */
-  DEPTH_STAKE_STEP: number;
-  DEPTH_REWARD_STEP: number;
   JUMP_CHARGE_MS: number;
   JUMP_TOTAL_MS: number;
   FX_STAR_COUNT: number;
