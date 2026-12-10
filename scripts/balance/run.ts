@@ -9,7 +9,14 @@ import type { LegalAction } from "./harness";
 import type { Policy } from "./policies";
 import { CompetentPolicy, LookaheadPolicy, RandomPolicy, ScriptedPolicy } from "./policies";
 import type { PluginId } from "./plugins";
-import { causeCounts, parseSweep, survivalByChapter, waypointHistogram } from "./report";
+import {
+  actionCounts,
+  causeCounts,
+  driftMismatch,
+  parseSweep,
+  survivalByChapter,
+  waypointHistogram,
+} from "./report";
 
 declare const process: { argv: string[] };
 
@@ -87,6 +94,7 @@ interface RunResult {
   waypoint: number;
   cause: "wreck" | "stranded" | "timeout" | "stalled";
   pluginLogs: string[];
+  actions: Record<string, number>;
 }
 
 /** A policy that keeps cycling without a Rift Jump is looping, not playing. */
@@ -114,12 +122,16 @@ async function runOnce(
   let lastJump = last.jumpCount;
   let stepsSinceJump = 0;
   let stalled = false;
+  const applied: Record<string, number> = {};
   while (!driver.isTerminal() && steps < maxSteps) {
     if (drift && collected >= DRIFT_JUMPS_PER_RUN) break;
     const actions = driver.legalActions();
     if (actions.length === 0) break;
     onDecision?.(driver, actions, policy);
-    driver.apply(policy.choose(actions, driver));
+    const choice = policy.choose(actions, driver);
+    const label = actionLabel(driver, choice);
+    applied[label] = (applied[label] ?? 0) + 1;
+    driver.apply(choice);
     if (driver.hasPlugins) await flushPlugins();
     steps += 1;
     const now = driver.snapshot();
@@ -164,7 +176,7 @@ async function runOnce(
       `  timeout seed stuck at ${phase} ${snap.dimId} wp${snap.jumpCount} hull ${snap.hull} fuel ${snap.fuel} flux ${snap.flux} en ${snap.energy}/${driver.voyage.getMaxEnergy()} services ${driver.servicesThisHub}`,
     );
   }
-  return { waypoint: driver.snapshot().jumpCount, cause, pluginLogs: driver.log };
+  return { waypoint: driver.snapshot().jumpCount, cause, pluginLogs: driver.log, actions: applied };
 }
 
 function mean(values: number[]): number {
@@ -214,6 +226,24 @@ function reportDrift(drift: DriftSample[]): void {
   console.log(
     `  analytic  fuel ${formatSigned(expected.fuel)} · hull ${formatSigned(expected.hull)} · flux ${formatSigned(expected.flux)}`,
   );
+  const observed = {
+    fuel: mean(drift.map((sample) => sample.fuel)),
+    hull: mean(drift.map((sample) => sample.hull)),
+    flux: mean(drift.map((sample) => sample.flux)),
+  };
+  for (const mismatch of driftMismatch(observed, expected, 0.15)) {
+    console.log(`  DRIFT MISMATCH ${mismatch} (tolerance 0.15)`);
+  }
+}
+
+function reportActionUse(results: RunResult[]): void {
+  const counts = actionCounts(results);
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (rows.length === 0) return;
+  console.log(`\naction use (${results.length} runs)`);
+  for (const [label, count] of rows) {
+    console.log(`  ${label.padEnd(34)} ${count}`);
+  }
 }
 
 function reportRuns(label: string, results: RunResult[]): void {
@@ -224,8 +254,13 @@ function reportRuns(label: string, results: RunResult[]): void {
     .join(" ");
   const reached = (target: number): string =>
     `${((waypoints.filter((waypoint) => waypoint >= target).length / waypoints.length) * 100).toFixed(1)}%`;
+  const totals = actionCounts(results);
+  const rare = (["desperate", "res_drill"] as const)
+    .filter((key) => (totals[key] ?? 0) > 0)
+    .map((key) => `${key} ${totals[key]}`)
+    .join(" ");
   console.log(
-    `${label}: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)} · reached wp10 ${reached(10)} wp20 ${reached(20)} wp30 ${reached(30)} · ${causeText}`,
+    `${label}: median ${percentile(waypoints, 0.5)} · mean ${mean(waypoints).toFixed(1)} · p10 ${percentile(waypoints, 0.1)} · p90 ${percentile(waypoints, 0.9)} · reached wp10 ${reached(10)} wp20 ${reached(20)} wp30 ${reached(30)} · ${causeText}${rare ? ` · ${rare}` : ""}`,
   );
 }
 
@@ -290,7 +325,10 @@ async function runBatch(
 }
 
 function actionLabel(driver: BalanceDriver, action: LegalAction): string {
-  if (action.kind === "menu") return driver.menu[action.index]?.actId ?? "menu";
+  if (action.kind === "menu") {
+    const entry = driver.menu[action.index];
+    return entry?.actId ?? entry?.yardId ?? entry?.missionId ?? "menu";
+  }
   if (action.kind === "forge") return `forge:${action.tier}`;
   return action.kind;
 }
@@ -370,6 +408,16 @@ async function main(): Promise<void> {
   reportRuns("baseline", baseline);
   if (args.report === "bands") reportBands(baseline);
   else if (args.report === "runs") reportRunHistogram(baseline);
+  reportActionUse(baseline);
+
+  // Difficulty presets are part of the game surface: cover easy/hard by
+  // default instead of only when --difficulty is passed by hand.
+  if (!args.difficulty && args.plugins.length === 0) {
+    for (const preset of Object.keys(GAME_DATA.difficulties) as DifficultyId[]) {
+      if (preset === "normal") continue;
+      reportRuns(preset, await runBatch({ ...args, difficulty: preset }, []));
+    }
+  }
 
   // Same seeds, plugin off vs on, so the delta is paired.
   for (const plugin of args.plugins) {

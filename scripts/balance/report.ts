@@ -3,6 +3,38 @@
 export interface RunOutcome {
   waypoint: number;
   cause: string;
+  actions?: Record<string, number>;
+}
+
+/** Total applied actions per label across runs. Missing maps count as empty. */
+export function actionCounts(runs: RunOutcome[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const run of runs) {
+    for (const [label, count] of Object.entries(run.actions ?? {})) {
+      counts[label] = (counts[label] ?? 0) + count;
+    }
+  }
+  return counts;
+}
+
+export interface DriftTriple {
+  fuel: number;
+  hull: number;
+  flux: number;
+}
+
+/** Resources whose observed drift diverges from analytic beyond tolerance. */
+export function driftMismatch(
+  observed: DriftTriple,
+  expected: DriftTriple,
+  tolerance: number,
+): string[] {
+  return (["fuel", "hull", "flux"] as const)
+    .filter((key) => Math.abs(observed[key] - expected[key]) > tolerance)
+    .map(
+      (key) =>
+        `${key} observed ${observed[key].toFixed(2)} vs analytic ${expected[key].toFixed(2)}`,
+    );
 }
 
 /** Share of runs that reached each chapter boundary (10, 20, ... waypoints). */

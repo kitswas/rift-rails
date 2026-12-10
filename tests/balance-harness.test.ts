@@ -7,7 +7,13 @@ import {
   ScriptedPolicy,
   scoreResources,
 } from "../scripts/balance/policies";
-import { parseSweep, survivalByChapter, waypointHistogram } from "../scripts/balance/report";
+import {
+  actionCounts,
+  driftMismatch,
+  parseSweep,
+  survivalByChapter,
+  waypointHistogram,
+} from "../scripts/balance/report";
 
 const MAX_STEPS = 300;
 
@@ -132,6 +138,24 @@ describe("balance harness", () => {
       [5, 1],
       [15, 1],
       [35, 1],
+    ]);
+  });
+
+  it("totals applied actions across runs, tolerating missing maps", () => {
+    expect(
+      actionCounts([
+        { waypoint: 1, cause: "wreck", actions: { jump: 2, desperate: 1 } },
+        { waypoint: 1, cause: "wreck", actions: { jump: 1 } },
+        { waypoint: 1, cause: "wreck" },
+      ]),
+    ).toEqual({ jump: 3, desperate: 1 });
+  });
+
+  it("flags drift that diverges from analytic beyond tolerance", () => {
+    const analytic = { fuel: 0.47, hull: -2.53, flux: 3.27 };
+    expect(driftMismatch({ fuel: 0.45, hull: -2.55, flux: 3.25 }, analytic, 0.15)).toEqual([]);
+    expect(driftMismatch({ fuel: 0.56, hull: -3.05, flux: 3.36 }, analytic, 0.15)).toEqual([
+      "hull observed -3.05 vs analytic -2.53",
     ]);
   });
 
