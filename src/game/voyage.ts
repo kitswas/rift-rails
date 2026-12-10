@@ -33,6 +33,11 @@ function clampNum(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Hull is stored in points; player-facing readouts speak in percent of max hull. */
+export function hullPercent(hull: number, maxHull: number): number {
+  return Math.round((hull / maxHull) * 100);
+}
+
 export function createInitialState(config: GameConfig): SaveState {
   return {
     phase: "START",
@@ -146,6 +151,10 @@ export class Voyage {
 
   getMaxEnergy(): number {
     return this.config.START_ENERGY + this.state.engineTier;
+  }
+
+  getMaxHull(): number {
+    return this.config.MAX_HULL;
   }
 
   getTravelCost(): number {
@@ -467,32 +476,34 @@ export class Voyage {
    * all steps walked pays the reward, an unfinished route is abandoned.
    */
   private finishMission(arrivedId: string): {
-    id: string;
-    label: string;
-    rewardFlux: number;
-    rewardRep: number;
-  } | null {
+    completed: { id: string; label: string; rewardFlux: number; rewardRep: number } | null;
+    abandoned: { id: string; label: string } | null;
+  } {
     const mission = this.state.mission;
-    if (!mission) return null;
+    if (!mission) return { completed: null, abandoned: null };
     // Only the step that was actually visited advances: a fixed Hub jump can
     // interrupt the route, and the pending step waits.
     if (mission.index < mission.steps.length && mission.steps[mission.index] === arrivedId) {
       mission.index += 1;
     }
-    if (this.registry.getNode(arrivedId)?.isHub !== true) return null;
+    if (this.registry.getNode(arrivedId)?.isHub !== true)
+      return { completed: null, abandoned: null };
     const completed = mission.index >= mission.steps.length;
     this.state.mission = null;
-    if (!completed) return null;
+    if (!completed) return { completed: null, abandoned: { id: mission.id, label: mission.label } };
     this.state.flux += mission.rewardFlux;
     this.state.rep += mission.rewardRep;
     if (mission.once && !this.state.completedMissions.includes(mission.id)) {
       this.state.completedMissions.push(mission.id);
     }
     return {
-      id: mission.id,
-      label: mission.label,
-      rewardFlux: mission.rewardFlux,
-      rewardRep: mission.rewardRep,
+      completed: {
+        id: mission.id,
+        label: mission.label,
+        rewardFlux: mission.rewardFlux,
+        rewardRep: mission.rewardRep,
+      },
+      abandoned: null,
     };
   }
 
@@ -534,6 +545,7 @@ export class Voyage {
     greenhouseYield: number;
     goblinYield: number;
     missionComplete: { id: string; label: string; rewardFlux: number; rewardRep: number } | null;
+    missionAbandoned: { id: string; label: string } | null;
   } {
     this.state.jumpCount++;
     this.state.energy = this.getMaxEnergy();
@@ -558,11 +570,18 @@ export class Voyage {
     this.state.targetDimId = null;
     this.state.targetDimName = null;
     this.state.isSurveyed = false;
-    const missionComplete = this.finishMission(targetDimId);
+    const { completed: missionComplete, abandoned: missionAbandoned } =
+      this.finishMission(targetDimId);
     if (missionComplete) this.hooks.onMissionComplete?.(missionComplete);
     this.enforceStateBounds();
     this.hooks.onSave?.();
-    return { jumpCount: this.state.jumpCount, greenhouseYield, goblinYield, missionComplete };
+    return {
+      jumpCount: this.state.jumpCount,
+      greenhouseYield,
+      goblinYield,
+      missionComplete,
+      missionAbandoned,
+    };
   }
 
   markCutsceneSeen(id: string): void {

@@ -306,6 +306,7 @@ export const GAME_DATA: GameData = {
     logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull.`,
     logMissionComplete: (label, flux, rep) =>
       `Mission complete: ${label}. +${flux} Flux, +${rep} Rep.`,
+    logMissionAbandoned: (label) => `Route abandoned at the hub: ${label}. No pay.`,
     logMissionStep: (label, done, total) => `Route ${label}: ${done} of ${total} stops walked.`,
     logDesperate: "DESPERATE MEASURE: Turned Hull into Fuel.",
     logDead: "TRAIN WRECKED. The voyage ends here.",

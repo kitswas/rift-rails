@@ -98,9 +98,9 @@ Steps are used verbatim. Write base nodes as `hunt`, `res`, `maze` or `hub`, and
 own nodes fully qualified as `my-plugin:my-node`. The route never replaces the
 opening runway or a waypoint Hub, and a step only advances when that node is actually
 visited. The mission resolves at the next Mission Hub: all steps seen pays the
-reward, an unfinished route is dropped. `afterMissionComplete` fires only on
-payout. Unloading the plugin removes its missions and any active route that
-steps through its nodes.
+reward, an unfinished route is dropped and logged as abandoned (no pay).
+`afterMissionComplete` fires only on payout. Unloading the plugin removes its
+missions and any active route that steps through its nodes.
 
 ## Decisions
 

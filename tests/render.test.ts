@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { appendLog, renderWreck } from "../src/ui/render";
+import { appendLog, renderVitals, renderWreck } from "../src/ui/render";
 import type { SaveState } from "../src/game/types";
 
 describe("appendLog", () => {
@@ -13,6 +13,28 @@ describe("appendLog", () => {
     expect(log?.querySelector("b")?.textContent).toBe("Market:");
     expect(log?.querySelector("img")).toBeNull();
     expect(log?.textContent).toBe('Market: <img src=x onerror="alert(1)">');
+  });
+});
+
+describe("renderVitals", () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<span id="stat-hull"></span>';
+  });
+
+  it("renders hull as a percent of max hull, not raw points", () => {
+    const base = {
+      jumpCount: 1,
+      engineTier: 0,
+      weaponTier: 0,
+      dimId: "hub",
+      dimName: "Hub",
+    } as unknown as SaveState;
+    renderVitals({ ...base, hull: 20 } as SaveState);
+    expect(document.getElementById("stat-hull")?.textContent).toBe("100%");
+    renderVitals({ ...base, hull: 10 } as SaveState);
+    expect(document.getElementById("stat-hull")?.textContent).toBe("50%");
+    renderVitals({ ...base, hull: 0 } as SaveState);
+    expect(document.getElementById("stat-hull")?.textContent).toBe("0%");
   });
 });
 
@@ -70,6 +92,7 @@ describe("renderWreck", () => {
       "STRANDED.",
     );
     expect(document.getElementById("wreck-title")?.textContent).toBe("STRANDED");
-    expect(document.getElementById("wreck-resources")?.textContent).toContain("Hull 8%");
+    // Hull is points (8 of 20 max); the wreck screen speaks percent.
+    expect(document.getElementById("wreck-resources")?.textContent).toContain("Hull 40%");
   });
 });

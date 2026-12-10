@@ -330,7 +330,7 @@ export class CompetentPolicy implements Policy {
       if (!def) continue;
       const fuel = (def.produces ?? [])
         .filter((rule) => rule.res === "fuel")
-        .reduce((sum, rule) => sum + driver.voyage.getActualCost(rule), 0);
+        .reduce((sum, rule) => sum + driver.voyage.getActualYield(rule), 0);
       if (fuel > (best?.fuel ?? 0)) best = { action, fuel };
     }
     return best?.action;
@@ -341,7 +341,9 @@ export class CompetentPolicy implements Policy {
     const snap = driver.snapshot();
     if (this.lastForgeWaypoint === snap.jumpCount) return null;
     // Survival first: never spend the repair or refuel reserve on a Forge tier.
-    if (snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20) return null;
+    // Margin scales with max hull so a rescale cannot disable forging outright.
+    if (snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + GAME_DATA.config.MAX_HULL / 5)
+      return null;
     if (snap.fuel < driver.voyage.getTravelCost() * 2) return null;
     const weapon = actions.find(
       (action): action is Extract<LegalAction, { kind: "forge" }> =>

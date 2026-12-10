@@ -379,8 +379,10 @@ describe("mission routes", () => {
         rewardRep: 1,
       }),
     );
-    voyage.completeJump("hub", "Scrapyard Outpost");
+    const result = voyage.completeJump("hub", "Scrapyard Outpost");
 
+    expect(result.missionComplete).toBeNull();
+    expect(result.missionAbandoned).toEqual({ id: "m1", label: "Supply Run" });
     expect(voyage.state.mission).toBeNull();
     expect(voyage.state.flux).toBe(0);
     expect(voyage.state.rep).toBe(0);

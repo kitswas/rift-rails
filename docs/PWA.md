@@ -93,8 +93,8 @@ Citations give the date (IST) each decision was recorded in session.
   now" (2026-12-06). Status: user-explicit.
 - **Wreck keeps the archive until acknowledged.** A terminal save reopens the
   wreck screen on reload instead of clearing storage (`3769117`). Status:
-  agent-accepted. Note the Settings copy ("clears the archive") does not match
-  this behaviour; code-phase copy fix owed.
+  agent-accepted. The Settings copy now matches: the archive is cleared when
+  a New Voyage starts (copy fixed 2026-12-10).
 - **Export/import instead of origin migration.** Same-site detection never
   moves `localStorage`, so cross-origin save portability is explicit
   export/import (2026-12-06). Status: agent-accepted.

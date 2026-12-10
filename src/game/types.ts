@@ -325,6 +325,7 @@ export interface TextStrings {
   logGreenhouse: (yieldAmount: number) => string;
   logGoblin: (yieldAmount: number) => string;
   logMissionComplete?: (label: string, flux: number, rep: number) => string;
+  logMissionAbandoned?: (label: string) => string;
   logMissionStep?: (label: string, done: number, total: number) => string;
   logDesperate: string;
   logDead: string;

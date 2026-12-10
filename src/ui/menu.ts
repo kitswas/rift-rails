@@ -6,7 +6,7 @@ import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
 export interface MenuDeps {
-  voyage: Pick<Voyage, "getSnapshot" | "getActualCost" | "canAffordAction">;
+  voyage: Pick<Voyage, "getSnapshot" | "getActualCost" | "getActualYield" | "canAffordAction">;
   registry: Pick<Registry, "getAction" | "getMission" | "getYardItem">;
 }
 
@@ -150,7 +150,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
             : null;
         const prodStrs = (act.produces ?? []).map((rule) =>
           GAME_DATA.text.formatResVal(
-            rule.amount(snap, GAME_DATA.config),
+            voyage.getActualYield(rule),
             GAME_DATA.resources[rule.res] ?? rule.res,
           ),
         );

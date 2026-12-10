@@ -95,7 +95,7 @@ const MENTOR_STEPS: MentorStep[] = [
   },
   {
     request:
-      "Now the Mission Board. My escort card is pinned there — seven stops of road, pay at the Sanctuary.",
+      "Now the Mission Board. My escort card is pinned there — three stops of road, pay at the Sanctuary.",
     react: "Corvus taps the board. There — Escort Master Corvus, free to take.",
     target: '[data-act-id="hub_mission"]',
     windowEnd: 1,

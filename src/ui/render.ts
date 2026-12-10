@@ -1,6 +1,7 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
 import { GAME_DATA } from "../game/data";
 import type { Cutscene, SaveState } from "../game/types";
+import { hullPercent } from "../game/voyage";
 import { renderShopEntry } from "./shopEntry";
 
 const ids = GAME_DATA.dom.ids;
@@ -49,7 +50,7 @@ export function renderWreck(s: SaveState, stranded: boolean, cause: string): voi
   set(
     "wreckResources",
     GAME_DATA.text.formatWreckResources(
-      Math.floor(s.hull),
+      hullPercent(s.hull, GAME_DATA.config.MAX_HULL),
       Math.floor(s.fuel),
       Math.floor(s.flux),
       Math.floor(s.rep),
@@ -65,7 +66,7 @@ export function renderVitals(s: SaveState, deps?: RenderDeps): void {
     const e = el(key);
     if (e) e.textContent = String(v);
   };
-  set("statHull", GAME_DATA.text.formatPct(Math.floor(s.hull)));
+  set("statHull", GAME_DATA.text.formatPct(hullPercent(s.hull, GAME_DATA.config.MAX_HULL)));
   set("statFuel", Math.floor(s.fuel));
   set(
     "statEnergy",
@@ -124,7 +125,7 @@ export function renderActionButtons(
         ? "block"
         : "none";
     dp.textContent = GAME_DATA.text.btnDesperate(
-      GAME_DATA.config.DESPERATE_HULL_COST,
+      hullPercent(GAME_DATA.config.DESPERATE_HULL_COST, GAME_DATA.config.MAX_HULL),
       GAME_DATA.config.DESPERATE_FUEL_YIELD,
     );
   }

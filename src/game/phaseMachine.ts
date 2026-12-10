@@ -8,7 +8,7 @@ import type {
   YardKey,
 } from "./types";
 import type { Registry } from "./registry";
-import type { Voyage } from "./voyage";
+import { hullPercent, type Voyage } from "./voyage";
 import type { TransitionFXService } from "./fx";
 import type { SoundFXService } from "./audio";
 export interface PhaseMachineDeps {
@@ -250,9 +250,10 @@ export class PhaseMachine {
                 );
               }
               if (jumpResult.goblinYield > 0) {
+                const goblinPct = hullPercent(jumpResult.goblinYield, voyage.getMaxHull());
                 deps.log(
-                  text?.logGoblin(jumpResult.goblinYield) ??
-                    `Goblin Engineer repaired +${jumpResult.goblinYield}% Hull structure.`,
+                  text?.logGoblin(goblinPct) ??
+                    `Goblin Engineer repaired +${goblinPct}% Hull structure.`,
                   classes.logSuccess,
                 );
               }
@@ -265,6 +266,13 @@ export class PhaseMachine {
                     mission.rewardRep,
                   ) ?? `Mission complete: ${mission.label}.`,
                   classes.logSuccess,
+                );
+              }
+              if (jumpResult.missionAbandoned) {
+                const mission = jumpResult.missionAbandoned;
+                deps.log(
+                  text?.logMissionAbandoned?.(mission.label) ??
+                    `Route abandoned at the hub: ${mission.label}. No pay.`,
                 );
               }
               const activeMission = voyage.getSnapshot().mission;

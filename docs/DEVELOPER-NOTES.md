@@ -82,12 +82,13 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   probabilities unscaled, API v5 break. Status: user-explicit.
 - **Hull is a percentage.** From the root commit (`8d792e7` renders `100%` and
   "-25% Hull"). Reaffirmed 2026-12-10. The rescale set
-  `MAX_HULL` to 20 without updating the percent rendering; restoring
-  `hull / MAX_HULL × 100` is owed in a later code phase. Status: user-explicit.
+  `MAX_HULL` to 20 without updating the percent rendering; HUD, wreck screen,
+  Desperate Measure, and Goblin Engineer logs all convert points to
+  `hull / MAX_HULL × 100` since 2026-12-10. Status: user-explicit.
 - **Integers only, user-facing.** No decimals in player-facing numbers
   (2026-12-07; `0ff5623`, `66d89e9`). Status: user-explicit.
-  Known gap: encounter gain chips render raw amounts instead of depth-scaled
-  yields (`src/ui/menu.ts`), a later code-phase fix.
+  Encounter gain chips render depth-scaled yields (`getActualYield`) since
+  2026-12-10.
 - **Pacing target.** One Hub-to-Hub leg should take 15–20 minutes, built on a
   guaranteed break-even option versus a risk-for-profit option
   (2026-12-07). Status: user-explicit. No timer metric exists in

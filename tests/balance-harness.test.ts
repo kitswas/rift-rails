@@ -109,6 +109,18 @@ describe("balance harness", () => {
     );
   });
 
+  it("competent policy actually forges upgrades on a healthy hull", () => {
+    // Guards the forge gate in pickForge: if the hull-safety margin ever
+    // exceeds max hull again, competent play silently stops upgrading.
+    const tiers = [1, 2, 3].map((seed) => {
+      const driver = new BalanceDriver({ seed });
+      play(driver, new CompetentPolicy());
+      const snap = driver.snapshot();
+      return snap.engineTier + snap.weaponTier;
+    });
+    expect(Math.max(...tiers)).toBeGreaterThan(0);
+  });
+
   it("summarizes survival by chapter and final waypoints", () => {
     const runs = [
       { waypoint: 5, cause: "wreck" },
