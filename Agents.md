@@ -21,3 +21,4 @@
 19. Do not dump documentation in the Readme.md. Use a separate documentation file for each topic and link to it from the README.md.
 20. Before any HTML/CSS/UI edit: load `modern-web-guidance`, read `Design.md`; if missing, stop and ask.
 21. Refer to Glossary.md. Each term in the glossary should be arranged in docs/domain-narrative.md as an X-verb-Y chain. If it does not fit into the narrative, the glossary is ill-formed.
+22. Judgment calls are the maintainer's, not the agent's. Agents never decide balance numbers, design/API shapes, or copy wording - they fix only what recorded rulings or verifiable facts entail, and present discretionary choices as proposals for ruling. No numerical change without running the balance checker first and showing its output.
