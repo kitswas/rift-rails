@@ -24,11 +24,17 @@ function makeVoyage(): Voyage {
 }
 
 describe("difficulty presets", () => {
-  it("Normal only lowers starting hull", () => {
+  it("Normal is the unmodified game", () => {
     const preset = GAME_DATA.difficulties.normal;
     expect(preset.startFuel).toBeUndefined();
-    expect(preset.startHull).toBe(7);
+    expect(preset.startHull).toBeUndefined();
     expect(preset.huntWinRateDelta ?? 0).toBe(0);
+  });
+
+  it("every preset starts at full hull", () => {
+    for (const preset of Object.values(GAME_DATA.difficulties)) {
+      expect(preset.startHull).toBeUndefined();
+    }
   });
 
   it("every preset is labelled and keyed by its id", () => {
@@ -43,7 +49,7 @@ describe("difficulty presets", () => {
     voyage.resetState(GAME_DATA.difficulties.hard);
     expect(voyage.state.difficulty).toBe("hard");
     expect(voyage.state.fuel).toBe(7);
-    expect(voyage.state.hull).toBe(GAME_DATA.difficulties.hard.startHull);
+    expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
 
     voyage.resetState();
     expect(voyage.state.difficulty).toBe("normal");
