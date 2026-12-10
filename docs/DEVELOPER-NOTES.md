@@ -99,6 +99,14 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   day later in `2efa2d0`. No commit between 2026-08-16 and 2026-12-05 revises
   yard items, forge costs, or hub prices; `b9f3bc4` then rescaled every
   number ÷5 (forge base cost 75→15, hub repair 20→4). A 2026-12-06 audit found
-  Deep Drill strictly dominated by Safe Harvest.
+  Deep Drill strictly dominated by Safe Harvest: 2 Energy + 3 Hull bought
+  12 Flux, exactly two Safe Harvests with no Hull cost. On 2026-12-10 the
+  maintainer ruled `RES_DRILL_FLUX` 15, after a balance-checker sweep
+  (`12,15,18,24` gave identical competent/scripted outcomes; harness
+  policies never drill at tier 0–1, and drill is unaffordable at tier 0
+  because explore leaves 1 of 2 starting Energy). 15 is the minimal
+  non-dominated value: hub repair prices 3 Hull at 2 Flux (break-even
+  >14), and the break-even rises to 15 at depth band 2, where Hull stake
+  (+15%/band) outgrows reward (+10%/band).
   Status: genesis-settled for item origins (rescale user-explicit above);
-  the Deep Drill finding is agent-assumed, unverified by the maintainer.
+  the Deep Drill reprice is user-explicit 2026-12-10.
