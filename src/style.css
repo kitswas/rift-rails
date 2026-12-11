@@ -353,6 +353,51 @@ body {
   outline-offset: 3px;
 }
 
+/* Handwritten margin note pointing at the Tutorial button. Decorative:
+   aria-hidden in markup, pointer-transparent, never part of the button label. */
+.tutorial-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.tutorial-note {
+  position: absolute;
+  z-index: 2;
+  top: -27px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+  color: var(--stamp);
+  font-family: "Segoe Print", "Bradley Hand", "Marker Felt", cursive;
+  font-size: 1.08rem;
+  line-height: 1.15;
+  transform: rotate(-6deg);
+  transform-origin: right bottom;
+}
+
+.tutorial-arrow {
+  width: 56px;
+  height: 30px;
+  margin-right: 16px;
+}
+
+@media (max-width: 600px) {
+  .tutorial-note {
+    top: -23px;
+    right: 4px;
+    font-size: 0.92rem;
+  }
+
+  .tutorial-arrow {
+    width: 44px;
+    height: 24px;
+    margin-right: 10px;
+  }
+}
+
 /* Departure manifest: the title board's twin */
 #departure-screen {
   position: fixed;
