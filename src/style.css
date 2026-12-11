@@ -2610,7 +2610,8 @@ button:disabled {
          so layers can never separate (docs/DEVELOPER-NOTES.md section 4). */
 
 .locked-ui,
-.locked-ui * {
+.locked-ui *,
+[data-tutorial-locked] {
   pointer-events: none;
   opacity: 0.4;
   filter: grayscale(100%);
