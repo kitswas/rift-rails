@@ -154,6 +154,7 @@ describe("glass-courier storyline", () => {
         },
       });
       service.register(PLUGIN_ID, definition);
+      service.start();
 
       // An unrelated event never starts the story.
       service.handleEvent("afterAction", { actionId: "hub_rest", success: true });

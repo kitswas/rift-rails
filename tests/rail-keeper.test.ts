@@ -172,6 +172,7 @@ describe("rail-keeper storyline", () => {
         },
       });
       service.register(PLUGIN_ID, definition);
+      service.start();
 
       service.handleEvent("afterAction", { actionId: startId, success: false });
       expect(scenes).toHaveLength(0);

@@ -794,6 +794,9 @@ engine.attachHooks(phaseMachine.hooks);
     bus.emit("afterJump", { jumpCount: voyage.getSnapshot().jumpCount });
     void save.saveAsync();
   };
+  voyage.hooks.onYardPurchase = (itemKey) => {
+    bus.emit("afterAction", { actionId: `yard:${itemKey}`, success: true });
+  };
   const origExecuteAction = engine.executeAction.bind(engine);
   engine.executeAction = (actId) => {
     bus.emit("beforeAction", { actionId: actId });
@@ -895,10 +898,14 @@ function bind(): void {
       tutorialBtn.textContent = "Loading cargo...";
     }
     void (async () => {
+      let loaded = false;
       try {
         // Load before confirming: a failed load keeps the archived voyage.
         await loadTutorialPlugin();
+        loaded = true;
         if (save.hasSave() && !window.confirm(PURGE_CONFIRM_TEXT)) {
+          host.disable(TUTORIAL_PLUGIN_ID, "tutorial-cancelled");
+          loaded = false;
           return;
         }
         if (save.hasSave()) save.clear();
@@ -907,6 +914,7 @@ function bind(): void {
         engine.ignite();
         mentor.enable({ force: true });
       } catch (err) {
+        if (loaded) host.disable(TUTORIAL_PLUGIN_ID, "tutorial-failed");
         const error = el("start-error");
         if (error) error.textContent = err instanceof Error ? err.message : String(err);
       } finally {
@@ -1086,14 +1094,14 @@ bundledPluginsReady = loadPluginRegistry(registryUrl)
     pluginRegistryRef = registry;
     const panel = mountPluginsPanel(host, pluginHooks, registry);
     refreshPluginsPanel = panel.refresh;
-    // The Corvus tutorial is onboarding with its own checkbox, not cargo.
+    // The Corvus tutorial mounts only for standalone tutorial sessions, not cargo.
     const cargoRegistry = {
       version: registry.version,
       plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
     };
     const crates = mountPluginCrates(host, pluginHooks, cargoRegistry, registryUrl);
-    const loaded = registry.plugins.length
-      ? await loadRegistryPlugins(host, pluginHooks, registry, registryUrl)
+    const loaded = cargoRegistry.plugins.length
+      ? await loadRegistryPlugins(host, pluginHooks, cargoRegistry, registryUrl)
       : [];
     // Defaults finish loading after the bay was drawn: repaint both views.
     panel.refresh();

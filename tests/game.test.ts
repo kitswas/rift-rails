@@ -433,6 +433,47 @@ describe("voyage serialize", () => {
     expect(after.seenCutscenes).toEqual(before.seenCutscenes);
   });
 
+  it("drops a saved corvus escort mission on loadState but keeps other missions", () => {
+    const { voyage } = makeVoyage();
+    const saved = voyage.serialize();
+    saved.mission = {
+      id: "corvus-tutorial:escort-corvus",
+      label: "Escort Master Corvus",
+      steps: ["res", "res", "hunt"],
+      index: 1,
+      rewardFlux: 6,
+      rewardRep: 1,
+      once: true,
+    };
+    voyage.loadState(saved);
+    expect(voyage.state.mission).toBeNull();
+
+    const saved2 = voyage.serialize();
+    saved2.mission = {
+      id: "supply_run",
+      label: "Supply Run",
+      steps: ["res"],
+      index: 0,
+      rewardFlux: 4,
+      rewardRep: 1,
+    };
+    voyage.loadState(saved2);
+    expect(voyage.state.mission?.id).toBe("supply_run");
+  });
+
+  it("emits onYardPurchase on a successful buy", () => {
+    const { registry, voyage } = makeVoyage();
+    const astro = GAME_DATA.yard.astro;
+    if (!astro) throw new Error("astro missing from GAME_DATA");
+    registry.registerYardItem("astro", astro);
+    const seen: string[] = [];
+    voyage.hooks.onYardPurchase = (itemKey) => seen.push(itemKey);
+    voyage.state.flux = 10;
+    expect(voyage.buyYardItem("astro")).toBe(true);
+    expect(seen).toEqual(["astro"]);
+    expect(voyage.state.module).toBe("Astrolabe");
+  });
+
   it("round-trips every persisted field through the save codec", () => {
     const { voyage } = makeVoyage();
     voyage.state.hull = 12;

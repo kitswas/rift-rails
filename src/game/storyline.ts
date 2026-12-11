@@ -292,6 +292,7 @@ export class StorylineService {
   }
 
   handleEvent(event: StoryEvent, payload: unknown): void {
+    if (!this.started) return;
     if (this.voyage.state.phase === "DEAD" || this.voyage.state.phase === "STRANDED") return;
     for (const [key, { pluginId, definition }] of this.stories) {
       const progress = this.voyage.state.storyProgress[key];

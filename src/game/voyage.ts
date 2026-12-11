@@ -15,6 +15,7 @@ import type {
   Trajectory,
 } from "./types";
 import { isOwnedBy } from "./pluginKey";
+import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { ADJUSTABLE_RESOURCES } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
 
@@ -80,6 +81,7 @@ export interface VoyageHooks {
     rewardFlux: number;
     rewardRep: number;
   }) => void;
+  onYardPurchase?: (itemKey: string) => void;
   random?: () => number;
 }
 
@@ -381,6 +383,7 @@ export class Voyage {
     this.state.flux -= item.cost;
     (this.state as unknown as Record<string, string>)[item.type] = item.name;
     this.hooks.onSound?.("success");
+    this.hooks.onYardPurchase?.(itemKey);
     return true;
   }
 
@@ -571,6 +574,11 @@ export class Voyage {
       sanitized.isSurveyed = false;
     }
     Object.assign(this.state, sanitized);
+    // A save archived mid-tutorial carries the escort route; ordinary voyages
+    // never resume it, with or without the plugin mounted.
+    if (this.state.mission && isOwnedBy(this.state.mission.id, TUTORIAL_PLUGIN_ID)) {
+      this.state.mission = null;
+    }
     this.state.phase = "START";
     this.conduit.init(sanitized.sectorBag);
     this.enforceStateBounds();

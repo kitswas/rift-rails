@@ -111,6 +111,20 @@ describe("storyline definitions", () => {
 });
 
 describe("storyline progression", () => {
+  it("ignores events before start(), then presents on the next matching event", () => {
+    const voyage = makeVoyage();
+    const scenes: StoryScene[] = [];
+    const service = new StorylineService(voyage, {
+      show: (scene) => scenes.push(scene),
+    });
+    service.register("fixture-plugin", story);
+    service.handleEvent("afterJump", { jumpCount: 2 });
+    expect(scenes).toHaveLength(0);
+    service.start();
+    service.handleEvent("afterJump", { jumpCount: 2 });
+    expect(scenes.map((scene) => scene.node.id)).toEqual(["signal"]);
+  });
+
   it("auto-starts, waits for matching game event, branches, and records the path", () => {
     const voyage = makeVoyage();
     const scenes: StoryScene[] = [];
@@ -122,6 +136,7 @@ describe("storyline progression", () => {
       },
     });
     service.register("fixture-plugin", story);
+    service.start();
 
     service.handleEvent("afterJump", { jumpCount: 1 });
     expect(scenes).toHaveLength(0);
@@ -152,6 +167,7 @@ describe("storyline progression", () => {
       ...story,
       start: { event: "afterMissionComplete", missionId: "supply_run" },
     });
+    service.start();
 
     service.handleEvent("afterMission", { missionId: "supply_run" });
     expect(scenes).toHaveLength(0);
@@ -169,6 +185,7 @@ describe("storyline progression", () => {
       show: (scene) => scenes.push(scene),
     });
     service.register("fixture-plugin", story);
+    service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });
     expect(scenes).toHaveLength(0);
 
@@ -181,6 +198,7 @@ describe("storyline progression", () => {
     const voyage = makeVoyage();
     const first = new StorylineService(voyage, { show: () => {} });
     first.register("fixture-plugin", story);
+    first.start();
     first.handleEvent("afterJump", { jumpCount: 2 });
     const saved = voyage.serialize();
 
@@ -199,6 +217,7 @@ describe("storyline progression", () => {
     const voyage = makeVoyage();
     const service = new StorylineService(voyage, { show: () => {} });
     service.register("fixture-plugin", story);
+    service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });
     service.choose("fixture-plugin", "lost-lantern", 1);
     service.choose("fixture-plugin", "lost-lantern", 0);
@@ -217,6 +236,7 @@ describe("storyline progression", () => {
     const voyage = makeVoyage();
     const service = new StorylineService(voyage, { show: () => {} });
     service.register("fixture-plugin", story);
+    service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });
     service.choose("fixture-plugin", "lost-lantern", 1);
     service.choose("fixture-plugin", "lost-lantern", 0);

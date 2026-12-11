@@ -145,6 +145,7 @@ test.describe("standalone Corvus tutorial", () => {
     page.on("dialog", (dialog) => void dialog.dismiss());
     await page.locator("#btn-tutorial").click();
     await expect(page.locator("#btn-tutorial")).toBeEnabled();
+    expect(await tutorialActive(page)).toBe(false);
     await expect(page.locator("#start-screen")).toBeVisible();
     await expect(page.locator("#btn-ignite")).toBeVisible();
   });

@@ -76,8 +76,8 @@ interface MentorStep {
 }
 
 // Locked route: siphon at both salvage stops keeps the four-jump Fuel budget
-// (start 10, 4 per jump, +5 per siphon). The Astrolabe step accepts reaching
-// the depot short of its Flux cost instead of trapping the player there.
+// (start 10, 2 per jump at tier 0, +5 per siphon). The Astrolabe step accepts
+// reaching the depot short of its Flux cost instead of trapping the player.
 const MENTOR_STEPS: MentorStep[] = [
   {
     request:
