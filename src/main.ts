@@ -242,9 +242,7 @@ const mentor = createMentorTutorial({
   voyage,
   bus,
   storage: localStorage,
-  log: (text, cls) => appendLog(text, cls),
   highlightClass: GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight",
-  loreClass: GAME_DATA.dom.classes.logLore ?? "log-lore",
   onFinish: () => {
     window.setTimeout(() => storylineService?.start(), 180);
   },

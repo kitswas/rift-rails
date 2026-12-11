@@ -72,8 +72,7 @@ describe("createMentorTutorial", () => {
           <img src="assets/corvus.svg" alt="" />
           <p id="mentor-request"></p>
           <p id="mentor-reaction" hidden></p>
-          <p><span id="mentor-step"></span>
-          <button id="mentor-skip" type="button">Skip tutorial</button></p>
+          <p><span id="mentor-step"></span></p>
         </section>
         <button id="btn-explore"></button>
         <button id="btn-travel"></button>
@@ -97,7 +96,6 @@ describe("createMentorTutorial", () => {
       seenCutscenes: [] as string[],
     } as unknown as SaveState;
     const listeners = new Map<string, (payload: unknown) => void>();
-    const logs: string[] = [];
     const store = new Map<string, string>();
     const deps: MentorDeps = {
       voyage: { getSnapshot: () => ({ ...state }) },
@@ -107,12 +105,10 @@ describe("createMentorTutorial", () => {
         setItem: (key, value) => void store.set(key, value),
         removeItem: (key) => void store.delete(key),
       },
-      log: (text) => logs.push(text),
       highlightClass: "tutorial-highlight",
-      loreClass: "log-lore",
     };
     const emit = (event: string): void => listeners.get(event)?.({});
-    return { mentor: createMentorTutorial(deps), state, emit, logs, store };
+    return { mentor: createMentorTutorial(deps), state, emit, store };
   }
 
   it("walks survey -> board with highlight moving and locks off-path controls", () => {
@@ -125,11 +121,10 @@ describe("createMentorTutorial", () => {
     expect(document.getElementById("btn-explore")?.classList.contains("tutorial-highlight")).toBe(
       true,
     );
-    expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(false);
+    expect(document.getElementById("mentor-skip")).toBeNull();
     expect(document.getElementById("btn-explore")?.hasAttribute("inert")).toBe(false);
     expect(document.getElementById("btn-travel")?.hasAttribute("inert")).toBe(true);
     expect(document.querySelector('[data-act-id="hub_mission"]')?.hasAttribute("inert")).toBe(true);
-    expect(document.getElementById("mentor-skip")?.hasAttribute("inert")).toBe(false);
 
     state.isSurveyed = true;
     state.phase = "ENCOUNTER";
@@ -141,7 +136,6 @@ describe("createMentorTutorial", () => {
         .querySelector('[data-act-id="hub_mission"]')
         ?.classList.contains("tutorial-highlight"),
     ).toBe(true);
-    expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(false);
     expect(document.getElementById("btn-explore")?.hasAttribute("inert")).toBe(true);
     expect(document.querySelector('[data-act-id="hub_mission"]')?.hasAttribute("inert")).toBe(
       false,
@@ -168,18 +162,6 @@ describe("createMentorTutorial", () => {
       "The Crucible needs Fuel",
     );
     expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
-  });
-
-  it("skip at step 1 hides the panel and records seen", () => {
-    const { mentor, emit, logs, store } = makeMentor();
-    mentor.enable();
-    document.getElementById("mentor-skip")?.click();
-    expect(document.getElementById("mentor-panel")?.hidden).toBe(true);
-    expect(document.getElementById("btn-travel")?.hasAttribute("inert")).toBe(false);
-    expect(store.get(MENTOR_SEEN_KEY)).toBe("1");
-    expect(logs.some((line) => line.includes("silence"))).toBe(true);
-    emit("onEnter");
-    expect(document.getElementById("mentor-panel")?.hidden).toBe(true);
   });
 
   it("never shows for legacy wp5-seen saves", () => {

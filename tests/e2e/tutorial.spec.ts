@@ -89,31 +89,28 @@ test.describe("standalone Corvus tutorial", () => {
     await expect(page.locator("#btn-travel")).not.toHaveAttribute("inert", "");
   });
 
-  test("skip is visible at the first step and after advancing", async ({ page }) => {
+  test("offers no skip control: entry is explicit intent", async ({ page }) => {
     acceptDialogs(page);
     await startTutorial(page);
     await expect(page.locator("#mentor-panel")).toBeVisible();
-    await expect(page.locator("#mentor-skip")).toBeVisible();
+    await expect(page.locator("#mentor-skip")).toHaveCount(0);
 
     await page.locator("#btn-explore").click();
-    await expect(page.locator("#mentor-skip")).toBeVisible();
-
-    await page.locator("#mentor-skip").click();
-    await expect(page.locator("#mentor-panel")).toBeHidden();
-    await expect(page.locator("#story-log")).toContainText("Corvus settles into silence");
+    await expect(page.locator("#mentor-skip")).toHaveCount(0);
+    await expect(page.locator("#mentor-panel")).toBeVisible();
   });
 
-  test("replays the tutorial after it has been skipped", async ({ page }) => {
+  test("replays the tutorial from the title screen", async ({ page }) => {
     acceptDialogs(page);
     await startTutorial(page);
     await expect(page.locator("#mentor-panel")).toBeVisible();
-    await page.locator("#mentor-skip").click();
-    await expect(page.locator("#mentor-panel")).toBeHidden();
+    await page.locator("#btn-explore").click();
 
     await page.reload();
     await page.locator("#btn-tutorial").click();
     await expect(page.locator("#mentor-panel")).toBeVisible();
     await expect(page.locator("#mentor-request")).toContainText("The Crucible needs Fuel");
+    await expect(page.locator("#mentor-step")).toContainText("Step 1 of 15");
   });
 
   test("shows the load error and stays on the title screen when the zip fails", async ({

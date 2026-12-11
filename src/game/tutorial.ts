@@ -184,17 +184,14 @@ export interface MentorDeps {
   voyage: Pick<Voyage, "getSnapshot">;
   bus: { on(event: string, cb: (payload: unknown) => void): void };
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
-  log: (text: string, cls?: string) => void;
   highlightClass: string;
-  loreClass: string;
-  /** Fires once when the session ends by completion or skip. */
+  /** Fires once when the tutorial session completes. */
   onFinish?: (paid: boolean) => void;
 }
 
 export interface MentorTutorial {
   enable(options?: { force?: boolean }): void;
   disable(): void;
-  resetSeen(): void;
   applyLocks(): void;
   boardVisible(missionId: string, snap: SaveState): boolean;
 }
@@ -277,7 +274,6 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
       '#game-container button, #game-container select, #game-container input, #game-container [role="button"]',
     );
     scope.forEach((el) => {
-      if (el.closest("#mentor-panel")) return;
       if (sels.some((sel) => el.matches(sel))) return;
       el.setAttribute("inert", "");
       el.setAttribute(LOCKED_ATTR, "1");
@@ -296,14 +292,12 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     const req = document.getElementById("mentor-request");
     const react = document.getElementById("mentor-reaction");
     const step = document.getElementById("mentor-step");
-    const skip = document.getElementById("mentor-skip") as HTMLButtonElement | null;
     if (req) req.textContent = def.request;
     if (react) {
       react.hidden = !lastReaction;
       react.textContent = lastReaction ?? "";
     }
     if (step) step.textContent = `Step ${index + 1} of ${MENTOR_STEPS.length}`;
-    if (skip) skip.hidden = false;
   }
   function finish(paid: boolean, bought = false): void {
     finished = true;
@@ -315,7 +309,6 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     const req = document.getElementById("mentor-request");
     const react = document.getElementById("mentor-reaction");
     const step = document.getElementById("mentor-step");
-    const skip = document.getElementById("mentor-skip") as HTMLButtonElement | null;
     if (panel) panel.hidden = false;
     if (req) {
       req.textContent = paid
@@ -331,7 +324,6 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
         : "";
     }
     if (step) step.textContent = "Tutorial complete";
-    if (skip) skip.hidden = true;
     deps.onFinish?.(paid);
     window.setTimeout(() => {
       if (panel) panel.hidden = true;
@@ -363,18 +355,6 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     applyHighlight();
     applyLocks();
   }
-  function skip(): void {
-    finished = true;
-    active = false;
-    markSeen();
-    clearHighlight();
-    unlockAll();
-    const panel = panelEl();
-    if (panel) panel.hidden = true;
-    deps.log("Corvus settles into silence. The voyage is yours.", deps.loreClass);
-    deps.onFinish?.(false);
-  }
-
   return {
     enable(options?: { force?: boolean }) {
       if (!options?.force && isSeen()) return;
@@ -393,7 +373,6 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
         deps.bus.on("afterAction", onEvent);
         deps.bus.on("afterJump", onEvent);
         deps.bus.on("afterMission", onEvent);
-        document.getElementById("mentor-skip")?.addEventListener("click", skip);
       }
       render();
       evaluate();
@@ -406,13 +385,6 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
       if (panel) panel.hidden = true;
     },
     applyLocks,
-    resetSeen() {
-      try {
-        storage.removeItem(MENTOR_SEEN_KEY);
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
     boardVisible(missionId: string, snap: SaveState): boolean {
       if (!active || finished) return true;
       if (snap.jumpCount > 1) return missionId !== ESCORT_MISSION_ID;
