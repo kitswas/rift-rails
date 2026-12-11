@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMentorTutorial,
   createTutorial,
-  tutorialDefaultEnabled,
   MENTOR_SEEN_KEY,
   TUTORIAL_PLUGIN_ID,
 } from "../src/game/tutorial";
@@ -32,25 +31,19 @@ function makeDeps(overrides: Partial<TutorialDeps> = {}) {
   };
 }
 
-describe("tutorialDefaultEnabled", () => {
-  it("defaults off after a completed voyage", () => {
-    expect(tutorialDefaultEnabled(0)).toBe(true);
-    expect(tutorialDefaultEnabled(1)).toBe(false);
-  });
-});
-
 describe("createTutorial", () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it("loads the bundled zip and enables the tutorial for new games", async () => {
+  it("loads the bundled zip without persisting tutorial membership", async () => {
+    localStorage.setItem(ENABLED_KEY, JSON.stringify(["other"]));
     const deps = makeDeps();
     const tutorial = createTutorial(deps);
-    await tutorial.setTutorialForNewGame(true);
+    await tutorial.loadTutorialPlugin();
     expect(deps.host.loadZip).toHaveBeenCalledTimes(1);
     expect(deps.host.waitUntilReady).toHaveBeenCalledWith(TUTORIAL_PLUGIN_ID);
-    expect(JSON.parse(localStorage.getItem(ENABLED_KEY)!)).toContain(TUTORIAL_PLUGIN_ID);
+    expect(JSON.parse(localStorage.getItem(ENABLED_KEY)!)).toEqual(["other"]);
     expect(deps.refresh).toHaveBeenCalled();
   });
 
@@ -59,48 +52,37 @@ describe("createTutorial", () => {
     deps.host.isPluginActive.mockReset();
     deps.host.isPluginActive.mockReturnValue(true);
     const tutorial = createTutorial(deps);
-    await tutorial.setTutorialForNewGame(true);
+    await tutorial.loadTutorialPlugin();
     expect(deps.host.loadZip).not.toHaveBeenCalled();
-  });
-
-  it("disables the tutorial and removes it from the enabled set", async () => {
-    localStorage.setItem(ENABLED_KEY, JSON.stringify([TUTORIAL_PLUGIN_ID, "other"]));
-    const deps = makeDeps();
-    const tutorial = createTutorial(deps);
-    await tutorial.setTutorialForNewGame(false);
-    expect(deps.host.disable).toHaveBeenCalledWith(TUTORIAL_PLUGIN_ID, "tutorial-disabled");
-    const ids = JSON.parse(localStorage.getItem(ENABLED_KEY)!);
-    expect(ids).not.toContain(TUTORIAL_PLUGIN_ID);
-    expect(ids).toContain("other");
   });
 
   it("rejects a zip whose manifest carries the wrong plugin id", async () => {
     const deps = makeDeps();
     deps.host.loadZip.mockResolvedValue({ id: "impostor" });
     const tutorial = createTutorial(deps);
-    await expect(tutorial.setTutorialForNewGame(true)).rejects.toThrow(
-      "invalid tutorial plugin package",
-    );
+    await expect(tutorial.loadTutorialPlugin()).rejects.toThrow("invalid tutorial plugin package");
   });
 });
 
 describe("createMentorTutorial", () => {
   function makeMentor() {
     document.body.innerHTML = `
-      <section id="mentor-panel" hidden>
-        <img src="assets/corvus.svg" alt="" />
-        <p id="mentor-request"></p>
-        <p id="mentor-reaction" hidden></p>
-        <p><span id="mentor-step"></span>
-        <button id="mentor-skip" type="button">Skip tutorial</button></p>
-      </section>
-      <button id="btn-explore"></button>
-      <button id="btn-travel"></button>
-      <div id="encounter-choices">
-        <button data-act-id="hub_mission">Visit the mission board</button>
-        <button data-mission-id="corvus-tutorial:escort-corvus">Escort Master Corvus</button>
-        <button data-mission-id="supply_run">The Old Supply Line</button>
-        <button data-act-id="res_siphon">Siphon Vapors</button>
+      <div id="game-container">
+        <section id="mentor-panel" hidden>
+          <img src="assets/corvus.svg" alt="" />
+          <p id="mentor-request"></p>
+          <p id="mentor-reaction" hidden></p>
+          <p><span id="mentor-step"></span>
+          <button id="mentor-skip" type="button">Skip tutorial</button></p>
+        </section>
+        <button id="btn-explore"></button>
+        <button id="btn-travel"></button>
+        <div id="encounter-choices">
+          <button data-act-id="hub_mission">Visit the mission board</button>
+          <button data-mission-id="corvus-tutorial:escort-corvus">Escort Master Corvus</button>
+          <button data-mission-id="supply_run">The Old Supply Line</button>
+          <button data-act-id="res_siphon">Siphon Vapors</button>
+        </div>
       </div>`;
     const state = {
       jumpCount: 1,
@@ -133,7 +115,7 @@ describe("createMentorTutorial", () => {
     return { mentor: createMentorTutorial(deps), state, emit, logs, store };
   }
 
-  it("walks survey -> board with highlight moving and skip only at step 1", () => {
+  it("walks survey -> board with highlight moving and locks off-path controls", () => {
     const { mentor, state, emit } = makeMentor();
     mentor.enable();
     expect(document.getElementById("mentor-panel")?.hidden).toBe(false);
@@ -144,6 +126,10 @@ describe("createMentorTutorial", () => {
       true,
     );
     expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(false);
+    expect(document.getElementById("btn-explore")?.hasAttribute("inert")).toBe(false);
+    expect(document.getElementById("btn-travel")?.hasAttribute("inert")).toBe(true);
+    expect(document.querySelector('[data-act-id="hub_mission"]')?.hasAttribute("inert")).toBe(true);
+    expect(document.getElementById("mentor-skip")?.hasAttribute("inert")).toBe(false);
 
     state.isSurveyed = true;
     state.phase = "ENCOUNTER";
@@ -155,7 +141,11 @@ describe("createMentorTutorial", () => {
         .querySelector('[data-act-id="hub_mission"]')
         ?.classList.contains("tutorial-highlight"),
     ).toBe(true);
-    expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(true);
+    expect((document.getElementById("mentor-skip") as HTMLButtonElement).hidden).toBe(false);
+    expect(document.getElementById("btn-explore")?.hasAttribute("inert")).toBe(true);
+    expect(document.querySelector('[data-act-id="hub_mission"]')?.hasAttribute("inert")).toBe(
+      false,
+    );
   });
 
   it("gates the board to the escort at waypoint 1 and expires it after", () => {
@@ -168,14 +158,16 @@ describe("createMentorTutorial", () => {
     expect(mentor.boardVisible("supply_run", state)).toBe(true);
   });
 
-  it("finishes on escort payout and records seen", () => {
+  it("does not finish on escort payout before the depot steps", () => {
     const { mentor, state, emit, store } = makeMentor();
     mentor.enable();
     state.completedMissions = ["corvus-tutorial:escort-corvus"];
     emit("onEnter");
-    expect(document.getElementById("mentor-request")?.textContent).toContain("ticket is stamped");
-    expect(store.get(MENTOR_SEEN_KEY)).toBe("1");
-    expect(mentor.boardVisible("supply_run", state)).toBe(true);
+    expect(document.getElementById("mentor-panel")?.hidden).toBe(false);
+    expect(document.getElementById("mentor-request")?.textContent).toContain(
+      "The Crucible needs Fuel",
+    );
+    expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
   });
 
   it("skip at step 1 hides the panel and records seen", () => {
@@ -183,6 +175,7 @@ describe("createMentorTutorial", () => {
     mentor.enable();
     document.getElementById("mentor-skip")?.click();
     expect(document.getElementById("mentor-panel")?.hidden).toBe(true);
+    expect(document.getElementById("btn-travel")?.hasAttribute("inert")).toBe(false);
     expect(store.get(MENTOR_SEEN_KEY)).toBe("1");
     expect(logs.some((line) => line.includes("silence"))).toBe(true);
     emit("onEnter");
@@ -197,11 +190,20 @@ describe("createMentorTutorial", () => {
     expect(mentor.boardVisible("supply_run", state)).toBe(true);
   });
 
-  it("expires missed steps by waypoint window instead of trapping", () => {
+  it("never expires steps by waypoint window", () => {
     const { mentor, state, emit } = makeMentor();
     mentor.enable();
     state.jumpCount = 3;
     emit("onEnter");
-    expect(document.getElementById("mentor-request")?.textContent).toContain("rattling rod");
+    expect(document.getElementById("mentor-request")?.textContent).toContain(
+      "The Crucible needs Fuel",
+    );
+  });
+
+  it("force-enables despite legacy wp5-seen saves for replay", () => {
+    const { mentor, state } = makeMentor();
+    state.seenCutscenes = ["wp5"];
+    mentor.enable({ force: true });
+    expect(document.getElementById("mentor-panel")?.hidden).toBe(false);
   });
 });

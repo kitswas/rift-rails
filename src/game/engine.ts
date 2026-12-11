@@ -51,6 +51,8 @@ export interface EngineDeps {
   readPaletteVar?: (logType: string, varName: string) => string | null;
   /** Difficulty preset for a brand-new voyage; saved runs keep their own. */
   getDifficulty?: () => DifficultyPreset | undefined;
+  /** Runs last in updateUI, after every render has settled. */
+  afterUpdateUI?: () => void;
 }
 
 export interface LogClasses {
@@ -369,6 +371,7 @@ export class EngineService {
     this.refreshActiveMenu();
     this.renderSensors();
     this.assertInvariants();
+    this.deps.afterUpdateUI?.();
   }
 
   ignite(): void {

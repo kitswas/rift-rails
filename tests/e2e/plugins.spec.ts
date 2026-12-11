@@ -60,7 +60,6 @@ test.describe("plugin smoke", () => {
   test("in-voyage panel is a read-only status list", async ({ page }) => {
     await page.goto("/?debug");
     await page.locator("#btn-new-game").click();
-    await page.locator("#enable-tutorial").uncheck();
     await page.locator("#btn-depart").click();
     await expect(page.locator("#game-container")).toBeVisible();
 

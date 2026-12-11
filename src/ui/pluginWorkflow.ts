@@ -4,6 +4,7 @@ import { fetchVerifiedPluginZip, isEntryCompatible } from "../game/pluginRegistr
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
 import { pluginSettings } from "../game/pluginSettings";
 import type { PluginSettings } from "../game/pluginSettings";
+import { TUTORIAL_PLUGIN_ID } from "../game/tutorial";
 
 /** Narrow surface the workflow needs from the host. */
 export interface PluginMounter {
@@ -24,7 +25,9 @@ export interface PanelsHooks {
 const verifiedZips = new Map<string, ArrayBuffer>();
 
 export function readEnabled(): string[] {
-  return pluginSettings.enabled;
+  // The tutorial plugin mounts only for standalone tutorial sessions; legacy
+  // persisted membership must never leak it into ordinary voyages.
+  return pluginSettings.enabled.filter((id) => id !== TUTORIAL_PLUGIN_ID);
 }
 
 /** Mutations go through the one owner. */

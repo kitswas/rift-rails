@@ -134,10 +134,15 @@ export class PhaseMachine {
             { label: text?.btnYardCrew ?? "Browse Crew", cat: resources.crew },
           ];
           categories.forEach(({ label, cat }) => {
-            deps.addMenuItem(label, () => {
-              voyage.setYardCategory(cat);
-              deps.transitionTo(phases.yardCategory);
-            });
+            deps.addMenuItem(
+              label,
+              () => {
+                voyage.setYardCategory(cat);
+                deps.transitionTo(phases.yardCategory);
+              },
+              undefined,
+              `hub_yard_${cat}`,
+            );
           });
           deps.addMenuItem(
             text?.btnYardLeave ?? "Leave the depot",

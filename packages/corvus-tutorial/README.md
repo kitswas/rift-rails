@@ -9,5 +9,6 @@ payout.
 Uses host API v5 lifecycle: `plugin.mount(api)` registers the mission and
 `plugin.unmount()` runs before worker shutdown.
 
-The departure-manifest **Escort Master Corvus** checkbox controls this plugin
-for a new voyage. It is selected by default.
+The title-screen **Tutorial** button loads this plugin for a standalone,
+fully-guided tutorial voyage. It is never part of an ordinary voyage:
+membership is not persisted into the normal enabled set.

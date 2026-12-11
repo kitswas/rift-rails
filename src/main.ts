@@ -20,13 +20,7 @@ import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
 import { focusFirstEnabled } from "./ui/focus";
-import {
-  createMentorTutorial,
-  createTutorial,
-  tutorialDefaultEnabled,
-  TUTORIAL_PLUGIN_ID,
-  TUTORIAL_CHOICE_KEY,
-} from "./game/tutorial";
+import { createMentorTutorial, createTutorial, TUTORIAL_PLUGIN_ID } from "./game/tutorial";
 import { DioramaPipelineService } from "./game/art";
 import type { ArtBridgeHandle, ArtDeps } from "./game/art";
 import { TransitionFXService } from "./game/fx";
@@ -65,6 +59,7 @@ let bundledPluginsReady: Promise<string[]> = Promise.resolve([]);
 let refreshPluginsPanel = (): void => {};
 // Plugin cargo is fixed once a voyage starts; the registry is loaded at boot.
 let voyageActive = false;
+const PURGE_CONFIRM_TEXT = "Purge the archived voyage and depart anew?";
 let pluginRegistryRef: PluginRegistry = { version: 1 as const, plugins: [] };
 const pluginHooks = {
   onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem ?? "log-system"),
@@ -242,7 +237,7 @@ const tutorial = createTutorial({
   getRegistry: () => pluginRegistryRef,
   getRegistryUrl: () => registryUrl,
 });
-const setTutorialForNewGame = tutorial.setTutorialForNewGame;
+const loadTutorialPlugin = tutorial.loadTutorialPlugin;
 const mentor = createMentorTutorial({
   voyage,
   bus,
@@ -250,6 +245,9 @@ const mentor = createMentorTutorial({
   log: (text, cls) => appendLog(text, cls),
   highlightClass: GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight",
   loreClass: GAME_DATA.dom.classes.logLore ?? "log-lore",
+  onFinish: () => {
+    window.setTimeout(() => storylineService?.start(), 180);
+  },
 });
 
 const save = new SaveSystem({
@@ -472,18 +470,6 @@ window.addEventListener("resize", () => {
   artResizeTimer = window.setTimeout(syncSensors, ART_RESIZE_DEBOUNCE_MS);
 });
 const syncSettings = (): void => {
-  try {
-    const savedTutorialChoice = sessionStorage.getItem(TUTORIAL_CHOICE_KEY);
-    const tutorialToggle = document.getElementById("enable-tutorial") as HTMLInputElement | null;
-    if (tutorialToggle) {
-      tutorialToggle.checked =
-        savedTutorialChoice !== null
-          ? savedTutorialChoice !== "false"
-          : tutorialDefaultEnabled(readRecords(localStorage).voyages);
-    }
-  } catch {
-    // Keep the checked-by-default option if session storage is unavailable.
-  }
   const prefs = save.loadAudioPrefs();
   if (prefs) sound.applyPrefs(prefs);
   const sel = document.getElementById("select-ambient-mode") as HTMLSelectElement | null;
@@ -709,6 +695,7 @@ const deps: EngineDeps = {
   onSyncTabs,
   onScrollToPane,
   getDifficulty,
+  afterUpdateUI: () => mentor.applyLocks(),
 };
 
 engine = new EngineService({
@@ -853,7 +840,6 @@ function bind(): void {
   btn("btn-forge-engine")?.addEventListener("click", () => engine.forgeUpgrade("engineTier"));
   btn("btn-forge-weapon")?.addEventListener("click", () => engine.forgeUpgrade("weaponTier"));
   btn("btn-reset-save")?.addEventListener("click", () => {
-    mentor.resetSeen();
     engine.resetGame(true);
   });
   const importSaveInput = document.getElementById("input-import-save") as HTMLInputElement | null;
@@ -900,6 +886,37 @@ function bind(): void {
     });
   });
   btn("btn-new-game")?.addEventListener("click", () => showDeparture(true));
+  btn("btn-tutorial")?.addEventListener("click", () => {
+    sound.init();
+    const tutorialBtn = btn("btn-tutorial");
+    const tutorialLabel = tutorialBtn?.textContent ?? "Tutorial";
+    if (tutorialBtn) {
+      tutorialBtn.disabled = true;
+      tutorialBtn.textContent = "Loading cargo...";
+    }
+    void (async () => {
+      try {
+        // Load before confirming: a failed load keeps the archived voyage.
+        await loadTutorialPlugin();
+        if (save.hasSave() && !window.confirm(PURGE_CONFIRM_TEXT)) {
+          return;
+        }
+        if (save.hasSave()) save.clear();
+        voyageActive = true;
+        refreshPluginsPanel();
+        engine.ignite();
+        mentor.enable({ force: true });
+      } catch (err) {
+        const error = el("start-error");
+        if (error) error.textContent = err instanceof Error ? err.message : String(err);
+      } finally {
+        if (tutorialBtn) {
+          tutorialBtn.disabled = false;
+          tutorialBtn.textContent = tutorialLabel;
+        }
+      }
+    })();
+  });
   btn("btn-back-to-title")?.addEventListener("click", () => showDeparture(false));
   btn("btn-depart")?.addEventListener("click", () => {
     sound.init();
@@ -913,35 +930,13 @@ function bind(): void {
     void (async () => {
       try {
         await bundledPluginsReady;
-        if (save.hasSave() && !window.confirm("Purge the archived voyage and depart anew?")) {
+        if (save.hasSave() && !window.confirm(PURGE_CONFIRM_TEXT)) {
           return;
         }
         if (save.hasSave()) save.clear();
-        const tutorialOn =
-          (document.getElementById("enable-tutorial") as HTMLInputElement | null)?.checked ?? true;
-        mentor.resetSeen();
-        try {
-          sessionStorage.setItem(TUTORIAL_CHOICE_KEY, String(tutorialOn));
-        } catch {
-          // Checkbox state may not survive reload; continue anyway.
-        }
-        let tutorialEnabled = tutorialOn;
-        try {
-          await setTutorialForNewGame(tutorialOn);
-        } catch (err) {
-          logHook.onLog(
-            `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
-          );
-          tutorialEnabled = false;
-        }
         voyageActive = true;
         refreshPluginsPanel();
         engine.ignite();
-        if (tutorialEnabled) {
-          mentor.enable();
-        } else {
-          mentor.disable();
-        }
         // Hide only the manifest: showStarted() owns the title screen now.
         const departure = el("departure-screen");
         if (departure) departure.hidden = true;
@@ -958,7 +953,6 @@ function bind(): void {
     })();
   });
   btn("btn-new-voyage")?.addEventListener("click", () => {
-    mentor.resetSeen();
     engine.resetGame(false);
   });
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
@@ -1027,28 +1021,12 @@ function bind(): void {
             pluginHooks,
             pluginRegistryRef,
             registryUrl,
-            saved.enabledPlugins ?? readEnabled(),
+            (saved.enabledPlugins ?? readEnabled()).filter((id) => id !== TUTORIAL_PLUGIN_ID),
           );
-        }
-        let tutorialOn = host.isPluginActive(TUTORIAL_PLUGIN_ID);
-        if (tutorialOn) {
-          try {
-            await host.waitUntilReady(TUTORIAL_PLUGIN_ID);
-          } catch (err) {
-            logHook.onLog(
-              `tutorial unavailable: ${err instanceof Error ? err.message : String(err)}`,
-            );
-            tutorialOn = false;
-          }
         }
         voyageActive = true;
         refreshPluginsPanel();
         engine.ignite();
-        if (tutorialOn) {
-          mentor.enable();
-        } else {
-          mentor.disable();
-        }
         window.setTimeout(() => storylineService?.start(), 180);
       } catch (err) {
         const error = el("start-error");

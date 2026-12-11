@@ -131,6 +131,11 @@ Citations give the date (IST) each decision was recorded in session.
   X-verb-Y step string as prototype, capped at 16 nodes / 64 KiB. The formal
   chain rule landed in `a806ec7`. Status: agent-accepted (2026-11-09, user
   asked for a proper storyline system).
+- **Tutorial separated from the normal game.** A standalone title-screen
+  Tutorial button runs a fully-guided, locked tutorial voyage; ordinary
+  voyages never load the Corvus plugin or mentor, the departure checkbox is
+  gone, and legacy enabled membership is stripped on resume (2026-12-11).
+  Status: user-explicit.
 - **Route missions.** Routes pay only when every step is walked, bypass the
   sector bag and Astrolabe branching, and never replace the runway or a
   waypoint Hub (`ebe7c1c`, `21613af`). Route length is contested: the current
@@ -170,5 +175,6 @@ Citations give the date (IST) each decision was recorded in session.
 run. Enable it in **Settings → Plugins**; the download, hash check and toggle
 behavior are described in [Plugin registry](PLUGIN-REGISTRY.md). The Corvus
 tutorial is a special case: the plugin registers only his escort mission,
-while the core mentor panel (`src/game/tutorial.ts`) guides the voyage from
-its acceptance to its payout. Its departure-manifest checkbox enables both.
+while the core mentor panel (`src/game/tutorial.ts`) guides the standalone
+tutorial voyage. Only the title-screen Tutorial button loads it; ordinary
+voyages never do.
