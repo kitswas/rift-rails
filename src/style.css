@@ -380,7 +380,7 @@ body {
    pointing left into the Tutorial button. */
 .tutorial-arrow {
   position: absolute;
-  right: -6px;
+  right: -36px;
   bottom: 10px;
   width: 44px;
   height: 52px;
@@ -395,7 +395,7 @@ body {
   }
 
   .tutorial-arrow {
-    right: -2px;
+    right: -30px;
     bottom: 9px;
     width: 36px;
     height: 44px;
