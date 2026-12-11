@@ -364,37 +364,41 @@ body {
 .tutorial-note {
   position: absolute;
   z-index: 2;
-  top: -27px;
-  right: 10px;
+  top: calc(100% + 3px);
+  right: 6px;
   display: flex;
-  flex-direction: column;
   align-items: flex-end;
+  gap: 2px;
   pointer-events: none;
   color: var(--stamp);
   font-family: "Segoe Print", "Bradley Hand", "Marker Felt", cursive;
-  font-size: 1.08rem;
+  font-size: 1rem;
   line-height: 1.15;
-  transform: rotate(-6deg);
-  transform-origin: right bottom;
 }
 
+/* Spline rises from the note through the button's right margin, arrowhead
+   pointing left into the Tutorial button. */
 .tutorial-arrow {
-  width: 56px;
-  height: 30px;
-  margin-right: 16px;
+  position: absolute;
+  right: -6px;
+  bottom: 10px;
+  width: 44px;
+  height: 52px;
+  overflow: visible;
 }
 
 @media (max-width: 600px) {
   .tutorial-note {
-    top: -23px;
-    right: 4px;
-    font-size: 0.92rem;
+    top: calc(100% + 3px);
+    right: 2px;
+    font-size: 0.9rem;
   }
 
   .tutorial-arrow {
-    width: 44px;
-    height: 24px;
-    margin-right: 10px;
+    right: -2px;
+    bottom: 9px;
+    width: 36px;
+    height: 44px;
   }
 }
 
