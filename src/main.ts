@@ -658,8 +658,14 @@ const deps: EngineDeps = {
   showWreck: (message) => {
     const snap = voyage.getSnapshot();
     const stranded = voyage.getPhase() === GAME_DATA.phases.stranded;
-    recordVoyage(localStorage, snap.jumpCount);
-    renderWreck(snap, stranded, message);
+    // New-best is decided against the stored best before this voyage folds in.
+    const prevBest = readRecords(localStorage).bestWaypoint;
+    const rec = recordVoyage(localStorage, snap.jumpCount);
+    renderWreck(snap, stranded, message, {
+      bestWaypoint: rec.bestWaypoint,
+      voyages: rec.voyages,
+      newBest: snap.jumpCount > prevBest,
+    });
     const screen = el("wreck-screen");
     if (screen) screen.hidden = false;
     el("game-container")?.setAttribute("inert", "");

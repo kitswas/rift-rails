@@ -181,7 +181,17 @@ export const GAME_DATA: GameData = {
       wreckCause: "wreck-cause",
       wreckWaypoint: "wreck-waypoint",
       wreckBuild: "wreck-build",
-      wreckResources: "wreck-resources",
+      // Wreck ledger ids (realm/difficulty, split resources, record rows, stamp).
+      wreckRealm: "wreck-realm",
+      wreckDifficulty: "wreck-difficulty",
+      wreckHull: "wreck-hull",
+      wreckFuel: "wreck-fuel",
+      wreckFlux: "wreck-flux",
+      wreckRep: "wreck-rep",
+      wreckBest: "wreck-best",
+      wreckBestRow: "wreck-best-row",
+      wreckVoyages: "wreck-voyages",
+      wreckStamp: "wreck-stamp",
       btnNewVoyage: "btn-new-voyage",
       navScreen: "nav-screen",
       navChoices: "nav-choices",
@@ -326,8 +336,6 @@ export const GAME_DATA: GameData = {
     btnNewVoyage: "NEW VOYAGE",
     formatWreckBuild: (engineTier, weaponTier, gear) =>
       `Engine Tier ${engineTier} · Weapon Tier ${weaponTier}${gear.length ? ` · ${gear.join(" · ")}` : ""}`,
-    formatWreckResources: (hull, fuel, flux, rep) =>
-      `Hull ${hull}% · Fuel ${fuel} · Flux ${flux} · Rep ${rep}`,
   },
 
   procedural: {

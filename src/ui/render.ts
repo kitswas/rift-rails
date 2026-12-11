@@ -36,8 +36,21 @@ function el(key: string): HTMLElement | null {
   return id ? document.getElementById(id) : null;
 }
 
+/** Cross-voyage wreck records, supplied by main.ts showWreck. */
+export interface WreckRecords {
+  bestWaypoint: number;
+  voyages: number;
+  newBest: boolean;
+}
+
 /** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
-export function renderWreck(s: SaveState, stranded: boolean, cause: string): void {
+export function renderWreck(
+  s: SaveState,
+  stranded: boolean,
+  cause: string,
+  // Records drive the Best/Voyages rows and the NEW BEST stamp.
+  records: WreckRecords,
+): void {
   const set = (key: string, v: string) => {
     const e = el(key);
     if (e) e.textContent = v;
@@ -47,15 +60,26 @@ export function renderWreck(s: SaveState, stranded: boolean, cause: string): voi
   set("wreckWaypoint", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
   const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== GAME_DATA.text.noneState);
   set("wreckBuild", GAME_DATA.text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
-  set(
-    "wreckResources",
-    GAME_DATA.text.formatWreckResources(
-      hullPercent(s.hull, GAME_DATA.config.MAX_HULL),
-      Math.floor(s.fuel),
-      Math.floor(s.flux),
-      Math.floor(s.rep),
-    ),
-  );
+  const hull = hullPercent(s.hull, GAME_DATA.config.MAX_HULL);
+  const fuel = Math.floor(s.fuel);
+  const flux = Math.floor(s.flux);
+  const rep = Math.floor(s.rep);
+  // Split resources plus realm/difficulty from the snapshot; the dt already says Realm, so the raw name only.
+  if (s.dimName) set("wreckRealm", s.dimName);
+  if (s.difficulty) {
+    set("wreckDifficulty", GAME_DATA.difficulties[s.difficulty]?.label ?? s.difficulty);
+  }
+  set("wreckHull", `${hull}%`);
+  set("wreckFuel", String(fuel));
+  set("wreckFlux", String(flux));
+  set("wreckRep", String(rep));
+  set("wreckVoyages", String(records.voyages));
+  set("wreckBest", GAME_DATA.text.formatSectorWaypoint(records.bestWaypoint));
+  // Best row hides when best equals final (Waypoint row already carries it; stamp covers new best).
+  const bestRow = el("wreckBestRow");
+  if (bestRow) bestRow.hidden = records.bestWaypoint === s.jumpCount;
+  const stamp = el("wreckStamp");
+  if (stamp) stamp.hidden = !records.newBest;
   set("btnNewVoyage", GAME_DATA.text.btnNewVoyage);
 }
 

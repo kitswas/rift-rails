@@ -520,6 +520,8 @@
     >
       <div class="wreck-panel">
         <p class="wreck-kicker">AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED</p>
+        <!-- NEW BEST stamp, shown only when this voyage set a new best. -->
+        <p id="wreck-stamp" class="wreck-stamp" hidden>NEW BEST</p>
         <h1 id="wreck-title"></h1>
         <p id="wreck-cause"></p>
         <dl class="wreck-ledger">
@@ -527,13 +529,42 @@
             <dt>Waypoint</dt>
             <dd id="wreck-waypoint"></dd>
           </div>
+          <!-- Realm, difficulty, split resources, and record rows. -->
+          <div>
+            <dt>Realm</dt>
+            <dd id="wreck-realm"></dd>
+          </div>
+          <div>
+            <dt>Difficulty</dt>
+            <dd id="wreck-difficulty"></dd>
+          </div>
           <div>
             <dt>Build</dt>
             <dd id="wreck-build"></dd>
           </div>
           <div>
-            <dt>Resources</dt>
-            <dd id="wreck-resources"></dd>
+            <dt>Hull</dt>
+            <dd id="wreck-hull"></dd>
+          </div>
+          <div>
+            <dt>Fuel</dt>
+            <dd id="wreck-fuel"></dd>
+          </div>
+          <div>
+            <dt>Flux</dt>
+            <dd id="wreck-flux"></dd>
+          </div>
+          <div>
+            <dt>Rep</dt>
+            <dd id="wreck-rep"></dd>
+          </div>
+          <div id="wreck-best-row" hidden>
+            <dt>Best</dt>
+            <dd id="wreck-best"></dd>
+          </div>
+          <div>
+            <dt>Voyages</dt>
+            <dd id="wreck-voyages"></dd>
           </div>
         </dl>
         <button id="btn-new-voyage" class="btn-start" type="button"></button>
