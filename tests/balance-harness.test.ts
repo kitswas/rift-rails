@@ -10,6 +10,8 @@ import {
 import {
   actionCounts,
   driftMismatch,
+  parseConfigOverrides,
+  parsePresetOverrides,
   parsePresetSweep,
   parseSweep,
   survivalByChapter,
@@ -166,9 +168,32 @@ describe("balance harness", () => {
       field: "huntWinRateDelta",
       values: [-0.1, 0.1, 0.3],
     });
+    expect(parsePresetSweep("hard.hubCostDelta=1,2")).toEqual({
+      preset: "hard",
+      field: "hubCostDelta",
+      values: [1, 2],
+    });
     expect(() => parsePresetSweep("expert.startFuel=10")).toThrow();
     expect(() => parsePresetSweep("easy.depthStakeMult=1")).toThrow();
     expect(() => parsePresetSweep("easy=1")).toThrow();
+  });
+
+  it("parses preset overrides", () => {
+    expect(parsePresetOverrides("easy.huntWinRateDelta=0.1,easy.hubCostDelta=-1")).toEqual([
+      { preset: "easy", field: "huntWinRateDelta", value: 0.1 },
+      { preset: "easy", field: "hubCostDelta", value: -1 },
+    ]);
+    expect(() => parsePresetOverrides("easy.huntWinRateDelta=0.1,0.2")).toThrow();
+    expect(() => parsePresetOverrides("expert.startFuel=10")).toThrow();
+  });
+
+  it("parses config overrides", () => {
+    expect(parseConfigOverrides("DESPERATE_HULL_COST=4,START_FUEL=7")).toEqual({
+      DESPERATE_HULL_COST: 4,
+      START_FUEL: 7,
+    });
+    expect(() => parseConfigOverrides("DESPERATE_HULL_COST=abc")).toThrow();
+    expect(() => parseConfigOverrides("=4")).toThrow();
   });
 
   it("parses a sweep spec", () => {

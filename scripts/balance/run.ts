@@ -1,8 +1,10 @@
 // CLI for the balance harness: `pnpm balance -- --runs 5000 --policy scripted`.
 // Reports run length, per-jump resource drift (checked against the closed form)
 // and the effect of mounted plugins. `--report bands|runs|dominance` picks the
-// detail view; `--sweep KEY=v1,v2` reruns the batch per config value, and
-// `--preset-sweep easy.huntWinRateDelta=-0.1,0.1` per difficulty preset field.
+// detail view; `--sweep KEY=v1,v2` reruns the batch per config value,
+// `--set KEY=v,KEY=v` overrides config for one batch,
+// `--preset-set easy.huntWinRateDelta=0.1,easy.hubCostDelta=-1` overrides preset
+// fields, and `--preset-sweep easy.huntWinRateDelta=-0.1,0.1` sweeps one field.
 import { GAME_DATA } from "../../src/game/data";
 import type { DifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
@@ -14,6 +16,8 @@ import {
   actionCounts,
   causeCounts,
   driftMismatch,
+  parseConfigOverrides,
+  parsePresetOverrides,
   parsePresetSweep,
   parseSweep,
   survivalByChapter,
@@ -31,6 +35,8 @@ interface Args {
   samples: number;
   report: string;
   sweep?: string;
+  set?: string;
+  presetSet?: string;
   presetSweep?: string;
   difficulty?: DifficultyId;
   engineTier?: number;
@@ -63,6 +69,8 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--samples") args.samples = Number(value);
     else if (key === "--report") args.report = value;
     else if (key === "--sweep") args.sweep = value;
+    else if (key === "--set") args.set = value;
+    else if (key === "--preset-set") args.presetSet = value;
     else if (key === "--preset-sweep") args.presetSweep = value;
     else if (key === "--difficulty") args.difficulty = value as DifficultyId;
     else if (key === "--engine-tier") args.engineTier = Number(value);
@@ -408,6 +416,22 @@ async function reportDominance(args: Args): Promise<void> {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  if (args.set) {
+    const config = GAME_DATA.config as unknown as Record<string, number>;
+    for (const [key, value] of Object.entries(parseConfigOverrides(args.set))) {
+      if (typeof config[key] !== "number") throw new Error(`unknown numeric config key: ${key}`);
+      config[key] = value;
+    }
+  }
+  if (args.presetSet) {
+    for (const { preset, field, value } of parsePresetOverrides(args.presetSet)) {
+      const target = GAME_DATA.difficulties[preset as DifficultyId] as unknown as Record<
+        string,
+        number | undefined
+      >;
+      target[field] = value;
+    }
+  }
 
   console.log("Rift Rails balance report");
   console.log(

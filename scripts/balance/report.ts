@@ -59,16 +59,25 @@ export function waypointHistogram(runs: RunOutcome[]): [number, number][] {
   return [...counts].sort(([a], [b]) => a - b);
 }
 
-const PRESET_FIELDS = ["startFuel", "startHull", "huntWinRateDelta"] as const;
+const PRESET_FIELDS = [
+  "startFuel",
+  "startHull",
+  "huntWinRateDelta",
+  "hullDamageDelta",
+  "hubCostDelta",
+  "desperateHullCostDelta",
+] as const;
 
-/** Parse "--preset-sweep easy.huntWinRateDelta=-0.1,0.1" into preset, field, values. */
-export function parsePresetSweep(spec: string): {
+type PresetField = (typeof PRESET_FIELDS)[number];
+
+export interface PresetOverride {
   preset: string;
-  field: (typeof PRESET_FIELDS)[number];
-  values: number[];
-} {
-  const { key, values } = parseSweep(spec);
-  const [preset, field] = (key ?? "").split(".");
+  field: PresetField;
+  value: number;
+}
+
+function parsePresetKey(key: string): { preset: string; field: PresetField } {
+  const [preset, field] = key.split(".");
   const knownPresets = ["easy", "normal", "hard"];
   if (!preset || !knownPresets.includes(preset)) {
     throw new Error(`unknown difficulty preset: ${key}`);
@@ -76,7 +85,43 @@ export function parsePresetSweep(spec: string): {
   if (!field || !(PRESET_FIELDS as readonly string[]).includes(field)) {
     throw new Error(`unknown preset field: ${key}`);
   }
-  return { preset, field: field as (typeof PRESET_FIELDS)[number], values };
+  return { preset, field: field as PresetField };
+}
+
+/** Parse "--preset-sweep easy.huntWinRateDelta=-0.1,0.1" into preset, field, values. */
+export function parsePresetSweep(spec: string): {
+  preset: string;
+  field: PresetField;
+  values: number[];
+} {
+  const { key, values } = parseSweep(spec);
+  const { preset, field } = parsePresetKey(key);
+  return { preset, field, values };
+}
+
+/** Parse "--preset-set easy.huntWinRateDelta=0.1,easy.hubCostDelta=-1" into overrides. */
+export function parsePresetOverrides(spec: string): PresetOverride[] {
+  return spec.split(",").map((pair) => {
+    const { key, values } = parseSweep(pair);
+    const value = values[0];
+    if (values.length !== 1 || value === undefined) {
+      throw new Error(`preset override takes one value: ${pair}`);
+    }
+    const { preset, field } = parsePresetKey(key);
+    return { preset, field, value };
+  });
+}
+
+/** Parse "--set KEY=1,KEY=2" into config overrides. */
+export function parseConfigOverrides(spec: string): Record<string, number> {
+  const overrides: Record<string, number> = {};
+  for (const pair of spec.split(",")) {
+    const [key, raw] = pair.split("=");
+    const value = Number(raw);
+    if (!key || !Number.isFinite(value)) throw new Error(`bad config override: ${pair}`);
+    overrides[key] = value;
+  }
+  return overrides;
 }
 
 /** Parse "--sweep KEY=1,2,3" into a config key and candidate values. */
