@@ -105,6 +105,9 @@ export function createRegistry(): Registry {
   for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
     registry.registerMission(id, mission);
   }
+  for (const [id, diff] of Object.entries(GAME_DATA.difficulties)) {
+    registry.registerDifficulty(id, diff);
+  }
   return registry;
 }
 
@@ -386,7 +389,7 @@ export class BalanceDriver {
     if (
       permissions?.travel &&
       snap.fuel < travelCost &&
-      snap.hull > GAME_DATA.config.DESPERATE_HULL_COST
+      snap.hull > this.voyage.getDesperateHullCost()
     ) {
       actions.push({ kind: "desperate" });
     }

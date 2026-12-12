@@ -457,18 +457,24 @@ export const GAME_DATA: GameData = {
   },
 
   difficulties: {
-    normal: { id: "normal", label: "Normal" },
+    // Normal carries no overrides: it is the game exactly as configured.
+    normal: { id: "normal", label: "Standard" },
     easy: {
       id: "easy",
-      label: "Easy",
+      label: "Casual",
       startFuel: 13,
       huntWinRateDelta: 0.3,
+      hubCostDelta: -1,
+      sectorPoolCounts: { res: 4, hunt: 3, maze: 2 },
     },
     hard: {
       id: "hard",
-      label: "Hard",
+      label: "Survival",
       startFuel: 7,
       huntWinRateDelta: -0.1,
+      hullDamageDelta: 1,
+      hubCostDelta: 1,
+      desperateHullCostDelta: 1,
     },
   },
 
@@ -570,9 +576,14 @@ export const GAME_DATA: GameData = {
 const calcEffectiveWeaponTier = (s: SaveState, c: GameConfig): number =>
   s.weaponTier + (s.crew === GAME_DATA.yard.orc!.name ? c.ORC_WPN_BONUS : 0);
 
+const calcDifficultyPreset = (s: SaveState) => GAME_DATA.difficulties[s.difficulty ?? "normal"];
+
 /** Difficulty shifts every hunt roll; Normal has no delta. */
-const calcHuntWinDelta = (s: SaveState): number =>
-  GAME_DATA.difficulties[s.difficulty ?? "normal"]?.huntWinRateDelta ?? 0;
+const calcHuntWinDelta = (s: SaveState): number => calcDifficultyPreset(s)?.huntWinRateDelta ?? 0;
+
+const calcHullDamageDelta = (s: SaveState): number => calcDifficultyPreset(s)?.hullDamageDelta ?? 0;
+
+const calcHubCostDelta = (s: SaveState): number => calcDifficultyPreset(s)?.hubCostDelta ?? 0;
 
 GAME_DATA.actions = {
   hub_yard: {
@@ -615,7 +626,7 @@ GAME_DATA.actions = {
     requires: {},
     consumes: [
       { res: "energy", amount: (_s, c) => c.RES_DRILL_ENERGY },
-      { res: "hull", amount: (_s, c) => c.RES_DRILL_HULL_DMG },
+      { res: "hull", amount: (s, c) => Math.max(1, c.RES_DRILL_HULL_DMG + calcHullDamageDelta(s)) },
     ],
     produces: [{ res: "flux", amount: (_s, c) => c.RES_DRILL_FLUX }],
     logSuccess: "Drilling cracked the Hull, but found Flux.",
@@ -629,7 +640,10 @@ GAME_DATA.actions = {
       {
         res: "hull",
         amount: (s, c) =>
-          Math.max(0, c.MAZE_BLAST_BASE_DMG - s.engineTier * c.MAZE_BLAST_TIER_REDUC),
+          Math.max(
+            0,
+            c.MAZE_BLAST_BASE_DMG - s.engineTier * c.MAZE_BLAST_TIER_REDUC + calcHullDamageDelta(s),
+          ),
       },
     ],
     produces: [{ res: "flux", amount: (_s, c) => c.MAZE_BLAST_FLUX }],
@@ -668,7 +682,12 @@ GAME_DATA.actions = {
       { res: "flux", amount: (_s, c) => c.HUNT_SOLITARY_FLUX },
       { res: "fuel", amount: (_s, c) => c.HUNT_SOLITARY_FUEL },
     ],
-    failConsumes: [{ res: "hull", amount: (_s, c) => c.HUNT_SOLITARY_HULL_DMG }],
+    failConsumes: [
+      {
+        res: "hull",
+        amount: (s, c) => Math.max(1, c.HUNT_SOLITARY_HULL_DMG + calcHullDamageDelta(s)),
+      },
+    ],
     logSuccess: "The beast fell. Its crystal gave Fuel and Flux.",
     logFail: "The beast got through and damaged the Hull.",
   },
@@ -706,14 +725,18 @@ GAME_DATA.actions = {
       { res: "flux", amount: (_s, c) => c.HUNT_DEEP_FLUX },
       { res: "fuel", amount: (_s, c) => c.HUNT_DEEP_FUEL },
     ],
-    failConsumes: [{ res: "hull", amount: (_s, c) => c.HUNT_DEEP_HULL_DMG }],
+    failConsumes: [
+      { res: "hull", amount: (s, c) => Math.max(1, c.HUNT_DEEP_HULL_DMG + calcHullDamageDelta(s)) },
+    ],
     logSuccess: "The big beast fell. Collected lots of Flux and Fuel.",
     logFail: "The big beast crushed the outer Hull.",
   },
   hub_rest: {
     label: "Dockyard Repairs",
     requires: {},
-    consumes: [{ res: "flux", amount: (_s, c) => c.HUB_REST_FLUX_COST }],
+    consumes: [
+      { res: "flux", amount: (s, c) => Math.max(1, c.HUB_REST_FLUX_COST + calcHubCostDelta(s)) },
+    ],
     produces: [{ res: "hull", amount: (_s, c) => c.HUB_REST_HULL_YIELD }],
     logSuccess: "The Mission Hub repaired your Hull.",
   },
@@ -723,7 +746,11 @@ GAME_DATA.actions = {
     consumes: [
       {
         res: "flux",
-        amount: (s, c) => c.HUB_FUEL_BASE_COST + s.engineTier * c.HUB_FUEL_TIER_COST,
+        amount: (s, c) =>
+          Math.max(
+            1,
+            c.HUB_FUEL_BASE_COST + s.engineTier * c.HUB_FUEL_TIER_COST + calcHubCostDelta(s),
+          ),
       },
     ],
     produces: [

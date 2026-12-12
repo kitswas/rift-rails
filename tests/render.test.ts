@@ -83,7 +83,7 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-build")?.textContent).not.toContain("None");
     // The dt carries the word Realm, so the wreck row shows the raw dimName only.
     expect(document.getElementById("wreck-realm")?.textContent).toBe("Wilds");
-    expect(document.getElementById("wreck-difficulty")?.textContent).toBe("Hard");
+    expect(document.getElementById("wreck-difficulty")?.textContent).toBe("Survival");
     expect(document.getElementById("wreck-hull")?.textContent).toBe("0%");
     expect(document.getElementById("wreck-fuel")?.textContent).toBe("5");
     expect(document.getElementById("wreck-flux")?.textContent).toBe("40");

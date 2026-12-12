@@ -28,7 +28,8 @@ export interface DimensionName {
 export class ConduitDeck {
   sectorBag: string[] = [];
   private readonly runway: DimId[];
-  private readonly sectorPoolCounts: Partial<Record<DimId, number>>;
+  private readonly baseSectorPoolCounts: Partial<Record<DimId, number>>;
+  private sectorPoolCounts: Partial<Record<DimId, number>>;
   private readonly waypointHubInterval: number;
   private readonly adjectives: string[];
   private readonly nouns: Record<DimId, string[]>;
@@ -41,6 +42,7 @@ export class ConduitDeck {
 
   constructor(options: ConduitOptions) {
     this.runway = [...options.runway];
+    this.baseSectorPoolCounts = { ...options.sectorPoolCounts };
     this.sectorPoolCounts = { ...options.sectorPoolCounts };
     this.waypointHubInterval = options.waypointHubInterval;
     this.adjectives = [...options.adjectives];
@@ -79,6 +81,10 @@ export class ConduitDeck {
       this.sectorBag.splice(pos, 0, id);
       this.injectedExtras.add(id);
     }
+  }
+
+  setSectorPoolCounts(counts?: Partial<Record<DimId, number>>): void {
+    this.sectorPoolCounts = counts ? { ...counts } : { ...this.baseSectorPoolCounts };
   }
 
   init(savedBag: string[] | null = null): void {

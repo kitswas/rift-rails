@@ -142,6 +142,9 @@ for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
 }
 for (const [id, cut] of Object.entries(GAME_DATA.cutscenes)) registry.registerCutscene(id, cut);
 for (const [id, th] of Object.entries(GAME_DATA.procedural.themes)) registry.registerTheme(id, th);
+for (const [id, diff] of Object.entries(GAME_DATA.difficulties)) {
+  registry.registerDifficulty(id, diff);
+}
 
 const conduit = new ConduitDeck({
   runway: GAME_DATA.runway,
@@ -421,6 +424,7 @@ const { setChoices, resetNav } = nav;
 reducedMotionQuery.addEventListener?.("change", () => nav.handleReducedMotionChange());
 const nodeDeps = {
   getTravelCost: () => voyage.getTravelCost(),
+  getDesperateHullCost: () => voyage.getDesperateHullCost(),
   getNode: (id: string) => registry.getNode(id) ?? GAME_DATA.nodes[id],
 };
 const syncUI = (): void => {

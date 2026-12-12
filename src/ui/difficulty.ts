@@ -1,4 +1,5 @@
 // Difficulty preset descriptions: one source of truth for the departure board.
+import { GAME_DATA } from "../game/data";
 import type { DifficultyPreset, GameConfig } from "../game/types";
 
 /** How a modifier reads at a glance: helps the player or hurts them. */
@@ -25,9 +26,9 @@ function toneForDelta(delta: number): DifficultyTone {
   return delta > 0 ? "boon" : "penalty";
 }
 
-/** "3 more than Normal." / "6 less than Normal." */
-function compareToNormal(delta: number): string {
-  return `${Math.abs(delta)} ${delta > 0 ? "more" : "less"} than Normal.`;
+/** "3 more than Standard." / "6 less than Standard." */
+function compareToStandard(delta: number): string {
+  return `${Math.abs(delta)} ${delta > 0 ? "more" : "less"} than Standard.`;
 }
 
 /** A start-resource row, hidden when the preset leaves the value alone. */
@@ -37,8 +38,29 @@ function resourceLine(label: string, delta: number): DifficultyLine | null {
     label,
     value: formatDelta(delta),
     tone: toneForDelta(delta),
-    aria: `${label}: ${compareToNormal(delta)}`,
+    aria: `${label}: ${compareToStandard(delta)}`,
   };
+}
+
+/** A cost row: positive always hurts, unlike a resource gain. */
+function costLine(label: string, delta: number, suffix = ""): DifficultyLine | null {
+  if (delta === 0) return null;
+  return {
+    label,
+    value: formatDelta(delta, suffix),
+    tone: delta > 0 ? "penalty" : "boon",
+    aria: `${label}: ${Math.abs(delta)}${suffix} ${delta > 0 ? "higher" : "lower"} than Standard.`,
+  };
+}
+
+const SECTOR_LABELS: Record<string, string> = {
+  res: "Supply Sites",
+  hunt: "Wilds",
+  maze: "Ruins",
+};
+
+function sectorLabel(id: string): string {
+  return SECTOR_LABELS[id] ?? id;
 }
 
 // One entry per preset field: adding a field to DifficultyPreset fails
@@ -61,7 +83,38 @@ const DESCRIBERS: Record<PresetField, Describer> = {
       tone: toneForDelta(percent),
       aria: `Hunt win chance: ${Math.abs(percent)} percent ${
         percent > 0 ? "higher" : "lower"
-      } than Normal.`,
+      } than Standard.`,
+    };
+  },
+  hullDamageDelta: (preset) => costLine("Hazard Hull damage", preset.hullDamageDelta ?? 0),
+  hubCostDelta: (preset) => costLine("Hub service cost", preset.hubCostDelta ?? 0, " Flux"),
+  desperateHullCostDelta: (preset) =>
+    costLine("Desperate Measure cost", preset.desperateHullCostDelta ?? 0, " Hull"),
+  sectorPoolCounts: (preset) => {
+    const counts = preset.sectorPoolCounts;
+    if (!counts) return null;
+    const entries = Object.entries(counts).filter(([, count]) => Number.isFinite(count)) as [
+      string,
+      number,
+    ][];
+    if (entries.length === 0) return null;
+    const baseline = GAME_DATA.sectorPoolCounts;
+    const deltas = entries
+      .map(([id, count]) => ({
+        id,
+        delta: count - (baseline[id as keyof typeof baseline] ?? 0),
+      }))
+      .filter((entry) => entry.delta !== 0);
+    if (deltas.length === 0) return null;
+    const value = entries.map(([id, count]) => `${count} ${sectorLabel(id)}`).join(" / ");
+    const aria = deltas
+      .map(({ id, delta }) => `${sectorLabel(id)} ${formatDelta(delta)}`)
+      .join(", ");
+    return {
+      label: "Sector mix",
+      value,
+      tone: (counts.res ?? baseline.res ?? 0) > (baseline.res ?? 0) ? "boon" : "penalty",
+      aria: `Sector mix: ${aria} versus Standard.`,
     };
   },
 };

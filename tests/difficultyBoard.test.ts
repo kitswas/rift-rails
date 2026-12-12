@@ -12,19 +12,28 @@ describe("describeDifficulty", () => {
 
   it("lists Easy's boosts with no Hull row", () => {
     const lines = describeDifficulty(GAME_DATA.difficulties.easy, config);
-    expect(lines.map((line) => line.label)).toEqual(["Starting Fuel", "Hunt win chance"]);
+    expect(lines.map((line) => line.label)).toEqual([
+      "Starting Fuel",
+      "Hunt win chance",
+      "Hub service cost",
+      "Sector mix",
+    ]);
     expect(lines[0]).toMatchObject({ value: "+3", tone: "boon" });
-    expect(lines[1]).toMatchObject({ value: "+10%", tone: "boon" });
+    expect(lines[1]).toMatchObject({ value: "+30%", tone: "boon" });
+    expect(lines[2]).toMatchObject({ value: "-1 Flux", tone: "boon" });
+    expect(lines[3]).toMatchObject({ value: "4 Supply Sites / 3 Wilds / 2 Ruins", tone: "boon" });
   });
 
   it("lists Hard's penalties", () => {
     const lines = describeDifficulty(GAME_DATA.difficulties.hard, config);
     expect(lines.map((line) => line.label)).toEqual([
       "Starting Fuel",
-      "Starting Hull",
       "Hunt win chance",
+      "Hazard Hull damage",
+      "Hub service cost",
+      "Desperate Measure cost",
     ]);
-    expect(lines.map((line) => line.value)).toEqual(["-3", "-6", "-10%"]);
+    expect(lines.map((line) => line.value)).toEqual(["-3", "-10%", "+1", "+1 Flux", "+1 Hull"]);
     for (const line of lines) expect(line.tone).toBe("penalty");
   });
 
@@ -54,15 +63,19 @@ describe("describeDifficulty", () => {
     expect(
       describeDifficulty(GAME_DATA.difficulties.easy, config).map((line) => line.aria),
     ).toEqual([
-      "Starting Fuel: 3 more than Normal.",
-      "Hunt win chance: 10 percent higher than Normal.",
+      "Starting Fuel: 3 more than Standard.",
+      "Hunt win chance: 30 percent higher than Standard.",
+      "Hub service cost: 1 Flux lower than Standard.",
+      "Sector mix: Supply Sites +1, Ruins -1 versus Standard.",
     ]);
     expect(
       describeDifficulty(GAME_DATA.difficulties.hard, config).map((line) => line.aria),
     ).toEqual([
-      "Starting Fuel: 3 less than Normal.",
-      "Starting Hull: 6 less than Normal.",
-      "Hunt win chance: 10 percent lower than Normal.",
+      "Starting Fuel: 3 less than Standard.",
+      "Hunt win chance: 10 percent lower than Standard.",
+      "Hazard Hull damage: 1 higher than Standard.",
+      "Hub service cost: 1 Flux higher than Standard.",
+      "Desperate Measure cost: 1 Hull higher than Standard.",
     ]);
   });
 });
