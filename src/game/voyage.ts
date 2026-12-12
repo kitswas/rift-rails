@@ -173,6 +173,12 @@ export class Voyage {
     return (tier + 1) * this.config.FORGE_BASE_FLUX_COST;
   }
 
+  getDesperateHullCost(): number {
+    const delta =
+      this.registry.getDifficulty(this.state.difficulty ?? "normal")?.desperateHullCostDelta ?? 0;
+    return Math.max(1, this.config.DESPERATE_HULL_COST + delta);
+  }
+
   private exoName(): string | undefined {
     return this.registry.getYardItem("exo")?.name;
   }
@@ -214,7 +220,7 @@ export class Voyage {
   canSurvive(): boolean {
     if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) return false;
     if (this.state.fuel >= this.getTravelCost()) return true;
-    if (this.state.hull > this.config.DESPERATE_HULL_COST) return true;
+    if (this.state.hull > this.getDesperateHullCost()) return true;
 
     const node = this.node();
     if (this.state.phase === "IDLE" && this.state.energy >= node.exploreCost) return true;
@@ -353,8 +359,9 @@ export class Voyage {
   }
 
   desperateScavenge(): boolean {
-    if (this.state.hull <= this.config.DESPERATE_HULL_COST) return false;
-    this.state.hull -= this.config.DESPERATE_HULL_COST;
+    const cost = this.getDesperateHullCost();
+    if (this.state.hull <= cost) return false;
+    this.state.hull -= cost;
     this.state.fuel += this.config.DESPERATE_FUEL_YIELD;
     this.enforceStateBounds();
     this.hooks.onSound?.("damage");
@@ -585,6 +592,9 @@ export class Voyage {
       this.state.mission = null;
     }
     this.state.phase = "START";
+    this.conduit.setSectorPoolCounts(
+      this.registry.getDifficulty(this.state.difficulty ?? "normal")?.sectorPoolCounts,
+    );
     this.conduit.init(sanitized.sectorBag);
     this.enforceStateBounds();
   }
@@ -599,6 +609,10 @@ export class Voyage {
         this.state.hull = Math.min(this.config.MAX_HULL, preset.startHull);
       }
     }
+    this.conduit.setSectorPoolCounts(
+      preset?.sectorPoolCounts ??
+        this.registry.getDifficulty(this.state.difficulty)?.sectorPoolCounts,
+    );
     this.conduit.init();
   }
 

@@ -5,12 +5,15 @@ import { Registry } from "../src/game/registry";
 import type { GameAction } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
-function makeVoyage(): Voyage {
+function makeVoyage(): { voyage: Voyage; conduit: ConduitDeck } {
   const registry = new Registry();
   for (const [id, def] of Object.entries(GAME_DATA.actions)) {
     registry.registerAction(id, def as GameAction);
   }
   for (const node of Object.values(GAME_DATA.nodes)) registry.registerNode(node.id, node);
+  for (const [id, diff] of Object.entries(GAME_DATA.difficulties)) {
+    registry.registerDifficulty(id, diff);
+  }
   const conduit = new ConduitDeck({
     runway: GAME_DATA.runway,
     sectorPoolCounts: GAME_DATA.sectorPoolCounts,
@@ -20,7 +23,10 @@ function makeVoyage(): Voyage {
     random: () => 0.5,
   });
   conduit.init();
-  return new Voyage(registry, GAME_DATA.config, conduit, undefined, { random: () => 0.5 });
+  return {
+    voyage: new Voyage(registry, GAME_DATA.config, conduit, undefined, { random: () => 0.5 }),
+    conduit,
+  };
 }
 
 describe("difficulty presets", () => {
@@ -29,6 +35,10 @@ describe("difficulty presets", () => {
     expect(preset.startFuel).toBeUndefined();
     expect(preset.startHull).toBeUndefined();
     expect(preset.huntWinRateDelta ?? 0).toBe(0);
+    expect(preset.hullDamageDelta ?? 0).toBe(0);
+    expect(preset.hubCostDelta ?? 0).toBe(0);
+    expect(preset.desperateHullCostDelta ?? 0).toBe(0);
+    expect(preset.sectorPoolCounts).toBeUndefined();
   });
 
   it("every preset is labelled and keyed by its id", () => {
@@ -39,7 +49,7 @@ describe("difficulty presets", () => {
   });
 
   it("resetState applies starting fuel, hull and difficulty", () => {
-    const voyage = makeVoyage();
+    const { voyage } = makeVoyage();
     voyage.resetState(GAME_DATA.difficulties.hard);
     expect(voyage.state.difficulty).toBe("hard");
     expect(voyage.state.fuel).toBe(7);
@@ -52,13 +62,13 @@ describe("difficulty presets", () => {
   });
 
   it("starting hull never exceeds the hull ceiling", () => {
-    const voyage = makeVoyage();
+    const { voyage } = makeVoyage();
     voyage.resetState({ ...GAME_DATA.difficulties.easy, startHull: 500 });
     expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
   });
 
   it("hunt win chance follows the difficulty delta", () => {
-    const voyage = makeVoyage();
+    const { voyage } = makeVoyage();
     const action = GAME_DATA.actions.hunt_solitary as GameAction;
     if (!action.probability) throw new Error("hunt_solitary has no probability");
     const base = action.probability(voyage.state, GAME_DATA.config);
@@ -66,21 +76,59 @@ describe("difficulty presets", () => {
     expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base + 0.1);
     voyage.state.difficulty = "hard";
     expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base - 0.1);
+    voyage.state.difficulty = "iron";
+    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base - 0.15);
+  });
+
+  it("hazard Hull damage, Hub service costs, and Desperate cost follow difficulty levers", () => {
+    const { voyage } = makeVoyage();
+    const blast = GAME_DATA.actions.maze_blast as GameAction;
+    const rest = GAME_DATA.actions.hub_rest as GameAction;
+    const blastHullRule = blast.consumes.find((r) => r.res === "hull");
+    const restFluxRule = rest.consumes.find((r) => r.res === "flux");
+    if (!blastHullRule || !restFluxRule) throw new Error("missing expected rules");
+
+    voyage.resetState(GAME_DATA.difficulties.normal);
+    expect(voyage.getActualCost(blastHullRule)).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG);
+    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST);
+    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
+
+    voyage.resetState(GAME_DATA.difficulties.easy);
+    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
+
+    voyage.resetState(GAME_DATA.difficulties.iron);
+    expect(voyage.getActualCost(blastHullRule)).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 2);
+    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
+    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 1);
+  });
+
+  it("sector pool counts apply per difficulty on reset and restore on load", () => {
+    const { voyage, conduit } = makeVoyage();
+    voyage.resetState(GAME_DATA.difficulties.iron);
+    const ironRes = conduit.sectorBag.filter((id) => id === "res").length;
+    const ironHunt = conduit.sectorBag.filter((id) => id === "hunt").length;
+    expect(ironRes).toBe(2);
+    expect(ironHunt).toBe(4);
+
+    const saved = voyage.serialize();
+    const { voyage: resumed, conduit: resumedConduit } = makeVoyage();
+    resumed.loadState(saved);
+    expect(resumedConduit.createShuffledSectorBag().filter((id) => id === "hunt").length).toBe(4);
   });
 
   it("round-trips difficulty through save and load", () => {
-    const voyage = makeVoyage();
+    const { voyage } = makeVoyage();
     voyage.resetState(GAME_DATA.difficulties.easy);
     const saved = voyage.serialize();
     expect(saved.difficulty).toBe("easy");
 
-    const resumed = makeVoyage();
+    const { voyage: resumed } = makeVoyage();
     resumed.loadState(saved);
     expect(resumed.state.difficulty).toBe("easy");
   });
 
   it("resumes pre-difficulty saves as Normal", () => {
-    const voyage = makeVoyage();
+    const { voyage } = makeVoyage();
     const saved = { ...voyage.serialize(), difficulty: undefined };
     voyage.loadState(saved);
     expect(voyage.state.difficulty).toBe("normal");

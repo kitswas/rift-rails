@@ -13,17 +13,17 @@ export type ResourceKey = string;
 export type TierKey = "engineTier" | "weaponTier";
 
 /** Player-chosen difficulty. Normal is the unmodified game. */
-export type DifficultyId = "easy" | "normal" | "hard";
+export type DifficultyId = "easy" | "normal" | "hard" | "iron";
 
-export const DIFFICULTY_IDS = ["easy", "normal", "hard"] as const;
+export const DIFFICULTY_IDS = ["easy", "normal", "hard", "iron"] as const;
 
 export function isDifficultyId(value: unknown): value is DifficultyId {
   return typeof value === "string" && (DIFFICULTY_IDS as readonly string[]).includes(value);
 }
 
 /**
- * Overrides applied when a new Voyage starts. Omitted fields keep the
- * GAME_DATA.config defaults, so Normal is the untouched game.
+ * Overrides applied to a Voyage. Omitted fields keep the GAME_DATA.config
+ * defaults, so Normal is the untouched game.
  */
 export interface DifficultyPreset {
   id: DifficultyId;
@@ -32,6 +32,14 @@ export interface DifficultyPreset {
   startHull?: number;
   /** Added to every hunt win rate, e.g. -0.1 makes fights harder. */
   huntWinRateDelta?: number;
+  /** Added to Hull damage from hazards and failed hunts before Exoplating. */
+  hullDamageDelta?: number;
+  /** Added to Mission Hub service Flux costs (repairs and fuel canisters). */
+  hubCostDelta?: number;
+  /** Added to Desperate Measure Hull cost. */
+  desperateHullCostDelta?: number;
+  /** Overrides the non-hub sector bag counts between Mission Hubs. */
+  sectorPoolCounts?: Partial<Record<DimId, number>>;
 }
 
 export interface Trajectory {

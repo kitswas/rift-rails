@@ -11,6 +11,7 @@ export type DomRefs = Record<string, HTMLElement | null>;
 
 export interface RenderDeps {
   getTravelCost?: () => number;
+  getDesperateHullCost?: () => number;
   getNode?: (id: string) => { label?: string; exploreCost?: number; isHub?: boolean } | undefined;
 }
 
@@ -148,14 +149,12 @@ export function renderActionButtons(
     tr.textContent = GAME_DATA.text.btnJump(cost);
     (tr as HTMLButtonElement).disabled = !(perms.travel && s.fuel >= cost);
   }
+  const despCost = deps?.getDesperateHullCost?.() ?? GAME_DATA.config.DESPERATE_HULL_COST;
   const dp = el("btnDesperate");
   if (dp) {
-    dp.style.display =
-      s.fuel < cost && s.hull > GAME_DATA.config.DESPERATE_HULL_COST && perms.travel
-        ? "block"
-        : "none";
+    dp.style.display = s.fuel < cost && s.hull > despCost && perms.travel ? "block" : "none";
     dp.textContent = GAME_DATA.text.btnDesperate(
-      hullPercent(GAME_DATA.config.DESPERATE_HULL_COST, GAME_DATA.config.MAX_HULL),
+      hullPercent(despCost, GAME_DATA.config.MAX_HULL),
       GAME_DATA.config.DESPERATE_FUEL_YIELD,
     );
   }
