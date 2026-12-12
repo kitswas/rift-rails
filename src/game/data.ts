@@ -457,20 +457,17 @@ export const GAME_DATA: GameData = {
   },
 
   difficulties: {
-    // Normal carries no overrides: it is the game exactly as configured.
     normal: { id: "normal", label: "Normal" },
     easy: {
       id: "easy",
       label: "Easy",
       startFuel: 13,
-      startHull: 20,
-      huntWinRateDelta: 0.1,
+      huntWinRateDelta: 0.3,
     },
     hard: {
       id: "hard",
       label: "Hard",
       startFuel: 7,
-      startHull: 14,
       huntWinRateDelta: -0.1,
     },
   },

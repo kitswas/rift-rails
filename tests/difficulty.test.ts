@@ -31,6 +31,12 @@ describe("difficulty presets", () => {
     expect(preset.huntWinRateDelta ?? 0).toBe(0);
   });
 
+  it("every preset starts at full hull", () => {
+    for (const preset of Object.values(GAME_DATA.difficulties)) {
+      expect(preset.startHull).toBeUndefined();
+    }
+  });
+
   it("every preset is labelled and keyed by its id", () => {
     for (const [key, preset] of Object.entries(GAME_DATA.difficulties)) {
       expect(preset.id).toBe(key);
@@ -43,7 +49,7 @@ describe("difficulty presets", () => {
     voyage.resetState(GAME_DATA.difficulties.hard);
     expect(voyage.state.difficulty).toBe("hard");
     expect(voyage.state.fuel).toBe(7);
-    expect(voyage.state.hull).toBe(14);
+    expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
 
     voyage.resetState();
     expect(voyage.state.difficulty).toBe("normal");
@@ -63,9 +69,13 @@ describe("difficulty presets", () => {
     if (!action.probability) throw new Error("hunt_solitary has no probability");
     const base = action.probability(voyage.state, GAME_DATA.config);
     voyage.state.difficulty = "easy";
-    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base + 0.1);
+    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(
+      base + (GAME_DATA.difficulties.easy.huntWinRateDelta ?? 0),
+    );
     voyage.state.difficulty = "hard";
-    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(base - 0.1);
+    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(
+      base + (GAME_DATA.difficulties.hard.huntWinRateDelta ?? 0),
+    );
   });
 
   it("round-trips difficulty through save and load", () => {

@@ -10,6 +10,7 @@ import {
 import {
   actionCounts,
   driftMismatch,
+  parsePresetSweep,
   parseSweep,
   survivalByChapter,
   waypointHistogram,
@@ -157,6 +158,17 @@ describe("balance harness", () => {
     expect(driftMismatch({ fuel: 0.56, hull: -3.05, flux: 3.36 }, analytic, 0.15)).toEqual([
       "hull observed -3.05 vs analytic -2.53",
     ]);
+  });
+
+  it("parses a preset sweep spec", () => {
+    expect(parsePresetSweep("easy.huntWinRateDelta=-0.1,0.1,0.3")).toEqual({
+      preset: "easy",
+      field: "huntWinRateDelta",
+      values: [-0.1, 0.1, 0.3],
+    });
+    expect(() => parsePresetSweep("expert.startFuel=10")).toThrow();
+    expect(() => parsePresetSweep("easy.depthStakeMult=1")).toThrow();
+    expect(() => parsePresetSweep("easy=1")).toThrow();
   });
 
   it("parses a sweep spec", () => {

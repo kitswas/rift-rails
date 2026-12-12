@@ -59,6 +59,26 @@ export function waypointHistogram(runs: RunOutcome[]): [number, number][] {
   return [...counts].sort(([a], [b]) => a - b);
 }
 
+const PRESET_FIELDS = ["startFuel", "startHull", "huntWinRateDelta"] as const;
+
+/** Parse "--preset-sweep easy.huntWinRateDelta=-0.1,0.1" into preset, field, values. */
+export function parsePresetSweep(spec: string): {
+  preset: string;
+  field: (typeof PRESET_FIELDS)[number];
+  values: number[];
+} {
+  const { key, values } = parseSweep(spec);
+  const [preset, field] = (key ?? "").split(".");
+  const knownPresets = ["easy", "normal", "hard"];
+  if (!preset || !knownPresets.includes(preset)) {
+    throw new Error(`unknown difficulty preset: ${key}`);
+  }
+  if (!field || !(PRESET_FIELDS as readonly string[]).includes(field)) {
+    throw new Error(`unknown preset field: ${key}`);
+  }
+  return { preset, field: field as (typeof PRESET_FIELDS)[number], values };
+}
+
 /** Parse "--sweep KEY=1,2,3" into a config key and candidate values. */
 export function parseSweep(spec: string): { key: string; values: number[] } {
   const [key, list] = spec.split("=");

@@ -1,7 +1,8 @@
 // CLI for the balance harness: `pnpm balance -- --runs 5000 --policy scripted`.
 // Reports run length, per-jump resource drift (checked against the closed form)
 // and the effect of mounted plugins. `--report bands|runs|dominance` picks the
-// detail view; `--sweep KEY=v1,v2` reruns the batch per config value.
+// detail view; `--sweep KEY=v1,v2` reruns the batch per config value, and
+// `--preset-sweep easy.huntWinRateDelta=-0.1,0.1` per difficulty preset field.
 import { GAME_DATA } from "../../src/game/data";
 import type { DifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
@@ -13,6 +14,7 @@ import {
   actionCounts,
   causeCounts,
   driftMismatch,
+  parsePresetSweep,
   parseSweep,
   survivalByChapter,
   waypointHistogram,
@@ -29,6 +31,7 @@ interface Args {
   samples: number;
   report: string;
   sweep?: string;
+  presetSweep?: string;
   difficulty?: DifficultyId;
   engineTier?: number;
   weaponTier?: number;
@@ -60,6 +63,7 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--samples") args.samples = Number(value);
     else if (key === "--report") args.report = value;
     else if (key === "--sweep") args.sweep = value;
+    else if (key === "--preset-sweep") args.presetSweep = value;
     else if (key === "--difficulty") args.difficulty = value as DifficultyId;
     else if (key === "--engine-tier") args.engineTier = Number(value);
     else if (key === "--weapon-tier") args.weaponTier = Number(value);
@@ -302,6 +306,31 @@ async function reportSweep(args: Args): Promise<void> {
   }
 }
 
+/** Rerun the same batch with one difficulty preset field changed at a time. */
+async function reportPresetSweep(args: Args): Promise<void> {
+  if (!args.presetSweep) return;
+  const { preset, field, values } = parsePresetSweep(args.presetSweep);
+  const difficulty = GAME_DATA.difficulties as unknown as Record<
+    string,
+    Record<string, number | undefined>
+  >;
+  const target = difficulty[preset];
+  if (!target) throw new Error(`unknown difficulty preset: ${preset}`);
+  const original = target[field];
+  try {
+    for (const value of values) {
+      target[field] = value;
+      reportRuns(
+        `${preset}.${field}=${value}`,
+        await runBatch({ ...args, difficulty: preset as DifficultyId }, args.plugins),
+      );
+    }
+  } finally {
+    if (original === undefined) delete target[field];
+    else target[field] = original;
+  }
+}
+
 async function runBatch(
   args: Args,
   plugins: PluginId[],
@@ -387,6 +416,11 @@ async function main(): Promise<void> {
 
   if (args.sweep) {
     await reportSweep(args);
+    return;
+  }
+
+  if (args.presetSweep) {
+    await reportPresetSweep(args);
     return;
   }
 
