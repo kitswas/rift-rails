@@ -19,7 +19,7 @@ describe("describeDifficulty", () => {
       "Sector mix",
     ]);
     expect(lines[0]).toMatchObject({ value: "+3", tone: "boon" });
-    expect(lines[1]).toMatchObject({ value: "+30%", tone: "boon" });
+    expect(lines[1]).toMatchObject({ value: "+19%", tone: "boon" });
     expect(lines[2]).toMatchObject({ value: "-1 Flux", tone: "boon" });
     expect(lines[3]).toMatchObject({ value: "4 Supply Sites / 3 Wilds / 2 Ruins", tone: "boon" });
   });
@@ -31,9 +31,8 @@ describe("describeDifficulty", () => {
       "Hunt win chance",
       "Hazard Hull damage",
       "Hub service cost",
-      "Desperate Measure cost",
     ]);
-    expect(lines.map((line) => line.value)).toEqual(["-3", "-10%", "+1", "+1 Flux", "+1 Hull"]);
+    expect(lines.map((line) => line.value)).toEqual(["-5", "-20%", "+2", "+2 Flux"]);
     for (const line of lines) expect(line.tone).toBe("penalty");
   });
 
@@ -64,18 +63,17 @@ describe("describeDifficulty", () => {
       describeDifficulty(GAME_DATA.difficulties.easy, config).map((line) => line.aria),
     ).toEqual([
       "Starting Fuel: 3 more than Standard.",
-      "Hunt win chance: 30 percent higher than Standard.",
+      "Hunt win chance: 19 percent higher than Standard.",
       "Hub service cost: 1 Flux lower than Standard.",
       "Sector mix: Supply Sites +1, Ruins -1 versus Standard.",
     ]);
     expect(
       describeDifficulty(GAME_DATA.difficulties.hard, config).map((line) => line.aria),
     ).toEqual([
-      "Starting Fuel: 3 less than Standard.",
-      "Hunt win chance: 10 percent lower than Standard.",
-      "Hazard Hull damage: 1 higher than Standard.",
-      "Hub service cost: 1 Flux higher than Standard.",
-      "Desperate Measure cost: 1 Hull higher than Standard.",
+      "Starting Fuel: 5 less than Standard.",
+      "Hunt win chance: 20 percent lower than Standard.",
+      "Hazard Hull damage: 2 higher than Standard.",
+      "Hub service cost: 2 Flux higher than Standard.",
     ]);
   });
 });

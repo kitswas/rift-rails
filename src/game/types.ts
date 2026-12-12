@@ -12,7 +12,7 @@ export type StringResource = string;
 export type ResourceKey = string;
 export type TierKey = "engineTier" | "weaponTier";
 
-/** Player-chosen difficulty. Normal is the unmodified game. */
+/** Player-chosen difficulty. Standard is the unmodified game. */
 export type DifficultyId = "easy" | "normal" | "hard";
 
 export const DIFFICULTY_IDS = ["easy", "normal", "hard"] as const;
@@ -23,11 +23,13 @@ export function isDifficultyId(value: unknown): value is DifficultyId {
 
 /**
  * Overrides applied to a Voyage. Omitted fields keep the GAME_DATA.config
- * defaults, so Normal is the untouched game.
+ * defaults, so Standard is the untouched game.
  */
 export interface DifficultyPreset {
   id: DifficultyId;
   label: string;
+  /** One-line identity shown under the preset name. */
+  identity?: string;
   startFuel?: number;
   startHull?: number;
   /** Added to every hunt win rate, e.g. -0.1 makes fights harder. */

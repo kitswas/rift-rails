@@ -24,10 +24,13 @@ test.describe("difficulty board", () => {
       page.locator('#difficulty-grid .difficulty-card[data-preset="normal"]'),
     ).toHaveAttribute("data-selected", "true");
     await expect(
+      page.locator('#difficulty-grid .difficulty-card[data-preset="easy"]'),
+    ).toContainText("Scenic storyline");
+    await expect(
       page.locator('#difficulty-grid .difficulty-card[data-preset="hard"]'),
     ).toContainText("Hunt win chance");
-    await expect(page.getByRole("radio", { name: "Hard" })).toHaveAccessibleDescription(
-      /Hunt win chance: 10 percent lower than Normal/,
+    await expect(page.getByRole("radio", { name: "Survival" })).toHaveAccessibleDescription(
+      /Hunt win chance: 20 percent lower than Standard/,
     );
 
     await page.locator('#difficulty-grid .difficulty-card[data-preset="hard"]').click();
@@ -49,19 +52,19 @@ test.describe("difficulty board", () => {
     await page.goto("/");
     await page.locator("#btn-new-game").click();
 
-    await page.getByRole("radio", { name: "Normal" }).focus();
+    await page.getByRole("radio", { name: "Standard" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "Hard" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Survival" })).toBeChecked();
 
     await page.locator("#btn-depart").click();
-    await expect(page.locator("#stat-fuel")).toHaveText("7");
+    await expect(page.locator("#stat-fuel")).toHaveText("5");
   });
 
-  test("an unknown stored difficulty falls back to Normal", async ({ page }) => {
+  test("an unknown stored difficulty falls back to Standard", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("rift.difficulty", "bogus"));
     await page.goto("/");
     await page.locator("#btn-new-game").click();
-    await expect(page.getByRole("radio", { name: "Normal" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Standard" })).toBeChecked();
   });
 
   test("mobile switch pages between difficulty and cargo", async ({ page }) => {
@@ -91,7 +94,7 @@ test.describe("difficulty board", () => {
     await page.locator("#btn-new-game").click();
     await expect(page.locator("#pane-difficulty")).toBeVisible();
     await expect(page.locator("#pane-cargo")).toBeHidden();
-    await expect(page.getByRole("radio", { name: "Normal" })).toBeFocused();
+    await expect(page.getByRole("radio", { name: "Standard" })).toBeFocused();
   });
 
   test("just above the paging breakpoint both panes show and the switch is gone", async ({

@@ -37,6 +37,10 @@ Every glossary term appears here as one `X verb Y` triplet. Each line after the 
 - **Flux** pays for **Fuel**.
 - **Desperate Measure** yields **Fuel**.
 - **Fuel** pays for **Rift Jump**.
+- **Rift Jump** advances **Waypoint**.
+- **Waypoint** measures **Voyage**.
+- **Voyage** chooses **Difficulty Preset**.
+- **Difficulty Preset** tunes **Encounter**.
 
 ## Storylines
 

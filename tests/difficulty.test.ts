@@ -51,6 +51,7 @@ describe("difficulty presets", () => {
     for (const [key, preset] of Object.entries(GAME_DATA.difficulties)) {
       expect(preset.id).toBe(key);
       expect(preset.label.length).toBeGreaterThan(0);
+      expect(preset.identity?.length).toBeGreaterThan(0);
     }
   });
 
@@ -58,7 +59,7 @@ describe("difficulty presets", () => {
     const { voyage } = makeVoyage();
     voyage.resetState(GAME_DATA.difficulties.hard);
     expect(voyage.state.difficulty).toBe("hard");
-    expect(voyage.state.fuel).toBe(7);
+    expect(voyage.state.fuel).toBe(5);
     expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
 
     voyage.resetState();
@@ -105,9 +106,9 @@ describe("difficulty presets", () => {
     expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
 
     voyage.resetState(GAME_DATA.difficulties.hard);
-    expect(voyage.getActualCost(blastHullRule)).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 1);
-    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 1);
-    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 1);
+    expect(voyage.getActualCost(blastHullRule)).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 2);
+    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
+    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
   });
 
   it("sector pool counts apply per difficulty on reset and restore on load", () => {

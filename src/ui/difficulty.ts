@@ -13,7 +13,7 @@ export interface DifficultyLine {
   aria: string;
 }
 
-type PresetField = Exclude<keyof DifficultyPreset, "id" | "label">;
+type PresetField = Exclude<keyof DifficultyPreset, "id" | "label" | "identity">;
 type Describer = (preset: DifficultyPreset, config: GameConfig) => DifficultyLine | null;
 
 /** Signed integer using an ASCII hyphen-minus, optionally suffixed. */

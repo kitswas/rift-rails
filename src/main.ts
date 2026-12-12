@@ -630,7 +630,7 @@ const readStoredDifficulty = (): DifficultyId => {
     const stored = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
     return isDifficultyId(stored) ? stored : "normal";
   } catch {
-    // Storage unavailable: fall back to Normal.
+    // Storage unavailable: fall back to Standard.
     return "normal";
   }
 };
@@ -656,6 +656,10 @@ const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
   badge.setAttribute("aria-hidden", "true");
   badge.textContent = "Selected";
   head.append(radio, name, badge);
+
+  const identity = document.createElement("span");
+  identity.className = "difficulty-card__identity";
+  identity.textContent = preset.identity ?? "";
 
   const mods = document.createElement("span");
   mods.className = "difficulty-card__mods";
@@ -691,7 +695,7 @@ const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
     radio.setAttribute("aria-describedby", spoken.id);
   }
 
-  card.append(head, mods);
+  card.append(head, identity, mods);
   return card;
 };
 
@@ -1077,7 +1081,7 @@ function bind(): void {
       if (save.hasSave()) save.clear();
       voyageActive = true;
       refreshPluginsPanel();
-      // The tutorial teaches the tuned Normal economy, never the stored preset.
+      // The tutorial teaches the tuned Standard economy, never the stored preset.
       engine.ignite(GAME_DATA.difficulties.normal);
       // Persist the marker immediately: the first autosave is a mission accept
       // or jump, and a refresh before then still needs the resume guard.

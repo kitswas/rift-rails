@@ -109,14 +109,17 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   Status: genesis-settled for item origins (rescale user-explicit above);
   the Deep Drill reprice is user-explicit 2026-12-10. Depth-band scaling
   (`f20af62`, agent-added, unruled) was removed 2026-12-10; difficulty
-  presets (start Fuel/Hull, hunt win delta) are the only difficulty
-  mechanism.
+  presets (starting resources, hunt win delta, whole-voyage levers) are the
+  only difficulty mechanism.
 - **Difficulty presets calibrated by lookahead depth.** On 2026-12-10 the
   maintainer ruled the same target for every matched cell — median 20
-  waypoints, wp20 50%, 1000 runs at seed 1: casual lookahead d0 on Easy,
-  d1 on Normal, d2 on Hard (expert d3 on Hard is a ceiling check only).
-  Calibration: Easy `huntWinRateDelta` 0.1→0.3 (d0: median 15/wp20 17.0% →
-  20/53.0%); Normal gained `startHull` 7 (d1: 41/100% → 21/54.0%); Hard
-  `startHull` 14→6 (d2: 36/87.5% → 20/50.8%). Status: user-explicit
-  target 2026-12-10; exact values are the smallest single-field changes
-  landing in tolerance.
+  waypoints, wp20 50%, 1000 runs at seed 1: casual lookahead d0 on Casual,
+  d1 on Standard, d2 on Survival (expert d3 on Survival is a ceiling check
+  only). On 2026-12-12 the maintainer adopted Model B whole-voyage levers,
+  ruled that no preset starts wounded, and dropped Iron Rail. Every
+  `startHull` override is gone. Final calibration, 1000 runs seed 1:
+  Casual d0 19/49.1%, Standard d1 19/49.0%, Survival d2 20/50.0%.
+  `TRAVEL_BASE_FUEL_COST` 2→3 was the smallest single config change that
+  put Standard on target. Casual keeps hunt 0.19, Hub -1 and the 4/3/2
+  sector mix; Survival takes starting Fuel 5, hunt -0.2, hazard Hull +2 and
+  Hub +2. Status: user-explicit target 2026-12-10.

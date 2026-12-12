@@ -36,6 +36,9 @@ _Avoid_: node type, location type.
 **Waypoint**: How far you have traveled. Every tenth one is a Mission Hub.
 _Avoid_: sector, jump count, Major Outpost.
 
+**Difficulty Preset**: The balance tier chosen for a Voyage: Casual, Standard, or Survival.
+_Avoid_: mode, level, setting.
+
 **Mission Hub**: A safe depot for trade, repairs, crew, and contracts.
 _Avoid_: station, outpost, hub.
 

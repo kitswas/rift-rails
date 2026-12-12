@@ -621,6 +621,12 @@ body {
   text-transform: uppercase;
 }
 
+.difficulty-card__identity {
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.5px;
+}
+
 .difficulty-card__badge {
   margin-left: auto;
   padding: 1px 6px;

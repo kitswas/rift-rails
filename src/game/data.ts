@@ -9,7 +9,7 @@ export const GAME_DATA: GameData = {
     DEATH_HULL_THRESHOLD: 0,
     CRITICAL_HULL_THRESHOLD: 6,
 
-    TRAVEL_BASE_FUEL_COST: 2,
+    TRAVEL_BASE_FUEL_COST: 3,
     TRAVEL_TIER_MULT: 2,
     FORGE_BASE_FLUX_COST: 15,
     DESPERATE_HULL_COST: 2,
@@ -457,24 +457,25 @@ export const GAME_DATA: GameData = {
   },
 
   difficulties: {
-    // Normal carries no overrides: it is the game exactly as configured.
-    normal: { id: "normal", label: "Standard" },
+    // Standard carries no overrides: it is the game exactly as configured.
+    normal: { id: "normal", label: "Standard", identity: "Baseline Roguelike Balance" },
     easy: {
       id: "easy",
       label: "Casual",
+      identity: "Scenic storyline",
       startFuel: 13,
-      huntWinRateDelta: 0.3,
+      huntWinRateDelta: 0.19,
       hubCostDelta: -1,
       sectorPoolCounts: { res: 4, hunt: 3, maze: 2 },
     },
     hard: {
       id: "hard",
       label: "Survival",
-      startFuel: 7,
-      huntWinRateDelta: -0.1,
-      hullDamageDelta: 1,
-      hubCostDelta: 1,
-      desperateHullCostDelta: 1,
+      identity: "High-Pressure",
+      startFuel: 5,
+      huntWinRateDelta: -0.2,
+      hullDamageDelta: 2,
+      hubCostDelta: 2,
     },
   },
 
@@ -578,7 +579,7 @@ const calcEffectiveWeaponTier = (s: SaveState, c: GameConfig): number =>
 
 const calcDifficultyPreset = (s: SaveState) => GAME_DATA.difficulties[s.difficulty ?? "normal"];
 
-/** Difficulty shifts every hunt roll; Normal has no delta. */
+/** Difficulty shifts every hunt roll; Standard has no delta. */
 const calcHuntWinDelta = (s: SaveState): number => calcDifficultyPreset(s)?.huntWinRateDelta ?? 0;
 
 const calcHullDamageDelta = (s: SaveState): number => calcDifficultyPreset(s)?.hullDamageDelta ?? 0;
