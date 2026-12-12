@@ -188,6 +188,9 @@ export const GAME_DATA: GameData = {
       wreckFuel: "wreck-fuel",
       wreckFlux: "wreck-flux",
       wreckRep: "wreck-rep",
+      wreckContracts: "wreck-contracts",
+      wreckStorylines: "wreck-storylines",
+      wreckCutscenes: "wreck-cutscenes",
       wreckBest: "wreck-best",
       wreckBestRow: "wreck-best-row",
       wreckVoyages: "wreck-voyages",
@@ -329,8 +332,10 @@ export const GAME_DATA: GameData = {
       return `${mainText}${notes}${reqs}`;
     },
     formatResVal: (val, resName) => `${val} ${resName}`,
+    formatHaveNeed: (have, need, resName, separator = " / ") =>
+      `${have}${separator}${need} ${resName}`,
     formatChance: (pct) => `${pct}% WIN`,
-    formatFail: (strs) => `FAIL: -${strs.join(", -")}`,
+    formatFail: (strs) => `FAIL −${strs.join(", −")}`,
     wreckTitleDead: "TRAIN WRECKED",
     wreckTitleStranded: "STRANDED",
     btnNewVoyage: "NEW VOYAGE",

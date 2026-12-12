@@ -46,6 +46,9 @@ describe("renderWreck", () => {
       <p id="wreck-cause"></p>
       <span id="wreck-waypoint"></span>
       <span id="wreck-build"></span>
+      <span id="wreck-contracts"></span>
+      <span id="wreck-storylines"></span>
+      <span id="wreck-cutscenes"></span>
       <span id="wreck-realm"></span>
       <span id="wreck-difficulty"></span>
       <span id="wreck-hull"></span>
@@ -72,6 +75,13 @@ describe("renderWreck", () => {
         fuel: 5,
         flux: 40,
         rep: 3,
+        completedMissions: ["m1", "m2"],
+        storyProgress: {
+          alpha: { status: "complete" },
+          beta: { status: "complete" },
+          gamma: { status: "active" },
+        },
+        seenCutscenes: ["c1", "c2", "c3"],
       } as unknown as SaveState,
       false,
       "TRAIN WRECKED.",
@@ -81,6 +91,9 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-waypoint")?.textContent).toBe("Waypoint 12");
     expect(document.getElementById("wreck-build")?.textContent).toContain("Astrolabe");
     expect(document.getElementById("wreck-build")?.textContent).not.toContain("None");
+    expect(document.getElementById("wreck-contracts")?.textContent).toBe("2");
+    expect(document.getElementById("wreck-storylines")?.textContent).toBe("2");
+    expect(document.getElementById("wreck-cutscenes")?.textContent).toBe("3");
     // The dt carries the word Realm, so the wreck row shows the raw dimName only.
     expect(document.getElementById("wreck-realm")?.textContent).toBe("Wilds");
     expect(document.getElementById("wreck-difficulty")?.textContent).toBe("Hard");
@@ -108,6 +121,9 @@ describe("renderWreck", () => {
         fuel: 0,
         flux: 0,
         rep: 0,
+        completedMissions: [],
+        storyProgress: {},
+        seenCutscenes: [],
       } as unknown as SaveState,
       true,
       "STRANDED.",
@@ -121,5 +137,8 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-best")?.textContent).toBe("Waypoint 20");
     expect(document.getElementById("wreck-stamp")?.hidden).toBe(true);
     expect(document.getElementById("wreck-voyages")?.textContent).toBe("4");
+    expect(document.getElementById("wreck-contracts")?.textContent).toBe("0");
+    expect(document.getElementById("wreck-storylines")?.textContent).toBe("0");
+    expect(document.getElementById("wreck-cutscenes")?.textContent).toBe("0");
   });
 });

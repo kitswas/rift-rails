@@ -65,6 +65,8 @@ describe("createMenu", () => {
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.textContent).toContain("Fire Laser");
+    expect(b.textContent).toContain("COST");
+    expect(b.textContent).toContain("0/3 EN");
     expect(b.disabled).toBe(false);
     deps.voyage.canAffordAction.mockReturnValue(false);
     menu.syncActiveMenu();
@@ -84,6 +86,7 @@ describe("createMenu", () => {
     menu.addMenuItem("Harvest", () => {}, undefined, "harvest");
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    expect(b.textContent).toContain("GAIN");
     expect(b.textContent).toContain("+6 Flux");
   });
 
@@ -126,7 +129,7 @@ describe("createMenu", () => {
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.textContent).toContain("60%");
-    expect(b.textContent).toContain("FAIL: -20 Hull");
+    expect(b.textContent).toContain("FAIL −20 Hull");
   });
 
   it("only lists unmet requirements", () => {
@@ -138,11 +141,11 @@ describe("createMenu", () => {
 
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
-    expect(b.textContent).toContain("Req: 2");
+    expect(b.textContent).toContain("REQ 0/2 Wpn Tier");
 
     deps.voyage.getSnapshot.mockReturnValue({ ...SNAP, weaponTier: 2 } as SaveState);
     menu.syncActiveMenu();
-    expect(b.textContent).not.toContain("Req:");
+    expect(b.textContent).not.toContain("2 Wpn Tier");
   });
 
   it("disables yard items the player cannot afford and marks owned ones", () => {
@@ -159,6 +162,7 @@ describe("createMenu", () => {
     menu.syncActiveMenu();
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.disabled).toBe(true);
+    expect(b.textContent).toContain("10 / 50 Flux");
 
     const ownedSnap = { ...yardSnap, flux: 999, module: "Thruster" } as SaveState;
     deps.voyage.getSnapshot.mockReturnValue(ownedSnap);

@@ -46,7 +46,9 @@ function chip(kind: string, text: string): HTMLSpanElement {
 /** Ticket-stub action button: body left, odds stub right, torn edge when disabled. */
 function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): void {
   const chips = span("action-chips");
-  for (const cost of parts.costs) chips.append(chip("cost", `-${cost}`));
+  if (parts.costs.length) chips.append(chip("cost", "COST"));
+  for (const cost of parts.costs) chips.append(chip("cost", cost));
+  if (parts.gains.length) chips.append(chip("gain", "GAIN"));
   for (const gain of parts.gains) chips.append(chip("gain", `+${gain}`));
   if (parts.fail) chips.append(chip("fail", parts.fail));
   if (parts.req) chips.append(chip("req", parts.req));
@@ -123,16 +125,24 @@ export function createMenu(deps: MenuDeps): MenuModule {
           if (met) continue;
           reqStrs.push(
             typeof rVal === "number"
-              ? `Req: ${rVal} ${GAME_DATA.resources[rKey] ?? rKey}`
-              : `Req: ${String(rVal)}`,
+              ? `REQ ${GAME_DATA.text.formatHaveNeed(
+                  typeof current === "number" ? Math.floor(current) : 0,
+                  rVal,
+                  GAME_DATA.resources[rKey] ?? rKey,
+                  "/",
+                )}`
+              : `REQ ${String(rVal)}`,
           );
         }
-        const costStrs = act.consumes.map((rule) =>
-          GAME_DATA.text.formatResVal(
+        const costStrs = act.consumes.map((rule) => {
+          const have = (snap as unknown as Record<string, unknown>)[rule.res];
+          return GAME_DATA.text.formatHaveNeed(
+            typeof have === "number" ? Math.floor(have) : 0,
             voyage.getActualCost(rule),
             GAME_DATA.resources[rule.res] ?? rule.res,
-          ),
-        );
+            "/",
+          );
+        });
         const odds = act.probability
           ? Math.min(100, Math.max(0, Math.round(act.probability(snap, GAME_DATA.config) * 100)))
           : null;
@@ -179,12 +189,28 @@ export function createMenu(deps: MenuDeps): MenuModule {
           kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} stops` : "Contract",
           name: mission.label,
           desc: mission.desc,
-          cost: mission.costFuel > 0 ? `${mission.costFuel} Fuel` : "Free",
+          cost:
+            mission.costFuel > 0
+              ? GAME_DATA.text.formatHaveNeed(
+                  Math.floor(snap.fuel),
+                  mission.costFuel,
+                  GAME_DATA.resources.fuel ?? "Fuel",
+                )
+              : "Free",
           gains: [
             `+${mission.rewardFlux} Flux`,
             ...(mission.rewardRep > 0 ? [`+${mission.rewardRep} Rep`] : []),
           ],
-          requires: mission.repReq > 0 ? [`${mission.repReq} Rep`] : [],
+          requires:
+            mission.repReq > 0
+              ? [
+                  GAME_DATA.text.formatHaveNeed(
+                    Math.floor(snap.rep),
+                    mission.repReq,
+                    GAME_DATA.resources.rep ?? "Rep",
+                  ),
+                ]
+              : [],
           status: locked
             ? "Locked"
             : short
@@ -213,7 +239,11 @@ export function createMenu(deps: MenuDeps): MenuModule {
             !owned && currentEq !== GAME_DATA.text.noneState
               ? `${item.desc} Replaces ${currentEq}.`
               : item.desc,
-          cost: `${item.cost} Flux`,
+          cost: GAME_DATA.text.formatHaveNeed(
+            Math.floor(snap.flux),
+            item.cost,
+            GAME_DATA.resources.flux ?? "Flux",
+          ),
           status: owned ? "Aboard" : undefined,
         });
       }

@@ -107,8 +107,10 @@ test.describe("shop entry docket", () => {
     await openMissionBoard(page);
 
     const contract = page.locator('[data-mission-id="supply_delivery"]');
-    await expect(contract).toContainText("2 Fuel");
+    await expect(contract).toContainText("10 / 2 Fuel");
     await expect(contract).not.toContainText("-2 Fuel");
+    // Fresh voyage Rep is 0; the repReq 2 contract shows its shortfall as have/need.
+    await expect(page.locator("#encounter-choices")).toContainText("0 / 2 Rep");
 
     const route = page.locator('[data-mission-id="supply_run"]');
     await expect(route).toContainText("Free");
@@ -123,6 +125,7 @@ test.describe("shop entry docket", () => {
 
     const forge = page.locator("#btn-forge-engine");
     await expect(forge).toBeVisible();
+    await expect(forge).toContainText("0 / 15 Flux");
     await expect(forge).toHaveClass(/shop-entry/);
 
     const surface = await surfaceOf(forge);

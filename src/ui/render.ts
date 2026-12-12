@@ -60,6 +60,12 @@ export function renderWreck(
   set("wreckWaypoint", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
   const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== GAME_DATA.text.noneState);
   set("wreckBuild", GAME_DATA.text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
+  set("wreckContracts", String(s.completedMissions.length));
+  set(
+    "wreckStorylines",
+    String(Object.values(s.storyProgress).filter((p) => p.status === "complete").length),
+  );
+  set("wreckCutscenes", String(s.seenCutscenes.length));
   const hull = hullPercent(s.hull, GAME_DATA.config.MAX_HULL);
   const fuel = Math.floor(s.fuel);
   const flux = Math.floor(s.flux);
@@ -183,7 +189,11 @@ export function renderForge(s: SaveState, canForge: boolean): void {
             ]
               .filter(Boolean)
               .join(" "),
-            cost: `${cost} Flux`,
+            cost: GAME_DATA.text.formatHaveNeed(
+              Math.floor(s.flux),
+              cost,
+              GAME_DATA.resources.flux ?? "Flux",
+            ),
             gains: ["+1 Max Energy"],
           },
     );
@@ -206,7 +216,11 @@ export function renderForge(s: SaveState, canForge: boolean): void {
             kind: "Weapon",
             name: GAME_DATA.text.forgeWeaponName,
             desc: GAME_DATA.text.forgeWeaponDesc,
-            cost: `${cost} Flux`,
+            cost: GAME_DATA.text.formatHaveNeed(
+              Math.floor(s.flux),
+              cost,
+              GAME_DATA.resources.flux ?? "Flux",
+            ),
           },
     );
   }

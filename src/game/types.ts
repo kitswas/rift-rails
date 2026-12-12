@@ -334,6 +334,7 @@ export interface TextStrings {
     noteStrs?: string[],
   ) => string;
   formatResVal: (val: number, resName: string) => string;
+  formatHaveNeed: (have: number, need: number, resName: string, separator?: string) => string;
   formatChance: (pct: number) => string;
   formatFail: (strs: string[]) => string;
   wreckTitleDead: string;
