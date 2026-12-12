@@ -1,0 +1,1358 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PROTOTYPE — Rift Rails Difficulty &amp; Lever Sandbox</title>
+    <style>
+      :root {
+        --bg: #f6f2e8;
+        --panel: #fffdf8;
+        --ink: #1e1b18;
+        --muted: #645c53;
+        --border: #d8cfc0;
+        --accent: #9a3412;
+        --accent-soft: #fff1eb;
+        --ok: #166534;
+        --warn: #b45309;
+        --bad: #991b1b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          sans-serif;
+        line-height: 1.45;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        display: grid;
+        gap: 18px;
+      }
+      .banner {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-left: 5px solid var(--accent);
+        padding: 16px 20px;
+        border-radius: 6px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 2px 8px;
+        border-radius: 4px;
+        margin-bottom: 6px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 22px;
+      }
+      h2 {
+        margin: 0 0 10px;
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+      p {
+        margin: 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        gap: 18px;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 16px 18px;
+      }
+      .tabs,
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        font: inherit;
+        font-size: 13px;
+        padding: 7px 11px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button.active {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      button.primary {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .state-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 640px) {
+        .state-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .stat {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 8px 10px;
+      }
+      .stat-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .stat-val {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .delta {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 5px;
+        background: var(--bg);
+        font-size: 13px;
+      }
+      .delta.ok {
+        border-left: 3px solid var(--ok);
+      }
+      .delta.warn {
+        border-left: 3px solid var(--warn);
+      }
+      .delta.bad {
+        border-left: 3px solid var(--bad);
+      }
+      .sliders {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 14px;
+        margin-top: 10px;
+      }
+      @media (max-width: 640px) {
+        .sliders {
+          grid-template-columns: 1fr;
+        }
+      }
+      label.ctrl {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+      }
+      label.ctrl span {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 600;
+      }
+      .pact-list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      label.pact {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 12px;
+        background: var(--bg);
+        padding: 7px 9px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        cursor: pointer;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .pos {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      .neg {
+        color: var(--bad);
+        font-weight: 600;
+      }
+      .walkthrough-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .step-btn {
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .step-btn.done {
+        background: #eef7f0;
+        border-color: #9ec9aa;
+      }
+      .log {
+        margin-top: 10px;
+        max-height: 150px;
+        overflow-y: auto;
+        font-size: 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 8px 10px;
+      }
+      .log div {
+        padding: 2px 0;
+        border-bottom: 1px dashed #e5ddd0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <section class="banner">
+        <span class="tag">Throwaway Logic Prototype · Do Not Ship</span>
+        <h1>Rift Rails — Difficulty Models &amp; Tuning Lever Sandbox</h1>
+        <p>
+          <strong>Question this prototype tests:</strong> Which difficulty model keeps a Voyage
+          tense past Waypoint 10 without turning into a slow stat-sponge or breaking risk-vs-reward
+          decisions? Switch between classic runway buffers, whole-voyage orthogonal tiers, stackable
+          Rail Pact modifiers, and escalating Desperate fatigue, then push real scenarios through
+          the state model.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>1. Difficulty Model &amp; Live Levers</h2>
+        <div class="tabs" id="model-tabs"></div>
+        <p id="model-desc" style="margin-top: 8px; font-size: 13px; color: var(--muted)"></p>
+
+        <div id="preset-row" class="btn-row" style="margin-top: 10px"></div>
+
+        <div class="pact-list" id="pact-list" hidden></div>
+
+        <div class="sliders" id="lever-sliders"></div>
+      </section>
+
+      <div class="grid">
+        <section class="card">
+          <h2>2. Current Voyage State</h2>
+          <div class="state-grid" id="state-grid"></div>
+          <div id="last-delta" class="delta ok">Ready at Scrapyard Outpost.</div>
+
+          <h2 style="margin-top: 14px">Free-Play Actions (Domain Language)</h2>
+          <div class="btn-row" id="action-buttons"></div>
+
+          <div class="log" id="voyage-log"></div>
+        </section>
+
+        <section class="card">
+          <h2>3. Expected Value &amp; Action Trap Detector</h2>
+          <p style="font-size: 12px; color: var(--muted); margin-bottom: 8px">
+            Flux-equivalent value per action under current levers. If risky actions drop below safe
+            actions, players rationally stop taking risks.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Win %</th>
+                <th>Fail Hull</th>
+                <th>Net Value (Flux eq.)</th>
+              </tr>
+            </thead>
+            <tbody id="ev-table"></tbody>
+          </table>
+
+          <h2 style="margin-top: 16px">4. Quick Monte-Carlo Check (200 Voyages)</h2>
+          <div class="btn-row" style="margin-bottom: 8px">
+            <button id="btn-sim-200" class="primary" type="button">
+              Simulate 200 Voyages With Current Levers
+            </button>
+          </div>
+          <div id="sim-summary" class="delta ok">
+            Click simulate to check Waypoint survival, stranded rate, and Desperate Measure
+            reliance.
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>5. Guided Walkthroughs (Awkward Cases)</h2>
+        <div class="tabs" id="walkthrough-tabs"></div>
+        <p id="walkthrough-desc" style="margin-top: 8px; font-size: 13px"></p>
+        <div class="walkthrough-steps" id="walkthrough-steps"></div>
+      </section>
+    </div>
+
+    <script>
+      // =========================================================================
+      // PURE PORTABLE DIFFICULTY & VOYAGE MODEL (zero DOM references)
+      // =========================================================================
+      const BASE_CONFIG = {
+        MAX_HULL: 20,
+        START_FUEL: 10,
+        START_ENERGY: 2,
+        MAX_TIER: 3,
+        TRAVEL_BASE_FUEL_COST: 2,
+        TRAVEL_TIER_MULT: 2,
+        DESPERATE_HULL_COST: 2,
+        DESPERATE_FUEL_YIELD: 4,
+        EXO_DMG_MULT: 0.7,
+        HUNT_SOLITARY_WIN_RATE: 0.6,
+        HUNT_SOLITARY_MAX_CHANCE: 1,
+        HUNT_SOLITARY_FLUX: 3,
+        HUNT_SOLITARY_FUEL: 4,
+        HUNT_SOLITARY_HULL_DMG: 4,
+        HUNT_PACK_WIN_RATE: 0.5,
+        HUNT_PACK_MAX_CHANCE: 0.85,
+        HUNT_PACK_FLUX: 18,
+        RES_SIPHON_FUEL: 5,
+        RES_HARVEST_FLUX: 6,
+        RES_DRILL_HULL_DMG: 3,
+        RES_DRILL_FLUX: 15,
+        MAZE_BLAST_BASE_DMG: 6,
+        MAZE_BLAST_FLUX: 8,
+        HUB_REST_FLUX_COST: 4,
+        HUB_REST_HULL_YIELD: 6,
+        HUB_FUEL_BASE_COST: 4,
+        HUB_FUEL_TIER_COST: 2,
+        HUB_FUEL_JUMPS_RESTORED: 2,
+      };
+
+      const RAIL_PACTS = [
+        {
+          id: "brittle",
+          label: "Brittle Bulkheads (+1 Heat)",
+          desc: "+5% Hull damage on hazards and failed hunts",
+          heat: 1,
+          apply: (l) => ({ ...l, hullDamageDelta: l.hullDamageDelta + 1 }),
+        },
+        {
+          id: "hostile",
+          label: "Hostile Wilds (+1 Heat)",
+          desc: "-10% Hunt win rate across all tiers",
+          heat: 1,
+          apply: (l) => ({ ...l, huntWinRateDelta: +(l.huntWinRateDelta - 0.1).toFixed(2) }),
+        },
+        {
+          id: "rationed",
+          label: "Rationed Depots (+1 Heat)",
+          desc: "+2 Flux on Hub repairs & fuel canisters",
+          heat: 1,
+          apply: (l) => ({ ...l, hubCostDelta: l.hubCostDelta + 2 }),
+        },
+        {
+          id: "cold_desp",
+          label: "Cold Desperation (+1 Heat)",
+          desc: "Desperate Measure costs +1 Hull (15%)",
+          heat: 1,
+          apply: (l) => ({ ...l, desperateHullCostDelta: l.desperateHullCostDelta + 1 }),
+        },
+        {
+          id: "sparse",
+          label: "Sparse Supply (+2 Heat)",
+          desc: "Fewer Supply Sites in bag (2 vs 3), more Wilds (4 vs 3)",
+          heat: 2,
+          apply: (l) => ({ ...l, resCount: 2, huntCount: 4 }),
+        },
+        {
+          id: "lean_start",
+          label: "Lean Departure (+1 Heat)",
+          desc: "Start with 7 Fuel and 70% Hull",
+          heat: 1,
+          apply: (l) => ({ ...l, startFuel: 7, startHull: 14 }),
+        },
+      ];
+
+      const MODELS = {
+        classic: {
+          id: "classic",
+          label: "Model A: Classic Runway",
+          desc: "Original model: shifts only starting Fuel, starting Hull, and Wilds hunt odds. Past Hub 1, start buffers disappear.",
+          presets: {
+            easy: {
+              label: "Easy",
+              levers: {
+                startFuel: 13,
+                startHull: 20,
+                huntWinRateDelta: 0.1,
+                hullDamageDelta: 0,
+                hubCostDelta: 0,
+                desperateHullCostDelta: 0,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+            normal: {
+              label: "Normal",
+              levers: {
+                startFuel: 10,
+                startHull: 20,
+                huntWinRateDelta: 0,
+                hullDamageDelta: 0,
+                hubCostDelta: 0,
+                desperateHullCostDelta: 0,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+            hard: {
+              label: "Hard",
+              levers: {
+                startFuel: 7,
+                startHull: 14,
+                huntWinRateDelta: -0.1,
+                hullDamageDelta: 0,
+                hubCostDelta: 0,
+                desperateHullCostDelta: 0,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+          },
+        },
+        orthogonal: {
+          id: "orthogonal",
+          label: "Model B: Orthogonal Tiers",
+          desc: "Whole-voyage levers: Hazard Hull delta, Hub economy delta, Desperate Hull cost, and Sector bag mix keep tension alive past Waypoint 10.",
+          presets: {
+            easy: {
+              label: "Easy",
+              levers: {
+                startFuel: 13,
+                startHull: 20,
+                huntWinRateDelta: 0.1,
+                hullDamageDelta: 0,
+                hubCostDelta: -1,
+                desperateHullCostDelta: 0,
+                resCount: 4,
+                huntCount: 3,
+                mazeCount: 2,
+                desperateEscalation: false,
+              },
+            },
+            normal: {
+              label: "Normal",
+              levers: {
+                startFuel: 10,
+                startHull: 20,
+                huntWinRateDelta: 0,
+                hullDamageDelta: 0,
+                hubCostDelta: 0,
+                desperateHullCostDelta: 0,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+            hard: {
+              label: "Hard",
+              levers: {
+                startFuel: 7,
+                startHull: 14,
+                huntWinRateDelta: -0.1,
+                hullDamageDelta: 1,
+                hubCostDelta: 1,
+                desperateHullCostDelta: 1,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+            iron: {
+              label: "Iron Rail",
+              levers: {
+                startFuel: 6,
+                startHull: 12,
+                huntWinRateDelta: -0.15,
+                hullDamageDelta: 2,
+                hubCostDelta: 2,
+                desperateHullCostDelta: 1,
+                resCount: 2,
+                huntCount: 4,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+          },
+        },
+        pacts: {
+          id: "pacts",
+          label: "Model C: Rail Pacts (Heat)",
+          desc: "Hades/Slay-the-Spire style: start from Normal and toggle individual constraints to build custom Heat levels.",
+          presets: {
+            custom: {
+              label: "Base Normal + Pacts",
+              levers: {
+                startFuel: 10,
+                startHull: 20,
+                huntWinRateDelta: 0,
+                hullDamageDelta: 0,
+                hubCostDelta: 0,
+                desperateHullCostDelta: 0,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: false,
+              },
+            },
+          },
+        },
+        escalation: {
+          id: "escalation",
+          label: "Model D: Fatigue Escalation (Wild)",
+          desc: "Experimental rule: every Desperate Measure before reaching a Mission Hub adds +1 Hull cost to the next one (resets at Hubs).",
+          presets: {
+            normal_esc: {
+              label: "Fatigue Standard",
+              levers: {
+                startFuel: 10,
+                startHull: 20,
+                huntWinRateDelta: -0.05,
+                hullDamageDelta: 1,
+                hubCostDelta: 1,
+                desperateHullCostDelta: 0,
+                resCount: 3,
+                huntCount: 3,
+                mazeCount: 3,
+                desperateEscalation: true,
+              },
+            },
+          },
+        },
+      };
+
+      function hitChance(base, ceiling, tier, delta) {
+        const clampedTier = Math.min(Math.max(tier, 0), BASE_CONFIG.MAX_TIER);
+        const progress = Math.log1p(clampedTier) / Math.log1p(BASE_CONFIG.MAX_TIER);
+        const chance = base + (ceiling - base) * progress + delta;
+        return Math.round(Math.min(ceiling, Math.max(0, chance)) * 100) / 100;
+      }
+
+      function createInitialVoyage(levers, startNode = "hub") {
+        return {
+          waypoint: 1,
+          dimId: startNode,
+          surveyed: false,
+          hull: levers.startHull,
+          fuel: levers.startFuel,
+          flux: 0,
+          energy: BASE_CONFIG.START_ENERGY,
+          engineTier: 0,
+          weaponTier: 0,
+          exoplating: false,
+          desperateUsesThisLeg: 0,
+          status: "ACTIVE",
+        };
+      }
+
+      function applyHullMitigation(raw, state) {
+        return state.exoplating ? Math.round(raw * BASE_CONFIG.EXO_DMG_MULT) : raw;
+      }
+
+      function getDesperateCost(state, levers) {
+        const escalation = levers.desperateEscalation ? state.desperateUsesThisLeg : 0;
+        return Math.max(
+          1,
+          BASE_CONFIG.DESPERATE_HULL_COST + levers.desperateHullCostDelta + escalation,
+        );
+      }
+
+      function getHubRestCost(levers) {
+        return Math.max(1, BASE_CONFIG.HUB_REST_FLUX_COST + levers.hubCostDelta);
+      }
+
+      function getHubFuelCost(state, levers) {
+        return Math.max(
+          1,
+          BASE_CONFIG.HUB_FUEL_BASE_COST +
+            state.engineTier * BASE_CONFIG.HUB_FUEL_TIER_COST +
+            levers.hubCostDelta,
+        );
+      }
+
+      function getJumpCost(state) {
+        return BASE_CONFIG.TRAVEL_BASE_FUEL_COST + state.engineTier * BASE_CONFIG.TRAVEL_TIER_MULT;
+      }
+
+      function computeEvTable(state, levers) {
+        const restCost = getHubRestCost(levers);
+        const fuelCost = getHubFuelCost(state, levers);
+        const fuelVal = fuelCost / (getJumpCost(state) * BASE_CONFIG.HUB_FUEL_JUMPS_RESTORED);
+        const hullVal = restCost / BASE_CONFIG.HUB_REST_HULL_YIELD;
+
+        const solChance = hitChance(
+          BASE_CONFIG.HUNT_SOLITARY_WIN_RATE,
+          BASE_CONFIG.HUNT_SOLITARY_MAX_CHANCE,
+          state.weaponTier,
+          levers.huntWinRateDelta,
+        );
+        const solFailHull = applyHullMitigation(
+          Math.max(1, BASE_CONFIG.HUNT_SOLITARY_HULL_DMG + levers.hullDamageDelta),
+          state,
+        );
+        const solEv =
+          solChance * (BASE_CONFIG.HUNT_SOLITARY_FLUX + BASE_CONFIG.HUNT_SOLITARY_FUEL * fuelVal) -
+          (1 - solChance) * (solFailHull * hullVal);
+
+        const packChance = hitChance(
+          BASE_CONFIG.HUNT_PACK_WIN_RATE,
+          BASE_CONFIG.HUNT_PACK_MAX_CHANCE,
+          state.weaponTier,
+          levers.huntWinRateDelta,
+        );
+        const packEv = packChance * BASE_CONFIG.HUNT_PACK_FLUX;
+
+        const drillHull = applyHullMitigation(
+          Math.max(1, BASE_CONFIG.RES_DRILL_HULL_DMG + levers.hullDamageDelta),
+          state,
+        );
+        const drillEv = BASE_CONFIG.RES_DRILL_FLUX - drillHull * hullVal;
+
+        const blastHull = applyHullMitigation(
+          Math.max(0, BASE_CONFIG.MAZE_BLAST_BASE_DMG - state.engineTier + levers.hullDamageDelta),
+          state,
+        );
+        const blastEv = BASE_CONFIG.MAZE_BLAST_FLUX - blastHull * hullVal;
+
+        return [
+          {
+            name: "Siphon Vapors (1 EN)",
+            win: "100%",
+            failHull: "0%",
+            ev: BASE_CONFIG.RES_SIPHON_FUEL * fuelVal,
+          },
+          {
+            name: "Safe Harvest (1 EN)",
+            win: "100%",
+            failHull: "0%",
+            ev: BASE_CONFIG.RES_HARVEST_FLUX,
+          },
+          {
+            name: "Deep Drill (2 EN)",
+            win: "100%",
+            failHull: `${Math.round((drillHull / 20) * 100)}%`,
+            ev: drillEv,
+          },
+          {
+            name: "Engage Solitary Beast (1 EN)",
+            win: `${Math.round(solChance * 100)}%`,
+            failHull: `${Math.round((solFailHull / 20) * 100)}%`,
+            ev: solEv,
+          },
+          {
+            name: "Ambush Wild Pack (2 EN)",
+            win: `${Math.round(packChance * 100)}%`,
+            failHull: "0%",
+            ev: packEv,
+          },
+          {
+            name: "Forced Passage (1 EN)",
+            win: "100%",
+            failHull: `${Math.round((blastHull / 20) * 100)}%`,
+            ev: blastEv,
+          },
+        ];
+      }
+
+      function stepAction(state, levers, actionId, nextNode = "res", rng = Math.random) {
+        if (state.status !== "ACTIVE") {
+          return { state, msg: "Voyage ended. Reset to continue.", tone: "bad" };
+        }
+        const s = { ...state };
+        const dmg = (base) => applyHullMitigation(Math.max(1, base + levers.hullDamageDelta), s);
+
+        if (actionId === "survey") {
+          if (s.surveyed || s.energy < 1) return { state: s, msg: "Cannot survey.", tone: "warn" };
+          s.energy -= 1;
+          s.surveyed = true;
+          return { state: s, msg: `Surveyed ${s.dimId.toUpperCase()} (-1 EN).`, tone: "ok" };
+        }
+        if (actionId === "siphon") {
+          if (!s.surveyed || s.dimId !== "res" || s.energy < 1)
+            return { state: s, msg: "Need surveyed Supply Site + 1 EN.", tone: "warn" };
+          s.energy -= 1;
+          s.fuel += BASE_CONFIG.RES_SIPHON_FUEL;
+          return {
+            state: s,
+            msg: `Siphon Vapors: +${BASE_CONFIG.RES_SIPHON_FUEL} Fuel.`,
+            tone: "ok",
+          };
+        }
+        if (actionId === "harvest") {
+          if (!s.surveyed || s.dimId !== "res" || s.energy < 1)
+            return { state: s, msg: "Need surveyed Supply Site + 1 EN.", tone: "warn" };
+          s.energy -= 1;
+          s.flux += BASE_CONFIG.RES_HARVEST_FLUX;
+          return {
+            state: s,
+            msg: `Safe Harvest: +${BASE_CONFIG.RES_HARVEST_FLUX} Flux.`,
+            tone: "ok",
+          };
+        }
+        if (actionId === "drill") {
+          const hullCost = dmg(BASE_CONFIG.RES_DRILL_HULL_DMG);
+          if (!s.surveyed || s.dimId !== "res" || s.energy < 2 || s.hull < hullCost)
+            return { state: s, msg: "Need surveyed Supply Site + 2 EN + Hull.", tone: "warn" };
+          s.energy -= 2;
+          s.hull = Math.max(0, s.hull - hullCost);
+          s.flux += BASE_CONFIG.RES_DRILL_FLUX;
+          if (s.hull <= 0) s.status = "WRECKED";
+          return {
+            state: s,
+            msg: `Deep Drill: +${BASE_CONFIG.RES_DRILL_FLUX} Flux, -${Math.round((hullCost / 20) * 100)}% Hull.`,
+            tone: s.hull <= 0 ? "bad" : "warn",
+          };
+        }
+        if (actionId === "solitary") {
+          if (!s.surveyed || s.dimId !== "hunt" || s.energy < 1)
+            return { state: s, msg: "Need surveyed Wilds + 1 EN.", tone: "warn" };
+          s.energy -= 1;
+          const p = hitChance(
+            BASE_CONFIG.HUNT_SOLITARY_WIN_RATE,
+            BASE_CONFIG.HUNT_SOLITARY_MAX_CHANCE,
+            s.weaponTier,
+            levers.huntWinRateDelta,
+          );
+          if (rng() <= p) {
+            s.flux += BASE_CONFIG.HUNT_SOLITARY_FLUX;
+            s.fuel += BASE_CONFIG.HUNT_SOLITARY_FUEL;
+            return {
+              state: s,
+              msg: `Solitary Beast fell (${Math.round(p * 100)}%): +${BASE_CONFIG.HUNT_SOLITARY_FLUX} Flux, +${BASE_CONFIG.HUNT_SOLITARY_FUEL} Fuel.`,
+              tone: "ok",
+            };
+          }
+          const loss = dmg(BASE_CONFIG.HUNT_SOLITARY_HULL_DMG);
+          s.hull = Math.max(0, s.hull - loss);
+          if (s.hull <= 0) s.status = "WRECKED";
+          return {
+            state: s,
+            msg: `Solitary Beast missed (${Math.round(p * 100)}%): -${Math.round((loss / 20) * 100)}% Hull.`,
+            tone: "bad",
+          };
+        }
+        if (actionId === "pack") {
+          if (!s.surveyed || s.dimId !== "hunt" || s.energy < 2)
+            return { state: s, msg: "Need surveyed Wilds + 2 EN.", tone: "warn" };
+          s.energy -= 2;
+          const p = hitChance(
+            BASE_CONFIG.HUNT_PACK_WIN_RATE,
+            BASE_CONFIG.HUNT_PACK_MAX_CHANCE,
+            s.weaponTier,
+            levers.huntWinRateDelta,
+          );
+          if (rng() <= p) {
+            s.flux += BASE_CONFIG.HUNT_PACK_FLUX;
+            return {
+              state: s,
+              msg: `Wild Pack scattered (${Math.round(p * 100)}%): +${BASE_CONFIG.HUNT_PACK_FLUX} Flux.`,
+              tone: "ok",
+            };
+          }
+          return {
+            state: s,
+            msg: `Wild Pack repelled you (${Math.round(p * 100)}%): doors held, 0 Hull lost.`,
+            tone: "warn",
+          };
+        }
+        if (actionId === "blast") {
+          const loss = applyHullMitigation(
+            Math.max(0, BASE_CONFIG.MAZE_BLAST_BASE_DMG - s.engineTier + levers.hullDamageDelta),
+            s,
+          );
+          if (!s.surveyed || s.dimId !== "maze" || s.energy < 1 || s.hull < loss)
+            return { state: s, msg: "Need surveyed Ruins + 1 EN + Hull.", tone: "warn" };
+          s.energy -= 1;
+          s.hull = Math.max(0, s.hull - loss);
+          s.flux += BASE_CONFIG.MAZE_BLAST_FLUX;
+          if (s.hull <= 0) s.status = "WRECKED";
+          return {
+            state: s,
+            msg: `Forced Passage: +${BASE_CONFIG.MAZE_BLAST_FLUX} Flux, -${Math.round((loss / 20) * 100)}% Hull.`,
+            tone: s.hull <= 0 ? "bad" : "warn",
+          };
+        }
+        if (actionId === "rest") {
+          const cost = getHubRestCost(levers);
+          if (!s.surveyed || s.dimId !== "hub" || s.flux < cost)
+            return { state: s, msg: `Need surveyed Hub + ${cost} Flux.`, tone: "warn" };
+          s.flux -= cost;
+          s.hull = Math.min(BASE_CONFIG.MAX_HULL, s.hull + BASE_CONFIG.HUB_REST_HULL_YIELD);
+          return { state: s, msg: `Dockyard Repairs (-${cost} Flux): +30% Hull.`, tone: "ok" };
+        }
+        if (actionId === "buy_fuel") {
+          const cost = getHubFuelCost(s, levers);
+          if (!s.surveyed || s.dimId !== "hub" || s.flux < cost)
+            return { state: s, msg: `Need surveyed Hub + ${cost} Flux.`, tone: "warn" };
+          const gain = getJumpCost(s) * BASE_CONFIG.HUB_FUEL_JUMPS_RESTORED;
+          s.flux -= cost;
+          s.fuel += gain;
+          return { state: s, msg: `Refuel Canisters (-${cost} Flux): +${gain} Fuel.`, tone: "ok" };
+        }
+        if (actionId === "buy_exo") {
+          if (s.exoplating || s.flux < 24)
+            return { state: s, msg: "Need 24 Flux (and no Exoplating yet).", tone: "warn" };
+          s.flux -= 24;
+          s.exoplating = true;
+          return {
+            state: s,
+            msg: "Installed Exoplating (-24 Flux): 30% damage reduction.",
+            tone: "ok",
+          };
+        }
+        if (actionId === "forge_wpn") {
+          const cost = (s.weaponTier + 1) * 15;
+          if (s.weaponTier >= BASE_CONFIG.MAX_TIER || s.flux < cost)
+            return { state: s, msg: `Need ${cost} Flux.`, tone: "warn" };
+          s.flux -= cost;
+          s.weaponTier += 1;
+          return {
+            state: s,
+            msg: `Forged Weapon Tier ${s.weaponTier} (-${cost} Flux).`,
+            tone: "ok",
+          };
+        }
+        if (actionId === "desperate") {
+          const cost = getDesperateCost(s, levers);
+          if (s.hull <= cost)
+            return {
+              state: s,
+              msg: `Hull too low for Desperate Measure (need >${cost}).`,
+              tone: "bad",
+            };
+          s.hull -= cost;
+          s.fuel += BASE_CONFIG.DESPERATE_FUEL_YIELD;
+          s.desperateUsesThisLeg += 1;
+          return {
+            state: s,
+            msg: `Desperate Measure (-${Math.round((cost / 20) * 100)}% Hull): +${BASE_CONFIG.DESPERATE_FUEL_YIELD} Fuel.`,
+            tone: "warn",
+          };
+        }
+        if (actionId === "jump") {
+          const cost = getJumpCost(s);
+          if (s.fuel < cost)
+            return { state: s, msg: `Need ${cost} Fuel to Rift Jump.`, tone: "bad" };
+          s.fuel -= cost;
+          s.waypoint += 1;
+          s.energy = BASE_CONFIG.START_ENERGY + s.engineTier;
+          s.surveyed = false;
+          s.dimId = s.waypoint % 10 === 0 ? "hub" : nextNode;
+          if (s.dimId === "hub") s.desperateUsesThisLeg = 0;
+          return {
+            state: s,
+            msg: `Rift Jump to Waypoint ${s.waypoint} (${s.dimId.toUpperCase()}).`,
+            tone: "ok",
+          };
+        }
+        return { state: s, msg: "Unknown action.", tone: "warn" };
+      }
+
+      function simulateBatch(levers, runs = 200) {
+        let seed = 42;
+        const rng = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const bagFor = () => {
+          const bag = [];
+          for (let i = 0; i < levers.resCount; i++) bag.push("res");
+          for (let i = 0; i < levers.huntCount; i++) bag.push("hunt");
+          for (let i = 0; i < levers.mazeCount; i++) bag.push("maze");
+          for (let i = bag.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [bag[i], bag[j]] = [bag[j], bag[i]];
+          }
+          return bag;
+        };
+
+        const waypoints = [];
+        let wrecks = 0;
+        let stranded = 0;
+        let totalDesperate = 0;
+
+        for (let r = 0; r < runs; r++) {
+          let s = createInitialVoyage(levers, "hub");
+          let bag = bagFor();
+          let safety = 0;
+          while (s.status === "ACTIVE" && s.waypoint < 100 && safety < 500) {
+            safety++;
+            if (s.dimId === "hub" && s.flux >= 24 && !s.exoplating) {
+              s = stepAction(s, levers, "buy_exo", "res", rng).state;
+            }
+            if (
+              s.dimId === "hub" &&
+              !s.surveyed &&
+              s.energy >= 1 &&
+              s.flux >= getHubRestCost(levers)
+            ) {
+              s = stepAction(s, levers, "survey", "res", rng).state;
+            }
+            if (s.dimId === "hub" && s.surveyed) {
+              if (s.hull <= 14 && s.flux >= getHubRestCost(levers)) {
+                s = stepAction(s, levers, "rest", "res", rng).state;
+              } else if (s.fuel < 4 && s.flux >= getHubFuelCost(s, levers)) {
+                s = stepAction(s, levers, "buy_fuel", "res", rng).state;
+              }
+            }
+            if (s.dimId !== "hub" && !s.surveyed && s.energy >= 1) {
+              s = stepAction(s, levers, "survey", "res", rng).state;
+            }
+            if (s.surveyed && s.energy >= 1) {
+              if (s.dimId === "res") {
+                const act = s.fuel < 5 ? "siphon" : "harvest";
+                s = stepAction(s, levers, act, "res", rng).state;
+              } else if (s.dimId === "hunt") {
+                s = stepAction(s, levers, "solitary", "res", rng).state;
+              } else if (s.dimId === "maze") {
+                if (s.hull > 8) s = stepAction(s, levers, "blast", "res", rng).state;
+              }
+            }
+            if (s.status !== "ACTIVE") break;
+            if (s.fuel < getJumpCost(s)) {
+              const dCost = getDesperateCost(s, levers);
+              if (s.hull > dCost) {
+                s = stepAction(s, levers, "desperate", "res", rng).state;
+                totalDesperate++;
+              } else {
+                s.status = "STRANDED";
+                break;
+              }
+            }
+            if (bag.length === 0) bag = bagFor();
+            const nextNode = bag.pop() || "res";
+            s = stepAction(s, levers, "jump", nextNode, rng).state;
+          }
+          if (s.status === "WRECKED") wrecks++;
+          if (s.status === "STRANDED") stranded++;
+          waypoints.push(s.waypoint);
+        }
+
+        waypoints.sort((a, b) => a - b);
+        const median = waypoints[Math.floor(runs * 0.5)];
+        const wp10 = Math.round((waypoints.filter((w) => w >= 10).length / runs) * 100);
+        const wp20 = Math.round((waypoints.filter((w) => w >= 20).length / runs) * 100);
+        const wp30 = Math.round((waypoints.filter((w) => w >= 30).length / runs) * 100);
+        return { median, wp10, wp20, wp30, wrecks, stranded, totalDesperate };
+      }
+
+      // =========================================================================
+      // THROWAWAY UI SHELL
+      // =========================================================================
+      let currentModelId = "orthogonal";
+      let currentPresetKey = "hard";
+      let activePacts = new Set();
+      let levers = { ...MODELS.orthogonal.presets.hard.levers };
+      let voyage = createInitialVoyage(levers, "res");
+      let logLines = [];
+
+      const WALKTHROUGHS = [
+        {
+          id: "gap",
+          title: "1. Leg 1 vs. Leg 3 Gap",
+          desc: "Compare Classic Hard vs. Orthogonal Hard at Waypoint 12 after buying Exoplating. Notice how Classic Hard stops biting once startFuel/startHull are behind you.",
+          setup: () => {
+            voyage = {
+              ...createInitialVoyage(levers, "maze"),
+              waypoint: 12,
+              hull: 18,
+              fuel: 8,
+              flux: 14,
+              exoplating: true,
+              surveyed: false,
+            };
+          },
+          steps: [
+            { label: "Survey Ruins (-1 EN)", act: "survey" },
+            {
+              label: "Forced Passage (compare Hull loss under Classic vs. Orthogonal)",
+              act: "blast",
+            },
+            { label: "Rift Jump into Wilds", act: "jump", next: "hunt" },
+            { label: "Survey Wilds (-1 EN)", act: "survey" },
+            { label: "Engage Solitary Beast", act: "solitary" },
+          ],
+        },
+        {
+          id: "loop",
+          title: "2. Desperate + Repair Loop",
+          desc: "Exposes the Normal-mode exploit: 4 Flux buys 6 Hull (Dockyard Repairs), which fuels 3 Desperate Measures (12 Fuel)—3× cheaper than buying Fuel canisters unless Desperate or Hub cost is taxed.",
+          setup: () => {
+            voyage = {
+              ...createInitialVoyage(levers, "hub"),
+              waypoint: 10,
+              hull: 12,
+              fuel: 1,
+              flux: 8,
+              surveyed: true,
+            };
+          },
+          steps: [
+            { label: "Dockyard Repairs (buy +30% Hull with Flux)", act: "rest" },
+            { label: "Desperate Measure #1 (strip Hull for Fuel)", act: "desperate" },
+            {
+              label: "Desperate Measure #2 (watch Fatigue Escalation if Model D)",
+              act: "desperate",
+            },
+            { label: "Compare vs. Refuel Canisters", act: "buy_fuel" },
+          ],
+        },
+        {
+          id: "trap",
+          title: "3. Risk-Reward Trap Check",
+          desc: "Start in Wilds with low Weapon Tier. Watch the EV table: if hazard damage + hunt penalty push Solitary Beast negative, players abandon Wilds unless they upgrade.",
+          setup: () => {
+            voyage = {
+              ...createInitialVoyage(levers, "hunt"),
+              waypoint: 6,
+              hull: 14,
+              fuel: 5,
+              flux: 15,
+              surveyed: true,
+            };
+          },
+          steps: [
+            { label: "Engage Solitary Beast at Weapon Tier 0", act: "solitary" },
+            { label: "Forge Weapon Tier 1 (-15 Flux) — watch EV table jump", act: "forge_wpn" },
+            { label: "Engage Solitary Beast at Weapon Tier 1", act: "solitary" },
+          ],
+        },
+        {
+          id: "pact",
+          title: "4. Stack 3 Rail Pacts (Heat 3)",
+          desc: "Switches to Model C with Brittle Bulkheads + Hostile Wilds + Cold Desperation active and walks a tense Ruins -> Wilds -> Hub pinch.",
+          setup: () => {
+            currentModelId = "pacts";
+            currentPresetKey = "custom";
+            activePacts = new Set(["brittle", "hostile", "cold_desp"]);
+            recomputePactLevers();
+            voyage = {
+              ...createInitialVoyage(levers, "maze"),
+              waypoint: 9,
+              hull: 10,
+              fuel: 2,
+              flux: 6,
+              surveyed: true,
+            };
+          },
+          steps: [
+            { label: "Forced Passage in Ruins (+1 Hull penalty)", act: "blast" },
+            { label: "Rift Jump into Waypoint 10 Mission Hub", act: "jump", next: "hub" },
+            { label: "Survey Mission Hub", act: "survey" },
+            { label: "Dockyard Repairs", act: "rest" },
+          ],
+        },
+      ];
+      let currentWalkthroughId = "gap";
+      let completedSteps = new Set();
+
+      function recomputePactLevers() {
+        let base = { ...MODELS.pacts.presets.custom.levers };
+        for (const p of RAIL_PACTS) {
+          if (activePacts.has(p.id)) base = p.apply(base);
+        }
+        levers = base;
+      }
+
+      function pushLog(msg, tone = "ok") {
+        logLines.unshift({ msg, tone });
+        if (logLines.length > 18) logLines.pop();
+        const delta = document.getElementById("last-delta");
+        delta.textContent = msg;
+        delta.className = `delta ${tone}`;
+      }
+
+      function renderAll() {
+        // Model tabs
+        const modelTabs = document.getElementById("model-tabs");
+        modelTabs.innerHTML = "";
+        Object.values(MODELS).forEach((m) => {
+          const b = document.createElement("button");
+          b.textContent = m.label;
+          b.className = m.id === currentModelId ? "active" : "";
+          b.onclick = () => {
+            currentModelId = m.id;
+            const firstKey = Object.keys(m.presets)[0];
+            currentPresetKey = firstKey;
+            levers = { ...m.presets[firstKey].levers };
+            if (m.id === "pacts") recomputePactLevers();
+            voyage = createInitialVoyage(levers, "res");
+            logLines = [];
+            pushLog(`Switched to ${m.label}.`, "ok");
+            renderAll();
+          };
+          modelTabs.appendChild(b);
+        });
+
+        const model = MODELS[currentModelId];
+        document.getElementById("model-desc").textContent = model.desc;
+
+        // Presets
+        const presetRow = document.getElementById("preset-row");
+        presetRow.innerHTML = "";
+        Object.entries(model.presets).forEach(([key, p]) => {
+          const b = document.createElement("button");
+          b.textContent = p.label;
+          b.className = key === currentPresetKey ? "active" : "";
+          b.onclick = () => {
+            currentPresetKey = key;
+            levers = { ...p.levers };
+            voyage = createInitialVoyage(levers, "res");
+            logLines = [];
+            pushLog(`Applied ${p.label} preset.`, "ok");
+            renderAll();
+          };
+          presetRow.appendChild(b);
+        });
+
+        // Rail Pacts
+        const pactList = document.getElementById("pact-list");
+        if (currentModelId === "pacts") {
+          pactList.hidden = false;
+          pactList.innerHTML = "";
+          let heat = 0;
+          RAIL_PACTS.forEach((p) => {
+            if (activePacts.has(p.id)) heat += p.heat;
+            const lbl = document.createElement("label");
+            lbl.className = "pact";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = activePacts.has(p.id);
+            cb.onchange = () => {
+              if (cb.checked) activePacts.add(p.id);
+              else activePacts.delete(p.id);
+              recomputePactLevers();
+              renderAll();
+            };
+            const txt = document.createElement("div");
+            txt.innerHTML = `<strong>${p.label}</strong><br><span style="color:var(--muted)">${p.desc}</span>`;
+            lbl.appendChild(cb);
+            lbl.appendChild(txt);
+            pactList.appendChild(lbl);
+          });
+          document.getElementById("model-desc").textContent =
+            `${model.desc} Current Heat: ${heat}.`;
+        } else {
+          pactList.hidden = true;
+        }
+
+        // Sliders
+        const sliderDefs = [
+          ["startFuel", "Starting Fuel", 4, 16, 1],
+          ["startHull", "Starting Hull (pts of 20)", 8, 20, 2],
+          ["huntWinRateDelta", "Hunt Win Delta", -0.25, 0.2, 0.05],
+          ["hullDamageDelta", "Hazard Hull Damage Delta", -1, 4, 1],
+          ["hubCostDelta", "Hub Service Flux Delta", -2, 4, 1],
+          ["desperateHullCostDelta", "Desperate Hull Cost Delta", 0, 3, 1],
+        ];
+        const sliders = document.getElementById("lever-sliders");
+        sliders.innerHTML = "";
+        sliderDefs.forEach(([key, label, min, max, step]) => {
+          const wrap = document.createElement("label");
+          wrap.className = "ctrl";
+          const val = levers[key];
+          const valText =
+            key === "huntWinRateDelta"
+              ? `${val >= 0 ? "+" : ""}${Math.round(val * 100)}%`
+              : `${val >= 0 && key !== "startFuel" && key !== "startHull" ? "+" : ""}${val}`;
+          wrap.innerHTML = `<span><em>${label}</em><em>${valText}</em></span>`;
+          const inp = document.createElement("input");
+          inp.type = "range";
+          inp.min = min;
+          inp.max = max;
+          inp.step = step;
+          inp.value = val;
+          inp.oninput = () => {
+            levers = { ...levers, [key]: Number(inp.value) };
+            renderAll();
+          };
+          wrap.appendChild(inp);
+          sliders.appendChild(wrap);
+        });
+
+        // Voyage state
+        const stateGrid = document.getElementById("state-grid");
+        const stats = [
+          ["Waypoint", `${voyage.waypoint} (${voyage.dimId.toUpperCase()})`],
+          ["Hull", `${Math.round((voyage.hull / 20) * 100)}% (${voyage.hull}/20)`],
+          ["Fuel", `${voyage.fuel} (Jump: ${getJumpCost(voyage)})`],
+          ["Energy", `${voyage.energy}/${BASE_CONFIG.START_ENERGY + voyage.engineTier}`],
+          ["Flux", `${voyage.flux}`],
+          ["Surveyed", voyage.surveyed ? "Yes" : "No"],
+          ["Weapon / Exo", `T${voyage.weaponTier} / ${voyage.exoplating ? "Exo" : "None"}`],
+          [
+            "Desperate Cost",
+            `${Math.round((getDesperateCost(voyage, levers) / 20) * 100)}% (${voyage.status})`,
+          ],
+        ];
+        stateGrid.innerHTML = stats
+          .map(
+            ([k, v]) =>
+              `<div class="stat"><div class="stat-label">${k}</div><div class="stat-val">${v}</div></div>`,
+          )
+          .join("");
+
+        // Free-play buttons
+        const actionDefs = [
+          [
+            "Reset Run",
+            () => ((voyage = createInitialVoyage(levers, "res")), pushLog("Reset run.")),
+          ],
+          ["Survey (1 EN)", "survey"],
+          ["Siphon Vapors", "siphon"],
+          ["Safe Harvest", "harvest"],
+          ["Deep Drill", "drill"],
+          ["Solitary Beast", "solitary"],
+          ["Wild Pack", "pack"],
+          ["Forced Passage", "blast"],
+          [`Dockyard Repairs (${getHubRestCost(levers)} Flux)`, "rest"],
+          [`Refuel (${getHubFuelCost(voyage, levers)} Flux)`, "buy_fuel"],
+          ["Buy Exoplating (24 Flux)", "buy_exo"],
+          ["Forge Weapon", "forge_wpn"],
+          ["Desperate Measure", "desperate"],
+          ["Jump -> Supply", "jump", "res"],
+          ["Jump -> Wilds", "jump", "hunt"],
+          ["Jump -> Ruins", "jump", "maze"],
+          ["Jump -> Hub", "jump", "hub"],
+        ];
+        const actBox = document.getElementById("action-buttons");
+        actBox.innerHTML = "";
+        actionDefs.forEach(([label, act, nextNode]) => {
+          const b = document.createElement("button");
+          b.textContent = label;
+          b.onclick = () => {
+            if (typeof act === "function") {
+              act();
+            } else {
+              const res = stepAction(voyage, levers, act, nextNode);
+              voyage = res.state;
+              pushLog(res.msg, res.tone);
+            }
+            renderAll();
+          };
+          actBox.appendChild(b);
+        });
+
+        // EV table
+        const evRows = computeEvTable(voyage, levers);
+        document.getElementById("ev-table").innerHTML = evRows
+          .map(
+            (r) =>
+              `<tr><td>${r.name}</td><td>${r.win}</td><td>${r.failHull}</td><td class="${r.ev >= 0 ? "pos" : "neg"}">${r.ev >= 0 ? "+" : ""}${r.ev.toFixed(1)}</td></tr>`,
+          )
+          .join("");
+
+        // Log
+        document.getElementById("voyage-log").innerHTML = logLines
+          .map((l) => `<div>${l.msg}</div>`)
+          .join("");
+
+        // Walkthroughs
+        const wtTabs = document.getElementById("walkthrough-tabs");
+        wtTabs.innerHTML = "";
+        WALKTHROUGHS.forEach((wt) => {
+          const b = document.createElement("button");
+          b.textContent = wt.title;
+          b.className = wt.id === currentWalkthroughId ? "active" : "";
+          b.onclick = () => {
+            currentWalkthroughId = wt.id;
+            completedSteps = new Set();
+            wt.setup();
+            pushLog(`Loaded walkthrough: ${wt.title}`, "ok");
+            renderAll();
+          };
+          wtTabs.appendChild(b);
+        });
+        const wt = WALKTHROUGHS.find((w) => w.id === currentWalkthroughId);
+        document.getElementById("walkthrough-desc").textContent = wt.desc;
+        const wtSteps = document.getElementById("walkthrough-steps");
+        wtSteps.innerHTML = "";
+        wt.steps.forEach((step, idx) => {
+          const b = document.createElement("button");
+          b.className = `step-btn ${completedSteps.has(idx) ? "done" : ""}`;
+          b.innerHTML = `<span>Step ${idx + 1}: ${step.label}</span><span>${completedSteps.has(idx) ? "Done" : "Run"}</span>`;
+          b.onclick = () => {
+            if (idx === 0 && completedSteps.size === 0) wt.setup();
+            const res = stepAction(voyage, levers, step.act, step.next);
+            voyage = res.state;
+            completedSteps.add(idx);
+            pushLog(`[Step ${idx + 1}] ${res.msg}`, res.tone);
+            renderAll();
+          };
+          wtSteps.appendChild(b);
+        });
+      }
+
+      document.getElementById("btn-sim-200").onclick = () => {
+        const res = simulateBatch(levers, 200);
+        const el = document.getElementById("sim-summary");
+        el.className = res.wp10 < 50 ? "delta bad" : res.wp20 < 30 ? "delta warn" : "delta ok";
+        el.textContent =
+          `200 runs: median Waypoint ${res.median} · reached wp10 ${res.wp10}% · wp20 ${res.wp20}% · wp30 ${res.wp30}% · ` +
+          `wrecks ${res.wrecks} · stranded ${res.stranded} · Desperate uses ${res.totalDesperate}`;
+      };
+
+      WALKTHROUGHS[0].setup();
+      renderAll();
+    </script>
+  </body>
+</html>
