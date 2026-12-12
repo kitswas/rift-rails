@@ -13,12 +13,13 @@ import { EngineService } from "./game/engine";
 import type { EngineDeps } from "./game/engine";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
-import type { AmbientMode, DifficultyPreset } from "./game/types";
-import { isDifficultyId } from "./game/types";
+import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
+import { DIFFICULTY_IDS, isDifficultyId } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
+import { describeDifficulty } from "./ui/difficulty";
 import { focusFirstEnabled } from "./ui/focus";
 import { createMentorTutorial, createTutorial, TUTORIAL_PLUGIN_ID } from "./game/tutorial";
 import { DioramaPipelineService } from "./game/art";
@@ -72,8 +73,18 @@ function showDeparture(visible: boolean): void {
   const start = el("start-screen");
   if (departure) departure.hidden = !visible;
   if (start) start.style.display = visible ? "none" : "flex";
-  if (visible) btn("btn-depart")?.focus();
-  else btn("btn-new-game")?.focus();
+  if (!visible) {
+    btn("btn-new-game")?.focus();
+    return;
+  }
+  // Every departure starts at the top, on the difficulty choice.
+  setDeparturePane("difficulty");
+  if (departure) departure.scrollTop = 0;
+  const checked = difficultyGrid?.querySelector<HTMLInputElement>(
+    'input[name="difficulty"]:checked',
+  );
+  if (checked) checked.focus();
+  else btn("btn-depart")?.focus();
 }
 
 function renderStoryJournal(): void {
@@ -605,36 +616,188 @@ const trapNavTab = (event: KeyboardEvent): void => {
 const schedule = (fn: () => void, ms: number): void => {
   window.setTimeout(fn, ms);
 };
-// Difficulty chosen on the start screen; remembered so a reload keeps it.
+// Difficulty chosen on the departure manifest; remembered so a reload keeps it.
 // It only applies to a new voyage - a saved run carries its own difficulty.
 const DIFFICULTY_STORAGE_KEY = "rift.difficulty";
-const difficultySelect = document.getElementById("select-difficulty") as HTMLSelectElement | null;
-if (difficultySelect) {
-  for (const preset of Object.values(GAME_DATA.difficulties)) {
-    const option = document.createElement("option");
-    option.value = preset.id;
-    option.textContent = preset.label;
-    difficultySelect.appendChild(option);
-  }
-  let stored: string | null = null;
+const difficultyGrid = el("difficulty-grid");
+
+const readStoredDifficulty = (): DifficultyId => {
   try {
-    stored = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+    const stored = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+    return isDifficultyId(stored) ? stored : "normal";
   } catch {
     // Storage unavailable: fall back to Normal.
+    return "normal";
   }
-  difficultySelect.value = isDifficultyId(stored) ? stored : "normal";
-  difficultySelect.addEventListener("change", () => {
-    try {
-      localStorage.setItem(DIFFICULTY_STORAGE_KEY, difficultySelect.value);
-    } catch {
-      // Remembering the choice is best-effort.
+};
+
+const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
+  const card = document.createElement("label");
+  card.className = "difficulty-card";
+  card.dataset.preset = preset.id;
+
+  const head = document.createElement("span");
+  head.className = "difficulty-card__head";
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = "difficulty";
+  radio.value = preset.id;
+  radio.className = "difficulty-card__radio";
+  radio.setAttribute("aria-label", preset.label);
+  const name = document.createElement("span");
+  name.className = "difficulty-card__name";
+  name.textContent = preset.label;
+  const badge = document.createElement("span");
+  badge.className = "difficulty-card__badge";
+  badge.setAttribute("aria-hidden", "true");
+  badge.textContent = "Selected";
+  head.append(radio, name, badge);
+
+  const mods = document.createElement("span");
+  mods.className = "difficulty-card__mods";
+  mods.id = `difficulty-mods-${preset.id}`;
+  const lines = describeDifficulty(preset, GAME_DATA.config);
+  if (lines.length === 0) {
+    const empty = document.createElement("span");
+    empty.className = "difficulty-card__empty";
+    empty.textContent = "No modifiers.";
+    mods.append(empty);
+  } else {
+    for (const line of lines) {
+      const row = document.createElement("span");
+      row.className = "difficulty-card__row";
+      const label = document.createElement("span");
+      label.className = "difficulty-card__label";
+      label.textContent = line.label;
+      const leader = document.createElement("span");
+      leader.className = "difficulty-card__leader";
+      leader.setAttribute("aria-hidden", "true");
+      const value = document.createElement("span");
+      value.className = `difficulty-card__value difficulty-card__value--${line.tone}`;
+      value.textContent = line.value;
+      row.append(label, leader, value);
+      mods.append(row);
+    }
+    // The visible rows are terse; give assistive tech the full comparison.
+    const spoken = document.createElement("span");
+    spoken.className = "visually-hidden";
+    spoken.id = `${mods.id}-spoken`;
+    spoken.textContent = lines.map((line) => line.aria).join(" ");
+    mods.append(spoken);
+    radio.setAttribute("aria-describedby", spoken.id);
+  }
+
+  card.append(head, mods);
+  return card;
+};
+
+const syncDifficultySelection = (id: DifficultyId, persist = true): void => {
+  for (const card of difficultyGrid?.querySelectorAll<HTMLLabelElement>(".difficulty-card") ?? []) {
+    const selected = card.dataset.preset === id;
+    card.dataset.selected = String(selected);
+    const radio = card.querySelector<HTMLInputElement>('input[type="radio"]');
+    if (radio) radio.checked = selected;
+  }
+  if (!persist) return;
+  try {
+    localStorage.setItem(DIFFICULTY_STORAGE_KEY, id);
+  } catch {
+    // Remembering the choice is best-effort.
+  }
+};
+
+if (difficultyGrid) {
+  for (const id of DIFFICULTY_IDS) {
+    difficultyGrid.append(createDifficultyCard(GAME_DATA.difficulties[id]));
+  }
+  syncDifficultySelection(readStoredDifficulty(), false);
+  difficultyGrid.addEventListener("change", (event) => {
+    const input = event.target;
+    if (
+      input instanceof HTMLInputElement &&
+      input.type === "radio" &&
+      isDifficultyId(input.value)
+    ) {
+      syncDifficultySelection(input.value);
     }
   });
 }
+
 const getDifficulty = (): DifficultyPreset | undefined => {
-  const id = difficultySelect?.value;
-  return isDifficultyId(id) ? GAME_DATA.difficulties[id] : undefined;
+  const checked = difficultyGrid?.querySelector<HTMLInputElement>(
+    'input[name="difficulty"]:checked',
+  );
+  return checked && isDifficultyId(checked.value)
+    ? GAME_DATA.difficulties[checked.value]
+    : undefined;
 };
+
+// The manifest pages between the difficulty board and the cargo bay on narrow
+// screens. The switch is the accessible control; a horizontal swipe is an
+// enhancement (CSS limits touch to vertical panning on the panes).
+const departurePanes = el("departure-panes");
+const departureSwitch = el("departure-switch");
+const paneDifficulty = el("pane-difficulty");
+const paneCargo = el("pane-cargo");
+const paneDifficultyButton = btn("btn-pane-difficulty");
+const paneCargoButton = btn("btn-pane-cargo");
+// shortcut: paging uses the viewport while the manifest layout uses its
+// container; in the ~32px band between them both panes stack instead of
+// paging. Drive both from one measured width if that band ever matters.
+const narrowDeparture = window.matchMedia("(max-width: 760px)");
+let activeDeparturePane: "difficulty" | "cargo" = "difficulty";
+
+const syncDeparturePanes = (): void => {
+  const narrow = narrowDeparture.matches;
+  if (departureSwitch) departureSwitch.hidden = !narrow;
+  // Never hide the pane that holds focus; hand focus to its switch button.
+  if (narrow && activeDeparturePane !== "cargo" && paneCargo?.contains(document.activeElement)) {
+    paneCargoButton?.focus();
+  }
+  if (
+    narrow &&
+    activeDeparturePane !== "difficulty" &&
+    paneDifficulty?.contains(document.activeElement)
+  ) {
+    paneDifficultyButton?.focus();
+  }
+  if (paneDifficulty) paneDifficulty.hidden = narrow && activeDeparturePane !== "difficulty";
+  if (paneCargo) paneCargo.hidden = narrow && activeDeparturePane !== "cargo";
+  paneDifficultyButton?.setAttribute("aria-pressed", String(activeDeparturePane === "difficulty"));
+  paneCargoButton?.setAttribute("aria-pressed", String(activeDeparturePane === "cargo"));
+};
+
+const setDeparturePane = (pane: "difficulty" | "cargo"): void => {
+  activeDeparturePane = pane;
+  syncDeparturePanes();
+};
+
+paneDifficultyButton?.addEventListener("click", () => setDeparturePane("difficulty"));
+paneCargoButton?.addEventListener("click", () => setDeparturePane("cargo"));
+narrowDeparture.addEventListener?.("change", syncDeparturePanes);
+syncDeparturePanes();
+
+let departureSwipe: { x: number; y: number } | null = null;
+departurePanes?.addEventListener("pointerdown", (event) => {
+  if (!narrowDeparture.matches || !event.isPrimary) return;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  departureSwipe = { x: event.clientX, y: event.clientY };
+});
+// Listen on the window so a drag released outside the panes still ends cleanly.
+window.addEventListener("pointerup", (event) => {
+  if (!event.isPrimary) return;
+  const start = departureSwipe;
+  departureSwipe = null;
+  if (!start || !narrowDeparture.matches) return;
+  const dx = event.clientX - start.x;
+  const dy = event.clientY - start.y;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  setDeparturePane(dx < 0 ? "cargo" : "difficulty");
+});
+window.addEventListener("pointercancel", (event) => {
+  if (event.isPrimary) departureSwipe = null;
+});
+
 const deps: EngineDeps = {
   syncUI,
   addMenuItem,

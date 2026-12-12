@@ -118,24 +118,41 @@
             <p class="ticket-kicker">AETHELGARD TRANSIT AUTHORITY</p>
             <h1 id="departure-title">Departure Manifest</h1>
             <p class="ticket-sub">Outfit the Express before it rolls</p>
-            <div class="departure__strip">
-              <label class="start-option" for="select-difficulty">
-                Difficulty
-                <select id="select-difficulty" class="audio-select"></select>
-              </label>
-            </div>
           </header>
 
-          <div class="departure__body">
-            <section class="departure__bay" aria-label="Cargo bay">
-              <h2 class="departure__zone-title">Cargo Bay <span>select a crate to scan</span></h2>
-              <div id="plugin-crates" class="plugin-crates"></div>
+          <div class="departure__switch" id="departure-switch" role="group" aria-label="Departure sections">
+            <button type="button" id="btn-pane-difficulty" aria-pressed="true" aria-controls="pane-difficulty">
+              Difficulty
+            </button>
+            <button type="button" id="btn-pane-cargo" aria-pressed="false" aria-controls="pane-cargo">
+              Cargo Bay
+            </button>
+          </div>
+
+          <div class="departure__panes" id="departure-panes">
+            <section class="departure__pane" id="pane-difficulty" aria-label="Difficulty">
+              <fieldset class="difficulty-board">
+                <legend class="difficulty-board__legend">
+                  <span>Difficulty</span>
+                  <span aria-hidden="true">Every modifier is listed</span>
+                </legend>
+                <div class="difficulty-grid" id="difficulty-grid"></div>
+              </fieldset>
             </section>
-            <section id="plugin-scanner" class="scanner" aria-label="Cargo scanner">
-              <h2 class="scanner__head">
-                <span>Cargo Scanner</span><span id="scanner-id">idle</span>
-              </h2>
-              <div id="scanner-body" aria-live="polite"></div>
+
+            <section class="departure__pane" id="pane-cargo" aria-label="Cargo">
+              <div class="departure__body">
+                <section class="departure__bay" aria-label="Cargo bay">
+                  <h2 class="departure__zone-title">Cargo Bay <span>select a crate to scan</span></h2>
+                  <div id="plugin-crates" class="plugin-crates"></div>
+                </section>
+                <section id="plugin-scanner" class="scanner" aria-label="Cargo scanner">
+                  <h2 class="scanner__head">
+                    <span>Cargo Scanner</span><span id="scanner-id">idle</span>
+                  </h2>
+                  <div id="scanner-body" aria-live="polite"></div>
+                </section>
+              </div>
             </section>
           </div>
 
