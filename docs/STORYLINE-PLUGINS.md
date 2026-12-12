@@ -134,8 +134,9 @@ Citations give the date (IST) each decision was recorded in session.
 - **Tutorial separated from the normal game.** A standalone title-screen
   Tutorial button runs a fully-guided, locked tutorial voyage; ordinary
   voyages never load the Corvus plugin or mentor, the departure checkbox is
-  gone, and legacy enabled membership is stripped on resume (2026-12-11).
-  Status: user-explicit.
+  gone, and legacy enabled membership is stripped on resume. The voyage is
+  completed in one sitting: an unfinished archive offers Continue as normal,
+  Restart tutorial, or Cancel (2026-12-11). Status: user-explicit.
 - **Route missions.** Routes pay only when every step is walked, bypass the
   sector bag and Astrolabe branching, and never replace the runway or a
   waypoint Hub (`ebe7c1c`, `21613af`). Route length is contested: the current

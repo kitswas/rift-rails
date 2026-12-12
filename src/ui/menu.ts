@@ -176,7 +176,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
         const routeBusy = mission.steps.length > 0 && !!snap.mission;
         b.disabled = locked || short || routeBusy;
         renderShopEntry(b, {
-          kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} jumps` : "Contract",
+          kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} stops` : "Contract",
           name: mission.label,
           desc: mission.desc,
           cost: mission.costFuel > 0 ? `${mission.costFuel} Fuel` : "Free",

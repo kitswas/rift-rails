@@ -51,14 +51,14 @@ describe("renderShopEntry", () => {
     expect(button.querySelector(".shop-stamp")?.textContent).toBe("Locked");
   });
 
-  it("shows a free route with its jump count in the header", () => {
+  it("shows a free route with its stop count in the header", () => {
     const button = render({
-      kind: "Route · 4 jumps",
+      kind: "Route · 4 stops",
       name: "The Old Supply Line",
       cost: "Free",
       gains: ["+8 Flux", "+1 Rep"],
     });
-    expect(button.querySelector(".shop-kind")?.textContent).toBe("Route · 4 jumps");
+    expect(button.querySelector(".shop-kind")?.textContent).toBe("Route · 4 stops");
     expect(button.querySelector(".shop-status")?.textContent).toBe("Open");
     expect(button.textContent).toContain("Free");
     expect(button.textContent).toContain("+8 Flux");

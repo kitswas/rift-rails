@@ -56,8 +56,8 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
  * Corvus, the mentor: one request at a time in a fixed panel, the correct
  * control highlighted and every off-path control locked, each step gated by
  * the real action that teaches it. The escort contract is the spine:
- * accepting it is step 3, its payout at the Sanctuary hub funds the depot
- * visit that closes the tutorial.
+ * accepting it is step 3, and its payout at the Sanctuary hub funds the
+ * Astrolabe purchase that closes the tutorial.
  */
 export const MENTOR_SEEN_KEY = "rift.tutorial.mentor.seen";
 const ESCORT_MISSION_ID = "corvus-tutorial:escort-corvus";
@@ -76,12 +76,12 @@ interface MentorStep {
 }
 
 // Locked route: siphon at both salvage stops keeps the four-jump Fuel budget
-// (start 10, 2 per jump at tier 0, +5 per siphon). The Astrolabe step accepts
-// reaching the depot short of its Flux cost instead of trapping the player.
+// (start 10, 2 per jump at tier 0, +5 per siphon). The escort pays exactly the
+// Astrolabe's 10 Flux, so the final buy step is always reachable.
 const MENTOR_STEPS: MentorStep[] = [
   {
     request:
-      "The Crucible needs Fuel, Conductor. Watch the gauges, or the cold between Realms will crack the Train. Survey this hub first.",
+      "The Crucible needs Fuel, Conductor. Watch the gauges, or the cold between Realms will crack the Train. Look around this Mission Hub first.",
     react:
       "Hardly inspiring. The board and depot stand open — we need supplies before the next jump.",
     targets: ["#btn-explore"],
@@ -96,7 +96,7 @@ const MENTOR_STEPS: MentorStep[] = [
   },
   {
     request:
-      "Take my card. Three stops walk themselves — salvage, salvage, the wilds — then the hub pays us both.",
+      "Take my card. Three stops walk themselves — salvage, salvage, the wilds — then the Mission Hub pays us both.",
     react: "Corvus seals it with a bow. Contract ours; the road decides the rest.",
     targets: [`[data-mission-id="${ESCORT_MISSION_ID}"]`],
     done: (s) => s.mission?.id === ESCORT_MISSION_ID,
@@ -110,7 +110,8 @@ const MENTOR_STEPS: MentorStep[] = [
   },
   {
     request: "New realm, same law: survey before you spend. One Energy to see, then act.",
-    react: "Smell that stench? The air is thick with Flux. Do not try to take everything at once.",
+    react:
+      "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
     targets: ["#btn-explore"],
     done: (s) => s.isSurveyed,
   },
@@ -129,7 +130,8 @@ const MENTOR_STEPS: MentorStep[] = [
   },
   {
     request: "Another realm. Survey before you spend.",
-    react: "Smell that stench? The air is thick with Flux. Do not try to take everything at once.",
+    react:
+      "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
     targets: ["#btn-explore"],
     done: (s) => s.isSurveyed,
   },
@@ -146,14 +148,20 @@ const MENTOR_STEPS: MentorStep[] = [
     done: (s, base) => s.jumpCount > base.jumpCount,
   },
   {
+    request: "Wilds. Survey the Realm before the last jump — one Energy buys the lay of the land.",
+    react: "Corvus reads the mist. The last jump waits.",
+    targets: ["#btn-explore"],
+    done: (s) => s.isSurveyed,
+  },
+  {
     request:
-      "Last jump of the escort. The Sanctuary hub pays on arrival — steel yourself, then go.",
+      "Last jump of the escort. The Sanctuary Mission Hub pays on arrival — this one comes early; every tenth Waypoint brings the next. Steel yourself, then go.",
     react: "Corvus gathers his veil. Home ground, at last.",
     targets: ["#btn-travel"],
     done: (s, base) => s.jumpCount > base.jumpCount,
   },
   {
-    request: "Sanctuary at last. Survey the hub, then visit the depot.",
+    request: "Sanctuary at last. Look around the Mission Hub, then visit the depot.",
     react: "The depot stands open — modules next.",
     targets: ["#btn-explore"],
     done: (s) => s.isSurveyed,
@@ -174,9 +182,7 @@ const MENTOR_STEPS: MentorStep[] = [
     request: "Buy the Astrolabe.",
     react: "Steering secured.",
     targets: ['[data-yard-id="astro"]'],
-    done: (s) =>
-      s.module === ASTRO.name ||
-      (s.phase === GAME_DATA.phases.yard_category && s.flux < ASTRO.cost),
+    done: (s) => s.module === ASTRO.name,
   },
 ];
 
@@ -186,7 +192,7 @@ export interface MentorDeps {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   highlightClass: string;
   /** Fires once when the tutorial session completes. */
-  onFinish?: (paid: boolean) => void;
+  onFinish?: () => void;
 }
 
 export interface MentorTutorial {
@@ -230,6 +236,11 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     } catch {
       // Keep the in-memory finished state when storage is unavailable.
     }
+  }
+  function guardUnload(event: BeforeUnloadEvent): void {
+    if (!active || finished) return;
+    event.preventDefault();
+    event.returnValue = "";
   }
   function clearHighlight(): void {
     for (const el of highlighted) el.classList.remove(deps.highlightClass);
@@ -299,9 +310,10 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     }
     if (step) step.textContent = `Step ${index + 1} of ${MENTOR_STEPS.length}`;
   }
-  function finish(paid: boolean, bought = false): void {
+  function finish(): void {
     finished = true;
     active = false;
+    window.removeEventListener("beforeunload", guardUnload);
     markSeen();
     clearHighlight();
     unlockAll();
@@ -311,20 +323,15 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     const step = document.getElementById("mentor-step");
     if (panel) panel.hidden = false;
     if (req) {
-      req.textContent = paid
-        ? "The spires of the Sanctuary. My ticket is stamped, and my business with this soot-stained cab is concluded. Delivered intact, Conductor."
-        : "The escort window has closed, Conductor. The rails ahead are unwatched — survey, act, improve, jump.";
+      req.textContent =
+        "The spires of the Sanctuary. My ticket is stamped, and my business with this soot-stained cab is concluded. Delivered intact, Conductor.";
     }
     if (react) {
-      react.hidden = !paid;
-      react.textContent = paid
-        ? bought
-          ? "Steering secured. The rails are yours, Conductor."
-          : `The Astrolabe waits at any depot — ${ASTRO.cost} Flux buys it. Without it, you cannot steer when the rails split.`
-        : "";
+      react.hidden = false;
+      react.textContent = "Steering secured. The rails are yours, Conductor.";
     }
     if (step) step.textContent = "Tutorial complete";
-    deps.onFinish?.(paid);
+    deps.onFinish?.();
     window.setTimeout(() => {
       if (panel) panel.hidden = true;
     }, 8000);
@@ -345,10 +352,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
       break;
     }
     if (index >= MENTOR_STEPS.length) {
-      finish(
-        (snap.completedMissions ?? []).includes(ESCORT_MISSION_ID),
-        snap.module === ASTRO.name,
-      );
+      finish();
       return;
     }
     if (advanced) render();
@@ -364,6 +368,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
       lastReaction = null;
       active = true;
       finished = false;
+      window.addEventListener("beforeunload", guardUnload);
       const panel = panelEl();
       if (panel) panel.hidden = false;
       if (!wired) {
@@ -379,6 +384,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     },
     disable() {
       active = false;
+      window.removeEventListener("beforeunload", guardUnload);
       clearHighlight();
       unlockAll();
       const panel = panelEl();

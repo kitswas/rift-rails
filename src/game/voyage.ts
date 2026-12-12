@@ -67,6 +67,7 @@ export function createInitialState(config: GameConfig): SaveState {
     isSurveyed: false,
     pluginState: {},
     difficulty: "normal",
+    tutorialInProgress: false,
   };
 }
 
@@ -559,6 +560,10 @@ export class Voyage {
   markCutsceneSeen(id: string): void {
     if (!this.state.seenCutscenes) this.state.seenCutscenes = [];
     if (!this.state.seenCutscenes.includes(id)) this.state.seenCutscenes.push(id);
+  }
+
+  setTutorialInProgress(value: boolean): void {
+    this.state.tutorialInProgress = value;
   }
 
   loadState(saved: SerializedVoyage | null): void {

@@ -17,7 +17,7 @@ const plugin: PluginLifecycle = {
       repReq: 0,
       costFuel: 0,
       steps: ["res", "res", "hunt"],
-      rewardFlux: 6,
+      rewardFlux: 10,
       rewardRep: 1,
       once: true,
     });

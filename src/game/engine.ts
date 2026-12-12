@@ -374,7 +374,7 @@ export class EngineService {
     this.deps.afterUpdateUI?.();
   }
 
-  ignite(): void {
+  ignite(preset?: DifficultyPreset): void {
     this.sound?.init();
     this.deps.showStarted?.(true);
     const saved = this.save?.load() ?? null;
@@ -391,7 +391,7 @@ export class EngineService {
         this.save.clear();
         this.log("Auto-save unreadable; starting a new voyage.", this.logClasses.logSystem);
       }
-      this.voyage.resetState(this.deps.getDifficulty?.());
+      this.voyage.resetState(preset ?? this.deps.getDifficulty?.());
     }
     this.transitionTo(this.phaseOf("idle"));
     // A resumed save may already be terminal (wrecked or stranded).

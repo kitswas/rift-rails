@@ -89,6 +89,11 @@ Citations give the date (IST) each decision was recorded in session.
   plugins mount before load so their nodes survive. Reshuffling on load was
   an agent-council option never put to the maintainer. Status: agent-accepted
   in council, never user-ruled; OPEN if revisiting designer-iteration pain.
+- **Unfinished tutorials do not resume.** A tutorial voyage is completed in
+  one sitting. While the mentor is active, `beforeunload` asks before leaving
+  and `overscroll-behavior-y: none` blocks pull-to-refresh; the archive carries
+  a `tutorialInProgress` marker, so reloading it offers Continue as normal,
+  Restart tutorial, or Cancel (2026-12-11). Status: user-ruled.
 - **Existing saves may be purged.** "Feel free to purge existing saves for
   now" (2026-12-06). Status: user-explicit.
 - **Wreck keeps the archive until acknowledged.** A terminal save reopens the

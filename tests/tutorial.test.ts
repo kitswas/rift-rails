@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMentorTutorial,
   createTutorial,
@@ -65,6 +65,11 @@ describe("createTutorial", () => {
 });
 
 describe("createMentorTutorial", () => {
+  const mentors: ReturnType<typeof createMentorTutorial>[] = [];
+  afterEach(() => {
+    for (const mentor of mentors.splice(0)) mentor.disable();
+  });
+
   function makeMentor() {
     document.body.innerHTML = `
       <div id="game-container">
@@ -81,6 +86,9 @@ describe("createMentorTutorial", () => {
           <button data-mission-id="corvus-tutorial:escort-corvus">Escort Master Corvus</button>
           <button data-mission-id="supply_run">The Old Supply Line</button>
           <button data-act-id="res_siphon">Siphon Vapors</button>
+          <button data-act-id="hub_yard">Visit the depot</button>
+          <button data-act-id="hub_yard_module">Browse modules</button>
+          <button data-yard-id="astro">Astrolabe</button>
         </div>
       </div>`;
     const state = {
@@ -108,7 +116,9 @@ describe("createMentorTutorial", () => {
       highlightClass: "tutorial-highlight",
     };
     const emit = (event: string): void => listeners.get(event)?.({});
-    return { mentor: createMentorTutorial(deps), state, emit, store };
+    const mentor = createMentorTutorial(deps);
+    mentors.push(mentor);
+    return { mentor, state, emit, store };
   }
 
   it("walks survey -> board with highlight moving and locks off-path controls", () => {
@@ -162,6 +172,89 @@ describe("createMentorTutorial", () => {
       "The Crucible needs Fuel",
     );
     expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
+  });
+
+  it("does not finish at the Astrolabe screen until the module is bought", () => {
+    const { mentor, state, emit, store } = makeMentor();
+    mentor.enable();
+
+    state.isSurveyed = true;
+    emit("onEnter");
+
+    state.phase = "MISSION_BOARD";
+    emit("onEnter");
+
+    state.mission = {
+      id: "corvus-tutorial:escort-corvus",
+      label: "Escort Master Corvus",
+      steps: ["res", "res", "hunt"],
+      index: 0,
+      rewardFlux: 10,
+      rewardRep: 1,
+    };
+    emit("onEnter");
+
+    // Each jump clears the survey; each siphon is measured against the last
+    // checkpoint, so the harness mirrors the real sequence.
+    state.jumpCount = 2;
+    state.isSurveyed = false;
+    emit("onEnter");
+    state.isSurveyed = true;
+    emit("onEnter");
+    state.fuel = 10;
+    emit("onEnter");
+
+    state.jumpCount = 3;
+    state.isSurveyed = false;
+    emit("onEnter");
+    state.isSurveyed = true;
+    emit("onEnter");
+    state.fuel = 15;
+    emit("onEnter");
+
+    state.jumpCount = 4;
+    state.isSurveyed = false;
+    emit("onEnter");
+    state.isSurveyed = true;
+    emit("onEnter");
+
+    state.jumpCount = 5;
+    state.isSurveyed = false;
+    emit("onEnter");
+    state.isSurveyed = true;
+    emit("onEnter");
+
+    state.phase = "YARD_ROOT";
+    emit("onEnter");
+    state.phase = "YARD_CATEGORY";
+    emit("onEnter");
+
+    // The removed short-circuit completed at the old 6-Flux payout, before any
+    // purchase. Standing at the depot is not buying, even with the exact price.
+    state.flux = 6;
+    state.module = "None";
+    emit("onEnter");
+    expect(document.getElementById("mentor-request")?.textContent).toContain("Buy the Astrolabe");
+    expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
+
+    state.flux = 10;
+    emit("onEnter");
+    expect(document.getElementById("mentor-request")?.textContent).toContain("Buy the Astrolabe");
+    expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
+
+    state.module = "Astrolabe";
+    emit("onEnter");
+    expect(document.getElementById("mentor-step")?.textContent).toBe("Tutorial complete");
+    expect(store.get(MENTOR_SEEN_KEY)).toBe("1");
+  });
+
+  it("blocks unload only while the tutorial is unfinished", () => {
+    const { mentor } = makeMentor();
+    mentor.enable();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+
+    mentor.disable();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
   });
 
   it("never shows for legacy wp5-seen saves", () => {

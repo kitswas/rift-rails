@@ -54,6 +54,12 @@
   display: none !important;
 }
 
+/* Root pull-to-refresh would bypass the tutorial's unload guard. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);
@@ -1600,6 +1606,42 @@ h2 {
     display: block;
     width: fit-content;
     margin: 0 0 6px auto;
+  }
+}
+
+/* ================= TUTORIAL RESUME DIALOG ================= */
+/* A native <dialog> opens in the browser top layer, so it needs no layer token. */
+#tutorial-resume-dialog {
+  width: 100%;
+  max-width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+#tutorial-resume-dialog::backdrop {
+  background: var(--overlay-bg);
+}
+
+.resume-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.resume-actions .btn-start,
+.resume-actions .btn-new-game {
+  width: 100%;
+  margin-top: 0;
+}
+
+@media (min-width: 601px) {
+  .resume-actions {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

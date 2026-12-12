@@ -71,7 +71,7 @@ describe("corvus-tutorial bundle", () => {
       id: "escort-corvus",
       steps: ["res", "res", "hunt"],
       costFuel: 0,
-      rewardFlux: 6,
+      rewardFlux: 10,
       rewardRep: 1,
       once: true,
     });

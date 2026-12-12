@@ -244,6 +244,10 @@ const mentor = createMentorTutorial({
   storage: localStorage,
   highlightClass: GAME_DATA.dom.classes.tutorialHighlight ?? "tutorial-highlight",
   onFinish: () => {
+    voyage.setTutorialInProgress(false);
+    // Sync write: the tutorial ends between autosave points, and a reload right
+    // after "Tutorial complete" must not offer the resume dialog.
+    save.save();
     window.setTimeout(() => storylineService?.start(), 180);
   },
 });
@@ -660,7 +664,13 @@ const deps: EngineDeps = {
   appendLog: (msg, cls) => appendLog(msg, cls),
   logError: (msg) => console.error(msg),
   confirmReset: () => window.confirm("Purge all voyage telemetry and restart from Waypoint 1?"),
-  reload: () => window.location.reload(),
+  reload: () => {
+    // The tutorial's unload guard must not block an app-initiated reload; the
+    // archive is already cleared at this point, so a cancelled prompt would
+    // strand the player on a wreck with nothing saved.
+    mentor.disable();
+    window.location.reload();
+  },
   lockUI: () => el("right-panel")?.classList.add(GAME_DATA.dom.classes.lockedUI ?? "locked-ui"),
   showStarted: (started) => {
     const start = el("start-screen");
@@ -874,7 +884,7 @@ function bind(): void {
       if (!window.confirm("Replace the archived voyage with this save file?")) return;
       const result = save.importSave(raw);
       if (result === "ok") {
-        window.location.reload();
+        deps.reload?.();
         return;
       }
       setArchiveStatus(
@@ -886,6 +896,62 @@ function bind(): void {
       );
     });
   });
+  /** Load the tutorial cargo and start its voyage; returns false if it stayed on the title. */
+  const startTutorial = async (options: { confirmPurge: boolean }): Promise<boolean> => {
+    let loaded = false;
+    try {
+      // Load before confirming: a failed load keeps the archived voyage.
+      await loadTutorialPlugin();
+      loaded = true;
+      if (options.confirmPurge && save.hasSave() && !window.confirm(PURGE_CONFIRM_TEXT)) {
+        host.disable(TUTORIAL_PLUGIN_ID, "tutorial-cancelled");
+        return false;
+      }
+      if (save.hasSave()) save.clear();
+      voyageActive = true;
+      refreshPluginsPanel();
+      // The tutorial teaches the tuned Normal economy, never the stored preset.
+      engine.ignite(GAME_DATA.difficulties.normal);
+      // Persist the marker immediately: the first autosave is a mission accept
+      // or jump, and a refresh before then still needs the resume guard.
+      voyage.setTutorialInProgress(true);
+      save.save();
+      mentor.enable({ force: true });
+      return true;
+    } catch (err) {
+      if (loaded) host.disable(TUTORIAL_PLUGIN_ID, "tutorial-failed");
+      const error = el("start-error");
+      if (error) error.textContent = err instanceof Error ? err.message : String(err);
+      return false;
+    }
+  };
+
+  type ResumeChoice = "normal" | "restart" | "cancel";
+  const askUnfinishedTutorial = (): Promise<ResumeChoice> => {
+    const dialog = document.getElementById("tutorial-resume-dialog") as HTMLDialogElement | null;
+    // No native modal support: keep the archive unless the player explicitly continues.
+    if (!dialog || typeof dialog.showModal !== "function") {
+      return Promise.resolve(
+        window.confirm(
+          "This archive belongs to the unfinished tutorial voyage. Continue as a normal voyage? Cancel keeps the archive.",
+        )
+          ? "normal"
+          : "cancel",
+      );
+    }
+    dialog.returnValue = "";
+    return new Promise((resolve) => {
+      const onClose = (): void => {
+        dialog.removeEventListener("close", onClose);
+        const value = dialog.returnValue;
+        dialog.returnValue = "";
+        resolve(value === "normal" || value === "restart" ? value : "cancel");
+      };
+      dialog.addEventListener("close", onClose);
+      dialog.showModal();
+    });
+  };
+
   btn("btn-new-game")?.addEventListener("click", () => showDeparture(true));
   btn("btn-tutorial")?.addEventListener("click", () => {
     sound.init();
@@ -896,25 +962,8 @@ function bind(): void {
       tutorialBtn.textContent = "Loading cargo...";
     }
     void (async () => {
-      let loaded = false;
       try {
-        // Load before confirming: a failed load keeps the archived voyage.
-        await loadTutorialPlugin();
-        loaded = true;
-        if (save.hasSave() && !window.confirm(PURGE_CONFIRM_TEXT)) {
-          host.disable(TUTORIAL_PLUGIN_ID, "tutorial-cancelled");
-          loaded = false;
-          return;
-        }
-        if (save.hasSave()) save.clear();
-        voyageActive = true;
-        refreshPluginsPanel();
-        engine.ignite();
-        mentor.enable({ force: true });
-      } catch (err) {
-        if (loaded) host.disable(TUTORIAL_PLUGIN_ID, "tutorial-failed");
-        const error = el("start-error");
-        if (error) error.textContent = err instanceof Error ? err.message : String(err);
+        await startTutorial({ confirmPurge: true });
       } finally {
         if (tutorialBtn) {
           tutorialBtn.disabled = false;
@@ -1013,6 +1062,29 @@ function bind(): void {
         // A resumed voyage carries its own plugin cargo; restore its storage
         // before any plugin mounts, then reconcile the enabled set to the save.
         const saved = save.load();
+        // The marker is read before ignite(): loadState nulls tutorial-owned routes.
+        let abandonedTutorialEscort: string | null = null;
+        if (saved?.tutorialInProgress) {
+          const choice = await askUnfinishedTutorial();
+          if (choice === "cancel") {
+            // The button was disabled while the modal held focus; re-enable it
+            // before restoring focus, or the browser drops focus to the body.
+            if (ignite) {
+              ignite.disabled = false;
+              ignite.textContent = igniteLabel;
+            }
+            ignite?.focus();
+            return;
+          }
+          if (choice === "restart") {
+            // The dialog is explicit consent; no second purge confirmation.
+            await startTutorial({ confirmPurge: false });
+            return;
+          }
+          if (saved.mission && isOwnedBy(saved.mission.id, TUTORIAL_PLUGIN_ID)) {
+            abandonedTutorialEscort = saved.mission.label;
+          }
+        }
         if (saved) {
           // Drop mounted plugins first: their in-memory storage caches predate
           // the restored save and would write stale values back over it.
@@ -1033,6 +1105,16 @@ function bind(): void {
         voyageActive = true;
         refreshPluginsPanel();
         engine.ignite();
+        if (saved?.tutorialInProgress) {
+          voyage.setTutorialInProgress(false);
+          save.save();
+          if (abandonedTutorialEscort) {
+            engine.log(
+              `[ESCORT] ${abandonedTutorialEscort} abandoned: tutorial voyages do not resume.`,
+              GAME_DATA.dom.classes.logSystem ?? "log-system",
+            );
+          }
+        }
         window.setTimeout(() => storylineService?.start(), 180);
       } catch (err) {
         const error = el("start-error");

@@ -82,6 +82,30 @@ describe("conduit plugin node names", () => {
   });
 });
 
+describe("conduit place names", () => {
+  function makeConduit(): ConduitDeck {
+    return new ConduitDeck({
+      runway: GAME_DATA.runway,
+      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
+      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: GAME_DATA.procedural.adjectives,
+      nouns: GAME_DATA.procedural.nouns,
+      random: () => 0.5,
+    });
+  }
+
+  it("pins the opening runway's final hub noun to Sanctuary", () => {
+    const [wp5] = makeConduit().getTrajectories(4, false);
+    expect(wp5?.id).toBe("hub");
+    expect(wp5?.name).toMatch(/^[A-Za-z]+ Sanctuary$/);
+
+    // Only the opening runway's hub is pinned; later waypoint hubs stay random.
+    const [wp10] = makeConduit().getTrajectories(9, false);
+    expect(wp10?.id).toBe("hub");
+    expect(wp10?.name).not.toMatch(/ Sanctuary$/);
+  });
+});
+
 describe("voyage executeAction", () => {
   it("keeps deep hunt affordable without an engine upgrade", () => {
     const { registry, voyage } = makeVoyage();
@@ -332,7 +356,7 @@ describe("mission routes", () => {
           id: "corvus-tutorial:escort-corvus",
           label: "Escort Master Corvus",
           steps: ["res", "res", "hunt"],
-          rewardFlux: 6,
+          rewardFlux: 10,
           rewardRep: 1,
           once: true,
         }),
@@ -346,7 +370,7 @@ describe("mission routes", () => {
     const result = voyage.completeJump("hub", "Sanctuary");
 
     expect(result.missionComplete?.id).toBe("corvus-tutorial:escort-corvus");
-    expect(voyage.state.flux).toBe(6);
+    expect(voyage.state.flux).toBe(10);
     expect(voyage.state.rep).toBe(1);
     expect(voyage.state.completedMissions).toEqual(["corvus-tutorial:escort-corvus"]);
     expect(completed).toEqual(["corvus-tutorial:escort-corvus"]);

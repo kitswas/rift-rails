@@ -306,4 +306,20 @@ describe("SaveSystem save/load round-trip", () => {
     expect(loaded?.storyProgress).toEqual({});
     expect(loaded?.seenCutscenes).toEqual([]);
   });
+
+  it("round-trips the tutorial marker and keeps hand-edited values loadable", () => {
+    const storage = makeStorage();
+    const voyage = makeVoyage();
+    voyage.setTutorialInProgress(true);
+    const save = new SaveSystem({ storage, voyage });
+    save.save();
+    expect(save.load()?.tutorialInProgress).toBe(true);
+
+    // A tampered marker must not invalidate the archive; restore falls back to false.
+    const tampered = migratePayload({ ...validPayload(), tutorialInProgress: "yes" });
+    if (!tampered) throw new Error("expected the marker to stay loadable");
+    voyage.setTutorialInProgress(true);
+    voyage.loadState(tampered);
+    expect(voyage.state.tutorialInProgress).toBe(false);
+  });
 });

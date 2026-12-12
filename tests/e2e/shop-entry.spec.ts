@@ -103,7 +103,7 @@ test.describe("shop entry docket", () => {
     await expect(stamp).toHaveText("Locked");
   });
 
-  test("costs are unsigned, routes show Free and their jump count", async ({ page }) => {
+  test("costs are unsigned, routes show Free and their stop count", async ({ page }) => {
     await openMissionBoard(page);
 
     const contract = page.locator('[data-mission-id="supply_delivery"]');
@@ -112,7 +112,7 @@ test.describe("shop entry docket", () => {
 
     const route = page.locator('[data-mission-id="supply_run"]');
     await expect(route).toContainText("Free");
-    await expect(route).toContainText("Route · 4 jumps");
+    await expect(route).toContainText("Route · 4 stops");
   });
 
   test("forge entries carry the docket surface and justified rows", async ({ page }) => {

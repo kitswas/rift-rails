@@ -42,6 +42,13 @@ test.describe("standalone Corvus tutorial", () => {
     await expect(page.locator('[data-mission-id="supply_run"]')).toBeVisible();
   });
 
+  test("runs the tutorial on Normal even when Hard is stored", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("rift.difficulty", "hard"));
+    acceptDialogs(page);
+    await startTutorial(page);
+    await expect(page.locator("#stat-fuel")).toHaveText("10");
+  });
+
   test("guides the full escort route with off-path controls locked", async ({ page }) => {
     acceptDialogs(page);
     await startTutorial(page);
@@ -72,19 +79,21 @@ test.describe("standalone Corvus tutorial", () => {
     await expect(page.locator('[data-act-id="res_siphon"]')).toBeVisible();
     await page.locator('[data-act-id="res_siphon"]').click();
 
-    // Hunt realm: no survey step, straight on to the Sanctuary.
+    // Hunt realm: survey before the final jump.
     await page.locator("#btn-travel").click();
+    await page.locator("#btn-explore").click();
     await page.locator("#btn-travel").click();
 
+    // The escort pays exactly the 10-Flux Astrolabe price at the Sanctuary.
+    await expect(page.locator("#stat-flux")).toHaveText("10");
     await page.locator("#btn-explore").click();
     await expect(page.locator('[data-act-id="hub_yard"]')).toBeVisible();
     await page.locator('[data-act-id="hub_yard"]').click();
     await expect(page.locator('[data-act-id="hub_yard_module"]')).toBeVisible();
     await page.locator('[data-act-id="hub_yard_module"]').click();
+    await page.locator('[data-yard-id="astro"]').click();
 
-    // Escort payout is 6 Flux, short of the 10-Flux Astrolabe: the mentor
-    // finishes on reaching the depot instead of trapping the player there.
-    await expect(page.locator("#mentor-panel")).toContainText("Astrolabe");
+    await expect(page.locator("#stat-flux")).toHaveText("0");
     await expect(page.locator("#mentor-step")).toContainText("Tutorial complete");
     await expect(page.locator("#btn-travel")).not.toHaveAttribute("inert", "");
   });
@@ -110,7 +119,66 @@ test.describe("standalone Corvus tutorial", () => {
     await page.locator("#btn-tutorial").click();
     await expect(page.locator("#mentor-panel")).toBeVisible();
     await expect(page.locator("#mentor-request")).toContainText("The Crucible needs Fuel");
-    await expect(page.locator("#mentor-step")).toContainText("Step 1 of 15");
+    await expect(page.locator("#mentor-step")).toContainText("Step 1 of 16");
+  });
+
+  test("offers Continue as normal or Cancel for an unfinished tutorial", async ({ page }) => {
+    acceptDialogs(page);
+    await startTutorial(page);
+    await expect(page.locator("#mentor-panel")).toBeVisible();
+    await page.locator("#btn-explore").click();
+    await page.locator('[data-act-id="hub_mission"]').click();
+    await page.locator('[data-mission-id="corvus-tutorial:escort-corvus"]').click();
+
+    await page.reload();
+    await page.locator("#btn-ignite").click();
+    const dialog = page.locator("#tutorial-resume-dialog");
+    await expect(dialog).toBeVisible();
+
+    // Cancel keeps the archive and stays on the title screen.
+    await page.locator('#tutorial-resume-dialog button[value="cancel"]').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#start-screen")).toBeVisible();
+    await expect(page.locator("#game-container")).toBeHidden();
+    await expect(page.locator("#btn-ignite")).toBeFocused();
+    expect(await tutorialActive(page)).toBe(false);
+
+    // Continue as normal resumes the voyage without the mentor.
+    await page.locator("#btn-ignite").click();
+    await expect(dialog).toBeVisible();
+    await page.locator('#tutorial-resume-dialog button[value="normal"]').click();
+    await expect(page.locator("#game-container")).toBeVisible();
+    await expect(page.locator("#mentor-panel")).toBeHidden();
+    await expect(page.locator("#story-log")).toContainText("abandoned");
+
+    // The marker is cleared, so the next reload resumes without the dialog.
+    await page.reload();
+    await page.locator("#btn-ignite").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#game-container")).toBeVisible();
+  });
+
+  test("restarts an unfinished tutorial without a second purge prompt", async ({ page }) => {
+    const dialogs: string[] = [];
+    page.on("dialog", (dialog) => {
+      dialogs.push(dialog.type());
+      void dialog.accept();
+    });
+    await startTutorial(page);
+    await expect(page.locator("#mentor-panel")).toBeVisible();
+    await page.locator("#btn-explore").click();
+
+    await page.reload();
+    dialogs.length = 0;
+    await page.locator("#btn-ignite").click();
+    const dialog = page.locator("#tutorial-resume-dialog");
+    await expect(dialog).toBeVisible();
+    await page.locator('#tutorial-resume-dialog button[value="restart"]').click();
+
+    await expect(page.locator("#mentor-panel")).toBeVisible();
+    await expect(page.locator("#mentor-request")).toContainText("The Crucible needs Fuel");
+    await expect(page.locator("#mentor-step")).toContainText("Step 1 of 16");
+    expect(dialogs.filter((type) => type === "confirm")).toHaveLength(0);
   });
 
   test("shows the load error and stays on the title screen when the zip fails", async ({

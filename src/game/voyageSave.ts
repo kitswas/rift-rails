@@ -238,6 +238,13 @@ export const VOYAGE_SAVE_FIELDS = {
     restore: (v) => (isDifficultyId(v) ? v : "normal"),
     pick: (state) => state.difficulty ?? "normal",
   },
+  // Optional marker: old saves restore to false, and a hand-edited value must
+  // not invalidate the archive (fallback semantics, like isSurveyed).
+  tutorialInProgress: {
+    validate: () => true,
+    restore: (v) => v === true,
+    pick: (state) => state.tutorialInProgress === true,
+  },
 } satisfies Record<keyof SerializedVoyage, FieldCodec>;
 
 type VoyageField = keyof SerializedVoyage;

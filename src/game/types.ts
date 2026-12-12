@@ -94,6 +94,8 @@ export interface SaveState {
   isSurveyed: boolean;
   pluginState: Record<string, unknown>;
   difficulty: DifficultyId;
+  /** Set while a standalone tutorial voyage is running; never resumed as a tutorial. */
+  tutorialInProgress: boolean;
 }
 
 export interface SerializedVoyage {
@@ -118,6 +120,7 @@ export interface SerializedVoyage {
   storyProgress: Record<string, StoryProgress>;
   pluginState: Record<string, unknown>;
   difficulty?: DifficultyId;
+  tutorialInProgress?: boolean;
 }
 
 export interface StoryProgress {

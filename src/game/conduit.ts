@@ -140,7 +140,17 @@ export class ConduitDeck {
     return (next ?? "hub") as DimId;
   }
 
-  generateDimensionForId(chosenId: DimId): DimensionName {
+  /**
+   * The opening runway's final stop is the tutorial's Sanctuary. Pin only the
+   * noun so the adjective palette and the Sanctuary diorama still match the
+   * "Adjective Noun" name contract; the random draw still happens so the RNG
+   * stream stays identical to every other stop.
+   */
+  private runwayHubNoun(jumpCount: number, id: DimId): string | undefined {
+    return jumpCount + 1 === this.runway.length && id === "hub" ? "Sanctuary" : undefined;
+  }
+
+  generateDimensionForId(chosenId: DimId, nounOverride?: string): DimensionName {
     const nouns = this.nouns[chosenId] ?? [];
     // Unknown/plugin dimId: prefer the plugin label, fall back to the id itself.
     if (nouns.length === 0) {
@@ -148,7 +158,8 @@ export class ConduitDeck {
       return { id: chosenId, name: label ?? chosenId };
     }
     const adj = this.adjectives[Math.floor(this.random() * this.adjectives.length)] ?? "";
-    const noun = nouns[Math.floor(this.random() * nouns.length)] ?? "";
+    const drawnNoun = nouns[Math.floor(this.random() * nouns.length)] ?? "";
+    const noun = nounOverride ?? drawnNoun;
     const name = `${adj} ${noun}`.trim();
     return { id: chosenId, name: name || chosenId };
   }
@@ -164,7 +175,7 @@ export class ConduitDeck {
 
     if (!hasAstrolabe) {
       const chosenId = this.resolveNextNodeId(jumpCount, true);
-      const dest = this.generateDimensionForId(chosenId);
+      const dest = this.generateDimensionForId(chosenId, this.runwayHubNoun(jumpCount, chosenId));
       return [{ ...dest, returnId: null }];
     }
 
@@ -172,14 +183,14 @@ export class ConduitDeck {
     let id2: DimId;
     if (isFixedPoint) {
       id1 = this.resolveNextNodeId(jumpCount, true);
-      const dest = this.generateDimensionForId(id1);
+      const dest = this.generateDimensionForId(id1, this.runwayHubNoun(jumpCount, id1));
       return [{ ...dest, returnId: null }];
     }
     id1 = this.resolveNextNodeId(jumpCount, true);
     id2 = this.resolveNextNodeId(jumpCount, true);
 
-    const dest1 = this.generateDimensionForId(id1);
-    const dest2 = this.generateDimensionForId(id2);
+    const dest1 = this.generateDimensionForId(id1, this.runwayHubNoun(jumpCount, id1));
+    const dest2 = this.generateDimensionForId(id2, this.runwayHubNoun(jumpCount, id2));
 
     return [
       { ...dest1, returnId: id2 },
