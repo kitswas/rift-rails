@@ -22,3 +22,7 @@
 20. Before any HTML/CSS/UI edit: load `modern-web-guidance`, read `Design.md`; if missing, stop and ask.
 21. Refer to Glossary.md. Each term in the glossary should be arranged in docs/domain-narrative.md as an X-verb-Y chain. If it does not fit into the narrative, the glossary is ill-formed.
 22. Judgment calls are the maintainer's, not the agent's. Agents never decide balance numbers, design/API shapes, or copy wording - they fix only what recorded rulings or verifiable facts entail, and present discretionary choices as proposals for ruling. No numerical change without running the balance checker first and showing its output.
+23. Approved work is frozen. Before editing accepted work, list what must not change; change only what was explicitly opened. An unrequested change is a defect.
+24. Recurrence stops the patch. When a defect returns, write the failing test or exact reproduction first, then fix the cause. A second patch at the same spot means the model is wrong.
+25. Two failed attempts end the retry. If the same symptom survives two attempts, change hypothesis or ask; never silently retry.
+26. State the workspace: branch and worktree are stated before editing and rechecked after any history change.
