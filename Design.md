@@ -78,6 +78,13 @@ These rules outrank the code: when the two disagree, change one of them in the s
     and stretches it; the overflow that looks like a layout bug is usually a
     missing anchor.
 
+21. **Lead with the First Decision**
+    Order a surface by the player's decisions, not by its content: the first
+    choice comes first. Defer the rest behind a named, visible control when
+    showing everything would overwhelm; show it all when there is room.
+    Defer for comprehension, never convenience, and keep what a decision
+    needs beside it.
+
 ## Decisions
 
 - **Principles only.** This document was created on the maintainer's
@@ -96,3 +103,10 @@ These rules outrank the code: when the two disagree, change one of them in the s
   realm-colours-as-data split (rule 5) entered through an agent proposal
   ("separate neutral UI surfaces from realm accents", 2026-11-05)
   and was never explicitly confirmed by the maintainer. Status: agent-assumed.
+- **Audience shapes disclosure, not rules.** Working assumption (2026-12-12):
+  mobile play skews casual and PC play skews experienced. Casual players are
+  confused by cargo loading, so narrow screens lead with Difficulty and page
+  Cargo behind a labelled switch, while wide screens show both. This is the
+  maintainer's read, not a measurement: if it is disproved, rule 21 still
+  holds and only this layout decision is revisited. Status: user-explicit
+  working assumption.
