@@ -1,6 +1,7 @@
 # Core Design Rules
 
-UI rules for Rift Rails. Art follows `Artwork-rules.md`; sound follows `Audio-rules.md`. These rules decide what to build before any code is written. When a rule and a preference conflict, the rule wins.
+UI rules for Rift Rails. Art follows `Artwork-rules.md`; sound follows `Audio-rules.md`. These rules decide what to build before any code is written.  
+These rules outrank the code: when the two disagree, change one of them in the same change.
 
 1. **The Codebase Is the Design Tool**
    No external design tool, no mockup service, no framework to import. Existing markup, styles, and components are the single source of truth. If it is not in the repo, it does not exist yet.
@@ -21,7 +22,7 @@ UI rules for Rift Rails. Art follows `Artwork-rules.md`; sound follows `Audio-ru
    Identity comes from mahogany boards, parchment notes, engraved ink, corner nails, and warm status colors. Status color communicates meaning and nothing else. Decoration never competes with information. Title screen and in-game panels share the same boards.
 
 7. **Hierarchy Over Density**
-   One primary action per screen. Group by meaning, not by implementation order. If everything is emphasized, nothing is.
+   Each screen answers one question, and its next action is the most prominent thing. Group by meaning, not by implementation order; when the player must hold more than about five things in mind, group or reveal them progressively. Evidence sits beside the decision it supports, never behind navigation. If everything is emphasized, nothing is.
 
 8. **Every Screen Has Two Sizes**
    Stack on small screens, use the available space on large ones. Reflow content; never hide it to make layout easier. New breakpoints need a reason.
@@ -30,10 +31,10 @@ UI rules for Rift Rails. Art follows `Artwork-rules.md`; sound follows `Audio-ru
    Default, hover, focus, active, loading, empty, error, and disabled. An undefined state is designed by the browser, and the browser is not the designer.
 
 10. **Keyboard Is a First-Class Input**
-    Semantic elements, visible focus, logical order, focus trapped inside dialogs and returned on close. Anything clickable is reachable and operable without a pointer.
+    Semantic elements, visible focus, logical order, focus trapped inside dialogs and returned on close. Anything clickable is reachable and operable without a pointer. A button shows its key only while the key works. Escape closes the top layer and returns focus.
 
 11. **Assistive Tech Reads the Same UI**
-    Hide decorative art, label meaningful controls, announce changes, expose current state. No information carried by color or position alone. Never remove an existing accessibility attribute or focus handler.
+    Hide decorative art, label meaningful controls, announce changes, expose current state. No information carried by color or position alone. Text meets AA contrast, and text tiers differ by hue as well as lightness. Never remove an existing accessibility attribute or focus handler.
 
 12. **Motion Respects the Player**
     Motion signals transition, never blocks play. Keep it brief and honor reduced-motion preferences. Silence and stillness are valid states, not bugs.
@@ -46,6 +47,36 @@ UI rules for Rift Rails. Art follows `Artwork-rules.md`; sound follows `Audio-ru
 
 15. **Proof Before Done**
     Compare the result to these rules, capture a rendered screenshot at ≥601px and ≤600px plus the reduced-motion state, then run `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm check:docs` and `pnpm test` after the last edit. DOM assertions alone are not visual proof; unverified design is unfinished design. A component ported from a prototype must also be checked against the host stylesheet's base-element rules — declarations the component does not set are inherited, and declarations it sets can be outranked, both failing silently — so assert computed layout values (alignment, widths, background, border, shadow) in a real browser (`tests/e2e/`), not only DOM text in jsdom.
+
+16. **The Player's Place Survives Navigation**
+    Leaving a screen and coming back preserves what the player was doing:
+    scroll, selection, the focused control, the open tab, and any pending
+    choice. A Voyage in progress is never silently reset by navigation.
+    Losing the player's place is a defect, not a cost of doing business.
+
+17. **Every State Has an Honest Name**
+    Every state shown to the player is named for what it is, including none
+    and unknown. A missing value is not zero, an unknown outcome is not a
+    failure, and an empty list is not a loading screen. If the game does not
+    know yet, it says so.
+
+18. **Waiting Is Visible and Staged**
+    Anything the player waits on shows its stage: queued, working, then done,
+    failed, or cancelled. If the game can stop the work, it offers cancel. A
+    failure gives the reason and the next action. Motion runs only while the
+    game works for the player, or once, briefly, to mark what changed
+    elsewhere on screen.
+
+19. **One Truth per State**
+    A screen's state is one value rendered exhaustively: every state has a
+    look, and no look comes from a parallel flag. If two values can disagree
+    about what the player sees, one of them is wrong.
+
+20. **Content Stays in Its Box**
+    A container that scrolls or clips positions its own absolutely placed
+    content. Otherwise hidden or offset content is placed against the page
+    and stretches it; the overflow that looks like a layout bug is usually a
+    missing anchor.
 
 ## Decisions
 
