@@ -415,7 +415,7 @@ function applyAbsolute(plan: ActionPlan, res: string, amount: number): void {
   else if (res === "energy") plan.energy += amount;
 }
 
-/** Expected resource change of one action, mirroring voyage.executeAction. */
+/** Expected resource change of one action, mirroring quote settlement. */
 function expectedDelta(driver: BalanceDriver, action: GameAction, plan: ActionPlan): ActionPlan {
   const state = driver.snapshot();
   const rules = driver.voyage.getDifficultyRules();

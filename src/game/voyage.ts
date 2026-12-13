@@ -16,6 +16,8 @@ import type {
   Trajectory,
 } from "./types";
 import type { DifficultyModule, DifficultyRules } from "./difficulty";
+import { resolveActionQuote } from "./actionQuote";
+import type { ActionQuote, QuoteSettlement } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
@@ -76,16 +78,6 @@ export interface VoyageHooks {
   onYardPurchase?: (itemKey: string) => void;
   random?: () => number;
 }
-
-export type ExecuteActionResult =
-  | {
-      isMenu: false;
-      success: boolean;
-      logText?: string;
-      logClass?: string;
-      sound?: "success" | "damage";
-    }
-  | { isMenu: true; menuTarget: Phase };
 
 /** Pure voyage core. Registry + config injected. */
 export class Voyage {
@@ -286,64 +278,43 @@ export class Voyage {
     this.enforceStateBounds();
   }
 
-  executeAction(actId: ActionId): ExecuteActionResult {
-    const act = this.registry.getAction(actId);
-    if (!act) return { isMenu: false, success: false };
-    if (act.isMenu) return { isMenu: true, menuTarget: act.menuTarget ?? "IDLE" };
-    // Guard: reject unknown resources and negative/non-finite amounts.
-    const invalid = (msg: string): ExecuteActionResult => {
-      // eslint-disable-next-line no-console
-      console.error(`[voyage] executeAction rejected: ${msg}`);
-      return { isMenu: false, success: false, logText: `Action failed: ${msg}` };
-    };
-    const checkRules = (rules: ActionRule[] | undefined): string | null => {
-      if (!rules) return null;
-      for (const rule of rules) {
-        const cost = this.getActualCost(rule);
-        if (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0)
-          return `invalid amount for ${rule.res}`;
-      }
-      return null;
-    };
-    const bad =
-      checkRules(act.consumes) ??
-      checkRules(act.produces) ??
-      checkRules(act.failConsumes) ??
-      (() => {
-        // Requires gate on any persisted state field (weaponTier, module, ...),
-        // not only the resources a plugin may adjust.
-        for (const [k, v] of Object.entries(act.requires ?? {})) {
-          if (!(k in this.state)) return `unknown requirement ${k}`;
-          if (typeof v === "number" && (!Number.isFinite(v) || v < 0))
-            return `invalid amount for ${k}`;
-        }
-        return null;
-      })();
-    if (bad) return invalid(`${actId}: ${bad}`);
-    if (!this.canAffordAction(act)) return { isMenu: false, success: false };
+  /** Resolve an action into a quote from the current state; never mutates. */
+  getQuote(actionId: ActionId): ActionQuote {
+    return resolveActionQuote({
+      actionId,
+      state: this.state,
+      config: this.config,
+      rules: this.getDifficultyRules(),
+      registry: this.registry,
+    });
+  }
 
-    for (const rule of act.consumes) {
-      this.addRes(rule.res, -this.getActualCost(rule));
+  /**
+   * Apply a resolved quote: spend its costs, roll once against its odds and pay
+   * its gains or fail costs. Every amount comes from the quote, never from the
+   * state it mutates.
+   */
+  settleQuote(quote: ActionQuote): QuoteSettlement {
+    if (quote.menuTarget !== undefined) return { isMenu: true, menuTarget: quote.menuTarget };
+    if (quote.invalid !== undefined) {
+      const msg = `${quote.id}: ${quote.invalid}`;
+      // eslint-disable-next-line no-console
+      console.error(`[voyage] settleQuote rejected: ${msg}`);
+      return { isMenu: false, success: false, logText: `Action failed: ${msg}` };
     }
+    if (!quote.available) return { isMenu: false, success: false };
+
+    for (const cost of quote.costs) this.addRes(cost.res, -cost.amount);
 
     const roll = this.hooks.random?.() ?? 0.5;
-    const rules = this.getDifficultyRules();
-    const success = !act.probability || roll <= act.probability(this.state, this.config, rules);
+    const success = quote.odds === null || roll <= quote.odds;
 
     let sound: "success" | "damage" | undefined;
     if (success) {
-      if (act.produces) {
-        for (const rule of act.produces) {
-          this.addRes(rule.res, rule.amount(this.state, this.config, rules));
-        }
-      }
+      for (const gain of quote.gains) this.addRes(gain.res, gain.amount);
       sound = "success";
     } else {
-      if (act.failConsumes) {
-        for (const rule of act.failConsumes) {
-          this.addRes(rule.res, -this.getActualCost(rule));
-        }
-      }
+      for (const fail of quote.failCosts) this.addRes(fail.res, -fail.amount);
       sound = "damage";
     }
 
@@ -351,7 +322,8 @@ export class Voyage {
     if (sound === "damage") this.hooks.onSound?.("damage");
     this.enforceStateBounds();
 
-    const logText = success ? act.logSuccess : act.logFail;
+    const act = this.registry.getAction(quote.id);
+    const logText = success ? act?.logSuccess : act?.logFail;
     return {
       isMenu: false,
       success,

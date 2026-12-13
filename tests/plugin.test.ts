@@ -13,6 +13,7 @@ import type {
   StateSnapshot,
   VoyageLike,
 } from "../src/game/workerProtocol";
+import type { ActionQuote } from "../src/game/actionQuote";
 import type { GameAction, NodeDefinition } from "../src/game/types";
 import corvusManifest from "../packages/corvus-tutorial/manifest.json";
 
@@ -147,9 +148,21 @@ function makeHost(
     isSurveyed: false,
     seenCutscenes: [],
   };
+  const quote: ActionQuote = {
+    source: "encounter",
+    id: "test-plugin:trade",
+    label: "Trade",
+    requirements: [],
+    costs: [],
+    gains: [],
+    failCosts: [],
+    odds: null,
+    available: true,
+  };
   const voyage: VoyageLike = {
     getSnapshot: () => ({ ...voyageState }),
-    executeAction: vi.fn(),
+    getQuote: vi.fn(() => quote),
+    settleQuote: vi.fn(() => ({ isMenu: false as const, success: true })),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
     adjustResource: (resource, amount) => {
@@ -161,7 +174,6 @@ function makeHost(
             : Number.MAX_SAFE_INTEGER;
       voyageState[resource] = Math.max(0, Math.min(cap, voyageState[resource] + amount));
     },
-    canAffordAction: () => true,
   };
   const actions = new Map<string, GameAction>();
   const nodes = new Map<string, unknown>();
@@ -471,7 +483,8 @@ describe("plugin registration", () => {
     const { registerOne, grant, voyage } = makeHost(["voyage:executeAction"]);
     registerOne("test-plugin", "action", { id: "trade", label: "Trade" });
     grant({ kind: "executeAction", actionId: "trade" });
-    expect(voyage.executeAction).toHaveBeenCalledWith("test-plugin:trade");
+    expect(voyage.getQuote).toHaveBeenCalledWith("test-plugin:trade");
+    expect(voyage.settleQuote).toHaveBeenCalled();
   });
 
   it("forwards worker storyline registrations to the host storyline service", () => {

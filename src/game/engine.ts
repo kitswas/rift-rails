@@ -7,6 +7,7 @@ import type { SoundFXService } from "./audio";
 import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
 import type { DifficultyModule } from "./difficulty";
+import type { ActionQuote } from "./actionQuote";
 import type {
   ActionId,
   DifficultyId,
@@ -231,8 +232,8 @@ export class EngineService {
     if (next && next !== this.voyage.getPhase()) this.transitionTo(next);
   }
 
-  executeActionResult(actId: ActionId): { isMenu: boolean; success: boolean } {
-    const res = this.voyage.executeAction(actId);
+  executeQuote(quote: ActionQuote): { isMenu: boolean; success: boolean } {
+    const res = this.voyage.settleQuote(quote);
     if (res.isMenu) {
       if (res.menuTarget) this.transitionTo(res.menuTarget);
       return { isMenu: true, success: true };
@@ -246,11 +247,6 @@ export class EngineService {
       this.evaluateSurvival();
     }
     return { isMenu: false, success: res.success };
-  }
-
-  executeAction(actId: ActionId): boolean {
-    const res = this.executeActionResult(actId);
-    return res.isMenu ? false : res.success;
   }
 
   /** Re-render and re-check survival after a plugin-side state mutation. */

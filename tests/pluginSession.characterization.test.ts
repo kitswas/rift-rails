@@ -124,11 +124,21 @@ function makeHost(
 ): { host: PluginHost; logs: string[]; removals: string[] } {
   const voyage: VoyageLike = {
     getSnapshot: () => ({ ...SNAPSHOT }),
-    executeAction: vi.fn(),
+    getQuote: () => ({
+      source: "encounter",
+      id: "test:action",
+      label: "Action",
+      requirements: [],
+      costs: [],
+      gains: [],
+      failCosts: [],
+      odds: null,
+      available: true,
+    }),
+    settleQuote: () => ({ isMenu: false, success: true }),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
     adjustResource: vi.fn(),
-    canAffordAction: () => true,
   };
   const logs: string[] = [];
   const removals: string[] = [];

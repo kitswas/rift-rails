@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GAME_DATA } from "../src/game/data";
-import { DifficultyModule } from "../src/game/difficulty";
 import { createMenu } from "../src/ui/menu";
 import type { MenuDeps } from "../src/ui/menu";
-import type { GameAction, SaveState } from "../src/game/types";
+import type { ActionQuote } from "../src/game/actionQuote";
+import type { SaveState } from "../src/game/types";
 
 const SNAP = {
   phase: "ENCOUNTER",
@@ -11,44 +10,41 @@ const SNAP = {
   module: "Hull",
 } as unknown as SaveState;
 
-const RULES = new DifficultyModule({
-  presets: GAME_DATA.difficulties,
-  config: GAME_DATA.config,
-  baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
-}).rules("normal");
-
-const ACT = {
+const QUOTE: ActionQuote = {
+  source: "encounter",
   id: "fire-laser",
   label: "Fire Laser",
-  consumes: [{ res: "energy", amount: () => 3 }],
-  produces: [],
-  requires: {},
-} as unknown as GameAction;
+  requirements: [],
+  costs: [{ res: "energy", amount: 3 }],
+  gains: [],
+  failCosts: [],
+  odds: null,
+  available: true,
+};
 
 function makeDeps(overrides: Partial<MenuDeps> = {}) {
   const voyage = {
     getSnapshot: vi.fn(() => SNAP),
-    getActualCost: vi.fn((_rule?: { amount: (...args: unknown[]) => number }) => 3),
-    canAffordAction: vi.fn(() => true),
   };
   const registry = {
-    getAction: vi.fn(() => ACT),
+    getMission: vi.fn(),
     getYardItem: vi.fn(() => ({
-      id: "thruster",
       name: "Thruster",
       desc: "Fast",
       cost: 50,
       type: "module",
     })),
   };
+  const getQuote = vi.fn(() => QUOTE);
   return {
     voyage,
     registry,
-    getRules: vi.fn(() => RULES),
+    getQuote,
     ...overrides,
   } as unknown as MenuDeps & {
     voyage: typeof voyage;
     registry: typeof registry;
+    getQuote: ReturnType<typeof vi.fn<() => ActionQuote>>;
   };
 }
 
@@ -67,7 +63,7 @@ describe("createMenu", () => {
     expect(document.querySelectorAll("#encounter-choices button")).toHaveLength(0);
   });
 
-  it("syncs action buttons with affordability", () => {
+  it("syncs action buttons with the quote's availability", () => {
     const deps = makeDeps();
     const menu = createMenu(deps);
     menu.addMenuItem("Fire Laser", () => {}, undefined, "fire-laser");
@@ -75,20 +71,19 @@ describe("createMenu", () => {
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.textContent).toContain("Fire Laser");
     expect(b.disabled).toBe(false);
-    deps.voyage.canAffordAction.mockReturnValue(false);
+    deps.getQuote.mockReturnValue({ ...QUOTE, available: false });
     menu.syncActiveMenu();
     expect(b.disabled).toBe(true);
   });
 
-  it("shows gains from rule amounts", () => {
-    const harvest = {
-      ...ACT,
+  it("shows gains from quote amounts", () => {
+    const deps = makeDeps();
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
       id: "harvest",
       label: "Harvest",
-      produces: [{ res: "flux", amount: () => 6 }],
-    } as unknown as GameAction;
-    const deps = makeDeps();
-    deps.registry.getAction.mockReturnValue(harvest);
+      gains: [{ res: "flux", amount: 6 }],
+    });
     const menu = createMenu(deps);
     menu.addMenuItem("Harvest", () => {}, undefined, "harvest");
     menu.syncActiveMenu();
@@ -97,18 +92,14 @@ describe("createMenu", () => {
   });
 
   it("renders win odds clamped to 100 and hides the impossible fail branch", () => {
-    const raid = {
-      ...ACT,
+    const deps = makeDeps();
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
       id: "raid",
       label: "Raid",
-      probability: () => 1.2,
-      failConsumes: [{ res: "hull", amount: () => 20 }],
-    } as unknown as GameAction;
-    const deps = makeDeps();
-    deps.registry.getAction.mockReturnValue(raid);
-    deps.voyage.getActualCost.mockImplementation(
-      (rule) => rule?.amount(SNAP, GAME_DATA.config, RULES) ?? 3,
-    );
+      odds: 1.2,
+      failCosts: [{ res: "hull", amount: 20 }],
+    });
     const menu = createMenu(deps);
     menu.addMenuItem("Raid", () => {}, undefined, "raid");
     menu.syncActiveMenu();
@@ -122,18 +113,14 @@ describe("createMenu", () => {
   });
 
   it("shows the fail cost while failure is still possible", () => {
-    const raid = {
-      ...ACT,
+    const deps = makeDeps();
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
       id: "raid",
       label: "Raid",
-      probability: () => 0.6,
-      failConsumes: [{ res: "hull", amount: () => 20 }],
-    } as unknown as GameAction;
-    const deps = makeDeps();
-    deps.registry.getAction.mockReturnValue(raid);
-    deps.voyage.getActualCost.mockImplementation(
-      (rule) => rule?.amount(SNAP, GAME_DATA.config, RULES) ?? 3,
-    );
+      odds: 0.6,
+      failCosts: [{ res: "hull", amount: 20 }],
+    });
     const menu = createMenu(deps);
     menu.addMenuItem("Raid", () => {}, undefined, "raid");
     menu.syncActiveMenu();
@@ -143,9 +130,13 @@ describe("createMenu", () => {
   });
 
   it("only lists unmet requirements", () => {
-    const gated = { ...ACT, requires: { weaponTier: 2 } } as unknown as GameAction;
     const deps = makeDeps();
-    deps.registry.getAction.mockReturnValue(gated);
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
+      id: "gated",
+      label: "Gated",
+      requirements: [{ key: "weaponTier", required: 2, current: 0, met: false }],
+    });
     const menu = createMenu(deps);
     menu.addMenuItem("Gated", () => {}, undefined, "gated");
 
@@ -153,7 +144,12 @@ describe("createMenu", () => {
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.textContent).toContain("Req: 2");
 
-    deps.voyage.getSnapshot.mockReturnValue({ ...SNAP, weaponTier: 2 } as SaveState);
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
+      id: "gated",
+      label: "Gated",
+      requirements: [{ key: "weaponTier", required: 2, current: 2, met: true }],
+    });
     menu.syncActiveMenu();
     expect(b.textContent).not.toContain("Req:");
   });
@@ -163,8 +159,6 @@ describe("createMenu", () => {
     const deps = makeDeps({
       voyage: {
         getSnapshot: vi.fn(() => yardSnap),
-        getActualCost: vi.fn(() => 3),
-        canAffordAction: vi.fn(() => true),
       },
     });
     const menu = createMenu(deps);

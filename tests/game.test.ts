@@ -129,7 +129,7 @@ describe("conduit place names", () => {
   });
 });
 
-describe("voyage executeAction", () => {
+describe("voyage quotes and settlement", () => {
   it("keeps deep hunt affordable without an engine upgrade", () => {
     const { registry, voyage } = makeVoyage();
     voyage.state.weaponTier = GAME_DATA.config.HUNT_DEEP_WPN_REQ;
@@ -144,7 +144,7 @@ describe("voyage executeAction", () => {
   it("executes deep hunt once the weapon requirement is met", () => {
     const { voyage } = makeVoyage();
     voyage.state.weaponTier = GAME_DATA.config.HUNT_DEEP_WPN_REQ;
-    const result = voyage.executeAction("hunt_deep");
+    const result = voyage.settleQuote(voyage.getQuote("hunt_deep"));
     expect(result.isMenu).toBe(false);
     if (result.isMenu) throw new Error("unexpected menu result");
     expect(result.success).toBe(true);
@@ -153,7 +153,7 @@ describe("voyage executeAction", () => {
   it("consumes energy and produces flux", () => {
     const { voyage } = makeVoyage();
     const before = { energy: voyage.state.energy, flux: voyage.state.flux };
-    const result = voyage.executeAction("res_harvest");
+    const result = voyage.settleQuote(voyage.getQuote("res_harvest"));
     expect(result.isMenu).toBe(false);
     if (result.isMenu) throw new Error("unexpected menu result");
     expect(result.success).toBe(true);
@@ -163,16 +163,19 @@ describe("voyage executeAction", () => {
 
   it("returns failure for unknown action ids", () => {
     const { voyage } = makeVoyage();
-    expect(voyage.executeAction("no_such_action")).toEqual({ isMenu: false, success: false });
+    expect(voyage.settleQuote(voyage.getQuote("no_such_action"))).toEqual({
+      isMenu: false,
+      success: false,
+    });
   });
 
   it("returns menu target for menu actions", () => {
     const { voyage } = makeVoyage();
-    expect(voyage.executeAction("hub_yard")).toEqual({
+    expect(voyage.settleQuote(voyage.getQuote("hub_yard"))).toEqual({
       isMenu: true,
       menuTarget: "YARD_ROOT",
     });
-    expect(voyage.executeAction("hub_mission")).toEqual({
+    expect(voyage.settleQuote(voyage.getQuote("hub_mission"))).toEqual({
       isMenu: true,
       menuTarget: "MISSION_BOARD",
     });
@@ -189,7 +192,7 @@ describe("voyage executeAction", () => {
     });
     voyage.state.flux = 10;
     const beforeFuel = voyage.state.fuel;
-    const result = voyage.executeAction("smuggle_fuel");
+    const result = voyage.settleQuote(voyage.getQuote("smuggle_fuel"));
     expect(result.isMenu).toBe(false);
     if (result.isMenu) throw new Error("unexpected menu result");
     expect(result.success).toBe(true);

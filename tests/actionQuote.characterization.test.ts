@@ -13,7 +13,7 @@ import { createInitialState, Voyage } from "../src/game/voyage";
  * Records, for every base action plus one normalized plugin action, across an
  * explicit state matrix: affordability, each consume/failConsume actual cost,
  * each produce raw amount, the probability when the action has one, and the
- * executeAction result with the post-state. Expected values are plain data:
+ * settlement result with the post-state. Expected values are plain data:
  * a behavior change must show up as a reviewed diff in this file.
  */
 
@@ -35,7 +35,7 @@ interface MatrixCase {
   name: string;
   /** Sector-node kind the encounter sits at. */
   dimId: "hub" | "hunt" | "res" | "maze";
-  /** Seed for the deterministic roll executeAction draws. */
+  /** Seed for the deterministic roll settlement draws. */
   seed: number;
   state: Partial<SaveState> & Pick<SaveState, "difficulty">;
 }
@@ -310,11 +310,12 @@ function makeVoyage(entry: MatrixCase): { registry: Registry; voyage: Voyage } {
  * One recorded action quote:
  * [affordable, consumes, produces, failConsumes, probability, execution, after]
  *
- * - consumes / failConsumes: "resource:amount" via voyage.getActualCost, so
- *   Exoplating mitigation is included; produces: the raw rule amount.
- * - probability: action.probability(state, config, rules), or null when absent.
+ * - affordable: quote.available.
+ * - consumes / failConsumes: "resource:amount" from the quote, so Exoplating
+ *   mitigation is included; produces: the quote's raw gains.
+ * - probability: quote.odds, or null when absent.
  * - execution: "menu:<phase>", "success", "fail" (rolled a loss) or "denied"
- *   (unaffordable, so executeAction made no roll).
+ *   (unaffordable, so settlement made no roll).
  * - after: [hull, fuel, flux, rep, energy, engineTier, weaponTier, phase].
  */
 type AfterState = [
@@ -339,38 +340,25 @@ type QuoteLine = [
 ];
 
 function quote(entry: MatrixCase, actionId: string): QuoteLine {
-  const { registry, voyage } = makeVoyage(entry);
-  const action = registry.getAction(actionId);
-  if (!action) throw new Error(`unregistered action: ${actionId}`);
-  const config = GAME_DATA.config;
+  const { voyage } = makeVoyage(entry);
+  const resolved = voyage.getQuote(actionId);
+  const result = voyage.settleQuote(resolved);
 
-  const affordable = voyage.canAffordAction(action);
-  const consumes = action.consumes.map((rule) => `${rule.res}:${voyage.getActualCost(rule)}`);
-  const produces = (action.produces ?? []).map(
-    (rule) => `${rule.res}:${rule.amount(voyage.state, config, voyage.getDifficultyRules())}`,
-  );
-  const failConsumes = (action.failConsumes ?? []).map(
-    (rule) => `${rule.res}:${voyage.getActualCost(rule)}`,
-  );
-  const probability =
-    action.probability?.(voyage.state, config, voyage.getDifficultyRules()) ?? null;
-
-  const result = voyage.executeAction(actionId);
   const execution = result.isMenu
     ? `menu:${result.menuTarget}`
     : result.success
       ? "success"
-      : affordable
+      : resolved.available
         ? "fail"
         : "denied";
 
   const s = voyage.state;
   return [
-    affordable,
-    consumes,
-    produces,
-    failConsumes,
-    probability,
+    resolved.available,
+    resolved.costs.map((cost) => `${cost.res}:${cost.amount}`),
+    resolved.gains.map((gain) => `${gain.res}:${gain.amount}`),
+    resolved.failCosts.map((cost) => `${cost.res}:${cost.amount}`),
+    resolved.odds,
     execution,
     [s.hull, s.fuel, s.flux, s.rep, s.energy, s.engineTier, s.weaponTier, s.phase],
   ];

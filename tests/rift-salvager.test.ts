@@ -181,7 +181,7 @@ describe("rift-salvager actual effect", () => {
       fuel: voyage.state.fuel,
       flux: voyage.state.flux,
     };
-    const result = voyage.executeAction("rift-salvager:salvage_melt");
+    const result = voyage.settleQuote(voyage.getQuote("rift-salvager:salvage_melt"));
     expect(result).toMatchObject({ isMenu: false, success: true });
     expect(voyage.state.energy).toBe(before.energy - 1);
     expect(voyage.state.fuel).toBe(before.fuel - 2);
@@ -205,13 +205,13 @@ describe("rift-salvager actual effect", () => {
     });
 
     voyage.state.fuel = 1;
-    const lowFuel = voyage.executeAction("rift-salvager:salvage_melt");
+    const lowFuel = voyage.settleQuote(voyage.getQuote("rift-salvager:salvage_melt"));
     expect(lowFuel).toMatchObject({ isMenu: false, success: false });
     expect(voyage.state.fuel).toBe(1);
 
     voyage.state.fuel = 10;
     voyage.state.energy = 0;
-    const noEnergy = voyage.executeAction("rift-salvager:salvage_melt");
+    const noEnergy = voyage.settleQuote(voyage.getQuote("rift-salvager:salvage_melt"));
     expect(noEnergy).toMatchObject({ isMenu: false, success: false });
     expect(voyage.state.fuel).toBe(10);
   });

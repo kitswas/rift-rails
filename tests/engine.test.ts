@@ -9,7 +9,7 @@ import type { TransitionFXService } from "../src/game/fx";
 import { PhaseMachine } from "../src/game/phaseMachine";
 import { Registry } from "../src/game/registry";
 import { SaveSystem } from "../src/game/save";
-import type { ActionId, GameAction, Phase } from "../src/game/types";
+import type { GameAction, Phase } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
 interface LogEntry {
@@ -160,8 +160,8 @@ function makeHarness(options: HarnessOptions = {}) {
 
   const phaseMachine = new PhaseMachine({
     transitionTo: (phase) => engine.transitionTo(phase),
-    executeAction: (actId) => {
-      engine.executeAction(actId);
+    executeQuote: (quote) => {
+      engine.executeQuote(quote);
     },
     log: (text, cls) => engine.log(text, cls ?? engine.logClass("logSystem")),
     updateUI: () => engine.updateUI(),
@@ -332,7 +332,10 @@ describe("EngineService ignite", () => {
   );
 });
 
-describe("EngineService executeActionResult", () => {
+describe("EngineService executeQuote", () => {
+  const execute = (h: ReturnType<typeof makeHarness>, actionId: string) =>
+    h.engine.executeQuote(h.voyage.getQuote(actionId));
+
   it("applies a successful action once and returns to IDLE", () => {
     const h = makeHarness();
     h.engine.ignite();
@@ -340,7 +343,7 @@ describe("EngineService executeActionResult", () => {
     h.transitions.length = 0;
     const energyBefore = h.voyage.state.energy;
 
-    const result = h.engine.executeActionResult("res_harvest");
+    const result = execute(h, "res_harvest");
 
     expect(result).toEqual({ isMenu: false, success: true });
     expect(h.voyage.state.energy).toBe(energyBefore - GAME_DATA.config.RES_HARVEST_ENERGY);
@@ -357,7 +360,7 @@ describe("EngineService executeActionResult", () => {
     h.transitions.length = 0;
     const hullBefore = h.voyage.state.hull;
 
-    const result = h.engine.executeActionResult("hunt_solitary");
+    const result = execute(h, "hunt_solitary");
 
     expect(result).toEqual({ isMenu: false, success: false });
     expect(h.voyage.state.hull).toBe(hullBefore - GAME_DATA.config.HUNT_SOLITARY_HULL_DMG);
@@ -374,7 +377,7 @@ describe("EngineService executeActionResult", () => {
     h.voyage.setPhase("ENCOUNTER");
     h.transitions.length = 0;
 
-    const result = h.engine.executeActionResult("hub_yard");
+    const result = execute(h, "hub_yard");
 
     expect(result).toEqual({ isMenu: true, success: true });
     expect(h.voyage.getPhase()).toBe("YARD_ROOT");
@@ -395,7 +398,7 @@ describe("EngineService executeActionResult", () => {
     h.voyage.state.energy = 0;
     h.transitions.length = 0;
 
-    const result = h.engine.executeActionResult("res_harvest");
+    const result = execute(h, "res_harvest");
 
     expect(result).toEqual({ isMenu: false, success: false });
     expect(h.voyage.state.energy).toBe(0);
@@ -409,7 +412,7 @@ describe("EngineService executeActionResult", () => {
     h.engine.ignite();
     h.transitions.length = 0;
 
-    const result = h.engine.executeActionResult("no_such_action" as ActionId);
+    const result = execute(h, "no_such_action");
 
     expect(result).toEqual({ isMenu: false, success: false });
     expect(h.logs).toEqual([]);
@@ -423,7 +426,7 @@ describe("EngineService executeActionResult", () => {
     h.voyage.state.hull = GAME_DATA.config.HUNT_SOLITARY_HULL_DMG;
     h.transitions.length = 0;
 
-    const result = h.engine.executeActionResult("hunt_solitary");
+    const result = execute(h, "hunt_solitary");
 
     expect(result).toEqual({ isMenu: false, success: false });
     expect(h.voyage.state.hull).toBe(0);
@@ -442,7 +445,7 @@ describe("EngineService executeActionResult", () => {
     h.voyage.state.energy = GAME_DATA.config.HUNT_PACK_ENERGY;
     h.transitions.length = 0;
 
-    const result = h.engine.executeActionResult("hunt_pack");
+    const result = execute(h, "hunt_pack");
 
     expect(result).toEqual({ isMenu: false, success: false });
     expect(h.voyage.state.hull).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
