@@ -18,6 +18,7 @@ import { WORKER_BOOTSTRAP } from "./workerBootstrap.generated";
 import type { FittedHostStorage } from "./pluginStorageBudget";
 import { parsePluginKey, pluginKey } from "./pluginKey";
 import { isRecord } from "./guards";
+import { devLog } from "./devLog";
 import {
   isSerializable,
   isValidRegId,
@@ -340,6 +341,7 @@ export class PluginHost implements PluginExecutor {
     }
     if (!record.active) throw new Error(`plugin failed to mount: ${manifest.id}`);
     this.deps.log(`plugin loaded: ${manifest.id} (${manifest.name} ${manifest.version})`);
+    devLog.info("plugins", `mounted ${manifest.id} (${manifest.version})`);
     return manifest;
   }
 
@@ -383,6 +385,8 @@ export class PluginHost implements PluginExecutor {
     this.deps.registry.removePlugin(id);
     this.deps.storylines?.removePlugin(id);
     this.deps.log(`plugin disabled: ${id} (${detail})`);
+    if (outcome === "disabled") devLog.info("plugins", `stopping ${id}: ${detail}`);
+    else devLog.warn("plugins", `stopping ${id}: ${detail}`, outcome);
     record.shutdownTimer = setTimeout(() => {
       this.finishShutdown(id, record, "unmount timed out");
     }, PLUGIN_SHUTDOWN_TIMEOUT_MS);
@@ -413,7 +417,12 @@ export class PluginHost implements PluginExecutor {
     record.stoppedWaiters = [];
     for (const resolve of waiters) resolve();
     record.worker.terminate();
-    if (error) this.deps.log(`plugin unmount incomplete: ${id} (${error})`);
+    if (error) {
+      this.deps.log(`plugin unmount incomplete: ${id} (${error})`);
+      devLog.warn("plugins", `unmount incomplete: ${id}`, error);
+    } else {
+      devLog.info("plugins", `unmounted ${id}`);
+    }
     this.resolveIdleIfDone();
     // First failure wins; a shutdown problem only decides the outcome when the
     // stop itself was requested (user disable, resume).
@@ -544,7 +553,7 @@ export class PluginHost implements PluginExecutor {
         break;
       case WORKER_MSG.apiCall:
         if (import.meta.env.DEV) {
-          console.log(`[plugin-api] ${id}.${msg.method}`, {
+          devLog.info("plugins", `[plugin-api] ${id}.${msg.method}`, {
             phase: msg.phase ?? "call",
             args: msg.args,
           });

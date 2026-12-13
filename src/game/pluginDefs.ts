@@ -10,6 +10,7 @@ import {
   MAX_RULES,
 } from "./policy";
 import { isRecord } from "./guards";
+import { devLog } from "./devLog";
 import { isNumericResource, type NumericResource } from "./types";
 import type { RegisteredAction } from "./workerProtocol";
 import type { MissionDefinition, NodeDefinition } from "./types";
@@ -133,8 +134,9 @@ export function parseActionDef(def: unknown): RegisteredAction | null {
   // so any declared value is a mistake. Reject instead of spreading a number
   // into GameAction.probability, where execution would call it and crash.
   if (def.probability !== undefined) {
-    console.warn(
-      `[rift-rails:plugins] action ${String(def.id)}: probability must be a function; action rejected`,
+    devLog.warn(
+      "plugins",
+      `action ${String(def.id)}: probability must be a function; action rejected`,
     );
     return null;
   }

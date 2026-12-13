@@ -770,6 +770,7 @@ const syncDifficultySelection = (id: DifficultyId, persist = true): void => {
     if (radio) radio.checked = selected;
   }
   if (!persist) return;
+  devLog.info("difficulty", `preset selected: ${id}`);
   try {
     localStorage.setItem(DIFFICULTY_STORAGE_KEY, id);
   } catch {
@@ -903,7 +904,7 @@ const deps: EngineDeps = {
   setChoices,
   resetNav,
   appendLog: (msg, cls) => appendLog(msg, cls),
-  logError: (msg) => console.error(msg),
+  logError: (msg) => devLog.error("engine", msg),
   confirmReset: () => window.confirm("Purge all voyage telemetry and restart from Waypoint 1?"),
   reload: () => {
     // The tutorial's unload guard must not block an app-initiated reload; the

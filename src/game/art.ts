@@ -1,5 +1,6 @@
 import type { TimerDeps, Timers } from "./timing";
 import { makeTimers } from "./timing";
+import { devLog } from "./devLog";
 
 export type ArtworkKind = "pixel" | "vector";
 
@@ -125,7 +126,7 @@ export class DioramaPipelineService {
       ?.then((markup) => {
         callback?.(markup);
       })
-      .catch((error: unknown) => console.error("Diorama rendering failed:", error));
+      .catch((error: unknown) => devLog.error("art", "Diorama rendering failed:", error));
     return "";
   }
 

@@ -10,6 +10,7 @@
 
 import { fetchVerifiedPluginZip, isEntryCompatible } from "./pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "./pluginRegistry";
+import { devLog } from "./devLog";
 import type { PluginExecutor, PluginStopReason } from "./workerProtocol";
 
 export type PluginStatus =
@@ -338,6 +339,7 @@ export class PluginSession {
         const msg = failureMessage(err);
         this.markFailed(entry.id, msg);
         this.log(`Plugin verification failed: ${entry.id}: ${msg}`);
+        devLog.warn("plugins", `verification failed: ${entry.id}`, msg);
         return false;
       }
     })();

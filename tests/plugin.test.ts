@@ -566,7 +566,7 @@ describe("plugin registration", () => {
 
   it("writes plugin API calls to the browser console", () => {
     const { host } = makeHost([]);
-    const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
     try {
       (
         host as unknown as {
@@ -582,12 +582,16 @@ describe("plugin registration", () => {
         args: { id: "lost-lantern" },
       });
 
-      expect(consoleLog).toHaveBeenCalledWith("[plugin-api] test-plugin.registerStoryline", {
-        phase: "call",
-        args: { id: "lost-lantern" },
-      });
+      expect(consoleInfo).toHaveBeenCalledWith(
+        "[rift-rails:plugins]",
+        "[plugin-api] test-plugin.registerStoryline",
+        {
+          phase: "call",
+          args: { id: "lost-lantern" },
+        },
+      );
     } finally {
-      consoleLog.mockRestore();
+      consoleInfo.mockRestore();
     }
   });
 });
@@ -615,14 +619,23 @@ describe("host stop notifications", () => {
   it("reports a plugin failure as failed with its reason, keeping membership", async () => {
     const settings = stopTestSession();
     const { host, stops } = makeStopHost(settings);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      handle(host, { type: WORKER_MSG.fatal, message: "boom" });
+      handle(host, { type: WORKER_MSG.unmounted });
 
-    handle(host, { type: WORKER_MSG.fatal, message: "boom" });
-    handle(host, { type: WORKER_MSG.unmounted });
-
-    expect(stops).toEqual([{ outcome: "worker-error", detail: "boom" }]);
-    expect(settings.lifecycleOf("test-plugin")).toBe("failed");
-    expect(settings.view("test-plugin").reason).toBe("boom");
-    expect(settings.isEnabled("test-plugin")).toBe(true);
+      expect(stops).toEqual([{ outcome: "worker-error", detail: "boom" }]);
+      expect(settings.lifecycleOf("test-plugin")).toBe("failed");
+      expect(settings.view("test-plugin").reason).toBe("boom");
+      expect(settings.isEnabled("test-plugin")).toBe(true);
+      expect(warn).toHaveBeenCalledWith(
+        "[rift-rails:plugins]",
+        expect.stringContaining("test-plugin"),
+        "worker-error",
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("reports a user disable as stopped, keeping membership", async () => {

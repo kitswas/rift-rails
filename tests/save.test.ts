@@ -500,20 +500,26 @@ describe("SaveSystem applyHostStorage", () => {
   });
 
   it("warns only when the host budget drops storage", () => {
-    const warn = vi.fn();
-    const save = new SaveSystem({
-      storage: makeStorage(),
-      voyage: makeVoyage(),
-      restoreHostStorage: () => {},
-      warn,
-    });
-    save.applyHostStorage({ p: { small: 1 } });
-    expect(warn).not.toHaveBeenCalled();
-    const oversized = Object.fromEntries(
-      Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
-    );
-    save.applyHostStorage(oversized);
-    expect(warn).toHaveBeenCalledTimes(1);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const save = new SaveSystem({
+        storage: makeStorage(),
+        voyage: makeVoyage(),
+        restoreHostStorage: () => {},
+      });
+      save.applyHostStorage({ p: { small: 1 } });
+      expect(warn).not.toHaveBeenCalled();
+      const oversized = Object.fromEntries(
+        Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
+      );
+      save.applyHostStorage(oversized);
+      expect(warn).toHaveBeenCalledWith(
+        "[rift-rails:plugins]",
+        expect.stringContaining("truncated"),
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
