@@ -8,10 +8,11 @@
       "description": "Escort Master Corvus to the Sanctuary; the core mentor panel guides the standalone tutorial voyage.",
       "defaultEnabled": false,
       "source": "./corvus-tutorial.zip",
-      "sha256": "72bb07ac2b496e71b5801ac103f19d6f07d78270a36a22c41bab94591b779772",
-      "bytes": 684,
+      "sha256": "553a6836fa003401086feb6937c2dc2ff6a072d17277900ee4716fd8aad15369",
+      "bytes": 693,
       "minApi": 5,
-      "permissions": []
+      "permissions": [],
+      "hidden": true
     },
     {
       "id": "field-repair",

@@ -12,18 +12,17 @@ const registry = JSON.parse(
     name: string;
     version: string;
     defaultEnabled: boolean;
+    hidden?: boolean;
     description: string;
   }[];
 };
-const REGISTRY_IDS = registry.plugins.map((plugin) => plugin.id);
 const ACTIVE_IDS = registry.plugins
   .filter((plugin) => plugin.defaultEnabled)
   .map((plugin) => plugin.id);
-const CARGO_IDS = REGISTRY_IDS.filter((id) => id !== "corvus-tutorial");
+const CARGO_IDS = registry.plugins.filter((plugin) => !plugin.hidden).map((plugin) => plugin.id);
 /** A crate that is not mounted on first run, so its action starts at verify. */
 const OPT_IN_ID =
-  registry.plugins.find((plugin) => !plugin.defaultEnabled && plugin.id !== "corvus-tutorial")
-    ?.id ?? CARGO_IDS[0];
+  registry.plugins.find((plugin) => !plugin.defaultEnabled && !plugin.hidden)?.id ?? CARGO_IDS[0];
 
 test.describe("plugin smoke", () => {
   test("page loads and start-screen is visible", async ({ page }) => {
