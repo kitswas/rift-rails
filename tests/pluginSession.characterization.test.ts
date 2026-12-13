@@ -13,6 +13,7 @@ import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { PluginHost } from "../src/game/host";
 import { ENABLED_KEY, PluginSettings, pluginSettings } from "../src/game/pluginSettings";
+import { fitHostStorage } from "../src/game/pluginStorageBudget";
 import { PLUGIN_MOUNT_TIMEOUT_MS, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
 import { VoyageArchive } from "../src/game/archive";
@@ -367,7 +368,9 @@ describe("resume reconciliation", () => {
 
   it("only exposes restored host storage to work done after the restore", async () => {
     const earlier = makeHost();
-    earlier.host.restoreHostStorage({ "resume-storage": { token: "saved" } });
+    earlier.host.restoreHostStorage(
+      fitHostStorage({ "resume-storage": { token: "saved" } }).storage,
+    );
     await earlier.host.loadZip(
       await makeZip(
         "resume-storage",
@@ -393,7 +396,9 @@ describe("resume reconciliation", () => {
          };`,
       ),
     );
-    later.host.restoreHostStorage({ "resume-storage-late": { token: "saved" } });
+    later.host.restoreHostStorage(
+      fitHostStorage({ "resume-storage-late": { token: "saved" } }).storage,
+    );
     await vi.waitFor(() => expect(later.logs).toContain("[resume-storage-late] token:undefined"));
   });
 
@@ -415,7 +420,7 @@ describe("resume reconciliation", () => {
 
     host.emit("afterAction", {});
     await host.whenIdle();
-    host.restoreHostStorage({ "resume-replace": { token: "saved" } });
+    host.restoreHostStorage(fitHostStorage({ "resume-replace": { token: "saved" } }).storage);
     host.emit("afterAction", {});
     await host.whenIdle();
 
