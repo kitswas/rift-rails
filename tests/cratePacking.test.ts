@@ -93,4 +93,12 @@ describe("packCrates", () => {
     ];
     expect(packCrates(input, 4)).toEqual(packCrates(input, 4));
   });
+
+  it("throws for a footprint wider than the shelf instead of hanging", () => {
+    expect(() => packCrates([{ spanW: 2, spanH: 1 }], 1)).toThrow(/spanW 2 exceeds columns 1/);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("rejects columns %s", (columns) => {
+    expect(() => packCrates([{ spanW: 1, spanH: 1 }], columns)).toThrow(RangeError);
+  });
 });

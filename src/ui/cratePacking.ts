@@ -64,6 +64,22 @@ export function tierScales(sizes: number[]): number[] {
 
 /** First-fit decreasing on a `columns`-wide shelf grid. */
 export function packCrates(footprints: Footprint[], columns: number): PackResult {
+  const assertDimension = (name: string, value: number): void => {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new RangeError(`packCrates: ${name} must be a finite integer >= 1, got ${value}`);
+    }
+  };
+  assertDimension("columns", columns);
+  footprints.forEach((footprint, index) => {
+    assertDimension(`footprint ${index} spanW`, footprint.spanW);
+    assertDimension(`footprint ${index} spanH`, footprint.spanH);
+    if (footprint.spanW > columns) {
+      throw new RangeError(
+        `packCrates: footprint ${index} spanW ${footprint.spanW} exceeds columns ${columns}`,
+      );
+    }
+  });
+
   const occupied = new Set<string>();
   const key = (row: number, col: number): string => `${row},${col}`;
   const fits = (row: number, col: number, footprint: Footprint): boolean => {
