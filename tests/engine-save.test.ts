@@ -57,11 +57,20 @@ describe("EngineService corrupt save recovery", () => {
       transitions: GAME_DATA.transitions,
     });
 
-    engine.ignite();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      engine.ignite();
 
-    expect(storage.getItem(VoyageArchive.STORAGE_KEY)).toBeNull();
-    expect(voyage.getPhase()).toBe("IDLE");
-    expect(logs).toContain("Auto-save unreadable; starting a new voyage.");
+      expect(storage.getItem(VoyageArchive.STORAGE_KEY)).toBeNull();
+      expect(voyage.getPhase()).toBe("IDLE");
+      expect(logs).toContain("Auto-save unreadable; starting a new voyage.");
+      expect(warn).toHaveBeenCalledWith(
+        "[rift-rails:archive]",
+        "deleting unreadable save: invalid JSON",
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("keeps the archive and resumes a terminal save into the terminal phase", () => {

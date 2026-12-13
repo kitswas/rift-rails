@@ -66,8 +66,7 @@ export const MAX_PLUGIN_ZIP_FILES = 100;
 
 /**
  * One budget for plugin storage. PluginHost enforces it on live writes and
- * restores; SaveSystem reads legacy payloads under the looser ceiling and
- * hands them to the same fitter.
+ * restores; the save archive validates payloads against the same budget.
  */
 export const PLUGIN_STORAGE_BUDGET = {
   maxKeyChars: 128,
@@ -77,32 +76,16 @@ export const PLUGIN_STORAGE_BUDGET = {
   maxBytesAll: 1024 * 1024,
 } as const;
 
-/** Ceiling for saves written before host and save shared a budget; 2 MiB keeps old archives loading. */
-export const LEGACY_HOST_STORAGE_READ_BYTES = 2 * 1024 * 1024;
-
-/** Legacy cap on plugin bags in a save payload; 200 is the historical allowance old saves carry. */
-export const LEGACY_HOST_STORAGE_BAGS = 200;
-
 // ---- Save payload ----
 
 /** Most entries in a persisted string array; 1000 bounds a corrupt or hand-edited save. */
 export const MAX_ARRAY_LEN = 1000;
 
-/** Plugin bags accepted in one payload; the legacy bag cap keeps old saves readable. */
-export const MAX_PLUGIN_KEYS = LEGACY_HOST_STORAGE_BAGS;
-
 /**
- * Bytes of host storage accepted from a save. This is the legacy read ceiling:
- * it accepts saves written before the host budget was shared, and the host
- * truncates to its own budget on restore, so reading stays non-tightening.
+ * Longest imported save string parsed: twice the live host budget leaves room
+ * for voyage fields while keeping a hostile file from blocking the main thread.
  */
-export const MAX_HOST_STORAGE_BYTES = LEGACY_HOST_STORAGE_READ_BYTES;
-
-/**
- * Longest imported save string parsed: twice the host ceiling leaves room for
- * voyage fields while keeping a hostile file from blocking the main thread.
- */
-export const MAX_IMPORT_CHARS = MAX_HOST_STORAGE_BYTES * 2;
+export const MAX_IMPORT_CHARS = PLUGIN_STORAGE_BUDGET.maxBytesAll * 2;
 
 /** Most plugin ids in a saved pluginState bag; 200 is comfortably above any real plugin roster. */
 export const MAX_PLUGIN_STATE_KEYS = 200;

@@ -8,6 +8,7 @@ import { Voyage } from "./game/voyage";
 import { PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
+import { devLog } from "./game/devLog";
 import { readRecords, recordVoyage } from "./game/records";
 import { EngineService } from "./game/engine";
 import type { EngineDeps } from "./game/engine";
@@ -295,6 +296,11 @@ const save = new SaveSystem({
   },
   setTimeoutFn: (cb, ms) => window.setTimeout(cb, ms),
   waitForIdle: () => host.whenIdle(),
+  log: (msg) => devLog.info("archive", msg),
+  warn: (msg, err) => {
+    if (err === undefined) devLog.warn("archive", msg);
+    else devLog.warn("archive", msg, err);
+  },
 });
 
 const sound = new SoundFXService({

@@ -373,7 +373,7 @@ export class EngineService {
       );
     } else {
       if (this.save?.hasSave()) {
-        this.save.clear();
+        this.save.discardArchive();
         this.log("Auto-save unreadable; starting a new voyage.", this.logClasses.logSystem);
       }
       // Resolve through the module so an unknown id can never reach the Voyage.

@@ -3,7 +3,7 @@
 import type { SerializedVoyage } from "./types";
 import { isRecord } from "./guards";
 import { validateVoyageSave } from "./voyageSave";
-import { MAX_ARRAY_LEN, MAX_HOST_STORAGE_BYTES, MAX_IMPORT_CHARS, MAX_PLUGIN_KEYS } from "./policy";
+import { MAX_ARRAY_LEN, MAX_IMPORT_CHARS, PLUGIN_STORAGE_BUDGET } from "./policy";
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -35,16 +35,18 @@ function toStringArray(v: unknown): string[] {
 function isValidPayload(v: unknown): v is PersistedPayload {
   if (!isRecord(v)) return false;
   if (!validateVoyageSave(v)) return false;
-  // Plugin host storage rides in the same payload; cap it so a tampered save
-  // cannot smuggle unbounded data past the host's own budgets.
+  // Plugin host storage rides in the same payload; cap it with the live host
+  // budget so a tampered save cannot smuggle in more than a running host holds.
   const hostStorage = v["hostStorage"];
   if (hostStorage !== undefined) {
-    if (!isRecord(hostStorage) || Object.keys(hostStorage).length > MAX_PLUGIN_KEYS) return false;
+    if (!isRecord(hostStorage)) return false;
     for (const bag of Object.values(hostStorage)) {
       if (!isRecord(bag)) return false;
     }
     try {
-      if ((JSON.stringify(hostStorage) ?? "").length > MAX_HOST_STORAGE_BYTES) return false;
+      if ((JSON.stringify(hostStorage) ?? "").length > PLUGIN_STORAGE_BUDGET.maxBytesAll) {
+        return false;
+      }
     } catch {
       return false;
     }
@@ -81,6 +83,7 @@ export function migratePayload(parsed: unknown): PersistedPayload | null {
 
 export interface VoyageArchiveDeps {
   storage: StorageLike;
+  log?: ((msg: string) => void) | undefined;
   warn?: ((msg: string, err?: unknown) => void) | undefined;
 }
 
@@ -88,6 +91,7 @@ export class VoyageArchive {
   static readonly STORAGE_KEY = "rift_rails_auto_save";
 
   private readonly storage: StorageLike;
+  private readonly log: ((msg: string) => void) | undefined;
   private readonly warn: ((msg: string, err?: unknown) => void) | undefined;
   /**
    * The one read for this instance's lifetime, shared by read() and
@@ -98,6 +102,7 @@ export class VoyageArchive {
 
   constructor(deps: VoyageArchiveDeps) {
     this.storage = deps.storage;
+    this.log = deps.log;
     this.warn = deps.warn;
   }
 
@@ -137,6 +142,7 @@ export class VoyageArchive {
     const migrated = migrate(parsed);
     if (!migrated)
       return { result: { status: "corrupt", reason: "invalid payload" }, present: true };
+    this.log?.(`loaded waypoint ${migrated.jumpCount} (${migrated.difficulty ?? "normal"})`);
     return { result: { status: "ok", document: migrated }, present: true };
   }
 
@@ -145,6 +151,7 @@ export class VoyageArchive {
     try {
       this.storage.setItem(VoyageArchive.STORAGE_KEY, JSON.stringify(doc));
       this.cached = null;
+      this.log?.(`saved waypoint ${doc.jumpCount}`);
       return "ok";
     } catch (e) {
       this.warn?.("Auto-save failed to write:", e);
@@ -165,7 +172,10 @@ export class VoyageArchive {
   /** Migrated save as pretty JSON, or null when the archive is empty or unreadable. */
   exportDocument(): string | null {
     const result = this.read();
-    if (result.status === "ok") return JSON.stringify(result.document, null, 2);
+    if (result.status === "ok") {
+      this.log?.(`exported save (waypoint ${result.document.jumpCount})`);
+      return JSON.stringify(result.document, null, 2);
+    }
     if (result.status === "missing") return null;
     if (result.status === "corrupt") {
       this.warn?.(`Failed to export auto-save: ${result.reason}`);
@@ -185,7 +195,9 @@ export class VoyageArchive {
       return "invalid";
     }
     if (!migrated) return "invalid";
-    return this.write(migrated);
+    const result = this.write(migrated);
+    if (result === "ok") this.log?.(`imported save (waypoint ${migrated.jumpCount})`);
+    return result;
   }
 
   /** Whether the key holds anything, from the shared read; storage failures count as absent. */

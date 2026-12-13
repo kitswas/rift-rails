@@ -9,6 +9,7 @@ import type { TimerDeps, Timers } from "./timing";
 import { makeTimers } from "./timing";
 import { SAVE_VERSION, VoyageArchive } from "./archive";
 import type { PersistedPayload, SaveImportResult, StorageLike } from "./archive";
+import { devLog } from "./devLog";
 
 export interface SaveDeps extends TimerDeps {
   storage: StorageLike;
@@ -38,13 +39,16 @@ export class SaveSystem {
   private readonly setTimeoutFn: Timers["setTimeoutFn"];
   private readonly waitForIdle: (() => Promise<void>) | undefined;
   private readonly sound: Pick<SoundFXService, "prefsSnapshot"> | undefined;
-  private readonly log: ((msg: string) => void) | undefined;
   private readonly warn: ((msg: string, err?: unknown) => void) | undefined;
   private saveQueue: Promise<void> | null = null;
 
   constructor(deps: SaveDeps) {
     this.storage = deps.storage;
-    this.archive = new VoyageArchive({ storage: deps.storage, warn: deps.warn });
+    this.archive = new VoyageArchive({
+      storage: deps.storage,
+      log: deps.log,
+      warn: deps.warn,
+    });
     this.voyage = deps.voyage;
     this.getEnabledPlugins = deps.getEnabledPlugins;
     this.getHostStorage = deps.getHostStorage;
@@ -52,7 +56,6 @@ export class SaveSystem {
     this.setTimeoutFn = makeTimers(deps).setTimeoutFn;
     this.waitForIdle = deps.waitForIdle;
     this.sound = deps.sound;
-    this.log = deps.log;
     this.warn = deps.warn;
   }
 
@@ -69,12 +72,24 @@ export class SaveSystem {
       const result = this.archive.write(full);
       if (result === "invalid") {
         this.warn?.("Auto-save skipped: payload failed validation");
-      } else if (result === "ok") {
-        this.log?.("[CONDUIT] Voyage telemetry archived automatically.");
       }
     } catch (e) {
       this.warn?.("Auto-save failed to write:", e);
     }
+  }
+
+  /**
+   * Delete the stored archive, warning first when this instance could not read
+   * it. The engine calls this when it has no usable document but the key exists.
+   */
+  discardArchive(): void {
+    const result = this.archive.read();
+    if (result.status === "corrupt") {
+      devLog.warn("archive", `deleting unreadable save: ${result.reason}`);
+    } else if (result.status === "unsupported-version") {
+      devLog.warn("archive", `deleting unreadable save: unsupported version ${result.found}`);
+    }
+    this.archive.clear();
   }
 
   /**

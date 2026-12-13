@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { isRecord } from "../src/game/guards";
-import { MAX_HOST_STORAGE_BYTES, MAX_IMPORT_CHARS, MAX_PLUGIN_KEYS } from "../src/game/policy";
+import { MAX_IMPORT_CHARS, PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
 import { readRecords, RECORDS_KEY } from "../src/game/records";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
@@ -76,14 +76,14 @@ function without(payload: Record<string, unknown>, ...keys: string[]): Record<st
   return copy;
 }
 
-const LEGACY_VERSION = 1;
+const V1 = 1;
 
-// Frozen copy of the acceptance rule at extraction time (isValidPayload +
-// migrate). It deliberately does not call the production migration: a change
-// in archive.ts must make this characterization fail.
-function legacyAccept(payload: unknown): boolean {
+// Copy of the v1 acceptance rule (isValidPayload + migrate) against the live
+// host budget. It deliberately does not call the production migration: a
+// change in archive.ts must make this characterization fail.
+function acceptsV1(payload: unknown): boolean {
   if (!isRecord(payload)) return false;
-  if (payload["version"] !== undefined && payload["version"] !== LEGACY_VERSION) return false;
+  if (payload["version"] !== undefined && payload["version"] !== V1) return false;
   const cloned = structuredClone(payload);
   cloned["pluginState"] ??= {};
   cloned["storyProgress"] ??= {};
@@ -92,12 +92,14 @@ function legacyAccept(payload: unknown): boolean {
   if (!validateVoyageSave(cloned)) return false;
   const hostStorage = cloned["hostStorage"];
   if (hostStorage !== undefined) {
-    if (!isRecord(hostStorage) || Object.keys(hostStorage).length > MAX_PLUGIN_KEYS) return false;
+    if (!isRecord(hostStorage)) return false;
     for (const bag of Object.values(hostStorage)) {
       if (!isRecord(bag)) return false;
     }
     try {
-      if ((JSON.stringify(hostStorage) ?? "").length > MAX_HOST_STORAGE_BYTES) return false;
+      if ((JSON.stringify(hostStorage) ?? "").length > PLUGIN_STORAGE_BUDGET.maxBytesAll) {
+        return false;
+      }
     } catch {
       return false;
     }
@@ -109,8 +111,8 @@ const BIG_HOST_STORAGE = Object.fromEntries(
   Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
 );
 
-const FULL_BAG_COUNT = Object.fromEntries(
-  Array.from({ length: MAX_PLUGIN_KEYS }, (_, i) => [`plugin-${i}`, { melts: 1 }]),
+const MANY_BAGS = Object.fromEntries(
+  Array.from({ length: 200 }, (_, i) => [`plugin-${i}`, { melts: 1 }]),
 );
 
 const fixtures: Array<[string, unknown, boolean]> = [
@@ -122,13 +124,13 @@ const fixtures: Array<[string, unknown, boolean]> = [
     true,
   ],
   [
-    "a v1 payload with ~1.5 MB of host storage",
+    "a v1 payload with host storage above the live budget",
     { ...validPayload(), hostStorage: BIG_HOST_STORAGE },
-    true,
+    false,
   ],
   [
-    "a v1 payload with the full host storage bag count",
-    { ...validPayload(), hostStorage: FULL_BAG_COUNT },
+    "a v1 payload with many small host storage bags",
+    { ...validPayload(), hostStorage: MANY_BAGS },
     true,
   ],
   [
@@ -158,19 +160,18 @@ const fixtures: Array<[string, unknown, boolean]> = [
   ],
 ];
 
-describe("legacy acceptance (frozen)", () => {
+describe("v1 acceptance (frozen)", () => {
   it.each(fixtures)("%s", (name, payload, accepted) => {
-    expect(legacyAccept(payload), name).toBe(accepted);
+    expect(acceptsV1(payload), name).toBe(accepted);
     expect(migratePayload(payload) !== null, name).toBe(accepted);
   });
 
-  it("keeps the ~1.5 MB host storage fixture inside the legacy ceiling", () => {
+  it("rejects the ~1.5 MB host storage fixture above the live budget", () => {
     const bytes = JSON.stringify(BIG_HOST_STORAGE).length;
-    expect(bytes).toBeGreaterThan(1.4 * 1024 * 1024);
-    expect(bytes).toBeLessThanOrEqual(MAX_HOST_STORAGE_BYTES);
+    expect(bytes).toBeGreaterThan(PLUGIN_STORAGE_BUDGET.maxBytesAll);
   });
 
-  it("stamps defaults and the version on a migrated legacy payload", () => {
+  it("stamps defaults and the version on a versionless payload", () => {
     const migrated = migratePayload(
       without(
         validPayload(),

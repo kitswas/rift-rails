@@ -3,13 +3,7 @@ import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
-import {
-  MAX_ARRAY_LEN,
-  MAX_HOST_STORAGE_BYTES,
-  MAX_IMPORT_CHARS,
-  MAX_PLUGIN_KEYS,
-  PLUGIN_STORAGE_BUDGET,
-} from "../src/game/policy";
+import { MAX_ARRAY_LEN, MAX_IMPORT_CHARS, PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
 import { SaveSystem } from "../src/game/save";
 import { migratePayload, SAVE_VERSION, VoyageArchive } from "../src/game/archive";
 import type { StorageLike } from "../src/game/archive";
@@ -154,8 +148,8 @@ describe("migratePayload rejection", () => {
     expect(migratePayload({ ...validPayload(), hostStorage: { p: "x" } })).toBeNull();
   });
 
-  it("rejects hostStorage whose JSON exceeds the storage budget", () => {
-    const hostStorage = { p: { big: "x".repeat(2 * 1024 * 1024) } };
+  it("rejects hostStorage whose JSON exceeds the live storage budget", () => {
+    const hostStorage = { p: { big: "x".repeat(PLUGIN_STORAGE_BUDGET.maxBytesAll) } };
     expect(migratePayload({ ...validPayload(), hostStorage })).toBeNull();
   });
 
@@ -229,20 +223,9 @@ describe("migratePayload rejection", () => {
     expect(migratePayload({ ...validPayload(), hostStorage: 42 })).toBeNull();
   });
 
-  it("caps hostStorage at the legacy bag count", () => {
-    const bags = (count: number): Record<string, Record<string, unknown>> =>
-      Object.fromEntries(Array.from({ length: count }, (_, i) => [`p${i}`, { melts: 1 }]));
-    expect(
-      migratePayload({ ...validPayload(), hostStorage: bags(MAX_PLUGIN_KEYS + 1) }),
-    ).toBeNull();
-    expect(
-      migratePayload({ ...validPayload(), hostStorage: bags(MAX_PLUGIN_KEYS) }),
-    ).not.toBeNull();
-  });
-
-  it("accepts hostStorage JSON at exactly the storage ceiling", () => {
-    const hostStorage = { p: { s: "x".repeat(MAX_HOST_STORAGE_BYTES - 14) } };
-    expect(JSON.stringify(hostStorage)).toHaveLength(MAX_HOST_STORAGE_BYTES);
+  it("accepts hostStorage JSON at exactly the live storage ceiling", () => {
+    const hostStorage = { p: { s: "x".repeat(PLUGIN_STORAGE_BUDGET.maxBytesAll - 14) } };
+    expect(JSON.stringify(hostStorage)).toHaveLength(PLUGIN_STORAGE_BUDGET.maxBytesAll);
     expect(migratePayload({ ...validPayload(), hostStorage })).not.toBeNull();
   });
 
@@ -302,36 +285,29 @@ describe("legacy voyage payload", () => {
   });
 });
 
-describe("SaveSystem legacy host storage", () => {
-  it("truncates a 1.5 MB legacy payload on restore instead of rejecting it", () => {
+describe("SaveSystem host storage budget", () => {
+  it("rejects a 1.5 MB host storage payload instead of loading it", () => {
     const storage = makeStorage();
     const voyage = makeVoyage();
-    const legacy = Object.fromEntries(
+    const oversized = Object.fromEntries(
       Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
     );
     storage.map.set(
       VoyageArchive.STORAGE_KEY,
-      JSON.stringify({ ...validPayload(), hostStorage: legacy }),
+      JSON.stringify({ ...validPayload(), hostStorage: oversized }),
     );
-    let restored: Record<string, Record<string, unknown>> = {};
+    const restore = vi.fn();
+    const warn = vi.fn();
     const save = new SaveSystem({
       storage,
       voyage,
-      restoreHostStorage: (value) => {
-        restored = value;
-      },
+      restoreHostStorage: restore,
+      warn,
     });
 
-    const loaded = save.load();
-    expect(loaded).not.toBeNull();
-    expect(Object.keys(loaded?.hostStorage ?? {})).toHaveLength(30);
-
-    save.applyHostStorage(loaded?.hostStorage);
-
-    const kept = Object.values(restored);
-    const bytes = kept.reduce((sum, bag) => sum + JSON.stringify(bag).length, 0);
-    expect(kept).toHaveLength(20);
-    expect(bytes).toBeLessThanOrEqual(PLUGIN_STORAGE_BUDGET.maxBytesAll);
+    expect(save.load()).toBeNull();
+    expect(restore).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 
