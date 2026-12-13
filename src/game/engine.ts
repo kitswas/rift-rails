@@ -229,7 +229,7 @@ export class EngineService {
 
   private evaluateSurvival(): void {
     const next = this.voyage.evaluateSurvival();
-    if (next) this.transitionTo(next);
+    if (next && next !== this.voyage.getPhase()) this.transitionTo(next);
   }
 
   executeActionResult(actId: ActionId): { isMenu: boolean; success: boolean } {
@@ -238,7 +238,7 @@ export class EngineService {
       if (res.menuTarget) this.transitionTo(res.menuTarget);
       return { isMenu: true, success: true };
     }
-    this.log(res.logText ?? "", res.logClass ?? "");
+    if (res.logText) this.log(res.logText, res.logClass ?? this.logClasses.logSystem);
     const snap = this.voyage.getSnapshot();
     if (snap.hull <= this.config.DEATH_HULL_THRESHOLD) {
       this.transitionTo(this.phaseOf("dead"));
