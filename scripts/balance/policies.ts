@@ -4,8 +4,7 @@
 // Difficulty bands are modelled as lookahead depth: how many Rift Jumps ahead a
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
-import { GAME_DATA } from "../../src/game/data";
-import type { ActionId, NumericResource, SaveState, YardItem } from "../../src/game/types";
+import type { ActionId, GameAction, GameConfig, YardItem } from "../../src/game/types";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -155,7 +154,8 @@ export class CompetentPolicy implements Policy {
     if (phase === "NAVIGATING") {
       const travelCost = driver.voyage.getTravelCost();
       const order =
-        snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20 || snap.fuel < travelCost * 2
+        snap.hull <= driver.content.config.CRITICAL_HULL_THRESHOLD + 20 ||
+        snap.fuel < travelCost * 2
           ? ["hub", "res", "hunt", "maze"]
           : ["res", "hunt", "hub", "maze"];
       for (const id of order) {
@@ -251,7 +251,7 @@ export class CompetentPolicy implements Policy {
 
     if (
       driver.servicesThisHub === 0 &&
-      snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20
+      snap.hull <= driver.content.config.CRITICAL_HULL_THRESHOLD + 20
     ) {
       return this.findMenu(actions, driver, "hub_rest");
     }
@@ -261,7 +261,7 @@ export class CompetentPolicy implements Policy {
     }
     if (
       driver.servicesThisHub === 0 &&
-      snap.hull <= GAME_DATA.config.MAX_HULL - GAME_DATA.config.HUB_REST_HULL_YIELD
+      snap.hull <= driver.content.config.MAX_HULL - driver.content.config.HUB_REST_HULL_YIELD
     ) {
       const rest = this.findMenu(actions, driver, "hub_rest");
       if (rest) return rest;
@@ -323,7 +323,11 @@ export class CompetentPolicy implements Policy {
       if (!def) continue;
       const fuel = (def.produces ?? [])
         .filter((rule) => rule.res === "fuel")
-        .reduce((sum, rule) => sum + rule.amount(snap, GAME_DATA.config), 0);
+        .reduce(
+          (sum, rule) =>
+            sum + rule.amount(snap, driver.content.config, driver.voyage.getDifficultyRules()),
+          0,
+        );
       if (fuel > (best?.fuel ?? 0)) best = { action, fuel };
     }
     return best?.action;
@@ -335,7 +339,10 @@ export class CompetentPolicy implements Policy {
     if (this.lastForgeWaypoint === snap.jumpCount) return null;
     // Survival first: never spend the repair or refuel reserve on a Forge tier.
     // Margin scales with max hull so a rescale cannot disable forging outright.
-    if (snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + GAME_DATA.config.MAX_HULL / 5)
+    if (
+      snap.hull <=
+      driver.content.config.CRITICAL_HULL_THRESHOLD + driver.content.config.MAX_HULL / 5
+    )
       return null;
     if (snap.fuel < driver.voyage.getTravelCost() * 2) return null;
     const weapon = actions.find(
@@ -363,22 +370,27 @@ export class CompetentPolicy implements Policy {
 // every band's judgement without touching this file.
 
 /** Fuel one Flux buys at the hub's refuel counter (tier 0). */
-function fuelPerFlux(): number {
-  const c = GAME_DATA.config;
+function fuelPerFlux(config: GameConfig): number {
+  const c = config;
   return (c.TRAVEL_BASE_FUEL_COST * c.HUB_FUEL_JUMPS_RESTORED) / c.HUB_FUEL_BASE_COST;
 }
 
 /** Fuel one Hull point is worth, via repair cost, i.e. hull -> flux -> fuel. */
-function fuelPerHull(): number {
-  const c = GAME_DATA.config;
-  return (c.HUB_REST_FLUX_COST / c.HUB_REST_HULL_YIELD) * fuelPerFlux();
+function fuelPerHull(config: GameConfig): number {
+  const c = config;
+  return (c.HUB_REST_FLUX_COST / c.HUB_REST_HULL_YIELD) * fuelPerFlux(config);
 }
 
 /** Score a resource world in fuel units; dead hull is catastrophic. */
-export function scoreResources(hull: number, fuel: number, flux: number): number {
+export function scoreResources(
+  hull: number,
+  fuel: number,
+  flux: number,
+  config: GameConfig,
+): number {
   if (hull <= 0) return -Infinity;
-  const risk = hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD ? 0.5 : 1;
-  return fuel + flux * fuelPerFlux() + hull * fuelPerHull() * risk;
+  const risk = hull <= config.CRITICAL_HULL_THRESHOLD ? 0.5 : 1;
+  return fuel + flux * fuelPerFlux(config) + hull * fuelPerHull(config) * risk;
 }
 
 // ---- within-node micro-MDP ------------------------------------------------
@@ -388,11 +400,6 @@ export function scoreResources(hull: number, fuel: number, flux: number): number
 const MAX_SEQUENCES = 4096;
 /** Longest action chain the micro-MDP considers; zero-energy actions can cycle. */
 const MAX_SEQUENCE_ACTIONS = 4;
-
-interface RuleLike {
-  res: NumericResource;
-  amount: (s: SaveState, c: typeof GAME_DATA.config) => number;
-}
 
 interface ActionPlan {
   hull: number;
@@ -409,23 +416,21 @@ function applyAbsolute(plan: ActionPlan, res: string, amount: number): void {
 }
 
 /** Expected resource change of one action, mirroring voyage.executeAction. */
-function expectedDelta(
-  driver: BalanceDriver,
-  action: GameActionLike,
-  plan: ActionPlan,
-): ActionPlan {
+function expectedDelta(driver: BalanceDriver, action: GameAction, plan: ActionPlan): ActionPlan {
   const state = driver.snapshot();
+  const rules = driver.voyage.getDifficultyRules();
+  const config = driver.content.config;
   const next = { ...plan };
   // Consumes and failConsumes go through getActualCost, so Exoplating applies.
-  for (const rule of action.consumes ?? []) {
+  for (const rule of action.consumes) {
     applyAbsolute(next, rule.res, -driver.voyage.getActualCost(rule));
   }
   const p = action.probability
-    ? Math.min(1, Math.max(0, action.probability(state, GAME_DATA.config)))
+    ? Math.min(1, Math.max(0, action.probability(state, config, rules)))
     : 1;
   if (p > 0) {
     for (const rule of action.produces ?? []) {
-      applyAbsolute(next, rule.res, p * rule.amount(state, GAME_DATA.config));
+      applyAbsolute(next, rule.res, p * rule.amount(state, config, rules));
     }
   }
   if (p < 1) {
@@ -434,13 +439,6 @@ function expectedDelta(
     }
   }
   return next;
-}
-
-interface GameActionLike {
-  consumes?: RuleLike[];
-  produces?: RuleLike[];
-  failConsumes?: RuleLike[];
-  probability?: (s: SaveState, c: typeof GAME_DATA.config) => number;
 }
 
 /**
@@ -456,22 +454,22 @@ function bestMicroAction(driver: BalanceDriver): LegalAction | null {
     .map((legal) => {
       const entry = driver.menu[legal.index];
       const def = entry?.actId ? driver.registry.getAction(entry.actId) : undefined;
-      return def ? { legal, def: def as unknown as GameActionLike } : null;
+      return def ? { legal, def } : null;
     })
     .filter(
-      (entry): entry is { legal: { kind: "menu"; index: number }; def: GameActionLike } =>
+      (entry): entry is { legal: { kind: "menu"; index: number }; def: GameAction } =>
         entry !== null,
     );
 
   let best: LegalAction | null = null;
-  let bestScore = scoreResources(snap.hull, snap.fuel, snap.flux);
+  let bestScore = scoreResources(snap.hull, snap.fuel, snap.flux, driver.content.config);
   let explored = 0;
 
   const walk = (plan: ActionPlan, first: LegalAction | null, depth: number): void => {
     // Zero-energy actions (hub services, forge) can cycle, so bound the depth.
     if (explored >= MAX_SEQUENCES || depth >= MAX_SEQUENCE_ACTIONS) return;
     explored += 1;
-    const score = scoreResources(plan.hull, plan.fuel, plan.flux);
+    const score = scoreResources(plan.hull, plan.fuel, plan.flux, driver.content.config);
     if (first && score > bestScore) {
       bestScore = score;
       best = first;

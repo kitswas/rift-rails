@@ -55,6 +55,18 @@ export interface DifficultyPreset {
   sectorPoolCounts?: Partial<Record<DimId, number>>;
 }
 
+/** Fully resolved difficulty modifiers: every field is concrete. */
+export interface DifficultyRules {
+  readonly id: DifficultyId;
+  readonly startFuel: number;
+  readonly startHull: number;
+  readonly huntWinRateDelta: number;
+  readonly hullDamageDelta: number;
+  readonly hubCostDelta: number;
+  readonly desperateHullCostDelta: number;
+  readonly sectorPoolCounts: Partial<Record<DimId, number>>;
+}
+
 export interface Trajectory {
   id: DimId;
   name: string;
@@ -278,7 +290,8 @@ export interface YardItem {
 
 export interface ActionRule {
   res: NumericResource;
-  amount: (s: SaveState, c: GameConfig) => number;
+  /** `d` is required: even a rule that ignores difficulty receives it. */
+  amount: (s: SaveState, c: GameConfig, d: DifficultyRules) => number;
 }
 
 export interface GameAction {
@@ -290,7 +303,7 @@ export interface GameAction {
   consumes: ActionRule[];
   produces?: ActionRule[];
   failConsumes?: ActionRule[];
-  probability?: (s: SaveState, c: GameConfig) => number;
+  probability?: (s: SaveState, c: GameConfig, d: DifficultyRules) => number;
   logSuccess?: string;
   logFail?: string;
 }

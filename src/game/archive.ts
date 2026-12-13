@@ -89,6 +89,12 @@ export class VoyageArchive {
 
   private readonly storage: StorageLike;
   private readonly warn: ((msg: string, err?: unknown) => void) | undefined;
+  /**
+   * The one read for this instance's lifetime, shared by read() and
+   * hasDocument(). Mutations invalidate it. The document is shared: callers
+   * must treat it as readonly.
+   */
+  private cached: { result: ArchiveRead<PersistedPayload>; present: boolean } | null = null;
 
   constructor(deps: VoyageArchiveDeps) {
     this.storage = deps.storage;
@@ -97,34 +103,48 @@ export class VoyageArchive {
 
   /** Read the document without side effects; the caller decides what an unreadable archive means. */
   read(): ArchiveRead<PersistedPayload> {
+    return this.ensureRead().result;
+  }
+
+  private ensureRead(): { result: ArchiveRead<PersistedPayload>; present: boolean } {
+    this.cached ??= this.readDocument();
+    return this.cached;
+  }
+
+  private readDocument(): { result: ArchiveRead<PersistedPayload>; present: boolean } {
     let raw: string | null;
     try {
       raw = this.storage.getItem(VoyageArchive.STORAGE_KEY);
     } catch {
-      return { status: "corrupt", reason: "storage unavailable" };
+      return { result: { status: "corrupt", reason: "storage unavailable" }, present: false };
     }
-    if (!raw) return { status: "missing" };
+    if (!raw) return { result: { status: "missing" }, present: false };
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch {
-      return { status: "corrupt", reason: "invalid JSON" };
+      return { result: { status: "corrupt", reason: "invalid JSON" }, present: true };
     }
-    if (!isRecord(parsed)) return { status: "corrupt", reason: "not an object" };
+    if (!isRecord(parsed))
+      return { result: { status: "corrupt", reason: "not an object" }, present: true };
     const version = parsed["version"];
     if (version !== undefined && version !== SAVE_VERSION) {
-      if (typeof version === "number") return { status: "unsupported-version", found: version };
-      return { status: "corrupt", reason: "invalid version" };
+      if (typeof version === "number") {
+        return { result: { status: "unsupported-version", found: version }, present: true };
+      }
+      return { result: { status: "corrupt", reason: "invalid version" }, present: true };
     }
     const migrated = migrate(parsed);
-    if (!migrated) return { status: "corrupt", reason: "invalid payload" };
-    return { status: "ok", document: migrated };
+    if (!migrated)
+      return { result: { status: "corrupt", reason: "invalid payload" }, present: true };
+    return { result: { status: "ok", document: migrated }, present: true };
   }
 
   write(doc: PersistedPayload): "ok" | "invalid" | "write-failed" {
     if (!isValidPayload(doc)) return "invalid";
     try {
       this.storage.setItem(VoyageArchive.STORAGE_KEY, JSON.stringify(doc));
+      this.cached = null;
       return "ok";
     } catch (e) {
       this.warn?.("Auto-save failed to write:", e);
@@ -137,6 +157,8 @@ export class VoyageArchive {
       this.storage.removeItem(VoyageArchive.STORAGE_KEY);
     } catch (e) {
       this.warn?.("Failed to clear auto-save:", e);
+    } finally {
+      this.cached = null;
     }
   }
 
@@ -166,11 +188,8 @@ export class VoyageArchive {
     return this.write(migrated);
   }
 
+  /** Whether the key holds anything, from the shared read; storage failures count as absent. */
   hasDocument(): boolean {
-    try {
-      return !!this.storage.getItem(VoyageArchive.STORAGE_KEY);
-    } catch {
-      return false;
-    }
+    return this.ensureRead().present;
   }
 }

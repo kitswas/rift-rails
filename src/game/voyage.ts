@@ -3,7 +3,7 @@ import type { Registry } from "./registry";
 import type {
   ActionId,
   ActionRule,
-  DifficultyPreset,
+  DifficultyId,
   GameAction,
   GameConfig,
   MissionDefinition,
@@ -15,6 +15,7 @@ import type {
   TierKey,
   Trajectory,
 } from "./types";
+import type { DifficultyModule, DifficultyRules } from "./difficulty";
 import { isOwnedBy } from "./pluginKey";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
@@ -93,17 +94,20 @@ export class Voyage {
   private readonly registry: Registry;
   private readonly config: GameConfig;
   private readonly conduit: ConduitDeck;
+  private readonly difficulty: DifficultyModule;
 
   constructor(
     registry: Registry,
     config: GameConfig,
     conduit: ConduitDeck,
+    difficulty: DifficultyModule,
     initial?: SaveState,
     hooks: VoyageHooks = {},
   ) {
     this.registry = registry;
     this.config = config;
     this.conduit = conduit;
+    this.difficulty = difficulty;
     this.state = structuredClone(initial ?? createInitialState(config));
     this.state.storyProgress ??= {};
     this.state.completedMissions ??= [];
@@ -163,9 +167,16 @@ export class Voyage {
     return (tier + 1) * this.config.FORGE_BASE_FLUX_COST;
   }
 
+  /** Resolved rules for the Voyage's current difficulty. */
+  getDifficultyRules(): DifficultyRules {
+    return this.difficulty.rules(this.state.difficulty);
+  }
+
   getDesperateHullCost(): number {
-    const delta = this.registry.getDifficulty(this.state.difficulty)?.desperateHullCostDelta ?? 0;
-    return Math.max(1, this.config.DESPERATE_HULL_COST + delta);
+    return Math.max(
+      1,
+      this.config.DESPERATE_HULL_COST + this.getDifficultyRules().desperateHullCostDelta,
+    );
   }
 
   private exoName(): string | undefined {
@@ -180,7 +191,10 @@ export class Voyage {
   }
 
   getActualCost(rule: ActionRule): number {
-    return this.applyMitigation(rule.res, rule.amount(this.state, this.config));
+    return this.applyMitigation(
+      rule.res,
+      rule.amount(this.state, this.config, this.getDifficultyRules()),
+    );
   }
 
   private node(): { exploreCost: number; actions: ActionId[] } {
@@ -313,13 +327,14 @@ export class Voyage {
     }
 
     const roll = this.hooks.random?.() ?? 0.5;
-    const success = !act.probability || roll <= act.probability(this.state, this.config);
+    const rules = this.getDifficultyRules();
+    const success = !act.probability || roll <= act.probability(this.state, this.config, rules);
 
     let sound: "success" | "damage" | undefined;
     if (success) {
       if (act.produces) {
         for (const rule of act.produces) {
-          this.addRes(rule.res, rule.amount(this.state, this.config));
+          this.addRes(rule.res, rule.amount(this.state, this.config, rules));
         }
       }
       sound = "success";
@@ -580,27 +595,19 @@ export class Voyage {
       this.state.mission = null;
     }
     this.state.phase = "START";
-    this.conduit.setSectorPoolCounts(
-      this.registry.getDifficulty(this.state.difficulty)?.sectorPoolCounts,
-    );
+    this.conduit.setSectorPoolCounts(this.getDifficultyRules().sectorPoolCounts);
     this.conduit.init(sanitized.sectorBag);
     this.enforceStateBounds();
   }
 
-  resetState(preset?: DifficultyPreset): void {
+  /** Fresh voyage at the given difficulty (Standard when omitted). */
+  resetState(id?: DifficultyId): void {
     this.state = createInitialState(this.config);
-    if (preset) {
-      this.state.difficulty = preset.id;
-      if (preset.startFuel !== undefined) this.state.fuel = preset.startFuel;
-      // Starting hull can only lower the ceiling, never exceed MAX_HULL.
-      if (preset.startHull !== undefined) {
-        this.state.hull = Math.min(this.config.MAX_HULL, preset.startHull);
-      }
-    }
-    this.conduit.setSectorPoolCounts(
-      preset?.sectorPoolCounts ??
-        this.registry.getDifficulty(this.state.difficulty)?.sectorPoolCounts,
-    );
+    const rules = this.difficulty.rules(id);
+    this.state.difficulty = rules.id;
+    this.state.fuel = rules.startFuel;
+    this.state.hull = rules.startHull;
+    this.conduit.setSectorPoolCounts(rules.sectorPoolCounts);
     this.conduit.init();
   }
 

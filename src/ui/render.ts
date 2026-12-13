@@ -1,5 +1,6 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
 import { GAME_DATA } from "../game/data";
+import type { DifficultyModule } from "../game/difficulty";
 import type { SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
@@ -37,6 +38,8 @@ export function renderWreck(
   cause: string,
   // Records drive the Best/Voyages rows and the NEW BEST stamp.
   records: WreckRecords,
+  // Difficulty naming comes from the Difficulty module, not a second preset table.
+  difficulty: Pick<DifficultyModule, "label">,
 ): void {
   const set = (key: string, v: string) => {
     const e = el(key);
@@ -54,7 +57,7 @@ export function renderWreck(
   // Split resources plus realm/difficulty from the snapshot; the dt already says Realm, so the raw name only.
   if (s.dimName) set("wreckRealm", s.dimName);
   if (s.difficulty) {
-    set("wreckDifficulty", GAME_DATA.difficulties[s.difficulty]?.label ?? s.difficulty);
+    set("wreckDifficulty", difficulty.label(s.difficulty));
   }
   set("wreckHull", `${hull}%`);
   set("wreckFuel", String(fuel));

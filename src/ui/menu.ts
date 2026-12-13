@@ -2,13 +2,14 @@
 import { GAME_DATA } from "../game/data";
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
-import type { ResourceKey } from "../game/types";
+import type { DifficultyRules, ResourceKey } from "../game/types";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
 export interface MenuDeps {
   voyage: Pick<Voyage, "getSnapshot" | "getActualCost" | "canAffordAction">;
   registry: Pick<Registry, "getAction" | "getMission" | "getYardItem">;
+  getRules: () => DifficultyRules;
 }
 
 export interface MenuModule {
@@ -65,7 +66,7 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
 }
 
 export function createMenu(deps: MenuDeps): MenuModule {
-  const { voyage, registry } = deps;
+  const { voyage, registry, getRules } = deps;
   let menuSeq = 0;
 
   const addMenuItem = (
@@ -107,6 +108,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
       snap.phase === GAME_DATA.phases.mission_board || snap.phase === yardCategory,
     );
     if (snap.phase === encounter) {
+      const rules = getRules();
       for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const actId = b.dataset.actId;
         if (!actId) continue;
@@ -134,7 +136,10 @@ export function createMenu(deps: MenuDeps): MenuModule {
           ),
         );
         const odds = act.probability
-          ? Math.min(100, Math.max(0, Math.round(act.probability(snap, GAME_DATA.config) * 100)))
+          ? Math.min(
+              100,
+              Math.max(0, Math.round(act.probability(snap, GAME_DATA.config, rules) * 100)),
+            )
           : null;
         // At 100% there is no failure branch left to warn about.
         const fail =
@@ -150,7 +155,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
             : null;
         const prodStrs = (act.produces ?? []).map((rule) =>
           GAME_DATA.text.formatResVal(
-            rule.amount(snap, GAME_DATA.config),
+            rule.amount(snap, GAME_DATA.config, rules),
             GAME_DATA.resources[rule.res] ?? rule.res,
           ),
         );

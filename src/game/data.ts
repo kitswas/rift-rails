@@ -363,16 +363,6 @@ export function buildGameData(overrides?: {
   const calcEffectiveWeaponTier = (s: SaveState, c: GameConfig): number =>
     s.weaponTier + (s.crew === yard.orc!.name ? c.ORC_WPN_BONUS : 0);
 
-  const calcDifficultyPreset = (s: SaveState) => difficulties[s.difficulty ?? "normal"];
-
-  /** Difficulty shifts every hunt roll; Standard has no delta. */
-  const calcHuntWinDelta = (s: SaveState): number => calcDifficultyPreset(s)?.huntWinRateDelta ?? 0;
-
-  const calcHullDamageDelta = (s: SaveState): number =>
-    calcDifficultyPreset(s)?.hullDamageDelta ?? 0;
-
-  const calcHubCostDelta = (s: SaveState): number => calcDifficultyPreset(s)?.hubCostDelta ?? 0;
-
   const actions: Record<ActionId, GameAction> = {
     hub_yard: {
       label: "Visit the depot",
@@ -416,7 +406,7 @@ export function buildGameData(overrides?: {
         { res: "energy", amount: (_s, c) => c.RES_DRILL_ENERGY },
         {
           res: "hull",
-          amount: (s, c) => Math.max(1, c.RES_DRILL_HULL_DMG + calcHullDamageDelta(s)),
+          amount: (_s, c, d) => Math.max(1, c.RES_DRILL_HULL_DMG + d.hullDamageDelta),
         },
       ],
       produces: [{ res: "flux", amount: (_s, c) => c.RES_DRILL_FLUX }],
@@ -430,12 +420,10 @@ export function buildGameData(overrides?: {
         { res: "energy", amount: (_s, c) => c.MAZE_BLAST_ENERGY },
         {
           res: "hull",
-          amount: (s, c) =>
+          amount: (s, c, d) =>
             Math.max(
               0,
-              c.MAZE_BLAST_BASE_DMG -
-                s.engineTier * c.MAZE_BLAST_TIER_REDUC +
-                calcHullDamageDelta(s),
+              c.MAZE_BLAST_BASE_DMG - s.engineTier * c.MAZE_BLAST_TIER_REDUC + d.hullDamageDelta,
             ),
         },
       ],
@@ -462,12 +450,12 @@ export function buildGameData(overrides?: {
       label: "Engage Solitary Beast",
       uiClass: dom.classes.btnEnergy,
       requires: {},
-      probability: (s, c) =>
+      probability: (s, c, d) =>
         hitChance(
           c.HUNT_SOLITARY_WIN_RATE,
           c.HUNT_SOLITARY_MAX_CHANCE,
           calcEffectiveWeaponTier(s, c),
-          calcHuntWinDelta(s),
+          d.huntWinRateDelta,
           c.MAX_TIER,
         ),
       consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_SOLITARY_ENERGY }],
@@ -478,7 +466,7 @@ export function buildGameData(overrides?: {
       failConsumes: [
         {
           res: "hull",
-          amount: (s, c) => Math.max(1, c.HUNT_SOLITARY_HULL_DMG + calcHullDamageDelta(s)),
+          amount: (_s, c, d) => Math.max(1, c.HUNT_SOLITARY_HULL_DMG + d.hullDamageDelta),
         },
       ],
       logSuccess: "The beast fell. Its crystal gave Fuel and Flux.",
@@ -488,12 +476,12 @@ export function buildGameData(overrides?: {
       label: "Ambush Wild Pack",
       uiClass: dom.classes.btnEnergy,
       requires: {},
-      probability: (s, c) =>
+      probability: (s, c, d) =>
         hitChance(
           c.HUNT_PACK_WIN_RATE,
           c.HUNT_PACK_MAX_CHANCE,
           calcEffectiveWeaponTier(s, c),
-          calcHuntWinDelta(s),
+          d.huntWinRateDelta,
           c.MAX_TIER,
         ),
       consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_PACK_ENERGY }],
@@ -505,12 +493,12 @@ export function buildGameData(overrides?: {
       label: "Big Beast Raid",
       uiClass: dom.classes.btnEnergy,
       requires: { weaponTier: config.HUNT_DEEP_WPN_REQ },
-      probability: (s, c) =>
+      probability: (s, c, d) =>
         hitChance(
           c.HUNT_DEEP_WIN_RATE,
           c.HUNT_DEEP_MAX_CHANCE,
           calcEffectiveWeaponTier(s, c),
-          calcHuntWinDelta(s),
+          d.huntWinRateDelta,
           c.MAX_TIER,
         ),
       consumes: [{ res: "energy", amount: (_s, c) => c.HUNT_DEEP_ENERGY }],
@@ -521,7 +509,7 @@ export function buildGameData(overrides?: {
       failConsumes: [
         {
           res: "hull",
-          amount: (s, c) => Math.max(1, c.HUNT_DEEP_HULL_DMG + calcHullDamageDelta(s)),
+          amount: (_s, c, d) => Math.max(1, c.HUNT_DEEP_HULL_DMG + d.hullDamageDelta),
         },
       ],
       logSuccess: "The big beast fell. Collected lots of Flux and Fuel.",
@@ -531,7 +519,10 @@ export function buildGameData(overrides?: {
       label: "Dockyard Repairs",
       requires: {},
       consumes: [
-        { res: "flux", amount: (s, c) => Math.max(1, c.HUB_REST_FLUX_COST + calcHubCostDelta(s)) },
+        {
+          res: "flux",
+          amount: (_s, c, d) => Math.max(1, c.HUB_REST_FLUX_COST + d.hubCostDelta),
+        },
       ],
       produces: [{ res: "hull", amount: (_s, c) => c.HUB_REST_HULL_YIELD }],
       logSuccess: "The Mission Hub repaired your Hull.",
@@ -542,10 +533,10 @@ export function buildGameData(overrides?: {
       consumes: [
         {
           res: "flux",
-          amount: (s, c) =>
+          amount: (s, c, d) =>
             Math.max(
               1,
-              c.HUB_FUEL_BASE_COST + s.engineTier * c.HUB_FUEL_TIER_COST + calcHubCostDelta(s),
+              c.HUB_FUEL_BASE_COST + s.engineTier * c.HUB_FUEL_TIER_COST + d.hubCostDelta,
             ),
         },
       ],

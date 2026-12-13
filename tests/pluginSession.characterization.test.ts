@@ -11,9 +11,11 @@ import JSZip from "jszip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { PluginHost } from "../src/game/host";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
 import type { PluginMounter, SettingsStorage } from "../src/game/pluginSession";
+import { fitHostStorage } from "../src/game/pluginStorageBudget";
 import { PLUGIN_MOUNT_TIMEOUT_MS, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
 import { VoyageArchive } from "../src/game/archive";
@@ -202,7 +204,12 @@ function makeVoyage(): Voyage {
     random: () => 0.5,
   });
   conduit.init();
-  return new Voyage(new Registry(), GAME_DATA.config, conduit);
+  return new Voyage(
+    new Registry(),
+    GAME_DATA.config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+  );
 }
 
 function makeSession(
@@ -355,7 +362,9 @@ describe("resume reconciliation", () => {
 
   it("only exposes restored host storage to work done after the restore", async () => {
     const earlier = makeHost();
-    earlier.host.restoreHostStorage({ "resume-storage": { token: "saved" } });
+    earlier.host.restoreHostStorage(
+      fitHostStorage({ "resume-storage": { token: "saved" } }).storage,
+    );
     await earlier.host.loadZip(
       await makeZip(
         "resume-storage",
@@ -381,7 +390,9 @@ describe("resume reconciliation", () => {
          };`,
       ),
     );
-    later.host.restoreHostStorage({ "resume-storage-late": { token: "saved" } });
+    later.host.restoreHostStorage(
+      fitHostStorage({ "resume-storage-late": { token: "saved" } }).storage,
+    );
     await vi.waitFor(() => expect(later.logs).toContain("[resume-storage-late] token:undefined"));
   });
 
@@ -403,7 +414,7 @@ describe("resume reconciliation", () => {
 
     host.emit("afterAction", {});
     await host.whenIdle();
-    host.restoreHostStorage({ "resume-replace": { token: "saved" } });
+    host.restoreHostStorage(fitHostStorage({ "resume-replace": { token: "saved" } }).storage);
     host.emit("afterAction", {});
     await host.whenIdle();
 

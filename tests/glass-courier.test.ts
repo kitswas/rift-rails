@@ -7,6 +7,7 @@ import glassCourier from "../packages/glass-courier/main";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { isCompatible, parseManifest } from "../src/game/manifest";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { StorylineService, validateStoryline } from "../src/game/storyline";
 import type { StoryScene, StoryTrigger } from "../src/game/storyline";
@@ -37,7 +38,12 @@ function makeVoyage(): Voyage {
     random: () => 0.5,
   });
   conduit.init();
-  return new Voyage(new Registry(), GAME_DATA.config, conduit);
+  return new Voyage(
+    new Registry(),
+    GAME_DATA.config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+  );
 }
 
 function mountPlugin(storage = new Map<string, unknown>()) {

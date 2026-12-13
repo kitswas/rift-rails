@@ -458,11 +458,11 @@ describe("plugin registration", () => {
     });
 
     const action = actions.get("test-plugin:trade") as {
-      consumes: { amount: (state: unknown, config: unknown) => number }[];
-      produces: { amount: (state: unknown, config: unknown) => number }[];
+      consumes: { amount: (state: unknown, config: unknown, rules: unknown) => number }[];
+      produces: { amount: (state: unknown, config: unknown, rules: unknown) => number }[];
     };
-    expect(action.consumes[0]?.amount({}, {})).toBe(2);
-    expect(action.produces[0]?.amount({}, {})).toBe(3);
+    expect(action.consumes[0]?.amount({}, {}, {})).toBe(2);
+    expect(action.produces[0]?.amount({}, {}, {})).toBe(3);
     expect(nodes.get("test-plugin:market")).toMatchObject({ actions: ["test-plugin:trade"] });
   });
 

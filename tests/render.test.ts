@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { appendLog, renderVitals, renderWreck } from "../src/ui/render";
 import type { SaveState } from "../src/game/types";
 
+const difficulty = { label: (id: string | undefined): string => `label:${id}` };
+
 describe("appendLog", () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="story-log"></div>';
@@ -76,6 +78,7 @@ describe("renderWreck", () => {
       false,
       "TRAIN WRECKED.",
       { bestWaypoint: 12, voyages: 1, newBest: true },
+      difficulty,
     );
     expect(document.getElementById("wreck-title")?.textContent).toBe("TRAIN WRECKED");
     expect(document.getElementById("wreck-waypoint")?.textContent).toBe("Waypoint 12");
@@ -83,7 +86,7 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-build")?.textContent).not.toContain("None");
     // The dt carries the word Realm, so the wreck row shows the raw dimName only.
     expect(document.getElementById("wreck-realm")?.textContent).toBe("Wilds");
-    expect(document.getElementById("wreck-difficulty")?.textContent).toBe("Survival");
+    expect(document.getElementById("wreck-difficulty")?.textContent).toBe("label:hard");
     expect(document.getElementById("wreck-hull")?.textContent).toBe("0%");
     expect(document.getElementById("wreck-fuel")?.textContent).toBe("5");
     expect(document.getElementById("wreck-flux")?.textContent).toBe("40");
@@ -112,6 +115,7 @@ describe("renderWreck", () => {
       true,
       "STRANDED.",
       { bestWaypoint: 20, voyages: 4, newBest: false },
+      difficulty,
     );
     expect(document.getElementById("wreck-title")?.textContent).toBe("STRANDED");
     // Hull is points (8 of 20 max); the wreck screen speaks percent.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
 import type { SaveState } from "../src/game/types";
@@ -264,9 +265,6 @@ function makeRegistry(): Registry {
   for (const [id, def] of Object.entries(GAME_DATA.actions)) registry.registerAction(id, def);
   registry.registerAction(PLUGIN_ACTION.id, PLUGIN_ACTION);
   for (const node of Object.values(GAME_DATA.nodes)) registry.registerNode(node.id, node);
-  for (const [id, preset] of Object.entries(GAME_DATA.difficulties)) {
-    registry.registerDifficulty(id, preset);
-  }
   for (const [key, item] of Object.entries(GAME_DATA.yard)) registry.registerYardItem(key, item);
   return registry;
 }
@@ -293,9 +291,18 @@ function makeVoyage(entry: MatrixCase): { registry: Registry; voyage: Voyage } {
     dimName: GAME_DATA.nodes[entry.dimId]?.label ?? entry.dimId,
     ...entry.state,
   };
-  const voyage = new Voyage(registry, GAME_DATA.config, makeConduit(entry.seed), initial, {
-    random: mulberry32(entry.seed),
-  });
+  const voyage = new Voyage(
+    registry,
+    GAME_DATA.config,
+    makeConduit(entry.seed),
+    new DifficultyModule({
+      presets: GAME_DATA.difficulties,
+      config: GAME_DATA.config,
+      baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    }),
+    initial,
+    { random: mulberry32(entry.seed) },
+  );
   return { registry, voyage };
 }
 
@@ -305,7 +312,7 @@ function makeVoyage(entry: MatrixCase): { registry: Registry; voyage: Voyage } {
  *
  * - consumes / failConsumes: "resource:amount" via voyage.getActualCost, so
  *   Exoplating mitigation is included; produces: the raw rule amount.
- * - probability: action.probability(state, config), or null when absent.
+ * - probability: action.probability(state, config, rules), or null when absent.
  * - execution: "menu:<phase>", "success", "fail" (rolled a loss) or "denied"
  *   (unaffordable, so executeAction made no roll).
  * - after: [hull, fuel, flux, rep, energy, engineTier, weaponTier, phase].
@@ -340,12 +347,13 @@ function quote(entry: MatrixCase, actionId: string): QuoteLine {
   const affordable = voyage.canAffordAction(action);
   const consumes = action.consumes.map((rule) => `${rule.res}:${voyage.getActualCost(rule)}`);
   const produces = (action.produces ?? []).map(
-    (rule) => `${rule.res}:${rule.amount(voyage.state, config)}`,
+    (rule) => `${rule.res}:${rule.amount(voyage.state, config, voyage.getDifficultyRules())}`,
   );
   const failConsumes = (action.failConsumes ?? []).map(
     (rule) => `${rule.res}:${voyage.getActualCost(rule)}`,
   );
-  const probability = action.probability?.(voyage.state, config) ?? null;
+  const probability =
+    action.probability?.(voyage.state, config, voyage.getDifficultyRules()) ?? null;
 
   const result = voyage.executeAction(actionId);
   const execution = result.isMenu

@@ -2,19 +2,9 @@
 // Presets, config and the sector baseline are injected; this module never reads GAME_DATA.
 
 import { DIFFICULTY_IDS } from "./types";
-import type { DifficultyId, DifficultyPreset, DimId, GameConfig } from "./types";
+import type { DifficultyId, DifficultyPreset, DifficultyRules, DimId, GameConfig } from "./types";
 
-/** Fully resolved difficulty modifiers: every field is concrete. */
-export interface DifficultyRules {
-  readonly id: DifficultyId;
-  readonly startFuel: number;
-  readonly startHull: number;
-  readonly huntWinRateDelta: number;
-  readonly hullDamageDelta: number;
-  readonly hubCostDelta: number;
-  readonly desperateHullCostDelta: number;
-  readonly sectorPoolCounts: Partial<Record<DimId, number>>;
-}
+export type { DifficultyRules } from "./types";
 
 export interface DifficultyModuleOptions {
   presets: Record<string, DifficultyPreset>;
@@ -56,6 +46,11 @@ export class DifficultyModule {
   /** Display label for an id; unknown ids read as the fallback preset. */
   label(id: string | undefined): string {
     return this.resolve(id)?.label ?? this.fallbackId;
+  }
+
+  /** Presentation view of an id's preset; unknown ids resolve to the fallback. */
+  preset(id: string | undefined): DifficultyPreset | undefined {
+    return this.resolve(id);
   }
 
   /**
