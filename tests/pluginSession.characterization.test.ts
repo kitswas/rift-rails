@@ -15,8 +15,9 @@ import { PluginHost } from "../src/game/host";
 import { ENABLED_KEY, PluginSettings, pluginSettings } from "../src/game/pluginSettings";
 import { PLUGIN_MOUNT_TIMEOUT_MS, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
+import { VoyageArchive } from "../src/game/archive";
+import type { StorageLike } from "../src/game/archive";
 import { SaveSystem } from "../src/game/save";
-import type { StorageLike } from "../src/game/save";
 import { createTutorial, TUTORIAL_PLUGIN_ID } from "../src/game/tutorial";
 import { Voyage } from "../src/game/voyage";
 import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
@@ -462,7 +463,7 @@ describe("tutorial membership", () => {
       getEnabledPlugins: () => readEnabled(),
     });
     save.save();
-    const payload = JSON.parse(storage.map.get(SaveSystem.STORAGE_KEY) ?? "{}") as {
+    const payload = JSON.parse(storage.map.get(VoyageArchive.STORAGE_KEY) ?? "{}") as {
       enabledPlugins?: string[];
     };
     expect(payload.enabledPlugins).toEqual(["other-plugin"]);
@@ -588,7 +589,7 @@ describe("save payload membership", () => {
     save.save();
     const read = (): string[] | undefined =>
       (
-        JSON.parse(storage.map.get(SaveSystem.STORAGE_KEY) ?? "{}") as {
+        JSON.parse(storage.map.get(VoyageArchive.STORAGE_KEY) ?? "{}") as {
           enabledPlugins?: string[];
         }
       ).enabledPlugins;
