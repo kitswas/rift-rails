@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
-import { PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
+import {
+  MAX_ARRAY_LEN,
+  MAX_HOST_STORAGE_BYTES,
+  MAX_IMPORT_CHARS,
+  MAX_PLUGIN_KEYS,
+  PLUGIN_STORAGE_BUDGET,
+} from "../src/game/policy";
 import { SaveSystem, migratePayload, SAVE_VERSION } from "../src/game/save";
 import type { StorageLike } from "../src/game/save";
 import { Voyage } from "../src/game/voyage";
@@ -195,6 +201,72 @@ describe("migratePayload rejection", () => {
   it("rejects a version more than 10 above SAVE_VERSION", () => {
     expect(migratePayload({ ...validPayload(), version: SAVE_VERSION + 11 })).toBeNull();
   });
+
+  it("rejects non-record payloads without throwing", () => {
+    for (const raw of [null, 42, "payload", true, []]) {
+      expect(migratePayload(raw)).toBeNull();
+    }
+  });
+
+  it("keeps enabledPlugins bounded, filtered and string-only", () => {
+    const keep = (enabledPlugins: unknown): string[] | undefined =>
+      migratePayload({ ...validPayload(), enabledPlugins })?.enabledPlugins;
+    expect(keep(Array.from({ length: MAX_ARRAY_LEN }, () => "p"))).toHaveLength(MAX_ARRAY_LEN);
+    expect(keep(Array.from({ length: MAX_ARRAY_LEN + 1 }, () => "p"))).toEqual([]);
+    expect(keep("p")).toEqual([]);
+    expect(keep(["a", 7])).toEqual(["a"]);
+  });
+
+  it("rejects a hostStorage value that is not a record of bags", () => {
+    expect(migratePayload({ ...validPayload(), hostStorage: 42 })).toBeNull();
+  });
+
+  it("caps hostStorage at the legacy bag count", () => {
+    const bags = (count: number): Record<string, Record<string, unknown>> =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => [`p${i}`, { melts: 1 }]));
+    expect(
+      migratePayload({ ...validPayload(), hostStorage: bags(MAX_PLUGIN_KEYS + 1) }),
+    ).toBeNull();
+    expect(
+      migratePayload({ ...validPayload(), hostStorage: bags(MAX_PLUGIN_KEYS) }),
+    ).not.toBeNull();
+  });
+
+  it("accepts hostStorage JSON at exactly the storage ceiling", () => {
+    const hostStorage = { p: { s: "x".repeat(MAX_HOST_STORAGE_BYTES - 14) } };
+    expect(JSON.stringify(hostStorage)).toHaveLength(MAX_HOST_STORAGE_BYTES);
+    expect(migratePayload({ ...validPayload(), hostStorage })).not.toBeNull();
+  });
+
+  it("defaults absent legacy fields", () => {
+    const payload = validPayload();
+    delete payload["pluginState"];
+    delete payload["storyProgress"];
+    delete payload["completedMissions"];
+    delete payload["difficulty"];
+    const migrated = migratePayload(payload);
+    expect(migrated).not.toBeNull();
+    expect(migrated?.pluginState).toEqual({});
+    expect(migrated?.storyProgress).toEqual({});
+    expect(migrated?.completedMissions).toEqual([]);
+    expect(migrated?.difficulty).toBe("normal");
+  });
+
+  it("keeps a saved difficulty and plugin state", () => {
+    const migrated = migratePayload({
+      ...validPayload(),
+      difficulty: "hard",
+      pluginState: { p: 1 },
+    });
+    expect(migrated?.difficulty).toBe("hard");
+    expect(migrated?.pluginState).toEqual({ p: 1 });
+  });
+
+  it("rejects hostStorage that cannot be serialized", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic["self"] = cyclic;
+    expect(migratePayload({ ...validPayload(), hostStorage: { p: cyclic } })).toBeNull();
+  });
 });
 
 describe("legacy voyage payload", () => {
@@ -344,5 +416,320 @@ describe("SaveSystem save/load round-trip", () => {
     voyage.setTutorialInProgress(true);
     voyage.loadState(tampered);
     expect(voyage.state.tutorialInProgress).toBe(false);
+  });
+});
+
+describe("SaveSystem plugin state", () => {
+  it("persists live plugin state", () => {
+    const storage = makeStorage();
+    const voyage = makeVoyage();
+    voyage.state.pluginState = { fixture: { melts: 2 } };
+    const save = new SaveSystem({ storage, voyage });
+    save.save();
+    expect(new SaveSystem({ storage, voyage }).load()?.pluginState).toEqual({
+      fixture: { melts: 2 },
+    });
+  });
+
+  it("saves an empty enabledPlugins list when no provider is given", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    save.save();
+    expect(save.load()?.enabledPlugins).toEqual([]);
+  });
+});
+
+describe("SaveSystem optional dependencies", () => {
+  it("skips an invalid auto-save without a warn handler", () => {
+    const storage = makeStorage();
+    const voyage = makeVoyage();
+    const save = new SaveSystem({ storage, voyage });
+    voyage.state.fuel = -1;
+    expect(() => save.save()).not.toThrow();
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+  });
+
+  it("warns instead of throwing when the archive cannot be written", () => {
+    const storage = makeStorage();
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    const warn = vi.fn();
+    const save = new SaveSystem({ storage, voyage: makeVoyage(), warn });
+    expect(() => save.save()).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports write-failed when an import cannot be written", () => {
+    const storage = makeStorage();
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(save.importSave(JSON.stringify(validPayload()))).toBe("write-failed");
+  });
+
+  it("warns optionally when the archive cannot be written", () => {
+    const storage = makeStorage();
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(() => save.save()).not.toThrow();
+  });
+});
+
+describe("SaveSystem applyHostStorage", () => {
+  it("ignores missing and non-record storage", () => {
+    const restore = vi.fn();
+    const save = new SaveSystem({
+      storage: makeStorage(),
+      voyage: makeVoyage(),
+      restoreHostStorage: restore,
+    });
+    save.applyHostStorage(null);
+    save.applyHostStorage(undefined);
+    save.applyHostStorage([] as unknown as Record<string, Record<string, unknown>>);
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when no restore callback is configured", () => {
+    const save = new SaveSystem({ storage: makeStorage(), voyage: makeVoyage() });
+    expect(() => save.applyHostStorage({ p: { a: 1 } })).not.toThrow();
+  });
+
+  it("warns only when the host budget drops storage", () => {
+    const warn = vi.fn();
+    const save = new SaveSystem({
+      storage: makeStorage(),
+      voyage: makeVoyage(),
+      restoreHostStorage: () => {},
+      warn,
+    });
+    save.applyHostStorage({ p: { small: 1 } });
+    expect(warn).not.toHaveBeenCalled();
+    const oversized = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
+    );
+    save.applyHostStorage(oversized);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SaveSystem load and export failures", () => {
+  it("returns null without warning when no save is archived", () => {
+    const warn = vi.fn();
+    const save = new SaveSystem({ storage: makeStorage(), voyage: makeVoyage(), warn });
+    expect(save.load()).toBeNull();
+    expect(save.exportSave()).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns and returns null when the archived save is unreadable", () => {
+    const storage = makeStorage();
+    storage.map.set(SaveSystem.STORAGE_KEY, "{");
+    const warn = vi.fn();
+    const save = new SaveSystem({ storage, voyage: makeVoyage(), warn });
+    expect(save.load()).toBeNull();
+    expect(save.exportSave()).toBeNull();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("warns and returns null for an unsupported payload shape", () => {
+    const storage = makeStorage();
+    storage.map.set(SaveSystem.STORAGE_KEY, JSON.stringify({ version: 99 }));
+    const warn = vi.fn();
+    const save = new SaveSystem({ storage, voyage: makeVoyage(), warn });
+    expect(save.load()).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts an import at exactly the import size limit", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    const base = JSON.stringify(validPayload());
+    const padded = base + " ".repeat(MAX_IMPORT_CHARS - base.length);
+    expect(padded).toHaveLength(MAX_IMPORT_CHARS);
+    expect(save.importSave(padded)).toBe("ok");
+  });
+
+  it("tracks and clears the archive", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(save.hasSave()).toBe(false);
+    save.save();
+    expect(save.hasSave()).toBe(true);
+    save.clear();
+    expect(save.hasSave()).toBe(false);
+  });
+
+  it("returns null for an unsupported shape without a warn handler", () => {
+    const storage = makeStorage();
+    storage.map.set(SaveSystem.STORAGE_KEY, JSON.stringify({ version: 99 }));
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(save.load()).toBeNull();
+  });
+
+  it("returns null for an unreadable export without a warn handler", () => {
+    const storage = makeStorage();
+    storage.map.set(SaveSystem.STORAGE_KEY, "{");
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(save.exportSave()).toBeNull();
+  });
+
+  it("tolerates storage failures on clear and hasSave", () => {
+    const storage = makeStorage();
+    storage.removeItem = () => {
+      throw new Error("gone");
+    };
+    storage.getItem = () => {
+      throw new Error("gone");
+    };
+    const warn = vi.fn();
+    const save = new SaveSystem({ storage, voyage: makeVoyage(), warn });
+    expect(() => save.clear()).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(save.hasSave()).toBe(false);
+  });
+
+  it("clears without a warn handler when storage fails", () => {
+    const storage = makeStorage();
+    storage.removeItem = () => {
+      throw new Error("gone");
+    };
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(() => save.clear()).not.toThrow();
+  });
+});
+
+describe("SaveSystem saveAsync", () => {
+  it("coalesces concurrent saves and saves once even if the cap fires late", async () => {
+    const storage = makeStorage();
+    const writes: string[] = [];
+    const setItem = storage.setItem;
+    storage.setItem = (key, value) => {
+      writes.push(key);
+      setItem(key, value);
+    };
+    let idleResolve!: () => void;
+    const idle = new Promise<void>((resolve) => {
+      idleResolve = resolve;
+    });
+    const timers: Array<() => void> = [];
+    const save = new SaveSystem({
+      storage,
+      voyage: makeVoyage(),
+      setTimeoutFn: (cb) => timers.push(cb),
+      waitForIdle: () => idle,
+    });
+    const first = save.saveAsync();
+    expect(save.saveAsync()).toBe(first);
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+    idleResolve();
+    await first;
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    // The safety cap later fires after the save already settled: it must not save twice.
+    timers[0]!();
+    expect(writes).toHaveLength(1);
+  });
+
+  it("waits for idle when no timer is injected", async () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({
+      storage,
+      voyage: makeVoyage(),
+      waitForIdle: () => Promise.resolve(),
+    });
+    await save.saveAsync();
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+  });
+
+  it("schedules the zero-delay fallback after the safety cap", () => {
+    const storage = makeStorage();
+    const timers: Array<() => void> = [];
+    const save = new SaveSystem({
+      storage,
+      voyage: makeVoyage(),
+      setTimeoutFn: (cb) => timers.push(cb),
+    });
+    void save.saveAsync();
+    expect(timers).toHaveLength(2);
+    timers[1]!();
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+  });
+
+  it("falls back to real timers when no scheduler is injected", async () => {
+    vi.useFakeTimers();
+    try {
+      const cappedStorage = makeStorage();
+      const capped = new SaveSystem({
+        storage: cappedStorage,
+        voyage: makeVoyage(),
+        waitForIdle: () => new Promise<void>(() => {}),
+      });
+      void capped.saveAsync();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(cappedStorage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+
+      const deferredStorage = makeStorage();
+      const deferred = new SaveSystem({ storage: deferredStorage, voyage: makeVoyage() });
+      void deferred.saveAsync();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(deferredStorage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("SaveSystem audio prefs", () => {
+  it("round-trips explicit prefs and drops unknown fields", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    for (const mode of ["rails", "telemetry", "none"] as const) {
+      save.saveAudioPrefs({ mode });
+      expect(save.loadAudioPrefs()).toEqual({ mode });
+    }
+    save.saveAudioPrefs({ mode: "none", ambientSlider: 0, sfxSlider: 100, muted: true });
+    expect(save.loadAudioPrefs()).toEqual({
+      mode: "none",
+      ambientSlider: 0,
+      sfxSlider: 100,
+      muted: true,
+    });
+    storage.map.set(
+      SaveSystem.AUDIO_KEY,
+      JSON.stringify({ mode: "bogus", ambientSlider: 101, sfxSlider: -1, muted: "yes", extra: 1 }),
+    );
+    expect(save.loadAudioPrefs()).toEqual({});
+  });
+
+  it("uses the sound snapshot when no prefs are passed", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({
+      storage,
+      voyage: makeVoyage(),
+      sound: { prefsSnapshot: () => ({ muted: true }) },
+    });
+    save.saveAudioPrefs();
+    expect(save.loadAudioPrefs()).toEqual({ muted: true });
+  });
+
+  it("does nothing without prefs and tolerates unreadable storage", () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    save.saveAudioPrefs();
+    expect(storage.map.has(SaveSystem.AUDIO_KEY)).toBe(false);
+    storage.map.set(SaveSystem.AUDIO_KEY, "not json");
+    expect(save.loadAudioPrefs()).toBeNull();
+    storage.map.set(SaveSystem.AUDIO_KEY, "42");
+    expect(save.loadAudioPrefs()).toBeNull();
+  });
+});
+
+describe("SaveSystem storage keys", () => {
+  it("keeps the persisted keys stable for existing saves", () => {
+    expect(SaveSystem.STORAGE_KEY).toBe("rift_rails_auto_save");
+    expect(SaveSystem.AUDIO_KEY).toBe("rift_rails_audio_prefs");
   });
 });

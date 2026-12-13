@@ -90,6 +90,15 @@ describe("validateVoyageSave", () => {
     expect(validateVoyageSave(payload)).toBe(true);
   });
 
+  const missionBase = {
+    id: "m1",
+    label: "Supply Run",
+    steps: ["hunt"],
+    index: 0,
+    rewardFlux: 1,
+    rewardRep: 1,
+  };
+
   const malformed: Array<[string, string, unknown]> = [
     ["jumpCount", "zero", 0],
     ["jumpCount", "above the cap", Number.MAX_SAFE_INTEGER + 1],
@@ -170,10 +179,217 @@ describe("validateVoyageSave", () => {
     ],
     ["difficulty", "an unknown id", "nightmare"],
     ["pluginState", "an array", ["x"]],
+    ["mission", "a non-string id", { ...missionBase, id: 5 }],
+    ["mission", "a primitive", 5],
+    ["mission", "a non-string label", { ...missionBase, label: {} }],
+    ["mission", "a non-string step", { ...missionBase, steps: ["hunt", 7] }],
+    ["mission", "a NaN index", { ...missionBase, index: Number.NaN }],
+    ["mission", "a non-string rewardRep", { ...missionBase, rewardRep: "1" }],
+    ["mission", "a NaN rewardRep", { ...missionBase, rewardRep: Number.NaN }],
+    ["mission", "a negative rewardRep", { ...missionBase, rewardRep: -1 }],
+    ["storyProgress", "a null entry", { "p:story": null }],
+    [
+      "storyProgress",
+      "a non-string nodeId",
+      { "p:story": { status: "active", nodeId: 5, waiting: false, trace: [] } },
+    ],
+    [
+      "storyProgress",
+      "a non-boolean waiting",
+      { "p:story": { status: "active", nodeId: "signal", waiting: "no", trace: [] } },
+    ],
+    [
+      "storyProgress",
+      "a non-array trace",
+      { "p:story": { status: "active", nodeId: "signal", waiting: false, trace: "x" } },
+    ],
+    [
+      "storyProgress",
+      "a non-record trace entry",
+      { "p:story": { status: "active", nodeId: "signal", waiting: false, trace: [null] } },
+    ],
+    [
+      "storyProgress",
+      "a non-string trace nodeId",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [{ nodeId: 1, choiceId: "c" }],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "a non-string trace choiceId",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [{ nodeId: "n", choiceId: 1 }],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "an oversized trace nodeId",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [{ nodeId: "n".repeat(33), choiceId: "c" }],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "an oversized trace choiceId",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [{ nodeId: "n", choiceId: "c".repeat(33) }],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "an oversized nodeId",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "n".repeat(33),
+          waiting: false,
+          trace: [],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "a non-string trace nodeId with a length",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [{ nodeId: [], choiceId: "c" }],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "a non-string trace choiceId with a length",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [{ nodeId: "n", choiceId: [] }],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "an oversized storyline key",
+      {
+        ["k".repeat(101)]: {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: [],
+        },
+      },
+    ],
+    [
+      "storyProgress",
+      "a trace longer than the cap",
+      {
+        "p:story": {
+          status: "active",
+          nodeId: "signal",
+          waiting: false,
+          trace: Array.from({ length: 17 }, (_, i) => ({ nodeId: `n${i}`, choiceId: "c" })),
+        },
+      },
+    ],
   ];
 
   it.each(malformed)("rejects %s when it is %s", (field, _why, value) => {
     expect(validateVoyageSave(payloadWith({ [field]: value }))).toBe(false);
+  });
+
+  it("accepts mission fields and string arrays at their exact caps", () => {
+    const mission = {
+      id: "x".repeat(100),
+      label: "y".repeat(200),
+      steps: Array.from({ length: 100 }, (_, i) => `n${i}`),
+      index: 0,
+      rewardFlux: 0,
+      rewardRep: 0,
+    };
+    expect(validateVoyageSave(payloadWith({ mission }))).toBe(true);
+    expect(
+      validateVoyageSave(payloadWith({ sectorBag: Array.from({ length: 1000 }, () => "hunt") })),
+    ).toBe(true);
+  });
+
+  it("accepts story progress at its exact per-field caps", () => {
+    const nodeId = "n".repeat(32);
+    const progress = {
+      status: "active",
+      nodeId,
+      waiting: true,
+      trace: Array.from({ length: 16 }, () => ({ nodeId, choiceId: "c".repeat(32) })),
+    };
+    const storyProgress = { ["k".repeat(100)]: progress };
+    expect(validateVoyageSave(payloadWith({ storyProgress }))).toBe(true);
+  });
+
+  it("accepts exactly 32 storylines", () => {
+    const storyProgress = Object.fromEntries(
+      Array.from({ length: 32 }, (_, i) => [
+        `p${i}`,
+        { status: "active", nodeId: "signal", waiting: false, trace: [] },
+      ]),
+    );
+    expect(validateVoyageSave(payloadWith({ storyProgress }))).toBe(true);
+  });
+
+  it("accepts pluginState with exactly 200 keys", () => {
+    const pluginState = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`key-${i}`, i]));
+    expect(validateVoyageSave(payloadWith({ pluginState }))).toBe(true);
+  });
+
+  it("accepts pluginState whose JSON is exactly 64KB", () => {
+    const pluginState = { big: "x".repeat(64 * 1024 - 10) };
+    expect(JSON.stringify(pluginState)).toHaveLength(64 * 1024);
+    expect(validateVoyageSave(payloadWith({ pluginState }))).toBe(true);
+  });
+
+  it("accepts story progress whose JSON is exactly 64KB", () => {
+    // Control characters expand six-fold in JSON, so this valid shape lands on
+    // the byte ceiling exactly: the ceiling is inclusive.
+    const nodeId = "\u0001".repeat(32);
+    const choiceId = "\u0001".repeat(24);
+    const progress = {
+      status: "active",
+      nodeId,
+      waiting: false,
+      trace: Array.from({ length: 13 }, () => ({ nodeId, choiceId })),
+    };
+    const keyLengths = [100, 100, 100, 100, 100, 100, 100, 15, 3, 3, 3, 3, 3];
+    const storyProgress = Object.fromEntries(
+      keyLengths.map((length, i) => [
+        `k${String(i).padStart(2, "0")}${"x".repeat(length - 3)}`,
+        progress,
+      ]),
+    );
+    expect(JSON.stringify(storyProgress)).toHaveLength(64 * 1024);
+    expect(validateVoyageSave(payloadWith({ storyProgress }))).toBe(true);
   });
 
   it("rejects storyProgress with more than 32 entries", () => {
@@ -309,6 +525,119 @@ describe("restoreVoyageSave idempotence", () => {
   });
 });
 
+describe("restoreVoyageSave fallbacks", () => {
+  it("keeps live values when a saved scalar is unusable", () => {
+    const current = {
+      ...createInitialState(GAME_DATA.config),
+      jumpCount: 5,
+      hull: 10,
+      energy: 4,
+      module: "Repair Rig",
+      carriage: "Hauler",
+      crew: "Scout",
+      dimId: "hub" as const,
+      dimName: "Scrapyard Outpost",
+    };
+    const restored = restoreVoyageSave(
+      {
+        jumpCount: Number.NaN,
+        hull: Number.POSITIVE_INFINITY,
+        energy: Number.NaN,
+        module: 42,
+        carriage: 42,
+        crew: 42,
+        dimId: 42,
+        dimName: 42,
+      } as unknown as SerializedVoyage,
+      makeContext({ current }),
+    );
+    expect(restored.jumpCount).toBe(5);
+    expect(restored.hull).toBe(10);
+    expect(restored.energy).toBe(4);
+    expect(restored.module).toBe("Repair Rig");
+    expect(restored.carriage).toBe("Hauler");
+    expect(restored.crew).toBe("Scout");
+    expect(restored.dimId).toBe("hub");
+    expect(restored.dimName).toBe("Scrapyard Outpost");
+  });
+
+  it("keeps live ids when a saved id is empty", () => {
+    const current = {
+      ...createInitialState(GAME_DATA.config),
+      dimId: "hub" as const,
+      dimName: "Scrapyard Outpost",
+    };
+    const restored = restoreVoyageSave(
+      { dimId: "", dimName: "" } as SerializedVoyage,
+      makeContext({ current }),
+    );
+    expect(restored.dimId).toBe("hub");
+    expect(restored.dimName).toBe("Scrapyard Outpost");
+  });
+
+  it("keeps saved strings when they are present", () => {
+    const restored = restoreVoyageSave(
+      {
+        module: "M",
+        carriage: "C",
+        crew: "K",
+        dimId: "hunt",
+        dimName: "Wilds",
+      } as SerializedVoyage,
+      makeContext(),
+    );
+    expect(restored.module).toBe("M");
+    expect(restored.carriage).toBe("C");
+    expect(restored.crew).toBe("K");
+    expect(restored.dimId).toBe("hunt");
+    expect(restored.dimName).toBe("Wilds");
+  });
+
+  it("keeps the live collections when saved collections are missing", () => {
+    const current = {
+      ...createInitialState(GAME_DATA.config),
+      completedMissions: ["done"],
+      seenCutscenes: ["kept"],
+    };
+    const restored = restoreVoyageSave({} as SerializedVoyage, makeContext({ current }));
+    expect(restored.completedMissions).toEqual(["done"]);
+    expect(restored.seenCutscenes).toEqual(["kept"]);
+  });
+
+  it("drops non-string entries from saved collections", () => {
+    const restored = restoreVoyageSave(
+      {
+        completedMissions: ["m1", 7],
+        seenCutscenes: ["wp1", 7],
+        sectorBag: ["hunt", 42],
+      } as unknown as SerializedVoyage,
+      makeContext({ hasNode: () => true }),
+    );
+    expect(restored.completedMissions).toEqual(["m1"]);
+    expect(restored.seenCutscenes).toEqual(["wp1"]);
+    expect(restored.sectorBag).toEqual(["hunt"]);
+  });
+
+  it("drops a mission route with no steps", () => {
+    const mission = { id: "m", label: "L", steps: [], index: 0, rewardFlux: 0, rewardRep: 0 };
+    expect(
+      restoreVoyageSave({ mission } as unknown as SerializedVoyage, makeContext()).mission,
+    ).toBeNull();
+  });
+
+  it("drops a malformed mission route instead of inventing steps", () => {
+    const ctx = makeContext({ hasNode: () => true });
+    const nonArray = { id: "m", label: "L", steps: "hunt", index: 0, rewardFlux: 0, rewardRep: 0 };
+    const nonStringStep = { ...nonArray, steps: ["hunt", 42] };
+    expect(
+      restoreVoyageSave({ mission: nonArray } as unknown as SerializedVoyage, ctx).mission,
+    ).toBeNull();
+    expect(
+      restoreVoyageSave({ mission: nonStringStep } as unknown as SerializedVoyage, ctx).mission,
+    ).toBeNull();
+  });
+});
+
 describe("serializeVoyage / restoreVoyageSave round-trip", () => {
   it("round-trips a canonical SaveState with resolvable mission and sector ids", () => {
     const state: SaveState = {
@@ -426,6 +755,34 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
       }),
       { numRuns: 150 },
     );
+  });
+});
+
+describe("serializeVoyage picks", () => {
+  it("persists the live collections, plugin state and tutorial marker", () => {
+    const state: SaveState = {
+      ...createInitialState(GAME_DATA.config),
+      completedMissions: ["intro"],
+      seenCutscenes: ["wp1"],
+      pluginState: { fixture: { melts: 2 } },
+      tutorialInProgress: false,
+    };
+    const out = serializeVoyage(state, { sectorBag: [] });
+    expect(out.completedMissions).toEqual(["intro"]);
+    expect(out.seenCutscenes).toEqual(["wp1"]);
+    expect(out.pluginState).toEqual({ fixture: { melts: 2 } });
+    expect(out.tutorialInProgress).toBe(false);
+  });
+
+  it("falls back for absent optional collections and difficulty", () => {
+    const state = {
+      ...createInitialState(GAME_DATA.config),
+      seenCutscenes: undefined,
+      difficulty: undefined,
+    } as unknown as SaveState;
+    const out = serializeVoyage(state, { sectorBag: [] });
+    expect(out.seenCutscenes).toEqual([]);
+    expect(out.difficulty).toBe("normal");
   });
 });
 

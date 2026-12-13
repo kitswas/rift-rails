@@ -21,6 +21,7 @@
     "format:check": "oxfmt --check src tests scripts vite.config.ts playwright.config.ts \"!src/**/*.generated.ts\"",
     "test": "vitest run",
     "test:mutation": "stryker run",
+    "test:mutation:save": "stryker run --mutate \"src/game/voyageSave.ts\" && stryker run --mutate \"src/game/save.ts\"",
     "test:e2e": "playwright test",
     "check:docs": "node scripts/check-docs.mjs",
     "balance": "node scripts/balance/run.mjs"
