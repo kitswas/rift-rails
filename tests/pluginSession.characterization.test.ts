@@ -238,7 +238,7 @@ function membershipSession(storage: SettingsStorage = localStorage): PluginSessi
     mounter: {
       isPluginActive: () => false,
       waitUntilReady: async () => {},
-      loadZip: async () => ({}),
+      loadZip: async () => ({ id: "stub" }),
       disable: () => {},
       waitUntilStopped: async () => {},
     },
@@ -258,7 +258,9 @@ afterEach(() => {
 });
 
 describe("boot membership", () => {
-  it("mounts exactly the stored enabled ids, never the tutorial id", async () => {
+  it("mounts exactly the stored enabled ids", async () => {
+    // P4 removed the tutorial id filter: a stored id is a normal member at boot.
+    // Session-only exclusion applies to attach(..., { persist: false }), below.
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["boot-stored", TUTORIAL_PLUGIN_ID]));
     const zips = new Map<string, ArrayBuffer>([
       ["boot-stored", await makeZip("boot-stored")],
@@ -274,10 +276,12 @@ describe("boot membership", () => {
 
     const loaded = await makeSession(host, { registry }).boot(registry);
 
-    expect(loaded).toEqual(["boot-stored"]);
-    expect(host.listPlugins().map((plugin) => plugin.id)).toEqual(["boot-stored"]);
+    expect(loaded).toEqual(["boot-stored", TUTORIAL_PLUGIN_ID]);
+    expect(host.listPlugins().map((plugin) => plugin.id)).toEqual([
+      "boot-stored",
+      TUTORIAL_PLUGIN_ID,
+    ]);
     expect(host.isPluginActive("boot-default")).toBe(false);
-    expect(host.isPluginActive(TUTORIAL_PLUGIN_ID)).toBe(false);
     expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual([
       "boot-stored",
       TUTORIAL_PLUGIN_ID,
@@ -432,9 +436,12 @@ describe("tutorial membership", () => {
   it("mounts the tutorial without writing the enabled key or the save list", async () => {
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["other-plugin", TUTORIAL_PLUGIN_ID]));
     const { host } = makeHost();
+    const session = makeSession(host, {
+      registry: { version: 1, plugins: [entry(TUTORIAL_PLUGIN_ID)] },
+    });
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const tutorial = createTutorial({
-      host,
+      session,
       bundledPluginsReady: async () => [],
       refresh: () => {},
       getRegistry: () => ({ version: 1, plugins: [entry(TUTORIAL_PLUGIN_ID)] }),
@@ -446,19 +453,18 @@ describe("tutorial membership", () => {
 
     expect(host.isPluginActive(TUTORIAL_PLUGIN_ID)).toBe(true);
     expect(setItem.mock.calls.filter(([key]) => key === ENABLED_KEY)).toEqual([]);
-    // Untouched on disk, and filtered out of ordinary membership.
+    // Untouched on disk, and excluded from durable membership by policy.
     expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual([
       "other-plugin",
       TUTORIAL_PLUGIN_ID,
     ]);
-    const membership = membershipSession();
-    expect(membership.enabledForSave()).toEqual(["other-plugin"]);
+    expect(session.enabledForSave()).toEqual(["other-plugin"]);
 
     const storage = makeStorage();
     const save = new SaveSystem({
       storage,
       voyage: makeVoyage(),
-      getEnabledPlugins: () => membership.enabledForSave(),
+      getEnabledPlugins: () => session.enabledForSave(),
     });
     save.save();
     const payload = JSON.parse(storage.map.get(VoyageArchive.STORAGE_KEY) ?? "{}") as {

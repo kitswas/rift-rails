@@ -1,8 +1,8 @@
 // Tutorial bootstrap: load the standalone corvus-tutorial plugin on demand.
 // Membership is never persisted into the normal enabled set: the plugin mounts
 // for the tutorial session only and stays out of ordinary voyages.
-import type { PluginHost } from "./host";
 import { GAME_DATA } from "./data";
+import type { PluginSession } from "./pluginSession";
 import type { PluginRegistry } from "./pluginRegistry";
 import { fetchVerifiedPluginZip } from "./pluginRegistry";
 import type { Voyage } from "./voyage";
@@ -11,7 +11,8 @@ import type { SaveState, YardItem } from "./types";
 export const TUTORIAL_PLUGIN_ID = "corvus-tutorial";
 
 export interface TutorialDeps {
-  host: Pick<PluginHost, "isPluginActive" | "loadZip" | "waitUntilReady">;
+  /** Session membership: the tutorial attaches for this session only. */
+  session: Pick<PluginSession, "attach" | "detach" | "isRunning">;
   /** Resolves once bundled plugin zips have been loaded (or skipped). */
   bundledPluginsReady: () => Promise<string[]>;
   /** Re-render the plugins panel after membership changes. */
@@ -25,10 +26,12 @@ export interface TutorialDeps {
 
 export interface TutorialModule {
   loadTutorialPlugin(): Promise<void>;
+  /** Remove the session-only tutorial member (cancel, failure or voyage end). */
+  detachTutorialPlugin(reason: string): Promise<void>;
 }
 
 export function createTutorial(deps: TutorialDeps): TutorialModule {
-  const { host, bundledPluginsReady, refresh } = deps;
+  const { session, bundledPluginsReady, refresh } = deps;
   const fetchZip =
     deps.fetchZip ??
     (async () => {
@@ -39,17 +42,18 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
 
   const loadTutorialPlugin = async (): Promise<void> => {
     await bundledPluginsReady();
-    if (!host.isPluginActive(TUTORIAL_PLUGIN_ID)) {
-      const manifest = await host.loadZip(await fetchZip());
-      if (manifest.id !== TUTORIAL_PLUGIN_ID) throw new Error("invalid tutorial plugin package");
+    if (!session.isRunning(TUTORIAL_PLUGIN_ID)) {
+      await session.attach(TUTORIAL_PLUGIN_ID, await fetchZip(), { persist: false });
     }
-    await host.waitUntilReady(TUTORIAL_PLUGIN_ID);
-    if (!host.isPluginActive(TUTORIAL_PLUGIN_ID))
-      throw new Error("tutorial plugin failed to start");
     refresh();
   };
 
-  return { loadTutorialPlugin };
+  const detachTutorialPlugin = async (reason: string): Promise<void> => {
+    await session.detach(TUTORIAL_PLUGIN_ID, reason);
+    refresh();
+  };
+
+  return { loadTutorialPlugin, detachTutorialPlugin };
 }
 
 /**

@@ -38,7 +38,7 @@ function stubMounter(overrides: Partial<PluginMounter> = {}): PluginMounter {
   return {
     isPluginActive: () => false,
     waitUntilReady: async () => {},
-    loadZip: async () => ({}),
+    loadZip: async () => ({ id: "stub" }),
     disable: () => {},
     waitUntilStopped: async () => {},
     ...overrides,
@@ -129,6 +129,57 @@ describe("PluginSession membership", () => {
     expect(session.enabled).toEqual(["x"]);
     await pending;
   });
+
+  it("keeps session-only attaches out of snapshots and saves", async () => {
+    const storage = fakeStorage();
+    const active = new Set<string>();
+    const session = makeSession({
+      storage,
+      mounter: stubMounter({
+        isPluginActive: (id) => active.has(id),
+        loadZip: async () => {
+          active.add("session-only");
+          return { id: "session-only" };
+        },
+        disable: (id) => active.delete(id),
+      }),
+    });
+
+    await session.attach("session-only", new ArrayBuffer(8), { persist: false });
+
+    expect(active.has("session-only")).toBe(true);
+    expect(storage.map.has(ENABLED_KEY)).toBe(false);
+    expect(session.snapshot().enabled).toEqual([]);
+    expect(session.enabledForSave()).toEqual([]);
+    expect(session.view("session-only")).toMatchObject({ enabled: false, running: true });
+
+    await session.detach("session-only", "done");
+    expect(active.has("session-only")).toBe(false);
+    expect(session.view("session-only").running).toBe(false);
+  });
+
+  it("persists an attach unless told otherwise", async () => {
+    const storage = fakeStorage();
+    const session = makeSession({
+      storage,
+      mounter: stubMounter({ loadZip: async () => ({ id: "persisted" }) }),
+    });
+
+    await session.attach("persisted", new ArrayBuffer(8));
+
+    expect(JSON.parse(storage.map.get(ENABLED_KEY) ?? "[]")).toEqual(["persisted"]);
+  });
+
+  it("attach rejects a package whose manifest id differs", async () => {
+    const session = makeSession({
+      mounter: stubMounter({ loadZip: async () => ({ id: "impostor" }) }),
+    });
+
+    await expect(
+      session.attach("expected", new ArrayBuffer(8), { persist: false }),
+    ).rejects.toThrow("plugin package id mismatch");
+    expect(session.isEnabled("expected")).toBe(false);
+  });
 });
 
 describe("PluginSession operations", () => {
@@ -145,8 +196,8 @@ describe("PluginSession operations", () => {
     let release: (() => void) | undefined;
     const loadZip = vi.fn(
       () =>
-        new Promise<unknown>((resolve) => {
-          release = () => resolve({});
+        new Promise<{ id: string }>((resolve) => {
+          release = () => resolve({ id: plugin.id });
         }),
     );
     const session = makeSession({
@@ -174,7 +225,7 @@ describe("PluginSession operations", () => {
         isPluginActive: (id) => active.has(id),
         loadZip: async () => {
           active.add("keep");
-          return {};
+          return { id: "keep" };
         },
         disable: (id) => {
           disabled.push(id);
@@ -243,7 +294,7 @@ describe("PluginSession operations", () => {
         isPluginActive: (id) => active.has(id),
         loadZip: async () => {
           active.add(plugin.id);
-          return {};
+          return { id: plugin.id };
         },
       }),
     });
@@ -294,7 +345,7 @@ describe("PluginSession operations", () => {
         loadZip: async () => {
           events.push("mount");
           active.add("resume-keep");
-          return {};
+          return { id: "resume-keep" };
         },
       }),
     });

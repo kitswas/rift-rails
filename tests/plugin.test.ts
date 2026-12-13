@@ -112,7 +112,7 @@ function stopTestSession(): PluginSession {
     mounter: {
       isPluginActive: () => false,
       waitUntilReady: async () => {},
-      loadZip: async () => ({}),
+      loadZip: async () => ({ id: "stub" }),
       disable: vi.fn(),
       waitUntilStopped: async () => {},
     },
