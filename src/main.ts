@@ -262,13 +262,14 @@ const session = new PluginSession({
   restoreHostStorage: (storage) => save.applyHostStorage(storage),
 });
 const tutorial = createTutorial({
-  host,
+  session,
   bundledPluginsReady: () => bundledPluginsReady,
   refresh: () => refreshPluginsPanel(),
   getRegistry: () => pluginRegistryRef,
   getRegistryUrl: () => registryUrl,
 });
 const loadTutorialPlugin = tutorial.loadTutorialPlugin;
+const detachTutorialPlugin = tutorial.detachTutorialPlugin;
 const mentor = createMentorTutorial({
   voyage,
   bus,
@@ -279,6 +280,7 @@ const mentor = createMentorTutorial({
     // Sync write: the tutorial ends between autosave points, and a reload right
     // after "Tutorial complete" must not offer the resume dialog.
     save.save();
+    void detachTutorialPlugin("tutorial-complete");
     window.setTimeout(() => storylineService?.start(), 180);
   },
 });
@@ -1101,7 +1103,7 @@ function bind(): void {
       await loadTutorialPlugin();
       loaded = true;
       if (options.confirmPurge && save.hasSave() && !window.confirm(PURGE_CONFIRM_TEXT)) {
-        host.disable(TUTORIAL_PLUGIN_ID, "tutorial-cancelled");
+        await detachTutorialPlugin("tutorial-cancelled");
         return false;
       }
       if (save.hasSave()) save.clear();
@@ -1116,7 +1118,7 @@ function bind(): void {
       mentor.enable({ force: true });
       return true;
     } catch (err) {
-      if (loaded) host.disable(TUTORIAL_PLUGIN_ID, "tutorial-failed");
+      if (loaded) await detachTutorialPlugin("tutorial-failed");
       const error = el("start-error");
       if (error) error.textContent = err instanceof Error ? err.message : String(err);
       return false;
@@ -1360,13 +1362,8 @@ bundledPluginsReady = loadPluginRegistry(registryUrl)
     pluginRegistryRef = registry;
     const panel = mountPluginsPanel(session, pluginHooks, registry);
     refreshPluginsPanel = panel.refresh;
-    // The Corvus tutorial mounts only for standalone tutorial sessions, not cargo.
-    const cargoRegistry = {
-      version: registry.version,
-      plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
-    };
-    const crates = mountPluginCrates(session, pluginHooks, cargoRegistry);
-    const loaded = cargoRegistry.plugins.length ? await session.boot(cargoRegistry) : [];
+    const crates = mountPluginCrates(session, pluginHooks, registry);
+    const loaded = registry.plugins.length ? await session.boot(registry) : [];
     // Defaults finish loading after the bay was drawn: repaint both views.
     panel.refresh();
     crates.refresh();

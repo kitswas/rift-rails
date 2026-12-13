@@ -12,7 +12,7 @@ import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { PluginHost } from "../src/game/host";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
-import type { PluginMounter, SettingsStorage } from "../src/game/pluginSession";
+import type { SettingsStorage } from "../src/game/pluginSession";
 import { fitHostStorage } from "../src/game/pluginStorageBudget";
 import { PLUGIN_MOUNT_TIMEOUT_MS, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
@@ -25,6 +25,7 @@ import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
 import type {
   HostDeps,
   HostMessage,
+  PluginExecutor,
   PluginRuntime,
   StateSnapshot,
   VoyageLike,
@@ -224,7 +225,7 @@ function makeSession(
   host: PluginHost,
   options: { loads?: ArrayBuffer[]; logs?: string[]; registry?: PluginRegistry } = {},
 ): PluginSession {
-  const mounter: PluginMounter = {
+  const mounter: PluginExecutor = {
     isPluginActive: (id) => host.isPluginActive(id),
     waitUntilReady: (id) => host.waitUntilReady(id),
     loadZip: (bytes) => {
@@ -248,7 +249,7 @@ function membershipSession(storage: SettingsStorage = localStorage): PluginSessi
     mounter: {
       isPluginActive: () => false,
       waitUntilReady: async () => {},
-      loadZip: async () => ({}),
+      loadZip: async () => ({ id: "stub" }),
       disable: () => {},
       waitUntilStopped: async () => {},
     },
@@ -268,7 +269,9 @@ afterEach(() => {
 });
 
 describe("boot membership", () => {
-  it("mounts exactly the stored enabled ids, never the tutorial id", async () => {
+  it("mounts exactly the stored enabled ids", async () => {
+    // P4 removed the tutorial id filter: a stored id is a normal member at boot.
+    // Session-only exclusion applies to attach(..., { persist: false }), below.
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["boot-stored", TUTORIAL_PLUGIN_ID]));
     const zips = new Map<string, ArrayBuffer>([
       ["boot-stored", await makeZip("boot-stored")],
@@ -284,10 +287,12 @@ describe("boot membership", () => {
 
     const loaded = await makeSession(host, { registry }).boot(registry);
 
-    expect(loaded).toEqual(["boot-stored"]);
-    expect(host.listPlugins().map((plugin) => plugin.id)).toEqual(["boot-stored"]);
+    expect(loaded).toEqual(["boot-stored", TUTORIAL_PLUGIN_ID]);
+    expect(host.listPlugins().map((plugin) => plugin.id)).toEqual([
+      "boot-stored",
+      TUTORIAL_PLUGIN_ID,
+    ]);
     expect(host.isPluginActive("boot-default")).toBe(false);
-    expect(host.isPluginActive(TUTORIAL_PLUGIN_ID)).toBe(false);
     expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual([
       "boot-stored",
       TUTORIAL_PLUGIN_ID,
@@ -442,9 +447,12 @@ describe("tutorial membership", () => {
   it("mounts the tutorial without writing the enabled key or the save list", async () => {
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["other-plugin", TUTORIAL_PLUGIN_ID]));
     const { host } = makeHost();
+    const session = makeSession(host, {
+      registry: { version: 1, plugins: [entry(TUTORIAL_PLUGIN_ID)] },
+    });
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const tutorial = createTutorial({
-      host,
+      session,
       bundledPluginsReady: async () => [],
       refresh: () => {},
       getRegistry: () => ({ version: 1, plugins: [entry(TUTORIAL_PLUGIN_ID)] }),
@@ -456,19 +464,18 @@ describe("tutorial membership", () => {
 
     expect(host.isPluginActive(TUTORIAL_PLUGIN_ID)).toBe(true);
     expect(setItem.mock.calls.filter(([key]) => key === ENABLED_KEY)).toEqual([]);
-    // Untouched on disk, and filtered out of ordinary membership.
+    // Untouched on disk, and excluded from durable membership by policy.
     expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual([
       "other-plugin",
       TUTORIAL_PLUGIN_ID,
     ]);
-    const membership = membershipSession();
-    expect(membership.enabledForSave()).toEqual(["other-plugin"]);
+    expect(session.enabledForSave()).toEqual(["other-plugin"]);
 
     const storage = makeStorage();
     const save = new SaveSystem({
       storage,
       voyage: makeVoyage(),
-      getEnabledPlugins: () => membership.enabledForSave(),
+      getEnabledPlugins: () => session.enabledForSave(),
     });
     save.save();
     const payload = JSON.parse(storage.map.get(VoyageArchive.STORAGE_KEY) ?? "{}") as {

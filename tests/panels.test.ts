@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginRegistry, PluginRegistryEntry } from "../src/game/pluginRegistry";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
-import type { PluginMounter } from "../src/game/pluginSession";
+import type { PluginExecutor } from "../src/game/workerProtocol";
 import { parseManifest } from "../src/game/manifest";
 
 const ZERO_HASH = "0".repeat(64);
@@ -45,9 +45,9 @@ async function makeZip(id: string, permissions: string[] = []): Promise<ArrayBuf
   return zip.generateAsync({ type: "arraybuffer" });
 }
 
-function makeHost(): { host: PluginMounter; loaded: string[] } {
+function makeHost(): { host: PluginExecutor; loaded: string[] } {
   const loaded: string[] = [];
-  const host: PluginMounter = {
+  const host: PluginExecutor = {
     isPluginActive: (id: string) => loaded.includes(id),
     waitUntilReady: async () => {},
     loadZip: async (bytes: ArrayBuffer) => {
@@ -79,7 +79,7 @@ function stubDigest(hash: string): void {
   vi.stubGlobal("crypto", { subtle: { digest: async () => bytes.buffer } });
 }
 
-function makeSession(host: PluginMounter, logs?: string[]): PluginSession {
+function makeSession(host: PluginExecutor, logs?: string[]): PluginSession {
   return new PluginSession({
     mounter: host,
     registry: () => registry,

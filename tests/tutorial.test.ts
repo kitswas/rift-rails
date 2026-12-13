@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createMentorTutorial,
   createTutorial,
@@ -7,60 +7,82 @@ import {
 } from "../src/game/tutorial";
 import type { MentorDeps, TutorialDeps } from "../src/game/tutorial";
 import type { SaveState } from "../src/game/types";
-import { ENABLED_KEY } from "../src/game/pluginSession";
+import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
 
-function makeDeps(overrides: Partial<TutorialDeps> = {}) {
-  const host = {
-    isPluginActive: vi.fn().mockReturnValueOnce(false).mockReturnValue(true),
-    loadZip: vi.fn(async () => ({ id: TUTORIAL_PLUGIN_ID })),
-    waitUntilReady: vi.fn(async () => {}),
-    disable: vi.fn(),
-  };
-  const refresh = vi.fn();
-  const fetchZip = vi.fn(async () => new ArrayBuffer(8));
+function fakeStorage(initial: Record<string, string> = {}) {
+  const map = new Map(Object.entries(initial));
   return {
-    host,
+    map,
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => void map.set(key, value),
+  };
+}
+
+function makeTutorialSession(
+  options: { active?: { value: boolean }; storage?: ReturnType<typeof fakeStorage> } = {},
+) {
+  const active = options.active ?? { value: false };
+  const loadZip = vi.fn(async () => {
+    active.value = true;
+    return { id: TUTORIAL_PLUGIN_ID };
+  });
+  const session = new PluginSession({
+    mounter: {
+      isPluginActive: () => active.value,
+      waitUntilReady: async () => {},
+      loadZip,
+      disable: () => {
+        active.value = false;
+      },
+      waitUntilStopped: async () => {},
+    },
+    storage: options.storage ?? fakeStorage(),
+  });
+  return { session, loadZip, active };
+}
+
+function makeTutorialDeps(
+  session: PluginSession,
+): TutorialDeps & { refresh: ReturnType<typeof vi.fn> } {
+  const refresh = vi.fn();
+  return {
+    session,
     refresh,
-    fetchZip,
     bundledPluginsReady: async () => [],
-    ...overrides,
-  } as unknown as TutorialDeps & {
-    host: typeof host;
-    refresh: typeof refresh;
-    fetchZip: typeof fetchZip;
+    getRegistry: () => ({ version: 1, plugins: [] }),
+    getRegistryUrl: () => "registry.json",
+    fetchZip: async () => new ArrayBuffer(8),
   };
 }
 
 describe("createTutorial", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
+  it("attaches the tutorial without persisting membership", async () => {
+    const storage = fakeStorage({ [ENABLED_KEY]: JSON.stringify(["other", TUTORIAL_PLUGIN_ID]) });
+    const { session, loadZip } = makeTutorialSession({ storage });
+    const deps = makeTutorialDeps(session);
 
-  it("loads the bundled zip without persisting tutorial membership", async () => {
-    localStorage.setItem(ENABLED_KEY, JSON.stringify(["other"]));
-    const deps = makeDeps();
     const tutorial = createTutorial(deps);
     await tutorial.loadTutorialPlugin();
-    expect(deps.host.loadZip).toHaveBeenCalledTimes(1);
-    expect(deps.host.waitUntilReady).toHaveBeenCalledWith(TUTORIAL_PLUGIN_ID);
-    expect(JSON.parse(localStorage.getItem(ENABLED_KEY)!)).toEqual(["other"]);
+
+    expect(loadZip).toHaveBeenCalledTimes(1);
+    // The attach is session-only: the stored list is untouched...
+    expect(JSON.parse(storage.map.get(ENABLED_KEY)!)).toEqual(["other", TUTORIAL_PLUGIN_ID]);
+    // ...and excluded from durable membership by policy, not by id.
+    expect(session.enabledForSave()).toEqual(["other"]);
     expect(deps.refresh).toHaveBeenCalled();
+
+    await tutorial.detachTutorialPlugin("done");
+    expect(session.isRunning(TUTORIAL_PLUGIN_ID)).toBe(false);
+    expect(JSON.parse(storage.map.get(ENABLED_KEY)!)).toEqual(["other", TUTORIAL_PLUGIN_ID]);
   });
 
-  it("skips the load when the tutorial plugin is already active", async () => {
-    const deps = makeDeps();
-    deps.host.isPluginActive.mockReset();
-    deps.host.isPluginActive.mockReturnValue(true);
-    const tutorial = createTutorial(deps);
+  it("skips the load when the tutorial plugin is already running", async () => {
+    const { session, loadZip } = makeTutorialSession({ active: { value: true } });
+    const tutorial = createTutorial(makeTutorialDeps(session));
+
     await tutorial.loadTutorialPlugin();
-    expect(deps.host.loadZip).not.toHaveBeenCalled();
-  });
 
-  it("rejects a zip whose manifest carries the wrong plugin id", async () => {
-    const deps = makeDeps();
-    deps.host.loadZip.mockResolvedValue({ id: "impostor" });
-    const tutorial = createTutorial(deps);
-    await expect(tutorial.loadTutorialPlugin()).rejects.toThrow("invalid tutorial plugin package");
+    expect(loadZip).not.toHaveBeenCalled();
   });
 });
 

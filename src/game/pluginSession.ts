@@ -10,8 +10,7 @@
 
 import { fetchVerifiedPluginZip, isEntryCompatible } from "./pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "./pluginRegistry";
-import { TUTORIAL_PLUGIN_ID } from "./tutorial";
-import type { PluginStopReason } from "./workerProtocol";
+import type { PluginExecutor, PluginStopReason } from "./workerProtocol";
 
 export type PluginStatus =
   | "available"
@@ -55,19 +54,8 @@ export interface SettingsStorage {
 
 export const ENABLED_KEY = "rift.plugins.enabled";
 
-/** Narrow surface the session needs from the host executor. */
-export interface PluginMounter {
-  isPluginActive(id: string): boolean;
-  waitUntilReady(id: string): Promise<void>;
-  loadZip(bytes: ArrayBuffer): Promise<unknown>;
-  disable(id: string, reason: string): void;
-  waitUntilStopped(id: string): Promise<void>;
-  /** Optional: lets reconcile and shutdown see plugins the registry forgot. */
-  listPlugins?(): Array<{ id: string; active: boolean }>;
-}
-
 export interface PluginSessionDeps {
-  mounter: PluginMounter;
+  mounter: PluginExecutor;
   registry?: () => PluginRegistry;
   registryUrl?: () => string;
   storage?: SettingsStorage;
@@ -101,7 +89,7 @@ function failureMessage(reason: unknown): string {
 }
 
 export class PluginSession {
-  private readonly mounter: PluginMounter;
+  private readonly mounter: PluginExecutor;
   private readonly registry: () => PluginRegistry;
   private readonly registryUrl: () => string;
   private readonly storage: SettingsStorage | null;
@@ -110,6 +98,11 @@ export class PluginSession {
     | ((storage: Record<string, Record<string, unknown>> | undefined) => void)
     | undefined;
   private readonly records = new Map<string, PluginRecord>();
+  /**
+   * Members mounted for this session only. `persist: false` members never enter
+   * ENABLED_KEY and are excluded from snapshots and saves by policy.
+   */
+  private readonly attached = new Map<string, { persist: boolean }>();
   private readonly listeners = new Set<(snapshot: PluginSnapshot) => void>();
   /** Verified zips shared by every surface, so onboarding never re-downloads. */
   private readonly verifiedZips = new Map<string, ArrayBuffer>();
@@ -137,14 +130,16 @@ export class PluginSession {
     return parseEnabled(this.storage?.getItem(ENABLED_KEY) ?? null);
   }
 
-  /** Membership as the save sees it: the tutorial is session-only until P4. */
+  /** Durable membership as the save sees it: session-only attaches are excluded by policy. */
   enabledForSave(): string[] {
-    return this.ordinaryEnabled();
+    return this.durableEnabled();
   }
 
-  /** Every membership surface except the tutorial's session-only mount. */
-  private ordinaryEnabled(): string[] {
-    return this.enabled.filter((id) => id !== TUTORIAL_PLUGIN_ID);
+  private durableEnabled(): string[] {
+    const sessionOnly = new Set(
+      [...this.attached].filter(([, member]) => !member.persist).map(([id]) => id),
+    );
+    return this.enabled.filter((id) => !sessionOnly.has(id));
   }
 
   /** True before anything was ever stored: first run may apply defaults. */
@@ -186,10 +181,15 @@ export class PluginSession {
   }
 
   snapshot(): PluginSnapshot {
-    const ids = new Set([...this.records.keys(), ...this.enabled]);
+    const ids = new Set([...this.records.keys(), ...this.memberIds()]);
     const views: Record<string, PluginView> = {};
     for (const id of ids) views[id] = this.view(id);
-    return { enabled: this.enabled, views };
+    return { enabled: this.durableEnabled(), views };
+  }
+
+  /** Stored plus attached ids, for view enumeration only. */
+  private memberIds(): string[] {
+    return [...new Set([...this.enabled, ...this.attached.keys()])];
   }
 
   subscribe(listener: (snapshot: PluginSnapshot) => void): () => void {
@@ -250,11 +250,11 @@ export class PluginSession {
 
   /**
    * Apply a host stop notification. The host classifies the outcome; only an
-   * intentional stop (disable/unload) becomes "stopped", everything else is a
+   * intentional stop (disable) becomes "stopped", everything else is a
    * failure with its detail.
    */
   noteHostStop(id: string, reason: PluginStopReason): void {
-    if (reason.outcome === "disabled" || reason.outcome === "unload") this.markStopped(id);
+    if (reason.outcome === "disabled") this.markStopped(id);
     else this.markFailed(id, reason.detail || reason.outcome);
   }
 
@@ -270,11 +270,41 @@ export class PluginSession {
   }
 
   /**
+   * Mount a plugin as a session member. `persist: false` keeps it out of
+   * ENABLED_KEY, snapshots and saves; only attach can create such a member.
+   */
+  async attach(id: string, bytes: ArrayBuffer, opts: { persist?: boolean } = {}): Promise<void> {
+    const persist = opts.persist ?? true;
+    if (!this.mounter.isPluginActive(id)) {
+      await this.mounter.waitUntilStopped(id);
+      const manifest = await this.mounter.loadZip(bytes);
+      if (manifest.id !== id) {
+        this.mounter.disable(manifest.id, "attach-mismatch");
+        throw new Error(`plugin package id mismatch: expected ${id}, got ${manifest.id}`);
+      }
+    }
+    this.attached.set(id, { persist });
+    if (persist) await this.update((enabled) => enabled.add(id));
+    else this.emit();
+  }
+
+  /** Remove a session member. Session-only members never rewrite ENABLED_KEY. */
+  async detach(id: string, reason: string): Promise<void> {
+    const member = this.attached.get(id);
+    this.attached.delete(id);
+    this.mounter.disable(id, reason);
+    if (member && !member.persist) this.emit();
+    else await this.update((enabled) => enabled.delete(id));
+    await this.mounter.waitUntilStopped(id);
+  }
+
+  /**
    * Turn a plugin on (verify + onboard) or off (disable + unsave). Membership
    * stays untouched when a mount fails: a broken mount must not unsave it.
    */
   async setEnabled(id: string, on: boolean): Promise<void> {
     if (!on) {
+      this.attached.delete(id);
       this.mounter.disable(id, "user-disabled");
       await this.update((enabled) => enabled.delete(id));
       this.log(`Plugin disabled: ${id}`);
@@ -339,6 +369,7 @@ export class PluginSession {
         await this.mounter.waitUntilStopped(entry.id);
         await this.mounter.loadZip(bytes);
         await this.update((enabled) => enabled.add(entry.id));
+        this.attached.delete(entry.id);
         this.setRecord(entry.id, { busy: false, stopped: false, reason: "" });
         this.log(`Plugin enabled: ${entry.id}`);
       } catch (err) {
@@ -361,7 +392,7 @@ export class PluginSession {
    * Returns the ids that actually mounted.
    */
   async boot(registry: PluginRegistry): Promise<string[]> {
-    const enabled = this.ordinaryEnabled();
+    const enabled = this.enabled;
     const firstRun = !this.hasStoredList();
     const targets = firstRun
       ? registry.plugins.filter((entry) => entry.defaultEnabled && isEntryCompatible(entry))
@@ -445,9 +476,7 @@ export class PluginSession {
   }): Promise<void> {
     await this.shutdownAll();
     this.restoreHostStorage?.(saved.hostStorage ?? undefined);
-    const wanted = (saved.enabledPlugins ?? this.enabledForSave()).filter(
-      (id) => id !== TUTORIAL_PLUGIN_ID,
-    );
+    const wanted = saved.enabledPlugins ?? this.enabledForSave();
     await this.reconcile(wanted);
     await this.flush();
   }

@@ -55,6 +55,7 @@ import type {
   RegisteredNode,
   RegisteredStoryline,
   StateSnapshot,
+  PluginExecutor,
   PluginStopOutcome,
   PluginStopReason,
   WorkerMessage,
@@ -98,7 +99,6 @@ interface PluginRecord {
   pendingEvents: number;
   stoppedWaiters: Array<() => void>;
   shutdownTimer: ReturnType<typeof setTimeout> | null;
-  unloadAfterShutdown: boolean;
   /** Classified reason for the stop that began this shutdown; null until stopped. */
   stopReason: PluginStopReason | null;
 }
@@ -182,7 +182,7 @@ function applyAdjust(deps: HostDeps, resource: NumericResource, amount: number):
   voyage.adjustResource(resource, next - current);
 }
 
-export class PluginHost {
+export class PluginHost implements PluginExecutor {
   private readonly deps: HostDeps;
   private readonly plugins = new Map<string, PluginRecord>();
   private readonly readyWaiters = new Map<
@@ -302,7 +302,6 @@ export class PluginHost {
       pendingEvents: 0,
       stoppedWaiters: [],
       shutdownTimer: null,
-      unloadAfterShutdown: false,
       stopReason: null,
     };
     this.plugins.set(manifest.id, record);
@@ -390,11 +389,16 @@ export class PluginHost {
     try {
       record.worker.postMessage({ type: WORKER_MSG.shutdown });
     } catch (err) {
-      this.finishShutdown(id, record, `shutdown message failed: ${String(err)}`);
+      this.finishShutdown(id, record, `shutdown message failed: ${String(err)}`, "unmount-error");
     }
   }
 
-  private finishShutdown(id: string, record: PluginRecord, error?: string): void {
+  private finishShutdown(
+    id: string,
+    record: PluginRecord,
+    error?: string,
+    outcome: PluginStopOutcome = "shutdown-timeout",
+  ): void {
     if (!record.stopping) return;
     if (record.shutdownTimer !== null) clearTimeout(record.shutdownTimer);
     record.shutdownTimer = null;
@@ -410,35 +414,17 @@ export class PluginHost {
     for (const resolve of waiters) resolve();
     record.worker.terminate();
     if (error) this.deps.log(`plugin unmount incomplete: ${id} (${error})`);
-    if (record.unloadAfterShutdown && this.plugins.get(id) === record) {
-      this.plugins.delete(id);
-      this.storage.delete(id);
-      this.grantUsage.delete(id);
-    }
     this.resolveIdleIfDone();
     // First failure wins; a shutdown problem only decides the outcome when the
-    // stop itself was requested (user disable, unload, resume).
+    // stop itself was requested (user disable, resume).
     const prior = record.stopReason;
-    const failed = prior !== null && prior.outcome !== "disabled" && prior.outcome !== "unload";
+    const failed = prior !== null && prior.outcome !== "disabled";
     const reason: PluginStopReason = error
       ? prior && failed
         ? prior
-        : { outcome: "shutdown-timeout", detail: error }
+        : { outcome, detail: error }
       : (prior ?? { outcome: "disabled", detail: "" });
     this.deps.onChange?.(id, reason);
-  }
-
-  /** Disable a plugin and drop its namespaced storage. */
-  unload(id: string): void {
-    const record = this.plugins.get(id);
-    if (!record) return;
-    record.unloadAfterShutdown = true;
-    if (record.active) this.stopRecord(id, record, "unloaded", "unload");
-    else if (!record.stopping) {
-      this.plugins.delete(id);
-      this.storage.delete(id);
-      this.grantUsage.delete(id);
-    }
   }
 
   isPluginActive(id: string): boolean {
@@ -521,7 +507,7 @@ export class PluginHost {
       return;
     }
     if (msg.type === WORKER_MSG.unmountError) {
-      this.finishShutdown(id, record, msg.message);
+      this.finishShutdown(id, record, msg.message, "unmount-error");
       return;
     }
     if (!record.active && !record.stopping) return;
