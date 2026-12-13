@@ -1,7 +1,14 @@
 import { PLUGIN_STORAGE_BUDGET } from "./policy";
 
-export interface FittedHostStorage {
-  storage: Record<string, Record<string, unknown>>;
+declare const fittedHostStorageBrand: unique symbol;
+
+/** Host storage proven to fit the shared budget; only fitHostStorage can produce it. */
+export type FittedHostStorage = Record<string, Record<string, unknown>> & {
+  readonly [fittedHostStorageBrand]: true;
+};
+
+export interface HostStorageFit {
+  storage: FittedHostStorage;
   /** True when at least one key, bag or byte did not fit. */
   dropped: boolean;
 }
@@ -17,9 +24,7 @@ function setOwn<T>(target: Record<string, T>, key: string, value: T): void {
 }
 
 /** Clamp host storage to the shared budget. The host remains the live authority. */
-export function fitHostStorage(
-  storage: Record<string, Record<string, unknown>>,
-): FittedHostStorage {
+export function fitHostStorage(storage: Record<string, Record<string, unknown>>): HostStorageFit {
   const fitted: Record<string, Record<string, unknown>> = {};
   let appBytes = 0;
   let dropped = false;
@@ -79,5 +84,5 @@ export function fitHostStorage(
     if (exhausted) break;
     setOwn(fitted, id, fittedBag);
   }
-  return { storage: fitted, dropped };
+  return { storage: fitted as FittedHostStorage, dropped };
 }

@@ -15,7 +15,7 @@ import type { PluginManifest } from "./manifest";
 import { PLUGIN_EVENT_NAMES, WORKER_MSG } from "./workerProtocol";
 import { GRANT_PERMISSIONS } from "./pluginPermissions";
 import { WORKER_BOOTSTRAP } from "./workerBootstrap.generated";
-import { fitHostStorage } from "./pluginStorageBudget";
+import type { FittedHostStorage } from "./pluginStorageBudget";
 import { parsePluginKey, pluginKey } from "./pluginKey";
 import { isRecord } from "./guards";
 import {
@@ -461,13 +461,11 @@ export class PluginHost {
     return out;
   }
 
-  /** Replace plugin storage wholesale from a save payload (per plugin id). */
-  restoreHostStorage(storage: Record<string, Record<string, unknown>>): void {
+  /** Replace plugin storage wholesale from a fitted save payload (per plugin id). */
+  restoreHostStorage(storage: FittedHostStorage): void {
     // Replace, never merge: a plugin that mounted early must not see stale data.
-    const { storage: fitted, dropped } = fitHostStorage(storage);
-    if (dropped) this.deps.log("plugin storage truncated to the shared budget");
     this.storage.clear();
-    for (const [id, bag] of Object.entries(fitted)) {
+    for (const [id, bag] of Object.entries(storage)) {
       this.storage.set(id, new Map(Object.entries(bag)));
     }
   }
