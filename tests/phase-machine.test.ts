@@ -95,7 +95,7 @@ function makeMachine(options: MachineOptions = {}) {
   const transitionTo = vi.fn((_phase: Phase) => true);
   const deps: PhaseMachineDeps = {
     transitionTo,
-    executeAction: vi.fn(),
+    executeQuote: vi.fn(),
     log: (text) => logs.push(text),
     updateUI: vi.fn(),
     lockdownGameOver: vi.fn(),

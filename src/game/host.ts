@@ -829,32 +829,18 @@ export class PluginHost {
             reply(false, `unknown action: ${actionId}`);
             return;
           }
-          if (!voyage.canAffordAction(act)) {
-            reply(false, "cannot afford action");
+          const quote = voyage.getQuote(actionId);
+          if (!quote.available) {
+            reply(false, quote.reason ?? "cannot afford action");
             return;
           }
           if (engine) {
-            const detailed = engine.executeActionResult(actionId);
+            const detailed = engine.executeQuote(quote);
             reply(detailed.success);
             return;
           }
-          const result: unknown = voyage.executeAction(actionId);
-          if (result === false) {
-            reply(false, "action failed");
-            return;
-          }
-          if (result !== null && typeof result === "object") {
-            const r = result as { isMenu?: unknown; success?: unknown };
-            if (r.isMenu === true) {
-              reply(true);
-              return;
-            }
-            if (r.success === false) {
-              reply(false, "action failed");
-              return;
-            }
-          }
-          reply(true);
+          const settled = voyage.settleQuote(quote);
+          reply(settled.isMenu ? true : settled.success);
           return;
         }
         case "explore":

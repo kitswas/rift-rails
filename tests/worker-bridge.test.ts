@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PluginHost } from "../src/game/host";
 import { HOST_API_VERSION } from "../src/game/workerProtocol";
 import type { HostDeps, StateSnapshot, VoyageLike } from "../src/game/workerProtocol";
+import type { ActionQuote } from "../src/game/actionQuote";
 import { createInMemoryRuntime } from "./helpers/inMemoryRuntime";
 
 const SNAPSHOT: StateSnapshot = {
@@ -33,6 +34,29 @@ const MANIFEST = {
   permissions: ["voyage:explore"],
 };
 
+const QUOTE: ActionQuote = {
+  source: "encounter",
+  id: "bridge-test:trade",
+  label: "Trade",
+  requirements: [],
+  costs: [],
+  gains: [],
+  failCosts: [],
+  odds: null,
+  available: true,
+};
+
+function makeVoyageLike(): VoyageLike {
+  return {
+    getSnapshot: () => ({ ...SNAPSHOT }),
+    getQuote: vi.fn(() => QUOTE),
+    settleQuote: vi.fn(() => ({ isMenu: false as const, success: true })),
+    exploreNode: vi.fn(() => true),
+    desperateScavenge: vi.fn(() => true),
+    adjustResource: vi.fn(),
+  };
+}
+
 const PLUGIN_SOURCE = `
 const plugin = {
   mount(api) {
@@ -54,14 +78,7 @@ async function makeZip(
 
 describe("worker bridge through the PluginRuntime seam", () => {
   it("runs the real bootstrap and routes a plugin grant to the voyage", async () => {
-    const voyage: VoyageLike = {
-      getSnapshot: () => ({ ...SNAPSHOT }),
-      executeAction: vi.fn(),
-      exploreNode: vi.fn(() => true),
-      desperateScavenge: vi.fn(() => true),
-      adjustResource: vi.fn(),
-      canAffordAction: () => true,
-    };
+    const voyage = makeVoyageLike();
     const deps: HostDeps = {
       voyage,
       registry: {
@@ -105,14 +122,7 @@ const plugin = {
     const logsFor = async (permissions: string[]): Promise<string[]> => {
       const logs: string[] = [];
       const host = new PluginHost({
-        voyage: {
-          getSnapshot: () => ({ ...SNAPSHOT }),
-          executeAction: vi.fn(),
-          exploreNode: vi.fn(() => true),
-          desperateScavenge: vi.fn(() => true),
-          adjustResource: vi.fn(),
-          canAffordAction: () => true,
-        },
+        voyage: makeVoyageLike(),
         registry: {
           registerAction: vi.fn(),
           registerNode: vi.fn(),
@@ -157,14 +167,7 @@ const plugin = {
 };
 `;
     const host = new PluginHost({
-      voyage: {
-        getSnapshot: () => ({ ...SNAPSHOT }),
-        executeAction: vi.fn(),
-        exploreNode: vi.fn(() => true),
-        desperateScavenge: vi.fn(() => true),
-        adjustResource: vi.fn(),
-        canAffordAction: () => true,
-      },
+      voyage: makeVoyageLike(),
       registry: {
         registerAction: vi.fn(),
         registerNode: vi.fn(),

@@ -270,11 +270,11 @@ export class BalanceDriver {
 
     const phaseMachine = new PhaseMachine({
       transitionTo: (phase) => this.engine.transitionTo(phase),
-      executeAction: (actId) => {
+      executeQuote: (quote) => {
         // Mirrors main.ts: every resolved action emits before/afterAction.
-        this.bus.emit("beforeAction", { actionId: actId });
-        const success = this.engine.executeAction(actId);
-        this.bus.emit("afterAction", { actionId: actId, success });
+        this.bus.emit("beforeAction", { actionId: quote.id });
+        const success = this.engine.executeQuote(quote).success;
+        this.bus.emit("afterAction", { actionId: quote.id, success });
         return success;
       },
       log: (text, cls) => this.engine.log(text, cls ?? this.engine.logClass("logSystem")),
@@ -348,12 +348,13 @@ export class BalanceDriver {
       }
       case "executeAction": {
         this.bus.emit("beforeAction", { actionId: op.actionId });
+        const quote = this.voyage.getQuote(op.actionId);
         let ok: boolean;
         if (this.engine) {
-          ok = this.engine.executeActionResult(op.actionId).success;
+          ok = this.engine.executeQuote(quote).success;
         } else {
-          const result = this.voyage.executeAction(op.actionId);
-          ok = result.isMenu ? true : result.success;
+          const settled = this.voyage.settleQuote(quote);
+          ok = settled.isMenu ? true : settled.success;
         }
         this.bus.emit("afterAction", { actionId: op.actionId, success: ok });
         return Promise.resolve({ ok });
@@ -456,8 +457,7 @@ export class BalanceDriver {
           actions.push({ kind: "menu", index });
           return;
         }
-        const act = this.registry.getAction(entry.actId);
-        if (act && this.voyage.canAffordAction(act)) actions.push({ kind: "menu", index });
+        if (this.voyage.getQuote(entry.actId).available) actions.push({ kind: "menu", index });
       });
     }
     return actions;

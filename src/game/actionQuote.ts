@@ -64,6 +64,17 @@ export interface ActionQuoteContext {
   registry: Registry;
 }
 
+/** Outcome of settling a quote: menu navigation or a resolved action. */
+export type QuoteSettlement =
+  | { isMenu: true; menuTarget: Phase }
+  | {
+      isMenu: false;
+      success: boolean;
+      logText?: string;
+      logClass?: string;
+      sound?: "success" | "damage";
+    };
+
 /** Hull damage is the only amount Exoplating reduces. */
 function mitigate(
   res: NumericResource,

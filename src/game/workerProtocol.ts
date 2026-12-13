@@ -10,6 +10,7 @@ import type {
   NodeDefinition,
   SaveState,
 } from "./types";
+import type { ActionQuote, QuoteSettlement } from "./actionQuote";
 
 export const HOST_API_VERSION = 5;
 export const MIN_SUPPORTED_API_VERSION = 5;
@@ -233,13 +234,14 @@ export interface PluginRuntime {
 /** Minimal Voyage surface the host needs (structural; matches Voyage). */
 export interface VoyageLike {
   getSnapshot(): StateSnapshot;
-  executeAction(actionId: string): unknown;
+  /** Resolve an action into a quote without mutating state. */
+  getQuote(actionId: string): ActionQuote;
+  /** Apply a quote's numbers; returns the settlement outcome. */
+  settleQuote(quote: ActionQuote): QuoteSettlement;
   exploreNode(): boolean;
   desperateScavenge(): boolean;
   /** Apply a validated numeric resource delta. */
   adjustResource(resource: NumericResource, amount: number): void;
-  /** Affordability check for plugin-granted actions. */
-  canAffordAction(action: GameAction): boolean;
 }
 
 export interface RegistryLike {
@@ -248,7 +250,7 @@ export interface RegistryLike {
   registerCutscene(pluginId: string, def: RegisteredCutscene): void;
   registerMission?(pluginId: string, def: MissionDefinition): void;
   removePlugin(pluginId: string): void;
-  /** Action lookup, used to validate and price plugin executeAction grants. */
+  /** Action lookup, used to resolve plugin executeAction grants. */
   getAction(id: string): GameAction | undefined;
 }
 
@@ -263,7 +265,7 @@ export interface GameEventSource {
 
 /** Engine surface grants may use, so plugin actions get full UI/survival handling. */
 export interface EngineLike {
-  executeActionResult(actionId: string): { isMenu: boolean; success: boolean };
+  executeQuote(quote: ActionQuote): { isMenu: boolean; success: boolean };
   exploreNode(): boolean;
   desperateScavenge(): boolean;
   notePluginMutation(): void;

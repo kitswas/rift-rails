@@ -5,7 +5,6 @@ import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
-import { resolveActionQuote } from "./game/actionQuote";
 import { PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
@@ -192,11 +191,11 @@ const storylines = {
 const hostDeps: HostDeps = {
   voyage: {
     getSnapshot: () => voyage.getSnapshot(),
-    executeAction: (id) => voyage.executeAction(id),
+    getQuote: (id) => voyage.getQuote(id),
+    settleQuote: (quote) => voyage.settleQuote(quote),
     exploreNode: () => voyage.exploreNode(),
     desperateScavenge: () => voyage.desperateScavenge(),
     adjustResource: (resource, amount) => voyage.adjustResource(resource, amount),
-    canAffordAction: (action) => voyage.canAffordAction(action),
   },
   registry: {
     registerAction: (pluginId, def) => registry.registerAction(pluginKey(pluginId, def.id), def),
@@ -434,14 +433,7 @@ const syncUI = (): void => {
 const menu = createMenu({
   voyage,
   registry,
-  getQuote: (actionId) =>
-    resolveActionQuote({
-      actionId,
-      state: voyage.getSnapshot(),
-      config: GAME_DATA.config,
-      rules: voyage.getDifficultyRules(),
-      registry,
-    }),
+  getQuote: (actionId) => voyage.getQuote(actionId),
 });
 const { addMenuItem, clearMenu, syncActiveMenu } = menu;
 const syncSensors = (): void => {
@@ -929,14 +921,18 @@ engine = new EngineService({
 });
 
 hostDeps.engine = {
-  executeActionResult: (id) => engine.executeActionResult(id),
+  executeQuote: (quote) => engine.executeQuote(quote),
   exploreNode: () => engine.exploreNode(),
   desperateScavenge: () => engine.desperateScavenge(),
   notePluginMutation: () => engine.notePluginMutation(),
 };
 const phaseMachine = new PhaseMachine({
   transitionTo: (phase) => engine.transitionTo(phase),
-  executeAction: (actId) => engine.executeAction(actId),
+  executeQuote: (quote) => {
+    bus.emit("beforeAction", { actionId: quote.id });
+    const result = engine.executeQuote(quote);
+    bus.emit("afterAction", { actionId: quote.id, success: result.success });
+  },
   log: (text, cls) => engine.log(text, cls ?? engine.logClass("logSystem")),
   updateUI: () => engine.updateUI(),
   lockdownGameOver: (msg) => engine.lockdownGameOver(msg),
@@ -1006,13 +1002,6 @@ engine.attachHooks(phaseMachine.hooks);
   };
   voyage.hooks.onYardPurchase = (itemKey) => {
     bus.emit("afterAction", { actionId: `yard:${itemKey}`, success: true });
-  };
-  const origExecuteAction = engine.executeAction.bind(engine);
-  engine.executeAction = (actId) => {
-    bus.emit("beforeAction", { actionId: actId });
-    const success = origExecuteAction(actId);
-    bus.emit("afterAction", { actionId: actId, success });
-    return success;
   };
 }
 

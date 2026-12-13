@@ -9,7 +9,7 @@ import type { GameAction } from "../src/game/types";
 import { Voyage, createInitialState } from "../src/game/voyage";
 import { validateVoyageSave } from "../src/game/voyageSave";
 
-// executeAction must reject actions whose rules carry negative/non-finite
+// Settlement must reject actions whose rules carry negative/non-finite
 // amounts (plugins can register arbitrary rule functions) without touching state.
 function makeVoyage(actionId: string, action: GameAction) {
   const registry = new Registry();
@@ -129,7 +129,10 @@ describe("voyage state bounds", () => {
   });
 });
 
-describe("voyage executeAction rule guard", () => {
+describe("voyage settlement rule guard", () => {
+  const settle = (voyage: Voyage, actionId: string) =>
+    voyage.settleQuote(voyage.getQuote(actionId));
+
   it("rejects a consume rule with NaN amount and leaves state unchanged", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     try {
@@ -140,7 +143,9 @@ describe("voyage executeAction rule guard", () => {
         produces: [{ res: "flux", amount: () => 5 }],
       });
       const before = snapshot(voyage);
-      const result = voyage.executeAction("bad_nan_consume");
+      const quote = voyage.getQuote("bad_nan_consume");
+      expect(quote.invalid).toBe("invalid amount for fuel");
+      const result = voyage.settleQuote(quote);
       expect(result).toMatchObject({ isMenu: false, success: false });
       expect(snapshot(voyage)).toEqual(before);
     } finally {
@@ -158,7 +163,7 @@ describe("voyage executeAction rule guard", () => {
         produces: [{ res: "flux", amount: () => 5 }],
       });
       const before = snapshot(voyage);
-      const result = voyage.executeAction("bad_neg_consume");
+      const result = settle(voyage, "bad_neg_consume");
       expect(result).toMatchObject({ isMenu: false, success: false });
       expect(snapshot(voyage)).toEqual(before);
     } finally {
@@ -176,7 +181,7 @@ describe("voyage executeAction rule guard", () => {
         produces: [{ res: "flux", amount: () => Number.NaN }],
       });
       const before = snapshot(voyage);
-      const result = voyage.executeAction("bad_nan_produce");
+      const result = settle(voyage, "bad_nan_produce");
       expect(result).toMatchObject({ isMenu: false, success: false });
       expect(snapshot(voyage)).toEqual(before);
     } finally {
