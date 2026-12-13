@@ -268,7 +268,7 @@ export interface VoyageLike {
   /** Resolve an action into a quote without mutating state. */
   getQuote(actionId: string): ActionQuote;
   /** Apply a quote's numbers; returns the settlement outcome. */
-  settleQuote(quote: ActionQuote): QuoteSettlement;
+  executeQuote(quote: ActionQuote): QuoteSettlement;
   exploreNode(): boolean;
   desperateScavenge(): boolean;
   /** Apply a validated numeric resource delta. */

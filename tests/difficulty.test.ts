@@ -108,23 +108,21 @@ describe("difficulty presets", () => {
 
   it("hazard Hull damage, Hub service costs, and Desperate cost follow difficulty levers", () => {
     const { voyage } = makeVoyage();
-    const blast = GAME_DATA.actions.maze_blast as GameAction;
-    const rest = GAME_DATA.actions.hub_rest as GameAction;
-    const blastHullRule = blast.consumes.find((r) => r.res === "hull");
-    const restFluxRule = rest.consumes.find((r) => r.res === "flux");
-    if (!blastHullRule || !restFluxRule) throw new Error("missing expected rules");
+    const blastHull = () =>
+      voyage.getQuote("maze_blast").costs.find((c) => c.res === "hull")?.amount;
+    const restFlux = () => voyage.getQuote("hub_rest").costs.find((c) => c.res === "flux")?.amount;
 
     voyage.resetState("normal");
-    expect(voyage.getActualCost(blastHullRule)).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG);
-    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST);
+    expect(blastHull()).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG);
+    expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST);
     expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
 
     voyage.resetState("easy");
-    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
+    expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
 
     voyage.resetState("hard");
-    expect(voyage.getActualCost(blastHullRule)).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 2);
-    expect(voyage.getActualCost(restFluxRule)).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
+    expect(blastHull()).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 2);
+    expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
     expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
   });
 

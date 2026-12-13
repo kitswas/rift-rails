@@ -50,7 +50,7 @@ function makeVoyageLike(): VoyageLike {
   return {
     getSnapshot: () => ({ ...SNAPSHOT }),
     getQuote: vi.fn(() => QUOTE),
-    settleQuote: vi.fn(() => ({ isMenu: false as const, success: true })),
+    executeQuote: vi.fn(() => ({ isMenu: false as const, success: true })),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
     adjustResource: vi.fn(),

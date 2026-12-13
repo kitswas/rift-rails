@@ -162,7 +162,7 @@ function makeHost(
   const voyage: VoyageLike = {
     getSnapshot: () => ({ ...voyageState }),
     getQuote: vi.fn(() => quote),
-    settleQuote: vi.fn(() => ({ isMenu: false as const, success: true })),
+    executeQuote: vi.fn(() => ({ isMenu: false as const, success: true })),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
     adjustResource: (resource, amount) => {
@@ -482,7 +482,7 @@ describe("plugin registration", () => {
     registerOne("test-plugin", "action", { id: "trade", label: "Trade" });
     grant({ kind: "executeAction", actionId: "trade" });
     expect(voyage.getQuote).toHaveBeenCalledWith("test-plugin:trade");
-    expect(voyage.settleQuote).toHaveBeenCalled();
+    expect(voyage.executeQuote).toHaveBeenCalled();
   });
 
   it("forwards worker storyline registrations to the host storyline service", () => {

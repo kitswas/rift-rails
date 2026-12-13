@@ -19,6 +19,7 @@ import type {
   YardKey,
 } from "../../src/game/types";
 import { isNumericResource } from "../../src/game/types";
+import { resolveMissionQuote, resolveYardQuote } from "../../src/game/actionQuote";
 import type { GrantOp } from "../../src/game/workerProtocol";
 import { MAX_GRANT_AMOUNT } from "../../src/game/policy";
 import { Voyage } from "../../src/game/voyage";
@@ -403,21 +404,25 @@ export class BalanceDriver {
           return;
         }
         const mission = this.registry.getMission(entry.missionId);
-        // Mirror the UI: locked, unaffordable, or a busy route is not clickable.
-        if (!mission || mission.repReq > snap.rep || mission.costFuel > snap.fuel) return;
-        if (mission.steps.length > 0 && snap.mission) return;
-        actions.push({ kind: "menu", index });
+        if (!mission) return;
+        // Same quote the UI renders: locked, unaffordable, or a busy route is not clickable.
+        if (resolveMissionQuote({ mission, state: snap }).available) {
+          actions.push({ kind: "menu", index });
+        }
       });
       return actions;
     }
     if (phase === "YARD_CATEGORY") {
+      const snap = this.snapshot();
       this.menu.forEach((entry, index) => {
         if (!entry.yardId) {
           actions.push({ kind: "menu", index });
           return;
         }
         const item = this.registry.getYardItem(entry.yardId);
-        if (item && this.snapshot().flux >= item.cost) actions.push({ kind: "menu", index });
+        if (item && resolveYardQuote({ itemKey: entry.yardId, item, state: snap }).available) {
+          actions.push({ kind: "menu", index });
+        }
       });
       return actions;
     }

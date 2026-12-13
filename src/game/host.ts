@@ -848,7 +848,7 @@ export class PluginHost implements PluginExecutor {
             reply(detailed.success);
             return;
           }
-          const settled = voyage.settleQuote(quote);
+          const settled = voyage.executeQuote(quote);
           reply(settled.isMenu ? true : settled.success);
           return;
         }

@@ -191,7 +191,7 @@ const hostDeps: HostDeps = {
   voyage: {
     getSnapshot: () => voyage.getSnapshot(),
     getQuote: (id) => voyage.getQuote(id),
-    settleQuote: (quote) => voyage.settleQuote(quote),
+    executeQuote: (quote) => voyage.settleQuote(quote),
     exploreNode: () => voyage.exploreNode(),
     desperateScavenge: () => voyage.desperateScavenge(),
     adjustResource: (resource, amount) => voyage.adjustResource(resource, amount),

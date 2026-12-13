@@ -136,7 +136,7 @@ function makeHost(
       odds: null,
       available: true,
     }),
-    settleQuote: () => ({ isMenu: false, success: true }),
+    executeQuote: () => ({ isMenu: false, success: true }),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
     adjustResource: vi.fn(),

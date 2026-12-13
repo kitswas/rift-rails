@@ -129,15 +129,29 @@ export function parseActionDef(def: unknown): RegisteredAction | null {
   if (def.uiClass !== undefined && (typeof def.uiClass !== "string" || def.uiClass.length > 64)) {
     return null;
   }
+  // Worker definitions are JSON: a probability can never arrive as a function,
+  // so any declared value is a mistake. Reject instead of spreading a number
+  // into GameAction.probability, where execution would call it and crash.
+  if (def.probability !== undefined) {
+    console.warn(
+      `[rift-rails:plugins] action ${String(def.id)}: probability must be a function; action rejected`,
+    );
+    return null;
+  }
   if (!isSerializable(def)) return null;
+  // Positive whitelist: only GameAction fields cross the boundary.
   const normalized: RegisteredAction = {
-    ...structuredClone(def),
     id: def.id,
     label: def.label,
+    requires,
     consumes: consumes.map(({ res, amount }) => ({ res, amount: () => amount })),
     produces: produces.map(({ res, amount }) => ({ res, amount: () => amount })),
     failConsumes: failConsumes.map(({ res, amount }) => ({ res, amount: () => amount })),
-    requires,
+    ...(def.logSuccess === undefined ? {} : { logSuccess: def.logSuccess as string }),
+    ...(def.logFail === undefined ? {} : { logFail: def.logFail as string }),
+    ...(def.isMenu === undefined ? {} : { isMenu: def.isMenu as boolean }),
+    ...(def.menuTarget === undefined ? {} : { menuTarget: def.menuTarget as string }),
+    ...(def.uiClass === undefined ? {} : { uiClass: def.uiClass as string }),
   };
   return normalized;
 }

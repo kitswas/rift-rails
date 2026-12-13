@@ -131,14 +131,11 @@ describe("conduit place names", () => {
 
 describe("voyage quotes and settlement", () => {
   it("keeps deep hunt affordable without an engine upgrade", () => {
-    const { registry, voyage } = makeVoyage();
+    const { voyage } = makeVoyage();
     voyage.state.weaponTier = GAME_DATA.config.HUNT_DEEP_WPN_REQ;
-    const action = registry.getAction("hunt_deep");
 
-    expect(action).toBeDefined();
-    if (!action) throw new Error("missing hunt_deep action");
     expect(voyage.state.energy).toBe(GAME_DATA.config.START_ENERGY);
-    expect(voyage.canAffordAction(action)).toBe(true);
+    expect(voyage.getQuote("hunt_deep").available).toBe(true);
   });
 
   it("executes deep hunt once the weapon requirement is met", () => {
@@ -224,10 +221,11 @@ describe("hub layout", () => {
 describe("flat costs", () => {
   it("hull costs stay flat however deep the run gets", () => {
     const { voyage } = makeVoyage();
+    const shallow = voyage.getQuote("res_drill").costs;
     voyage.state.jumpCount = 99;
     voyage.state.dimId = "res";
 
-    expect(voyage.getActualCost({ res: "hull", amount: () => 10 })).toBe(10);
+    expect(voyage.getQuote("res_drill").costs).toEqual(shallow);
   });
 });
 
@@ -521,6 +519,18 @@ describe("voyage serialize", () => {
     expect(voyage.buyYardItem("astro")).toBe(true);
     expect(seen).toEqual(["astro"]);
     expect(voyage.state.module).toBe("Astrolabe");
+  });
+
+  it("refuses an already-owned yard item without charging Flux again", () => {
+    const { registry, voyage } = makeVoyage();
+    const astro = GAME_DATA.yard.astro;
+    if (!astro) throw new Error("astro missing from GAME_DATA");
+    registry.registerYardItem("astro", astro);
+    voyage.state.flux = 50;
+    expect(voyage.buyYardItem("astro")).toBe(true);
+    const spent = voyage.state.flux;
+    expect(voyage.buyYardItem("astro")).toBe(false);
+    expect(voyage.state.flux).toBe(spent);
   });
 
   it("round-trips every persisted field through the save codec", () => {

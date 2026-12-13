@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { resolveActionQuote } from "../src/game/actionQuote";
+import { describe, expect, it, vi } from "vitest";
+import { resolveActionQuote, resolveMissionQuote, resolveYardQuote } from "../src/game/actionQuote";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
@@ -196,5 +196,107 @@ describe("resolveActionQuote", () => {
       });
     }
     expect(state).toEqual(before);
+  });
+});
+
+describe("parseActionDef", () => {
+  it("rejects a numeric probability at the parse boundary", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(parseActionDef({ id: "risky", label: "Risky", probability: 0.5 })).toBeNull();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("[rift-rails:plugins]"));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("resolveYardQuote", () => {
+  const item = GAME_DATA.yard.exo!;
+
+  it("offers an unowned, affordable item", () => {
+    const quote = resolveYardQuote({ itemKey: "exo", item, state: makeState({ flux: item.cost }) });
+    expect(quote).toMatchObject({
+      source: "yard",
+      id: "exo",
+      label: item.name,
+      costs: [{ res: "flux", amount: item.cost }],
+      available: true,
+    });
+  });
+
+  it("refuses an owned item even with surplus Flux", () => {
+    const quote = resolveYardQuote({
+      itemKey: "exo",
+      item,
+      state: makeState({ flux: 999, module: item.name }),
+    });
+    expect(quote.available).toBe(false);
+    expect(quote.reason).toBe("already equipped");
+    expect(quote.requirements).toEqual([
+      { key: "module", required: item.name, current: item.name, met: false },
+    ]);
+  });
+
+  it("refuses an item Flux cannot cover", () => {
+    const quote = resolveYardQuote({
+      itemKey: "exo",
+      item,
+      state: makeState({ flux: item.cost - 1 }),
+    });
+    expect(quote.available).toBe(false);
+    expect(quote.reason).toBe("cannot afford flux");
+  });
+});
+
+describe("resolveMissionQuote", () => {
+  const contract = GAME_DATA.missions.supply_delivery!;
+  const locked = GAME_DATA.missions.vip_escort!;
+  const route = GAME_DATA.missions.supply_run!;
+
+  it("offers an affordable contract and shows its price and pay", () => {
+    const quote = resolveMissionQuote({ mission: contract, state: makeState({ fuel: 10 }) });
+    expect(quote).toMatchObject({
+      source: "mission",
+      id: contract.id,
+      costs: [{ res: "fuel", amount: contract.costFuel }],
+      gains: [
+        { res: "flux", amount: contract.rewardFlux },
+        { res: "rep", amount: contract.rewardRep },
+      ],
+      available: true,
+    });
+  });
+
+  it("locks a mission below its reputation gate", () => {
+    const quote = resolveMissionQuote({ mission: locked, state: makeState({ fuel: 10, rep: 0 }) });
+    expect(quote.available).toBe(false);
+    expect(quote.reason).toBe("locked");
+    expect(quote.requirements).toEqual([
+      { key: "rep", required: locked.repReq, current: 0, met: false },
+    ]);
+  });
+
+  it("refuses a mission Fuel cannot cover", () => {
+    const quote = resolveMissionQuote({ mission: locked, state: makeState({ fuel: 0, rep: 5 }) });
+    expect(quote.available).toBe(false);
+    expect(quote.reason).toBe("short on fuel");
+  });
+
+  it("refuses a route while another route is active", () => {
+    const state = makeState({
+      fuel: 10,
+      mission: {
+        id: "active",
+        label: "Active",
+        steps: ["res"],
+        index: 0,
+        rewardFlux: 0,
+        rewardRep: 0,
+      },
+    });
+    const quote = resolveMissionQuote({ mission: route, state });
+    expect(quote.available).toBe(false);
+    expect(quote.reason).toBe("route active");
   });
 });

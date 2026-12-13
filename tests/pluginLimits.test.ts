@@ -53,7 +53,7 @@ function makeHost(): PluginHost {
       odds: null,
       available: true,
     }),
-    settleQuote: () => ({ isMenu: false, success: true }),
+    executeQuote: () => ({ isMenu: false, success: true }),
     exploreNode: () => true,
     desperateScavenge: () => true,
     state: {},
