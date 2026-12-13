@@ -1,10 +1,9 @@
 import type { MotionEntry } from "./types";
+import type { FrameDeps } from "./timing";
 
-export interface MotionDeps {
+export interface MotionDeps extends FrameDeps {
   reducedMotion?: () => boolean;
   now?: () => number;
-  requestFrame?: (cb: (now: number) => void) => number;
-  cancelFrame?: (id: number) => void;
 }
 
 export class RiftMotionService {
@@ -17,7 +16,7 @@ export class RiftMotionService {
 
   constructor(deps: MotionDeps = {}) {
     this.reducedMotion = deps.reducedMotion ?? (() => false);
-    this.now = deps.now ?? (() => Date.now());
+    this.now = deps.now ?? (() => performance.now());
     this.requestFrame = deps.requestFrame;
     this.cancelFrame = deps.cancelFrame;
   }

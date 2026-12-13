@@ -3,6 +3,7 @@
 import { HOST_API_VERSION, MIN_SUPPORTED_API_VERSION } from "./workerProtocol";
 import { KNOWN_PERMISSIONS } from "./pluginPermissions";
 import { MAX_PATH_CHARS, MAX_SEGMENT_CHARS } from "./policy";
+import { isRecord, isStringArray } from "./guards";
 
 export interface PluginManifest {
   id: string;
@@ -33,7 +34,7 @@ export function isCompatible(manifest: Pick<PluginManifest, "minApi">): boolean 
 }
 
 /** True when path stays inside the zip (no traversal, no absolute paths). */
-export function isSafeZipPath(p: string): boolean {
+function isSafeZipPath(p: string): boolean {
   if (typeof p !== "string" || p.length === 0 || p.length > MAX_PATH_CHARS) return false;
   for (let i = 0; i < p.length; i++) {
     const code = p.charCodeAt(i);
@@ -43,10 +44,6 @@ export function isSafeZipPath(p: string): boolean {
   return p
     .split(/[\\/]/)
     .every((seg) => seg !== ".." && seg !== "." && seg !== "" && seg.length <= MAX_SEGMENT_CHARS);
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 /** Parse + validate manifest.json contents. Throws ManifestError. */
@@ -81,15 +78,16 @@ export function parseManifest(raw: unknown): PluginManifest {
     issues.push("entry must be a safe in-zip .js/.mjs path");
   }
 
-  const permissions = raw.permissions;
-  if (!Array.isArray(permissions) || !permissions.every((p) => typeof p === "string")) {
-    issues.push("permissions must be an array of strings");
-  } else {
-    for (const p of permissions) {
-      if (!KNOWN_PERMISSIONS.has(p as string)) {
+  const permissionList: string[] = [];
+  if (isStringArray(raw.permissions)) {
+    for (const p of raw.permissions) {
+      permissionList.push(p);
+      if (!KNOWN_PERMISSIONS.has(p)) {
         issues.push(`unknown permission: ${p}`);
       }
     }
+  } else {
+    issues.push("permissions must be an array of strings");
   }
 
   if (issues.length > 0) throw new ManifestError(issues);
@@ -100,7 +98,7 @@ export function parseManifest(raw: unknown): PluginManifest {
     version: version as string,
     minApi: minApi as number,
     entry: entry as string,
-    permissions: [...(permissions as string[])],
+    permissions: [...permissionList],
   };
   if (!isCompatible(manifest)) {
     throw new ManifestError([`requires host API ${manifest.minApi}, host is ${HOST_API_VERSION}`]);

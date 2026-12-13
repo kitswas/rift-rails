@@ -1,14 +1,12 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
 import { GAME_DATA } from "../game/data";
-import type { Cutscene, SaveState } from "../game/types";
+import type { SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
 import { renderShopEntry } from "./shopEntry";
 
 const ids = GAME_DATA.dom.ids;
 const cls = GAME_DATA.dom.classes;
-
-export type DomRefs = Record<string, HTMLElement | null>;
 
 export interface RenderDeps {
   getTravelCost?: () => number;
@@ -18,19 +16,6 @@ export interface RenderDeps {
 
 function travelCost(s: SaveState): number {
   return GAME_DATA.config.TRAVEL_BASE_FUEL_COST + s.engineTier * GAME_DATA.config.TRAVEL_TIER_MULT;
-}
-
-export function cacheDom(root: ParentNode = document): DomRefs {
-  const refs: DomRefs = {};
-  for (const [key, id] of Object.entries(ids)) {
-    refs[key] = root.querySelector<HTMLElement>(`#${id}`);
-  }
-  refs["panes"] = null;
-  return refs;
-}
-
-export function getRefs(): DomRefs {
-  return cacheDom(document);
 }
 
 function el(key: string): HTMLElement | null {
@@ -236,50 +221,5 @@ export function appendLog(text: string, styleClass = cls.logSystem): void {
     });
   } else {
     log.scrollTop = log.scrollHeight;
-  }
-}
-
-export function renderCutscene(cut: Cutscene, beatIdx: number): void {
-  const overlay = el("cutsceneOverlay");
-  if (overlay) (overlay as HTMLElement & { hidden: boolean }).hidden = false;
-  const beat = cut.beats[beatIdx];
-  if (!beat) return;
-  const total = cut.beats.length;
-  let pips = "";
-  for (let i = 0; i < total; i++) {
-    pips += i <= beatIdx ? "✦ " : "✧ ";
-  }
-  const prog = el("cutsceneProgress");
-  if (prog) {
-    prog.textContent = pips.trim();
-    prog.setAttribute("aria-label", GAME_DATA.text.formatCutsceneProgress(beatIdx + 1, total));
-  }
-  const body = el("cutsceneBody");
-  if (body) body.textContent = beat.text;
-  const a = el("cutsceneBtnA") as HTMLButtonElement | null;
-  if (a) a.textContent = `[A] "${beat.choiceA}"`;
-  const b = el("cutsceneBtnB") as HTMLButtonElement | null;
-  if (b) b.textContent = `[B] "${beat.choiceB}"`;
-  const choices = el("cutsceneChoices");
-  if (choices) choices.replaceChildren();
-}
-
-export function hideCutscene(): void {
-  const overlay = el("cutsceneOverlay");
-  if (overlay) (overlay as HTMLElement & { hidden: boolean }).hidden = true;
-}
-
-export function renderPanels(phase: string): void {
-  const map: Record<string, string> = {
-    SETTINGS: "paneSettings",
-    SENSORS: "paneSensors",
-    BRIDGE: "paneBridge",
-    FORGE: "paneForge",
-    MANUAL: "paneManual",
-  };
-  const target = map[phase ?? "BRIDGE"] ?? "paneBridge";
-  for (const id of Object.values(map)) {
-    const p = document.getElementById(id);
-    if (p) p.style.display = id === target ? "block" : "none";
   }
 }

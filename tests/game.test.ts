@@ -80,6 +80,21 @@ describe("conduit plugin node names", () => {
     expect(conduit.serialize()).toEqual(["another:one", "res"]);
     expect(conduit.resolveNextNodeId(1)).not.toMatch(/^removed:/);
   });
+
+  it("keeps an explicitly saved empty bag instead of reshuffling", () => {
+    const conduit = new ConduitDeck({
+      runway: [],
+      sectorPoolCounts: { res: 1 },
+      waypointHubInterval: 10,
+      adjectives: [],
+      nouns: {},
+      random: () => 0.5,
+    });
+
+    conduit.init([]);
+
+    expect(conduit.serialize()).toEqual([]);
+  });
 });
 
 describe("conduit place names", () => {
@@ -200,9 +215,8 @@ describe("flat costs", () => {
     const { voyage } = makeVoyage();
     voyage.state.jumpCount = 99;
     voyage.state.dimId = "res";
-    const hullRule = { res: "hull", amount: () => 10 };
 
-    expect(voyage.getActualCost(hullRule)).toBe(10);
+    expect(voyage.getActualCost({ res: "hull", amount: () => 10 })).toBe(10);
   });
 });
 

@@ -10,14 +10,21 @@
 import JSZip from "jszip";
 
 import { GAME_DATA } from "./data";
-import { ID_RE, isCompatible, ManifestError, parseManifest } from "./manifest";
+import { isCompatible, ManifestError, parseManifest } from "./manifest";
 import type { PluginManifest } from "./manifest";
-import { WORKER_MSG } from "./workerProtocol";
-import { ADJUSTABLE_RESOURCES } from "./resources";
+import { PLUGIN_EVENT_NAMES, WORKER_MSG } from "./workerProtocol";
 import { GRANT_PERMISSIONS } from "./pluginPermissions";
 import { WORKER_BOOTSTRAP } from "./workerBootstrap.generated";
 import { fitHostStorage } from "./pluginStorageBudget";
 import { parsePluginKey, pluginKey } from "./pluginKey";
+import { isRecord } from "./guards";
+import {
+  isSerializable,
+  isValidRegId,
+  parseActionDef,
+  parseMissionDef,
+  parseNodeDef,
+} from "./pluginDefs";
 import {
   GRANT_WINDOW_MS,
   MAX_GRANT_AMOUNT,
@@ -31,9 +38,7 @@ import {
   MAX_PLUGIN_UNCOMPRESSED_BYTES as MAX_ZIP_TOTAL_BYTES,
   MAX_PLUGIN_ZIP_BYTES as MAX_ZIP_BYTES,
   MAX_PLUGIN_ZIP_FILES as MAX_ZIP_FILES,
-  MAX_REQUIRES,
   MAX_RESOURCE_VALUE,
-  MAX_RULES,
   PLUGIN_MOUNT_TIMEOUT_MS,
   PLUGIN_SHUTDOWN_TIMEOUT_MS,
   PLUGIN_STORAGE_BUDGET,
@@ -43,6 +48,7 @@ import type {
   HostDeps,
   HostMessage,
   PluginRuntime,
+  PluginEventName,
   RegisteredAction,
   RegisteredCutscene,
   RegisteredMission,
@@ -51,6 +57,7 @@ import type {
   StateSnapshot,
   WorkerMessage,
 } from "./workerProtocol";
+import { isNumericResource, type NumericResource } from "./types";
 
 const {
   maxKeyChars: MAX_STORAGE_KEY,
@@ -134,221 +141,8 @@ function createWorkerRuntime(source: string): PluginRuntime {
   return new WorkerRuntime(new Worker(blobUrl, { type: "module" }), blobUrl);
 }
 
-function isValidRegId(id: unknown): id is string {
-  return typeof id === "string" && ID_RE.test(id);
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-/** True when value is JSON-cloneable (no functions, symbols, bigint, cycles). */
-function isSerializable(v: unknown, depth = 0): boolean {
-  if (depth > 10) return false;
-  if (v === null || typeof v === "string" || typeof v === "boolean") return true;
-  if (typeof v === "number") return Number.isFinite(v);
-  if (typeof v === "undefined") return true;
-  if (Array.isArray(v)) return v.every((x) => isSerializable(x, depth + 1));
-  if (isRecord(v)) {
-    return Object.values(v).every((x) => isSerializable(x, depth + 1));
-  }
-  return false;
-}
-
-interface SerializableRule {
-  res: string;
-  amount: number;
-}
-
-function parseRuleList(raw: unknown): SerializableRule[] | null {
-  if (raw === undefined) return [];
-  if (!Array.isArray(raw) || raw.length > MAX_RULES) return null;
-  const out: SerializableRule[] = [];
-  let total = 0;
-  for (const rule of raw) {
-    if (!isRecord(rule)) return null;
-    // Whitelist only: reject phase/dimId/engineTier/etc.
-    if (typeof rule.res !== "string" || !ADJUSTABLE_RESOURCES.has(rule.res)) return null;
-    // Amounts must be finite, >= 0, within the per-grant cap.
-    if (
-      typeof rule.amount !== "number" ||
-      !Number.isFinite(rule.amount) ||
-      rule.amount < 0 ||
-      rule.amount > MAX_GRANT_AMOUNT
-    ) {
-      return null;
-    }
-    total += rule.amount;
-    if (total > MAX_GRANT_AMOUNT) return null; // total grant cap
-    out.push({ res: rule.res, amount: rule.amount });
-  }
-  return out;
-}
-
-function parseRequires(raw: unknown): Record<string, number | string> | null {
-  if (raw === undefined) return {};
-  if (!isRecord(raw)) return null;
-  const keys = Object.keys(raw);
-  if (keys.length > MAX_REQUIRES) return null;
-  const out: Record<string, number | string> = {};
-  for (const key of keys) {
-    if (key.length === 0 || key.length > 32) return null;
-    // Requires keys must be adjustable resources only (no phase/dimId/etc.).
-    if (!ADJUSTABLE_RESOURCES.has(key)) return null;
-    const value = raw[key];
-    if (typeof value === "number") {
-      if (!Number.isFinite(value) || value < 0 || value > MAX_GRANT_AMOUNT) return null;
-      out[key] = value;
-    } else if (typeof value === "string") {
-      if (value.length > 128) return null;
-      out[key] = value;
-    } else {
-      return null;
-    }
-  }
-  return out;
-}
-
-/** Validate a serializable GameAction (worker form) or return null to reject. */
-function parseActionDef(def: unknown): RegisteredAction | null {
-  if (!isRecord(def)) return null;
-  if (!isValidRegId(def.id)) return null;
-  if (
-    typeof def.label !== "string" ||
-    def.label.trim().length === 0 ||
-    def.label.length > MAX_LABEL_CHARS
-  ) {
-    return null;
-  }
-  const consumes = parseRuleList(def.consumes);
-  if (consumes === null) return null;
-  let produces: SerializableRule[] = [];
-  if (def.produces !== undefined) {
-    const parsed = parseRuleList(def.produces);
-    if (parsed === null) return null;
-    produces = parsed;
-  }
-  let failConsumes: SerializableRule[] = [];
-  if (def.failConsumes !== undefined) {
-    const parsed = parseRuleList(def.failConsumes);
-    if (parsed === null) return null;
-    failConsumes = parsed;
-  }
-  // Combined consumes + produces total must not exceed the grant cap.
-  const combined =
-    consumes.reduce((s, r) => s + r.amount, 0) +
-    produces.reduce((s, r) => s + r.amount, 0) +
-    failConsumes.reduce((s, r) => s + r.amount, 0);
-  if (combined > MAX_GRANT_AMOUNT) return null;
-  const requires = parseRequires(def.requires);
-  if (requires === null) return null;
-  for (const field of ["logSuccess", "logFail"] as const) {
-    const value = def[field];
-    if (value !== undefined && (typeof value !== "string" || value.length > MAX_LOG_CHARS)) {
-      return null;
-    }
-  }
-  if (def.isMenu !== undefined && typeof def.isMenu !== "boolean") return null;
-  if (def.menuTarget !== undefined && typeof def.menuTarget !== "string") return null;
-  if (def.uiClass !== undefined && (typeof def.uiClass !== "string" || def.uiClass.length > 64)) {
-    return null;
-  }
-  if (!isSerializable(def)) return null;
-  const normalized: Record<string, unknown> = {
-    ...clone(def),
-    id: def.id as string,
-    label: def.label as string,
-    consumes: consumes.map(({ res, amount }) => ({ res, amount: () => amount })),
-    produces: produces.map(({ res, amount }) => ({ res, amount: () => amount })),
-    failConsumes: failConsumes.map(({ res, amount }) => ({ res, amount: () => amount })),
-    requires,
-  };
-  return normalized as unknown as RegisteredAction;
-}
-
-/** Validate a serializable mission definition or return null to reject. */
-function parseMissionDef(def: unknown): RegisteredMission | null {
-  if (!isRecord(def)) return null;
-  if (!isValidRegId(def.id)) return null;
-  if (
-    typeof def.label !== "string" ||
-    def.label.trim().length === 0 ||
-    def.label.length > MAX_LABEL_CHARS
-  ) {
-    return null;
-  }
-  if (def.desc !== undefined && (typeof def.desc !== "string" || def.desc.length > 2048)) {
-    return null;
-  }
-  if (def.repReq !== undefined && (typeof def.repReq !== "number" || def.repReq < 0)) return null;
-  if (def.once !== undefined && typeof def.once !== "boolean") return null;
-  if (!Array.isArray(def.steps) || def.steps.length === 0 || def.steps.length > 100) return null;
-  if (
-    !def.steps.every((step) => typeof step === "string" && step.length > 0 && step.length <= 128)
-  ) {
-    return null;
-  }
-  for (const field of ["rewardFlux", "rewardRep"] as const) {
-    const value = def[field];
-    if (
-      value !== undefined &&
-      (typeof value !== "number" ||
-        !Number.isFinite(value) ||
-        value < 0 ||
-        value > MAX_GRANT_AMOUNT)
-    ) {
-      return null;
-    }
-  }
-  if (!isSerializable(def)) return null;
-  return {
-    ...clone(def),
-    id: def.id,
-    label: def.label,
-    steps: [...def.steps],
-  } as RegisteredMission;
-}
-
-/** Validate a serializable NodeDefinition (worker form) or return null to reject. */
-function parseNodeDef(def: unknown): RegisteredNode | null {
-  if (!isRecord(def)) return null;
-  if (!isValidRegId(def.id)) return null;
-  if (
-    typeof def.label !== "string" ||
-    def.label.trim().length === 0 ||
-    def.label.length > MAX_LABEL_CHARS
-  ) {
-    return null;
-  }
-  if (def.desc !== undefined && (typeof def.desc !== "string" || def.desc.length > 2048)) {
-    return null;
-  }
-  if (
-    def.exploreCost !== undefined &&
-    (typeof def.exploreCost !== "number" ||
-      !Number.isFinite(def.exploreCost) ||
-      def.exploreCost < 0)
-  ) {
-    return null;
-  }
-  if (def.isHub !== undefined && typeof def.isHub !== "boolean") return null;
-  if (def.actions !== undefined) {
-    if (!Array.isArray(def.actions) || def.actions.length > 64) return null;
-    for (const a of def.actions) {
-      if (!isValidRegId(a)) return null;
-    }
-  }
-  if (!isSerializable(def)) return null;
-  const normalized: Record<string, unknown> = {
-    ...clone(def),
-    id: def.id as string,
-    label: def.label as string,
-  };
-  return normalized as unknown as RegisteredNode;
-}
-
 /** Reject non-zip responses before JSZip emits its opaque "end of central directory" error. */
-export function assertZipBytes(buf: ArrayBuffer): void {
+function assertZipBytes(buf: ArrayBuffer): void {
   const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
   const valid =
     head.length === 4 &&
@@ -368,136 +162,20 @@ function zipFileSize(file: JSZip.JSZipObject | null): number | null {
   return null;
 }
 
-function maxHullFor(voyage: HostDeps["voyage"]): number {
-  const any = voyage as unknown as Record<string, unknown>;
-  const config = any["config"] as { MAX_HULL?: unknown } | undefined;
-  if (
-    config &&
-    typeof config.MAX_HULL === "number" &&
-    Number.isFinite(config.MAX_HULL) &&
-    config.MAX_HULL > 0
-  ) {
-    return config.MAX_HULL;
-  }
-  if (typeof any["getMaxHull"] === "function") {
-    try {
-      const v = (any["getMaxHull"] as () => unknown).call(voyage);
-      if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
-    } catch {
-      // fall through to default
-    }
-  }
-  return 100;
-}
-
-function maxEnergyFor(voyage: HostDeps["voyage"]): number {
-  const any = voyage as unknown as Record<string, unknown>;
-  if (typeof any["getMaxEnergy"] === "function") {
-    try {
-      const v = (any["getMaxEnergy"] as () => unknown).call(voyage);
-      if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
-    } catch {
-      // fall through
-    }
-  }
-  const config = any["config"] as { START_ENERGY?: unknown } | undefined;
-  let start = 2;
-  if (config && typeof config.START_ENERGY === "number" && Number.isFinite(config.START_ENERGY)) {
-    start = config.START_ENERGY;
-  }
-  let tier = 0;
-  const state = any["state"] as { engineTier?: unknown } | undefined;
-  if (state && typeof state.engineTier === "number" && Number.isFinite(state.engineTier)) {
-    tier = state.engineTier;
-  } else {
-    try {
-      const snap = voyage.getSnapshot() as unknown as Record<string, unknown>;
-      if (typeof snap["engineTier"] === "number" && Number.isFinite(snap["engineTier"] as number)) {
-        tier = snap["engineTier"] as number;
-      }
-    } catch {
-      // keep 0
-    }
-  }
-  return Math.max(0, start + tier);
-}
-
-function resourceCap(resource: string, deps: HostDeps): number {
-  // Injected caps win; the duck-typed helpers below are only a fallback for
-  // stub voyages. shortcut: delete the fallback once every HostDeps injects caps.
-  if (resource === "hull") return deps.getMaxHull?.() ?? maxHullFor(deps.voyage);
-  if (resource === "energy") return deps.getMaxEnergy?.() ?? maxEnergyFor(deps.voyage);
-  return MAX_RESOURCE_VALUE;
-}
-
-function currentResource(voyage: HostDeps["voyage"], resource: string): number | null {
-  const any = voyage as unknown as Record<string, unknown>;
-  const state = any["state"] as Record<string, unknown> | undefined;
-  if (state && typeof state[resource] === "number") return state[resource] as number;
-  try {
-    const snap = voyage.getSnapshot() as unknown as Record<string, unknown>;
-    const v = snap[resource];
-    if (typeof v === "number") return v;
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function clampResource(value: number, cap: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(cap, Math.max(0, value));
 }
 
-/** Clamped + validated adjust; uses voyage.adjustResource when present. */
-function applyAdjust(deps: HostDeps, resource: string, amount: number): void {
+/** Clamp a validated delta to the grant policy cap, then let the voyage apply it. */
+function applyAdjust(deps: HostDeps, resource: NumericResource, amount: number): void {
   const voyage = deps.voyage;
-  const cap = resourceCap(resource, deps);
-  const current = currentResource(voyage, resource);
-  if (current === null || !Number.isFinite(current)) {
-    throw new Error("voyage does not support adjustResource");
+  const current = voyage.getSnapshot()[resource];
+  if (!Number.isFinite(current)) {
+    throw new Error(`voyage has no numeric ${resource}`);
   }
-  const next = clampResource(current + amount, cap);
-  const delta = next - current;
-  if (typeof voyage.adjustResource === "function") {
-    voyage.adjustResource(resource, delta);
-    try {
-      voyage.enforceStateBounds?.();
-    } catch {
-      // helpers are best-effort here
-    }
-    const after = currentResource(voyage, resource);
-    if (after !== null && after !== next) {
-      const state = (voyage as unknown as { state?: Record<string, number> }).state;
-      if (state && typeof state[resource] === "number") {
-        state[resource] = next;
-        try {
-          voyage.enforceStateBounds?.();
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return;
-  }
-  if (voyage.state) {
-    const bag = voyage.state as unknown as Record<string, unknown>;
-    if (typeof bag[resource] !== "number" || !Number.isFinite(bag[resource] as number)) {
-      throw new Error("voyage does not support adjustResource");
-    }
-    bag[resource] = next;
-    try {
-      voyage.enforceStateBounds?.();
-    } catch {
-      // ignore
-    }
-    const after = bag[resource] as number;
-    if (Number.isFinite(after) && (after < 0 || after > cap)) {
-      bag[resource] = clampResource(after, cap);
-    }
-    return;
-  }
-  throw new Error("voyage does not support adjustResource");
+  const next = clampResource(current + amount, MAX_RESOURCE_VALUE);
+  voyage.adjustResource(resource, next - current);
 }
 
 export class PluginHost {
@@ -524,15 +202,15 @@ export class PluginHost {
       deps.events.on(event, (payload: unknown) => {
         if (event === "onEnter") {
           const phase = (payload as { phase?: string } | null)?.phase;
-          this.emit(phase ? (`onEnter:${phase}` as never) : ("onEnter" as never), payload);
+          this.emit(phase ? `onEnter:${phase}` : "onEnter", payload);
         } else if (event === "onSave") {
           // No cross-plugin storage in the event payload; save path reads storage directly.
           this.emit("onSave", {});
         } else {
-          this.emit(event as never, payload);
+          this.emit(event, payload);
         }
       });
-    for (const e of ["onEnter", "beforeAction", "afterAction", "afterJump", "onDeath", "onSave"]) {
+    for (const e of ["onEnter", ...PLUGIN_EVENT_NAMES]) {
       sub(e);
     }
   }
@@ -664,7 +342,12 @@ export class PluginHost {
     const snapshot: StateSnapshot = clone(this.deps.voyage.getSnapshot());
     for (const record of this.plugins.values()) {
       if (!record.active || record.stopping) continue;
-      const msg: HostMessage = { type: WORKER_MSG.event, event: event as never, payload, snapshot };
+      const msg: HostMessage = {
+        type: WORKER_MSG.event,
+        event: event as PluginEventName,
+        payload,
+        snapshot,
+      };
       record.worker.postMessage(msg);
       record.pendingEvents += 1;
       this.pendingEvents += 1;
@@ -944,24 +627,22 @@ export class PluginHost {
     kind: "action" | "node",
     def: RegisteredAction | RegisteredNode,
   ): void {
-    const parsed = kind === "action" ? parseActionDef(def) : parseNodeDef(def);
-    if (parsed === null) {
-      this.deps.log(`[${id}] rejected ${kind}: invalid definition`);
-      return;
-    }
     try {
       if (kind === "action") {
-        this.deps.registry.registerAction(id, parsed as RegisteredAction);
-      } else {
-        const node = parsed as RegisteredNode;
-        const actions = node.actions;
-        this.deps.registry.registerNode(id, {
-          ...node,
-          ...(Array.isArray(actions)
-            ? { actions: actions.map((actionId) => pluginKey(id, actionId)) }
-            : {}),
-        });
+        const action = parseActionDef(def);
+        if (!action) {
+          this.deps.log(`[${id}] rejected action: invalid definition`);
+          return;
+        }
+        this.deps.registry.registerAction(id, action);
+        return;
       }
+      const node = parseNodeDef(def);
+      if (!node) {
+        this.deps.log(`[${id}] rejected node: invalid definition`);
+        return;
+      }
+      this.deps.registry.registerNode(id, node);
     } catch (err) {
       this.deps.log(
         `[${id}] ${kind} registration failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -1055,44 +736,6 @@ export class PluginHost {
     return fresh;
   }
 
-  /** Affordability for serializable numeric rules (function rules defer to voyage). */
-  private checkNumericAfford(act: unknown, voyage: HostDeps["voyage"]): boolean {
-    if (!isRecord(act)) return true;
-    const consumes = act["consumes"];
-    if (Array.isArray(consumes)) {
-      for (const rule of consumes) {
-        if (!isRecord(rule) || typeof rule["res"] !== "string") continue;
-        const amount = rule["amount"];
-        if (typeof amount !== "number") continue; // function rule: handled by voyage
-        const current = currentResource(voyage, rule["res"]);
-        if (current === null || current < amount) return false;
-      }
-    }
-    const requires = act["requires"];
-    if (isRecord(requires)) {
-      for (const [key, need] of Object.entries(requires)) {
-        if (typeof need === "number") {
-          const current = currentResource(voyage, key);
-          if (current === null || current < need) return false;
-        } else if (typeof need === "string") {
-          let held: unknown;
-          const any = voyage as unknown as Record<string, unknown>;
-          const state = any["state"] as Record<string, unknown> | undefined;
-          if (state && key in state) held = state[key];
-          else {
-            try {
-              held = (voyage.getSnapshot() as unknown as Record<string, unknown>)[key];
-            } catch {
-              return false;
-            }
-          }
-          if (held !== need) return false;
-        }
-      }
-    }
-    return true;
-  }
-
   /** Validate a grant against the manifest, then run via voyage callbacks. */
   private handleGrant(id: string, reqId: number, op: GrantOp): void {
     const reply = (ok: boolean, reason?: string) => {
@@ -1144,7 +787,7 @@ export class PluginHost {
       }
       switch (op.kind) {
         case "adjustResource": {
-          if (!ADJUSTABLE_RESOURCES.has(op.resource)) {
+          if (!isNumericResource(op.resource)) {
             reply(false, `resource not adjustable: ${op.resource}`);
             return;
           }
@@ -1177,50 +820,20 @@ export class PluginHost {
             reply(false, "actionId required");
             return;
           }
-          let act: unknown;
-          let hasLookup = false;
-          const registry = this.deps.registry;
-          const voyageRegistry = voyage.registry;
-          const getAction =
-            typeof registry.getAction === "function"
-              ? registry.getAction.bind(registry)
-              : typeof voyageRegistry?.getAction === "function"
-                ? voyageRegistry.getAction.bind(voyageRegistry)
-                : undefined;
           let actionId = pluginKey(id, op.actionId);
-          if (getAction) {
-            hasLookup = true;
-            act = getAction(actionId);
-            // Fallback only for base-game (un-namespaced) action ids; never another plugin's.
-            if (!act && parsePluginKey(op.actionId) === null) {
-              actionId = op.actionId;
-              act = getAction(actionId);
-            }
+          let act = this.deps.registry.getAction(actionId);
+          // Fallback only for base-game (un-namespaced) action ids; never another plugin's.
+          if (!act && parsePluginKey(op.actionId) === null) {
+            actionId = op.actionId;
+            act = this.deps.registry.getAction(actionId);
           }
-          if (hasLookup && !act) {
+          if (!act) {
             reply(false, `unknown action: ${actionId}`);
             return;
           }
-          if (act !== undefined && act !== null) {
-            const canAfford =
-              typeof voyage.canAffordAction === "function"
-                ? voyage.canAffordAction.bind(voyage)
-                : undefined;
-            if (canAfford) {
-              let affordable = false;
-              try {
-                affordable = canAfford(act) === true;
-              } catch {
-                affordable = this.checkNumericAfford(act, voyage);
-              }
-              if (!affordable) {
-                reply(false, "cannot afford action");
-                return;
-              }
-            } else if (!this.checkNumericAfford(act, voyage)) {
-              reply(false, "cannot afford action");
-              return;
-            }
+          if (!voyage.canAffordAction(act)) {
+            reply(false, "cannot afford action");
+            return;
           }
           if (engine) {
             const detailed = engine.executeActionResult(actionId);

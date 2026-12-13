@@ -85,6 +85,14 @@ describe("PluginSettings", () => {
     expect(settings.lifecycleOf("p")).toBe("verifying");
   });
 
+  it("clears a failure reason when a plugin mounts", () => {
+    const settings = new PluginSettings(fakeStorage());
+    settings.markFailed("p", "sha256 mismatch");
+    settings.markMounted("p");
+    expect(settings.stateOf("p").reason).toBe("");
+    expect(settings.lifecycleOf("p")).toBe("ready");
+  });
+
   it("derives a snapshot the UI and save can read", async () => {
     const settings = new PluginSettings(fakeStorage());
     await settings.enable("p");

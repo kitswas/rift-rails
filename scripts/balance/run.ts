@@ -7,11 +7,19 @@
 // fields, and `--preset-sweep easy.huntWinRateDelta=-0.1,0.1` sweeps one field.
 import { GAME_DATA } from "../../src/game/data";
 import type { DifficultyId } from "../../src/game/types";
+import { isDifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
 import type { LegalAction } from "./harness";
 import type { Policy } from "./policies";
-import { CompetentPolicy, LookaheadPolicy, RandomPolicy, ScriptedPolicy } from "./policies";
+import {
+  BAND_DEPTHS,
+  CompetentPolicy,
+  LookaheadPolicy,
+  RandomPolicy,
+  ScriptedPolicy,
+} from "./policies";
 import type { PluginId } from "./plugins";
+import { PLUGIN_IDS } from "./plugins";
 import {
   actionCounts,
   causeCounts,
@@ -24,7 +32,7 @@ import {
   waypointHistogram,
 } from "./report";
 
-declare const process: { argv: string[] };
+declare const process: { argv: string[]; env: Record<string, string | undefined> };
 
 interface Args {
   runs: number;
@@ -57,32 +65,45 @@ function parseArgs(argv: string[]): Args {
     shop: true,
   };
   const tokens = argv.filter((token) => token !== "--");
+  const num = (raw: string, flag: string): number => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) throw new Error(`${flag} expects a number, got ${raw}`);
+    return parsed;
+  };
   for (let i = 0; i < tokens.length; i += 2) {
     const key = tokens[i];
     const value = tokens[i + 1];
-    if (key === undefined || value === undefined) break;
-    if (key === "--runs") args.runs = Number(value);
-    else if (key === "--seed") args.seed = Number(value);
+    if (key === undefined) break;
+    if (value === undefined) throw new Error(`missing value for ${key}`);
+    if (key === "--runs") args.runs = num(value, key);
+    else if (key === "--seed") args.seed = num(value, key);
     else if (key === "--policy") args.policy = value;
-    else if (key === "--max-steps") args.maxSteps = Number(value);
-    else if (key === "--plugins") args.plugins = value.split(",") as PluginId[];
-    else if (key === "--samples") args.samples = Number(value);
+    else if (key === "--max-steps") args.maxSteps = num(value, key);
+    else if (key === "--plugins") {
+      const ids = value.split(",");
+      for (const id of ids) {
+        if (!(PLUGIN_IDS as readonly string[]).includes(id))
+          throw new Error(`unknown plugin: ${id}`);
+      }
+      args.plugins = ids as PluginId[];
+    } else if (key === "--samples") args.samples = num(value, key);
     else if (key === "--report") args.report = value;
     else if (key === "--sweep") args.sweep = value;
     else if (key === "--set") args.set = value;
     else if (key === "--preset-set") args.presetSet = value;
     else if (key === "--preset-sweep") args.presetSweep = value;
-    else if (key === "--difficulty") args.difficulty = value as DifficultyId;
-    else if (key === "--engine-tier") args.engineTier = Number(value);
-    else if (key === "--weapon-tier") args.weaponTier = Number(value);
+    else if (key === "--difficulty") {
+      if (!isDifficultyId(value)) throw new Error(`unknown difficulty: ${value}`);
+      args.difficulty = value;
+    } else if (key === "--engine-tier") args.engineTier = num(value, key);
+    else if (key === "--weapon-tier") args.weaponTier = num(value, key);
     else if (key === "--yard") args.yard = value;
     else if (key === "--shop") args.shop = value !== "off";
+    else throw new Error(`unknown option: ${key}`);
   }
   return args;
 }
 
-/** Difficulty bands are lookahead depths: easy sees one step, hard two jumps. */
-const POLICY_DEPTHS: Record<string, number> = { easy: 0, normal: 1, hard: 2, expert: 3 };
 const ALL_BANDS = "all";
 
 function makePolicy(args: Args, seed: number): Policy {
@@ -90,9 +111,10 @@ function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "competent") {
     return new CompetentPolicy({ shop: args.shop && args.yard === undefined });
   }
-  const depth = POLICY_DEPTHS[args.policy];
+  if (args.policy === "scripted") return new ScriptedPolicy();
+  const depth = BAND_DEPTHS[args.policy];
   if (depth !== undefined) return new LookaheadPolicy({ depth, samples: args.samples });
-  return new ScriptedPolicy();
+  throw new Error(`unknown policy: ${args.policy}`);
 }
 
 interface DriftSample {
@@ -455,7 +477,7 @@ async function main(): Promise<void> {
 
   // One row per difficulty band: where does each player model end up?
   if (args.policy === ALL_BANDS) {
-    for (const band of Object.keys(POLICY_DEPTHS)) {
+    for (const band of Object.keys(BAND_DEPTHS)) {
       const bandResults = await runBatch({ ...args, policy: band }, args.plugins);
       reportRuns(band.padEnd(6), bandResults);
     }

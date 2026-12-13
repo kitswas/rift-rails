@@ -13,5 +13,5 @@ export function parsePluginKey(key: string): { pluginId: string; localId: string
 }
 
 export function isOwnedBy(key: string, pluginId: string): boolean {
-  return key.startsWith(`${pluginId}:`);
+  return parsePluginKey(key)?.pluginId === pluginId;
 }

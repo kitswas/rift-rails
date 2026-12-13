@@ -135,12 +135,7 @@ function makeHarness(options: HarnessOptions = {}) {
     init: vi.fn(),
     applyThemeStyles: vi.fn(),
     playJumpEffect: vi.fn(
-      (
-        _targetDimId: string,
-        _targetDimName: string,
-        onBreach: () => void,
-        onComplete: () => void,
-      ) => {
+      (_targetDimName: string, onBreach: () => void, onComplete: () => void) => {
         jumpCallbacks = { onBreach, onComplete };
       },
     ),

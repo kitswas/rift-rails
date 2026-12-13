@@ -32,7 +32,7 @@ export function crateFootprint(bytes: number): Footprint {
   return { spanW: 1, spanH: 1 };
 }
 
-export function footprintKey(footprint: Footprint): string {
+function footprintKey(footprint: Footprint): string {
   return `${footprint.spanW}x${footprint.spanH}`;
 }
 

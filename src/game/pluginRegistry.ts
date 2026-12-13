@@ -16,6 +16,7 @@ import {
   MAX_VERSION_CHARS,
 } from "./policy";
 import JSZip from "jszip";
+import { isRecord, isStringArray } from "./guards";
 
 export interface PluginRegistryEntry {
   id: string;
@@ -55,16 +56,8 @@ const HASH_ALGORITHM = "SHA-256";
 const ALLOWED_REGISTRY_KEYS: ReadonlySet<string> = new Set(["version", "plugins"]);
 const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 function isBoundedText(v: unknown, maxChars: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && v.length <= maxChars;
-}
-
-function isStringArray(v: unknown): v is string[] {
-  return Array.isArray(v) && v.every((item): item is string => typeof item === "string");
 }
 
 function parseEntry(raw: unknown): PluginRegistryEntry | null {

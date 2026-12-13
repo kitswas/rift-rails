@@ -26,5 +26,6 @@ describe("pluginKey", () => {
   it("matches only the exact plugin prefix", () => {
     expect(isOwnedBy("plug:thing", "plug")).toBe(true);
     expect(isOwnedBy("plugin:thing", "plug")).toBe(false);
+    expect(isOwnedBy("plug:", "plug")).toBe(false);
   });
 });

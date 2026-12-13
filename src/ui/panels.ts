@@ -201,7 +201,7 @@ const CODE39: Record<string, string> = {
 };
 
 /** Bar/space widths for `text`; positive = bar, negative = space. */
-export function barcodeWidths(text: string): number[] {
+function barcodeWidths(text: string): number[] {
   const clean = text
     .toUpperCase()
     .replace(/[^0-9A-Z\-. ]/g, "")
@@ -219,7 +219,7 @@ export function barcodeWidths(text: string): number[] {
 }
 
 /** Proportional flex bars: the label stays sharp at any crate size. */
-export function barcodeHtml(text: string): string {
+function barcodeHtml(text: string): string {
   return barcodeWidths(text)
     .map((width) =>
       width > 0 ? `<i style="flex-grow:${width}"></i>` : `<s style="flex-grow:${-width}"></s>`,

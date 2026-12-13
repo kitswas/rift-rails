@@ -310,7 +310,3 @@ export class CutsceneEngine {
     if (nextScene) this.start(nextScene);
   }
 }
-
-export function createCutscene(deps: CutsceneDeps): CutsceneEngine {
-  return new CutsceneEngine(deps);
-}

@@ -17,6 +17,9 @@ import type {
   TierKey,
   YardKey,
 } from "../../src/game/types";
+import { isNumericResource } from "../../src/game/types";
+import type { GrantOp } from "../../src/game/workerProtocol";
+import { MAX_GRANT_AMOUNT } from "../../src/game/policy";
 import { Voyage } from "../../src/game/voyage";
 import { HarnessBus } from "./bus";
 import type { PluginId } from "./plugins";
@@ -35,7 +38,7 @@ export function mulberry32(seed: number): () => number {
 }
 
 /** Mulberry32 with exposed state, so lookahead trials can be paired and rolled back. */
-export class SeededRng {
+class SeededRng {
   state: number;
 
   constructor(seed: number) {
@@ -91,7 +94,7 @@ export interface BalanceOptions {
   difficulty?: DifficultyId;
 }
 
-export function createRegistry(): Registry {
+function createRegistry(): Registry {
   const registry = new Registry();
   for (const [id, def] of Object.entries(GAME_DATA.actions)) {
     registry.registerAction(id, def as GameAction);
@@ -119,12 +122,7 @@ type EngineSound = NonNullable<EngineServiceDeps["sound"]>;
 function fxStub(): EngineFX {
   return {
     applyThemeStyles: () => {},
-    playJumpEffect: (
-      _dimId: string,
-      _dimName: string,
-      onBreach?: () => void,
-      onComplete?: () => void,
-    ) => {
+    playJumpEffect: (_dimName: string, onBreach?: () => void, onComplete?: () => void) => {
       onBreach?.();
       onComplete?.();
     },
@@ -139,12 +137,6 @@ function soundStub(): EngineSound {
   } as unknown as EngineSound;
 }
 
-interface GrantRequest {
-  kind?: unknown;
-  resource?: unknown;
-  amount?: unknown;
-}
-
 export class BalanceDriver {
   readonly registry: Registry;
   readonly conduit: ConduitDeck;
@@ -154,6 +146,8 @@ export class BalanceDriver {
   readonly log: string[] = [];
   readonly bus = new HarnessBus();
   readonly rng: SeededRng;
+  /** Conduit shuffle stream; checkpointed with the bag for paired trials. */
+  readonly conduitRng: SeededRng;
   readonly hasPlugins: boolean;
   /** Namespaced ids registered by mounted plugins, e.g. "rift-salvager:salvage_melt". */
   readonly pluginActions: string[] = [];
@@ -165,13 +159,14 @@ export class BalanceDriver {
     this.registry = createRegistry();
     this.hasPlugins = (options.plugins ?? []).length > 0;
     this.rng = new SeededRng(options.seed + 1);
+    this.conduitRng = new SeededRng(options.seed);
     this.conduit = new ConduitDeck({
       runway: GAME_DATA.runway,
       sectorPoolCounts: GAME_DATA.sectorPoolCounts,
       waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
       adjectives: GAME_DATA.procedural.adjectives,
       nouns: GAME_DATA.procedural.nouns,
-      random: mulberry32(options.seed),
+      random: () => this.conduitRng.next(),
       // Same rule as main.ts: every namespaced node joins the sector bag.
       getExtraNodeIds: () => this.registry.listNodeIds().filter((id) => id.includes(":")),
     });
@@ -185,6 +180,15 @@ export class BalanceDriver {
         this.bus.emit("onSave", {});
         this.bus.emit("afterJump", { jumpCount: this.voyage.getSnapshot().jumpCount });
       },
+      onMission: (mission) =>
+        this.bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
+      onMissionComplete: (mission) =>
+        this.bus.emit("afterMissionComplete", {
+          missionId: mission.id,
+          label: mission.label,
+          rewardFlux: mission.rewardFlux,
+          rewardRep: mission.rewardRep,
+        }),
     });
 
     // Plugins mount before the bag is first shuffled, so their nodes can appear.
@@ -303,30 +307,49 @@ export class BalanceDriver {
     if (options.initialYard) {
       const item = this.registry.getYardItem(options.initialYard);
       if (item) {
-        (this.voyage.state as unknown as Record<string, string>)[item.type] = item.name;
+        this.voyage.state[item.type] = item.name;
       }
     }
     this.voyage.enforceStateBounds();
   }
 
-  /** Host-side grant handling: the same clamp the real host applies. */
-  private grant(op: unknown): Promise<{ ok: boolean; reason?: string }> {
-    const request = (op ?? {}) as GrantRequest;
-    if (
-      request.kind === "adjustResource" &&
-      typeof request.resource === "string" &&
-      typeof request.amount === "number"
-    ) {
-      const record = this.voyage.state as unknown as Record<string, unknown>;
-      const current = record[request.resource];
-      if (typeof current !== "number") {
-        return Promise.resolve({ ok: false, reason: `unknown resource ${request.resource}` });
+  /** Host-side grant handling; clamps amounts like the real host (permissions are not modeled). */
+  private grant(op: GrantOp): Promise<{ ok: boolean; reason?: string }> {
+    switch (op.kind) {
+      case "adjustResource": {
+        if (!isNumericResource(op.resource)) {
+          return Promise.resolve({ ok: false, reason: `unknown resource ${op.resource}` });
+        }
+        if (typeof op.amount !== "number" || !Number.isFinite(op.amount)) {
+          return Promise.resolve({ ok: false, reason: "amount out of range" });
+        }
+        if (Math.abs(op.amount) > MAX_GRANT_AMOUNT) {
+          return Promise.resolve({ ok: false, reason: "amount out of range" });
+        }
+        this.voyage.adjustResource(op.resource, op.amount);
+        return Promise.resolve({ ok: true });
       }
-      record[request.resource] = current + request.amount;
-      this.voyage.enforceStateBounds();
-      return Promise.resolve({ ok: true });
+      case "executeAction": {
+        this.bus.emit("beforeAction", { actionId: op.actionId });
+        let ok: boolean;
+        if (this.engine) {
+          ok = this.engine.executeActionResult(op.actionId).success;
+        } else {
+          const result = this.voyage.executeAction(op.actionId);
+          ok = result.isMenu ? true : result.success;
+        }
+        this.bus.emit("afterAction", { actionId: op.actionId, success: ok });
+        return Promise.resolve({ ok });
+      }
+      case "explore":
+        return Promise.resolve({
+          ok: this.engine ? this.engine.exploreNode() : this.voyage.exploreNode(),
+        });
+      case "desperateScavenge":
+        return Promise.resolve({
+          ok: this.engine ? this.engine.desperateScavenge() : this.voyage.desperateScavenge(),
+        });
     }
-    return Promise.resolve({ ok: false, reason: "unsupported grant in harness" });
   }
 
   snapshot(): SaveState {
@@ -462,6 +485,7 @@ export class BalanceDriver {
       state: JSON.stringify(this.voyage.state),
       bag: this.conduit.serialize(),
       rng: this.rng.state,
+      conduitRng: this.conduitRng.state,
       services: this.servicesThisHub,
     };
   }
@@ -469,6 +493,7 @@ export class BalanceDriver {
   restore(checkpoint: Checkpoint): void {
     Object.assign(this.voyage.state, JSON.parse(checkpoint.state) as SaveState);
     this.rng.state = checkpoint.rng;
+    this.conduitRng.state = checkpoint.conduitRng;
     this.servicesThisHub = checkpoint.services;
     this.conduit.init(checkpoint.bag);
     this.menu.length = 0;
@@ -490,10 +515,11 @@ export class BalanceDriver {
   }
 }
 
-export interface Checkpoint {
+interface Checkpoint {
   phase: Phase;
   state: string;
   bag: string[];
   rng: number;
+  conduitRng: number;
   services: number;
 }

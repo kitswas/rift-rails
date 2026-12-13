@@ -51,27 +51,59 @@ let mountPromise: Promise<void> = Promise.resolve();
 let plugin: PluginLifecycle | null = null;
 const queuedEvents: EventMessage[] = [];
 
-function netStub(name: string): () => never {
-  return () => {
-    throw new Error(`${name} blocked: missing net:fetch permission`);
-  };
+const NET_GLOBALS = ["fetch", "WebSocket", "XMLHttpRequest", "EventSource"] as const;
+/** Flipped only by the host's init message, after the plugin entry has already evaluated. */
+let netAllowed = false;
+
+/**
+ * Wrap one network global so the permission is checked at call time, not at
+ * capture time. Statics are copied onto the wrapper; the real constructor is
+ * never reachable through the wrapper's prototype chain.
+ */
+function guardNet(name: string, real: unknown): unknown {
+  if (typeof real !== "function") return real;
+  const skip = new Set(["prototype", "name", "length", "caller", "arguments"]);
+  function guarded(this: unknown, ...args: unknown[]): unknown {
+    if (!netAllowed) throw new Error(`${name} blocked: missing net:fetch permission`);
+    if (new.target) return Reflect.construct(real as never, args);
+    return Reflect.apply(real as never, this ?? scope, args);
+  }
+  for (const key of Object.getOwnPropertyNames(real)) {
+    if (skip.has(key)) continue;
+    const descriptor = Object.getOwnPropertyDescriptor(real, key);
+    if (descriptor) Object.defineProperty(guarded, key, descriptor);
+  }
+  return guarded;
+}
+
+/**
+ * Install the network guard before the plugin entry evaluates. The real global
+ * stays behind the proxy, so top-level plugin code can capture it safely: a
+ * call still fails until init grants the permission.
+ */
+function installNetGuard(): void {
+  for (const name of NET_GLOBALS) {
+    const real = scope[name];
+    if (real === undefined) continue;
+    const guarded = guardNet(name, real);
+    try {
+      Object.defineProperty(scope, name, {
+        configurable: false,
+        enumerable: true,
+        get: () => guarded,
+      });
+    } catch {
+      // Fail closed: a plugin must never run with an unguarded network global.
+      throw new Error(`cannot guard network global: ${name}`);
+    }
+  }
 }
 
 function applySandbox(): void {
-  if (permissions.includes("net:fetch") || permissions.includes("*")) return;
-  for (const name of ["fetch", "WebSocket", "XMLHttpRequest", "EventSource"]) {
-    try {
-      scope[name] = netStub(name);
-    } catch {
-      // Some globals are non-writable; the rest of the sandbox still applies.
-    }
-  }
-  try {
-    Object.freeze(scope);
-  } catch {
-    // Freezing is best effort on exotic worker globals.
-  }
+  netAllowed = permissions.includes("net:fetch") || permissions.includes("*");
 }
+
+installNetGuard();
 
 function clone<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
@@ -112,8 +144,11 @@ function frozen<T>(value: T): T {
 }
 
 const listeners = new Map<string, Array<(payload: unknown) => unknown>>();
+/** Events run in arrival order: a handler's awaits must finish before the next event starts. */
+let eventChain: Promise<void> = Promise.resolve();
 
-function dispatchEvent(message: EventMessage): void {
+function runEvent(message: EventMessage): Promise<void> {
+  // Apply the snapshot when this event actually runs, not when it was queued.
   if (message.snapshot) snapshot = message.snapshot;
   const runs = (listeners.get(message.event) ?? []).map((fn) =>
     Promise.resolve()
@@ -132,9 +167,13 @@ function dispatchEvent(message: EventMessage): void {
         });
       }),
   );
-  void Promise.allSettled(runs).then(() => {
+  return Promise.allSettled(runs).then(() => {
     post({ type: WORKER_MSG.eventSettled, event: message.event });
   });
+}
+
+function dispatchEvent(message: EventMessage): void {
+  eventChain = eventChain.then(() => runEvent(message)).catch(() => {});
 }
 
 function start(next: PluginLifecycle | undefined): void {

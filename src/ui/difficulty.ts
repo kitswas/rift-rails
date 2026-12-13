@@ -91,9 +91,9 @@ const DESCRIBERS: Record<PresetField, Describer> = {
   desperateHullCostDelta: (preset) =>
     costLine("Desperate Measure cost", preset.desperateHullCostDelta ?? 0, " Hull"),
   sectorPoolCounts: (preset) => {
-    const counts = preset.sectorPoolCounts as Record<string, number | undefined> | undefined;
+    const counts = preset.sectorPoolCounts;
     if (!counts) return null;
-    const baseline = GAME_DATA.sectorPoolCounts as Record<string, number | undefined>;
+    const baseline = GAME_DATA.sectorPoolCounts;
     const entries = [...new Set([...Object.keys(baseline), ...Object.keys(counts)])].map((id) => ({
       id,
       count: counts[id] ?? baseline[id] ?? 0,

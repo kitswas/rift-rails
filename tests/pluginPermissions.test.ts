@@ -6,7 +6,7 @@ import {
   PLUGIN_PERMISSIONS,
   WILDCARD_PERMISSION,
 } from "../src/game/pluginPermissions";
-import { ADJUSTABLE_RESOURCES } from "../src/game/resources";
+import { NUMERIC_RESOURCES } from "../src/game/types";
 
 describe("plugin vocabulary tables", () => {
   it("derives one grant permission per GrantOp kind", () => {
@@ -30,6 +30,6 @@ describe("plugin vocabulary tables", () => {
   });
 
   it("has one home for adjustable resources", () => {
-    expect([...ADJUSTABLE_RESOURCES].sort()).toEqual(["energy", "flux", "fuel", "hull", "rep"]);
+    expect([...NUMERIC_RESOURCES].sort()).toEqual(["energy", "flux", "fuel", "hull", "rep"]);
   });
 });

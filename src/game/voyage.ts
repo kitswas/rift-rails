@@ -2,6 +2,7 @@ import type { ConduitDeck } from "./conduit";
 import type { Registry } from "./registry";
 import type {
   ActionId,
+  ActionRule,
   DifficultyPreset,
   GameAction,
   GameConfig,
@@ -16,23 +17,12 @@ import type {
 } from "./types";
 import { isOwnedBy } from "./pluginKey";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
-import { ADJUSTABLE_RESOURCES, MAX_PERSISTED_RESOURCE } from "./resources";
+import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
+import { clampNum, finiteNum } from "./guards";
 
 const HUB_ID = "hub";
 const HUB_NAME = "Scrapyard Outpost";
-
-function cloneState(state: SaveState): SaveState {
-  return structuredClone(state);
-}
-
-function finiteNum(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-
-function clampNum(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 /** Hull is stored in points; player-facing readouts speak in percent of max hull. */
 export function hullPercent(hull: number, maxHull: number): number {
@@ -114,7 +104,7 @@ export class Voyage {
     this.registry = registry;
     this.config = config;
     this.conduit = conduit;
-    this.state = cloneState(initial ?? createInitialState(config));
+    this.state = structuredClone(initial ?? createInitialState(config));
     this.state.storyProgress ??= {};
     this.state.completedMissions ??= [];
     this.hooks = hooks;
@@ -174,8 +164,7 @@ export class Voyage {
   }
 
   getDesperateHullCost(): number {
-    const delta =
-      this.registry.getDifficulty(this.state.difficulty ?? "normal")?.desperateHullCostDelta ?? 0;
+    const delta = this.registry.getDifficulty(this.state.difficulty)?.desperateHullCostDelta ?? 0;
     return Math.max(1, this.config.DESPERATE_HULL_COST + delta);
   }
 
@@ -183,17 +172,14 @@ export class Voyage {
     return this.registry.getYardItem("exo")?.name;
   }
 
-  applyMitigation(resourceKey: ResourceKey, rawAmount: number): number {
+  applyMitigation(resourceKey: NumericResource, rawAmount: number): number {
     if (resourceKey === "hull" && this.state.module === this.exoName()) {
       return Math.round(rawAmount * this.config.EXO_DMG_MULT);
     }
     return rawAmount;
   }
 
-  getActualCost(rule: {
-    res: NumericResource;
-    amount: (s: SaveState, c: GameConfig) => number;
-  }): number {
+  getActualCost(rule: ActionRule): number {
     return this.applyMitigation(rule.res, rule.amount(this.state, this.config));
   }
 
@@ -204,15 +190,13 @@ export class Voyage {
 
   canAffordAction(act: GameAction): boolean {
     for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
-      const key = rKey as ResourceKey;
-      const current = (this.state as unknown as Record<string, unknown>)[key];
+      const current = this.state[rKey as ResourceKey];
       if (typeof current === "number" && typeof rVal === "number" && current < rVal) return false;
       if (typeof rVal === "string" && current !== rVal) return false;
       if (typeof rVal === "number" && typeof current !== "number") return false;
     }
     for (const rule of act.consumes) {
-      const cur = (this.state as unknown as Record<string, number>)[rule.res] ?? 0;
-      if (cur < this.getActualCost(rule)) return false;
+      if (this.state[rule.res] < this.getActualCost(rule)) return false;
     }
     return true;
   }
@@ -278,9 +262,14 @@ export class Voyage {
     return true;
   }
 
-  private addRes(res: string, delta: number): void {
-    const rec = this.state as unknown as Record<string, number>;
-    rec[res] = (rec[res] ?? 0) + delta;
+  private addRes(res: NumericResource, delta: number): void {
+    this.state[res] += delta;
+  }
+
+  /** Apply a host-validated numeric delta, then re-clamp the whole state. */
+  adjustResource(resource: NumericResource, delta: number): void {
+    this.addRes(resource, delta);
+    this.enforceStateBounds();
   }
 
   executeAction(actId: ActionId): ExecuteActionResult {
@@ -293,11 +282,10 @@ export class Voyage {
       console.error(`[voyage] executeAction rejected: ${msg}`);
       return { isMenu: false, success: false, logText: `Action failed: ${msg}` };
     };
-    const checkRules = (rules: { res: string; amount: unknown }[] | undefined): string | null => {
+    const checkRules = (rules: ActionRule[] | undefined): string | null => {
       if (!rules) return null;
       for (const rule of rules) {
-        if (!ADJUSTABLE_RESOURCES.has(rule.res)) return `unknown resource ${rule.res}`;
-        const cost = this.getActualCost(rule as Parameters<Voyage["getActualCost"]>[0]);
+        const cost = this.getActualCost(rule);
         if (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0)
           return `invalid amount for ${rule.res}`;
       }
@@ -310,9 +298,8 @@ export class Voyage {
       (() => {
         // Requires gate on any persisted state field (weaponTier, module, ...),
         // not only the resources a plugin may adjust.
-        const state = this.state as unknown as Record<string, unknown>;
         for (const [k, v] of Object.entries(act.requires ?? {})) {
-          if (!(k in state)) return `unknown requirement ${k}`;
+          if (!(k in this.state)) return `unknown requirement ${k}`;
           if (typeof v === "number" && (!Number.isFinite(v) || v < 0))
             return `invalid amount for ${k}`;
         }
@@ -390,7 +377,7 @@ export class Voyage {
     const item = this.registry.getYardItem(itemKey);
     if (!item || this.state.flux < item.cost) return false;
     this.state.flux -= item.cost;
-    (this.state as unknown as Record<string, string>)[item.type] = item.name;
+    this.state[item.type] = item.name;
     this.hooks.onSound?.("success");
     this.hooks.onYardPurchase?.(itemKey);
     return true;
@@ -594,7 +581,7 @@ export class Voyage {
     }
     this.state.phase = "START";
     this.conduit.setSectorPoolCounts(
-      this.registry.getDifficulty(this.state.difficulty ?? "normal")?.sectorPoolCounts,
+      this.registry.getDifficulty(this.state.difficulty)?.sectorPoolCounts,
     );
     this.conduit.init(sanitized.sectorBag);
     this.enforceStateBounds();

@@ -98,7 +98,7 @@ function makeHost(
   permissions: string[],
   ready = true,
   locked = false,
-  caps: Partial<Pick<HostDeps, "getMaxHull" | "getMaxEnergy" | "onChange">> = {},
+  caps: { hullCap?: number; energyCap?: number; onChange?: HostDeps["onChange"] } = {},
 ) {
   const messages: { type: string; ok?: boolean; reason?: string; message?: string }[] = [];
   const registryRemovals: string[] = [];
@@ -126,16 +126,32 @@ function makeHost(
     executeAction: vi.fn(),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
-    state: voyageState,
+    adjustResource: (resource, amount) => {
+      const cap =
+        resource === "hull"
+          ? (caps.hullCap ?? Number.MAX_SAFE_INTEGER)
+          : resource === "energy"
+            ? (caps.energyCap ?? Number.MAX_SAFE_INTEGER)
+            : Number.MAX_SAFE_INTEGER;
+      voyageState[resource] = Math.max(0, Math.min(cap, voyageState[resource] + amount));
+    },
+    canAffordAction: () => true,
   };
-  const actions = new Map<string, unknown>();
+  const actions = new Map<string, GameAction>();
   const nodes = new Map<string, unknown>();
   const cutscenes = new Map<string, unknown>();
   const missions = new Map<string, unknown>();
   const registeredStories: { pluginId: string; definition: unknown }[] = [];
-  const registry: RegistryLike & { getAction: (id: string) => unknown } = {
+  const registry: RegistryLike = {
     registerAction: (pluginId, def) => void actions.set(`${pluginId}:${def.id}`, def),
-    registerNode: (pluginId, def) => void nodes.set(`${pluginId}:${def.id}`, def),
+    registerNode: (pluginId, def) => {
+      const id = `${pluginId}:${def.id}`;
+      nodes.set(id, {
+        ...def,
+        id,
+        actions: def.actions.map((actionId) => `${pluginId}:${actionId}`),
+      });
+    },
     registerCutscene: (pluginId, def) =>
       void cutscenes.set(`${pluginId}:${def.id}`, { ...def, id: `${pluginId}:${def.id}` }),
     registerMission: (pluginId, def) =>
@@ -159,7 +175,7 @@ function makeHost(
     log: (message) => logs.push(message),
     events: { on: () => {} },
     isLocked: () => locked,
-    ...caps,
+    ...(caps.onChange ? { onChange: caps.onChange } : {}),
   };
   const host = new PluginHost(deps);
   const fakeWorker = {
@@ -350,7 +366,7 @@ describe("plugin registration", () => {
 
   it("clamps grants to the injected voyage caps", () => {
     const { grant, voyageState } = makeHost(["voyage:adjustResource"], true, false, {
-      getMaxHull: () => 60,
+      hullCap: 60,
     });
     voyageState.hull = 100;
     const reply = grant({ kind: "adjustResource", resource: "hull", amount: 50 });

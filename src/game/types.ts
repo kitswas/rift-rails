@@ -7,9 +7,20 @@ export type CutsceneId = string;
 export type ThemeId = string;
 export type MissionId = string;
 export type Phase = string;
-export type NumericResource = string;
-export type StringResource = string;
-export type ResourceKey = string;
+
+/** Numeric voyage resources an action rule may adjust. */
+export const NUMERIC_RESOURCES = ["hull", "fuel", "energy", "flux", "rep"] as const;
+export type NumericResource = (typeof NUMERIC_RESOURCES)[number];
+
+export function isNumericResource(value: unknown): value is NumericResource {
+  return typeof value === "string" && (NUMERIC_RESOURCES as readonly string[]).includes(value);
+}
+
+/** Equipment slots a yard item can occupy. */
+export type StringResource = "module" | "carriage" | "crew";
+
+/** Any field of the saved voyage state; requires gates may name any of them. */
+export type ResourceKey = keyof SaveState;
 export type TierKey = "engineTier" | "weaponTier";
 
 /** Player-chosen difficulty. Standard is the unmodified game. */
@@ -395,7 +406,7 @@ export interface GameData {
   audio: AudioConfig;
   runway: DimId[];
   sectorPoolCounts: Partial<Record<DimId, number>>;
-  resources: Record<ResourceKey, string>;
+  resources: Record<string, string>;
   phases: GamePhaseNames;
   transitions: Record<string, Phase[]>;
   permissions: Record<string, { explore: boolean; travel: boolean; forge: boolean }>;
@@ -429,13 +440,20 @@ export interface MotionEntry {
   last?: number;
 }
 
-export type AmbientMode =
-  | "rails"
-  | "telemetry"
-  | "rift-drift"
-  | "waypoint-pulse"
-  | "event-horizon"
-  | "none";
+export const AMBIENT_MODES = [
+  "rails",
+  "telemetry",
+  "rift-drift",
+  "waypoint-pulse",
+  "event-horizon",
+  "none",
+] as const;
+
+export type AmbientMode = (typeof AMBIENT_MODES)[number];
+
+export function isAmbientMode(value: unknown): value is AmbientMode {
+  return typeof value === "string" && (AMBIENT_MODES as readonly string[]).includes(value);
+}
 
 export interface AudioPrefs {
   mode?: AmbientMode;

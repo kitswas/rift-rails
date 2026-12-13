@@ -4,8 +4,8 @@ Gameplay plugin for the Rift Rails plugin system. It adds one
 player-initiated economy action, **Salvage Melt**, on one node,
 **Salvage Yard**:
 
-- **Salvage Melt** (`salvage_melt`): consumes 1 Energy + 10 Fuel,
-  produces 20 Flux.
+- **Salvage Melt** (`salvage_melt`): consumes 1 Energy + 2 Fuel,
+  produces 4 Flux.
 - **Salvage Yard** (`salvage_yard`): the node that lists the action.
 
 The player chooses when to pay the energy and fuel for deterministic
@@ -56,7 +56,7 @@ grants no passive income, and needs no permissions.
 
 - `api.registerAction({ id, label, desc, consumes, produces, logSuccess })` —
   numeric rules only, resources limited to `hull/fuel/energy/flux/rep`
-  (`src/game/host.ts`, `parseActionDef`).
+  (`src/game/pluginDefs.ts`, `parseActionDef`).
 - `api.registerNode({ id, label, desc, exploreCost, isHub, actions })` —
   `actions` are namespaced to `rift-salvager:salvage_melt` by the host.
 - `api.on("afterAction", fn)` — real payload `{ actionId, success }`

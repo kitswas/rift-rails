@@ -2,6 +2,7 @@
 import { GAME_DATA } from "../game/data";
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
+import type { ResourceKey } from "../game/types";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
@@ -106,15 +107,14 @@ export function createMenu(deps: MenuDeps): MenuModule {
       snap.phase === GAME_DATA.phases.mission_board || snap.phase === yardCategory,
     );
     if (snap.phase === encounter) {
-      for (const node of Array.from(hostEl.children)) {
-        const b = node as HTMLButtonElement;
+      for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const actId = b.dataset.actId;
         if (!actId) continue;
         const act = registry.getAction(actId);
         if (!act) continue;
         const reqStrs: string[] = [];
         for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
-          const current = (snap as unknown as Record<string, unknown>)[rKey];
+          const current = snap[rKey as ResourceKey];
           const met =
             typeof rVal === "number"
               ? typeof current === "number" && current >= rVal
@@ -165,8 +165,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
         b.disabled = !voyage.canAffordAction(act);
       }
     } else if (snap.phase === GAME_DATA.phases.mission_board) {
-      for (const node of Array.from(hostEl.children)) {
-        const b = node as HTMLButtonElement;
+      for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const missionId = b.dataset.missionId;
         if (!missionId) continue;
         const mission = registry.getMission(missionId);
@@ -197,14 +196,12 @@ export function createMenu(deps: MenuDeps): MenuModule {
         });
       }
     } else if (snap.phase === yardCategory) {
-      for (const node of Array.from(hostEl.children)) {
-        const b = node as HTMLButtonElement;
+      for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const yardId = b.dataset.yardId;
         if (!yardId) continue;
         const item = registry.getYardItem(yardId);
         if (!item) continue;
-        const currentEq =
-          (snap as unknown as Record<string, string>)[item.type] ?? GAME_DATA.text.noneState;
+        const currentEq = snap[item.type] ?? GAME_DATA.text.noneState;
         const owned = currentEq === item.name;
         b.disabled = owned || snap.flux < item.cost;
         renderShopEntry(b, {

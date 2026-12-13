@@ -49,20 +49,26 @@ export const SFX_PROGRAM = sfxSource;
 
 export class SonicPiAudio {
   ready = false;
-  error: string | null = null;
   private boot: Promise<Session> | null = null;
+  private starting: Promise<void> | null = null;
   private current: string | null = null;
 
-  async start(): Promise<void> {
-    if (this.ready) return;
-    try {
-      const session = await this.ensureSession();
-      await session.run(`set :sfx_amp, 1.0\n${SFX_PROGRAM}`, { group: 3 });
-      this.ready = true;
-    } catch (e) {
-      this.error = e instanceof Error ? e.message : String(e);
-      console.warn("Sonic Pi audio unavailable:", this.error);
-    }
+  start(): Promise<void> {
+    if (this.ready) return Promise.resolve();
+    if (this.starting) return this.starting;
+    const starting = (async () => {
+      try {
+        const session = await this.ensureSession();
+        await session.run(`set :sfx_amp, 1.0\n${SFX_PROGRAM}`, { group: 3 });
+        this.ready = true;
+      } catch (e) {
+        console.warn("Sonic Pi audio unavailable:", e instanceof Error ? e.message : String(e));
+      } finally {
+        this.starting = null;
+      }
+    })();
+    this.starting = starting;
+    return starting;
   }
 
   // Restart the ambient group with a new program; null means silence.
@@ -79,12 +85,6 @@ export class SonicPiAudio {
   eval(code: string): void {
     if (!this.ready) return;
     void this.boot?.then((session) => session.run(code, { group: SFX_GROUP })).catch(() => {});
-  }
-
-  stop(): void {
-    void this.boot?.then((session) => session.stopGroup(AMBIENT_GROUP, 0.1)).catch(() => {});
-    this.current = null;
-    this.ready = false;
   }
 
   private ensureSession(): Promise<Session> {

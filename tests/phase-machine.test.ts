@@ -78,12 +78,7 @@ function makeMachine(options: MachineOptions = {}) {
   const fx = {
     applyThemeStyles: vi.fn(),
     playJumpEffect: vi.fn(
-      (
-        _targetDimId: string,
-        _targetDimName: string,
-        onBreach: () => void,
-        onComplete: () => void,
-      ) => {
+      (_targetDimName: string, onBreach: () => void, onComplete: () => void) => {
         if (fxCallbacks === "both" || fxCallbacks === "breach") onBreach();
         if (fxCallbacks === "both" || fxCallbacks === "complete") onComplete();
       },

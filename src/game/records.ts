@@ -1,6 +1,7 @@
 // Cross-voyage records live outside the voyage save: a wreck clears the run,
 // never the best waypoint. Values are integers, like every player-facing number.
 import type { StorageLike } from "./save";
+import { isRecord } from "./guards";
 
 export interface VoyageRecords {
   bestWaypoint: number;
@@ -19,8 +20,8 @@ export function readRecords(storage: StorageLike): VoyageRecords {
     const raw = storage.getItem(RECORDS_KEY);
     if (!raw) return { bestWaypoint: 0, voyages: 0 };
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return { bestWaypoint: 0, voyages: 0 };
-    const record = parsed as Record<string, unknown>;
+    if (!isRecord(parsed)) return { bestWaypoint: 0, voyages: 0 };
+    const record = parsed;
     return {
       bestWaypoint: wholeNumber(record["bestWaypoint"], 0),
       voyages: wholeNumber(record["voyages"], 0),

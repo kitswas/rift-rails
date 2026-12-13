@@ -11,7 +11,7 @@ export function sealGlyph(status: string): string {
 }
 
 /** Wax color per status: good, caution, void. */
-export function sealWax(status: string): string {
+function sealWax(status: string): string {
   if (status === "verified") return "seal--ok";
   if (status === "incompatible" || status === "failed") return "seal--bad";
   return "seal--warn";

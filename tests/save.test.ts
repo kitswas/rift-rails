@@ -11,6 +11,7 @@ import {
 } from "../src/game/policy";
 import { SaveSystem, migratePayload, SAVE_VERSION } from "../src/game/save";
 import type { StorageLike } from "../src/game/save";
+import { AMBIENT_MODES } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
 function makeVoyage() {
@@ -633,6 +634,24 @@ describe("SaveSystem saveAsync", () => {
     expect(writes).toHaveLength(1);
   });
 
+  it("does not strand the queue when an injected timer fires synchronously", async () => {
+    const storage = makeStorage();
+    const save = new SaveSystem({
+      storage,
+      voyage: makeVoyage(),
+      setTimeoutFn: (cb) => {
+        cb();
+        return 1;
+      },
+    });
+    await save.saveAsync();
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+
+    storage.map.delete(SaveSystem.STORAGE_KEY);
+    await save.saveAsync();
+    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+  });
+
   it("waits for idle when no timer is injected", async () => {
     const storage = makeStorage();
     const save = new SaveSystem({
@@ -686,7 +705,7 @@ describe("SaveSystem audio prefs", () => {
   it("round-trips explicit prefs and drops unknown fields", () => {
     const storage = makeStorage();
     const save = new SaveSystem({ storage, voyage: makeVoyage() });
-    for (const mode of ["rails", "telemetry", "none"] as const) {
+    for (const mode of AMBIENT_MODES) {
       save.saveAudioPrefs({ mode });
       expect(save.loadAudioPrefs()).toEqual({ mode });
     }

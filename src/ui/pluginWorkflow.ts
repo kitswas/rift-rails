@@ -39,14 +39,6 @@ function failureMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
 }
 
-/** Download + hash-verify, then require the zip manifest to match its registry entry. */
-async function fetchVerifiedBytes(
-  entry: PluginRegistryEntry,
-  registryUrl: string,
-): Promise<ArrayBuffer> {
-  return fetchVerifiedPluginZip(entry, registryUrl);
-}
-
 /** Shared state for every place that can toggle a plugin. */
 export interface PluginWorkflowDeps {
   mounter: PluginMounter;
@@ -76,63 +68,82 @@ async function enableEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry):
   await onboardEntry(ops, entry);
 }
 
+/** In-flight per plugin id: a double click joins the same operation. */
+const verifying = new Map<string, Promise<boolean>>();
+const onboarding = new Map<string, Promise<void>>();
+
 /** Download and check hash + manifest. Nothing is mounted yet. */
-export async function verifyEntry(
-  ops: PluginWorkflowDeps,
-  entry: PluginRegistryEntry,
-): Promise<boolean> {
-  ops.settings.markVerifying(entry.id);
-  try {
-    if (!isEntryCompatible(entry)) throw new Error(`plugin ${entry.id} is incompatible`);
-    const bytes = verifiedZips.get(entry.id) ?? (await fetchVerifiedBytes(entry, ops.registryUrl));
-    verifiedZips.set(entry.id, bytes);
-    ops.settings.markVerified(entry.id);
-    ops.setError("");
-    ops.hooks.onLog(`Plugin verified: ${entry.id}`);
-    ops.onChanged();
-    return true;
-  } catch (err) {
-    const msg = failureMessage(err);
-    ops.settings.markFailed(entry.id, msg);
-    ops.setError(msg);
-    ops.hooks.onLog(`Plugin verification failed: ${entry.id}: ${msg}`);
-    ops.onChanged();
-    return false;
-  }
+export function verifyEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry): Promise<boolean> {
+  const running = verifying.get(entry.id);
+  if (running) return running;
+  const run = (async (): Promise<boolean> => {
+    ops.settings.markVerifying(entry.id);
+    try {
+      if (!isEntryCompatible(entry)) throw new Error(`plugin ${entry.id} is incompatible`);
+      const bytes =
+        verifiedZips.get(entry.id) ?? (await fetchVerifiedPluginZip(entry, ops.registryUrl));
+      verifiedZips.set(entry.id, bytes);
+      ops.settings.markVerified(entry.id);
+      ops.setError("");
+      ops.hooks.onLog(`Plugin verified: ${entry.id}`);
+      ops.onChanged();
+      return true;
+    } catch (err) {
+      const msg = failureMessage(err);
+      ops.settings.markFailed(entry.id, msg);
+      ops.setError(msg);
+      ops.hooks.onLog(`Plugin verification failed: ${entry.id}: ${msg}`);
+      ops.onChanged();
+      return false;
+    }
+  })();
+  verifying.set(entry.id, run);
+  const clear = (): void => {
+    if (verifying.get(entry.id) === run) verifying.delete(entry.id);
+  };
+  void run.then(clear, clear);
+  return run;
 }
 
 /** Mount an already-verified crate and remember it as enabled. */
-export async function onboardEntry(
-  ops: PluginWorkflowDeps,
-  entry: PluginRegistryEntry,
-): Promise<void> {
-  // Already running (boot race, or enabled outside this screen): just agree with it.
-  if (ops.mounter.isPluginActive(entry.id)) {
-    await ops.settings.enable(entry.id);
-    ops.settings.markMounted(entry.id);
+export function onboardEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry): Promise<void> {
+  const running = onboarding.get(entry.id);
+  if (running) return running;
+  const run = (async (): Promise<void> => {
+    // Already running (boot race, or enabled outside this screen): just agree with it.
+    if (ops.mounter.isPluginActive(entry.id)) {
+      await ops.settings.enable(entry.id);
+      ops.settings.markMounted(entry.id);
+      ops.onChanged();
+      return;
+    }
+    const bytes = verifiedZips.get(entry.id);
+    if (!bytes) {
+      ops.setError("Verify the crate before onboarding it.");
+      return;
+    }
+    try {
+      await ops.mounter.waitUntilStopped(entry.id);
+      await ops.mounter.loadZip(bytes);
+      await ops.settings.enable(entry.id);
+      ops.settings.markMounted(entry.id);
+      ops.setError("");
+      ops.hooks.onLog(`Plugin enabled: ${entry.id}`);
+    } catch (err) {
+      // Keep the id persisted: a failed mount must not silently unsave a plugin.
+      const msg = failureMessage(err);
+      ops.settings.markFailed(entry.id, msg);
+      ops.setError(msg);
+      ops.hooks.onLog(`Plugin enable failed: ${entry.id}: ${msg}`);
+    }
     ops.onChanged();
-    return;
-  }
-  const bytes = verifiedZips.get(entry.id);
-  if (!bytes) {
-    ops.setError("Verify the crate before onboarding it.");
-    return;
-  }
-  try {
-    await ops.mounter.waitUntilStopped(entry.id);
-    await ops.mounter.loadZip(bytes);
-    await ops.settings.enable(entry.id);
-    ops.settings.markMounted(entry.id);
-    ops.setError("");
-    ops.hooks.onLog(`Plugin enabled: ${entry.id}`);
-  } catch (err) {
-    // Keep the id persisted: a failed mount must not silently unsave a plugin.
-    const msg = failureMessage(err);
-    ops.settings.markFailed(entry.id, msg);
-    ops.setError(msg);
-    ops.hooks.onLog(`Plugin enable failed: ${entry.id}: ${msg}`);
-  }
-  ops.onChanged();
+  })();
+  onboarding.set(entry.id, run);
+  const clear = (): void => {
+    if (onboarding.get(entry.id) === run) onboarding.delete(entry.id);
+  };
+  void run.then(clear, clear);
+  return run;
 }
 
 export function disableEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry): void {
@@ -162,7 +173,7 @@ export async function loadRegistryPlugins(
         await mounter.waitUntilReady(entry.id);
         return entry.id;
       }
-      await mounter.loadZip(await fetchVerifiedBytes(entry, registryUrl));
+      await mounter.loadZip(await fetchVerifiedPluginZip(entry, registryUrl));
       return entry.id;
     }),
   );

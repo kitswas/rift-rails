@@ -6,8 +6,8 @@ costs nothing, and then it is gone.
 
 ## Mechanic
 
-- **Trigger:** whenever the hull is at or below **30** (critical) in a live
-  voyage, the stabilizer auto-deploys and repairs **+25 hull** (clamped to the
+- **Trigger:** whenever the hull is at or below **6** (critical) in a live
+  voyage, the stabilizer auto-deploys and repairs **+5 hull** (clamped to the
   hull cap by the host).
 - **Single use per voyage:** after one successful deploy the charge is spent
   for the rest of that voyage — including across save/load and plugin
@@ -16,7 +16,7 @@ costs nothing, and then it is gone.
 - **No resurrection:** it never fires in the `DEAD` or `STRANDED` phases.
   If the host rejects the grant, the charge is not burned and the plugin
   logs the failure.
-- **Visible log:** the deploy line (`... deployed at jump N (hull H, +25
+- **Visible log:** the deploy line (`... deployed at jump N (hull H, +5
   hull)`) plus a `ready` / `spent` status line on every `afterJump`, so the
   player can always see whether the one charge remains.
 
@@ -29,10 +29,10 @@ next action or jump does.
 
 ## Balance
 
-+25 hull once per voyage is deliberately modest: it rescues a voyage that is
++5 hull once per voyage is deliberately modest: it rescues a voyage that is
 about to hit the death threshold (0) or stranded threshold, but it does not
-replace repeatable repairs such as the hub rest (+30 hull for 20 flux, hub
-only) or the goblin engineer's trickle. The threshold (30) is the critical
+replace repeatable repairs such as the hub rest (+6 hull for 4 flux, hub
+only) or the goblin engineer's trickle. The threshold (6) is the critical
 band: above it the stabilizer stays silent and useful time is never wasted
 while the hull is still comfortable.
 

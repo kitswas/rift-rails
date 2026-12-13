@@ -1,32 +1,18 @@
 import { ambientProgram, SonicPiAudio } from "./sonicPi";
-import type { AmbientMode, AudioConfig, AudioPrefs, Phase } from "./types";
-
-export interface AudioTimers {
-  setInterval?: (cb: () => void, ms: number) => number;
-  clearInterval?: (id: number) => void;
-  setTimeout?: (cb: () => void, ms: number) => number;
-  clearTimeout?: (id: number) => void;
-}
+import {
+  isAmbientMode,
+  type AmbientMode,
+  type AudioConfig,
+  type AudioPrefs,
+  type Phase,
+} from "./types";
 
 export interface AudioDeps {
   config: AudioConfig;
-  createContext?: () => AudioContext | null;
   getPhase?: () => Phase | null;
   isTerminalPhase?: (phase: Phase) => boolean;
   onPrefsChanged?: (prefs: AudioPrefs) => void;
-  random?: () => number;
-  timers?: AudioTimers;
 }
-
-// Saved prefs from older builds may name a soundscape that no longer exists.
-const VALID_AMBIENT_MODES: AmbientMode[] = [
-  "rails",
-  "telemetry",
-  "rift-drift",
-  "waypoint-pulse",
-  "event-horizon",
-  "none",
-];
 
 // Public surface stays the Web Audio-era API; every sound comes from Sonic Pi.
 export class SoundFXService {
@@ -62,7 +48,7 @@ export class SoundFXService {
   }
 
   applyPrefs(prefs: AudioPrefs): void {
-    if (prefs.mode && VALID_AMBIENT_MODES.includes(prefs.mode)) this.ambientMode = prefs.mode;
+    if (isAmbientMode(prefs.mode)) this.ambientMode = prefs.mode;
     if (typeof prefs.ambientSlider === "number") {
       this.ambientSliderVal = prefs.ambientSlider;
       this.ambientVolume = this.sliderToGain(prefs.ambientSlider);
@@ -123,9 +109,6 @@ export class SoundFXService {
     this.applyAmbient();
     return this.isMuted;
   }
-
-  // Kept for callers; the jump SFX performs its own duck in Sonic Pi.
-  duckAmbientForJump(_durationSec: number): void {}
 
   updateAmbientTheme(adjective: string): void {
     this.currentThemeKey = adjective;

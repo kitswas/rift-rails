@@ -3,13 +3,17 @@ import { pluginKey } from "./pluginKey";
 import { MAX_CHOICES, MAX_NODES, MAX_STORIES, MAX_STORY_BYTES } from "./policy";
 import type { StoryTraceEntry } from "./types";
 import type { Voyage } from "./voyage";
+import { isRecord } from "./guards";
 
-export type StoryEvent =
-  | "afterAction"
-  | "afterJump"
-  | "afterMission"
-  | "afterMissionComplete"
-  | "onEnter";
+export const STORY_EVENTS = [
+  "afterAction",
+  "afterJump",
+  "afterMission",
+  "afterMissionComplete",
+  "onEnter",
+] as const;
+
+export type StoryEvent = (typeof STORY_EVENTS)[number];
 
 export type StoryTrigger =
   | { event: "afterAction"; actionId: string; success?: boolean }
@@ -68,10 +72,16 @@ export interface StorylineHooks {
 }
 
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
+const STORY_EVENT_SET: ReadonlySet<string> = new Set(STORY_EVENTS);
 const STORY_DIALOGUE_PHASES = new Set(["START", "IDLE", "ENCOUNTER"]);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function isStoryEvent(value: unknown): value is StoryEvent {
+  return typeof value === "string" && STORY_EVENT_SET.has(value);
+}
+
+/** A plugin id string that satisfies ID_RE; null for anything else (numbers included). */
+function idOf(value: unknown): string | null {
+  return typeof value === "string" && ID_RE.test(value) ? value : null;
 }
 
 function boundedText(value: unknown, max: number): value is string {
@@ -79,15 +89,8 @@ function boundedText(value: unknown, max: number): value is string {
 }
 
 function parseTrigger(value: unknown): StoryTrigger | null {
-  if (
-    !isRecord(value) ||
-    !["afterAction", "afterJump", "afterMission", "afterMissionComplete", "onEnter"].includes(
-      String(value.event),
-    )
-  ) {
-    return null;
-  }
-  const event = value.event as StoryEvent;
+  if (!isRecord(value) || !isStoryEvent(value.event)) return null;
+  const event = value.event;
   if (event === "afterAction") {
     if (!boundedText(value.actionId, 128)) return null;
     if (value.success !== undefined && typeof value.success !== "boolean") return null;
@@ -98,15 +101,15 @@ function parseTrigger(value: unknown): StoryTrigger | null {
     };
   }
   if (event === "afterJump") {
+    if (value.jumpCount === undefined) return { event };
     if (
-      value.jumpCount !== undefined &&
-      (!Number.isInteger(value.jumpCount) || (value.jumpCount as number) < 1)
-    )
+      typeof value.jumpCount !== "number" ||
+      !Number.isInteger(value.jumpCount) ||
+      value.jumpCount < 1
+    ) {
       return null;
-    return {
-      event,
-      ...(value.jumpCount === undefined ? {} : { jumpCount: value.jumpCount as number }),
-    };
+    }
+    return { event, jumpCount: value.jumpCount };
   }
   if (event === "afterMission" || event === "afterMissionComplete") {
     if (!boundedText(value.missionId, 128)) return null;
@@ -117,8 +120,10 @@ function parseTrigger(value: unknown): StoryTrigger | null {
 }
 
 function parseNode(value: unknown): StoryNode | null {
-  if (!isRecord(value) || !ID_RE.test(String(value.id ?? ""))) return null;
+  if (!isRecord(value)) return null;
+  const id = idOf(value.id);
   if (
+    !id ||
     !boundedText(value.actor, 80) ||
     !boundedText(value.verb, 80) ||
     !boundedText(value.target, 120) ||
@@ -137,23 +142,15 @@ function parseNode(value: unknown): StoryNode | null {
   const choices: StoryChoice[] = [];
   const ids = new Set<string>();
   for (const choice of value.choices) {
-    if (
-      !isRecord(choice) ||
-      !ID_RE.test(String(choice.id ?? "")) ||
-      ids.has(choice.id as string) ||
-      !boundedText(choice.label, 240) ||
-      (choice.next !== null && (typeof choice.next !== "string" || !ID_RE.test(choice.next)))
-    )
-      return null;
-    ids.add(choice.id as string);
-    choices.push({
-      id: choice.id as string,
-      label: choice.label,
-      next: choice.next as string | null,
-    });
+    if (!isRecord(choice) || !boundedText(choice.label, 240)) return null;
+    const choiceId = idOf(choice.id);
+    const next = choice.next === null ? null : idOf(choice.next);
+    if (!choiceId || ids.has(choiceId) || (choice.next !== null && !next)) return null;
+    ids.add(choiceId);
+    choices.push({ id: choiceId, label: choice.label, next });
   }
   return {
-    id: value.id as string,
+    id,
     actor: value.actor,
     verb: value.verb,
     target: value.target,
@@ -170,12 +167,9 @@ export function validateStoryline(value: unknown): StorylineDefinition | null {
   } catch {
     return null;
   }
-  if (
-    !ID_RE.test(String(value.id ?? "")) ||
-    !boundedText(value.title, 120) ||
-    !boundedText(value.description, 500) ||
-    !ID_RE.test(String(value.first ?? ""))
-  )
+  const id = idOf(value.id);
+  const first = idOf(value.first);
+  if (!id || !first || !boundedText(value.title, 120) || !boundedText(value.description, 500))
     return null;
   const start = parseTrigger(value.start);
   if (
@@ -185,7 +179,6 @@ export function validateStoryline(value: unknown): StorylineDefinition | null {
     value.nodes.length > MAX_NODES
   )
     return null;
-  const first = value.first as string;
   const nodes: StoryNode[] = [];
   const byId = new Map<string, StoryNode>();
   for (const raw of value.nodes) {
@@ -213,7 +206,7 @@ export function validateStoryline(value: unknown): StorylineDefinition | null {
   };
   if (!visit(first) || visited.size !== nodes.length) return null;
   return {
-    id: value.id as string,
+    id,
     title: value.title,
     description: value.description,
     start,

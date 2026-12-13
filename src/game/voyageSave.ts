@@ -3,6 +3,7 @@
 import type { GameConfig, SaveState, SerializedVoyage, StoryProgress } from "./types";
 import { isDifficultyId } from "./types";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
+import { clampNum, finiteNum, isFiniteNum, isRecord, isStringArray } from "./guards";
 import {
   MAX_ARRAY_LEN,
   MAX_PLUGIN_FIELD_BYTES,
@@ -23,26 +24,20 @@ export interface VoyageSaveSource {
   sectorBag: string[];
 }
 
-interface FieldCodec {
+interface FieldCodec<V> {
   validate(value: unknown): boolean;
-  restore(value: unknown, ctx: VoyageSaveContext): unknown;
-  pick(state: SaveState, source: VoyageSaveSource): unknown;
+  restore(value: unknown, ctx: VoyageSaveContext): V;
+  pick(state: SaveState, source: VoyageSaveSource): V;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function isFiniteNum(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
+type VoyageField = keyof SerializedVoyage;
+/** Indexed access adds undefined for optional fields; the codecs always return a value. */
+type FieldValue<K extends VoyageField> = Exclude<SerializedVoyage[K], undefined>;
+type VoyageFieldCodecs = { [K in VoyageField]-?: FieldCodec<FieldValue<K>> };
+type VoyageValues = { [K in VoyageField]-?: FieldValue<K> };
 
 function inRange(v: unknown, min: number, max: number): boolean {
   return isFiniteNum(v) && v >= min && v <= max;
-}
-
-function isStringArray(v: unknown): v is string[] {
-  return Array.isArray(v) && v.length <= MAX_ARRAY_LEN && v.every((x) => typeof x === "string");
 }
 
 function jsonBytes(v: unknown): number {
@@ -51,14 +46,6 @@ function jsonBytes(v: unknown): number {
   } catch {
     return Number.POSITIVE_INFINITY;
   }
-}
-
-function finiteNum(value: unknown, fallback: number): number {
-  return isFiniteNum(value) ? value : fallback;
-}
-
-function clampNum(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 function isMissionRoute(v: unknown): boolean {
@@ -109,7 +96,7 @@ export const VOYAGE_SAVE_FIELDS = {
     pick: (state) => state.jumpCount,
   },
   sectorBag: {
-    validate: (v) => isStringArray(v),
+    validate: (v) => isStringArray(v, MAX_ARRAY_LEN),
     restore: (v, { current, hasNode }) =>
       Array.isArray(v)
         ? v.filter((x): x is string => typeof x === "string" && hasNode(x))
@@ -140,7 +127,7 @@ export const VOYAGE_SAVE_FIELDS = {
     pick: (state) => (state.mission ? structuredClone(state.mission) : null),
   },
   completedMissions: {
-    validate: (v) => v === undefined || isStringArray(v),
+    validate: (v) => v === undefined || isStringArray(v, MAX_ARRAY_LEN),
     restore: (v, { current }) =>
       Array.isArray(v)
         ? v.filter((x): x is string => typeof x === "string")
@@ -215,7 +202,7 @@ export const VOYAGE_SAVE_FIELDS = {
     pick: (state) => !!state.isSurveyed,
   },
   seenCutscenes: {
-    validate: (v) => isStringArray(v),
+    validate: (v) => isStringArray(v, MAX_ARRAY_LEN),
     restore: (v, { current }) =>
       Array.isArray(v)
         ? v.filter((x): x is string => typeof x === "string")
@@ -224,7 +211,7 @@ export const VOYAGE_SAVE_FIELDS = {
   },
   storyProgress: {
     validate: (v) => v === undefined || isStoryProgress(v),
-    restore: (v) => (isRecord(v) ? structuredClone(v) : {}),
+    restore: (v) => (isStoryProgress(v) ? structuredClone(v) : {}),
     pick: (state) => structuredClone(state.storyProgress ?? {}),
   },
   pluginState: {
@@ -247,14 +234,29 @@ export const VOYAGE_SAVE_FIELDS = {
     restore: (v) => v === true,
     pick: (state) => state.tutorialInProgress === true,
   },
-} satisfies Record<keyof SerializedVoyage, FieldCodec>;
+} satisfies VoyageFieldCodecs;
 
-type VoyageField = keyof SerializedVoyage;
-const fieldEntries = Object.entries(VOYAGE_SAVE_FIELDS) as Array<[VoyageField, FieldCodec]>;
+const VOYAGE_FIELDS = Object.keys(VOYAGE_SAVE_FIELDS) as VoyageField[];
+
+function readField(
+  key: VoyageField,
+  raw: Record<string, unknown>,
+  ctx: VoyageSaveContext,
+): unknown {
+  return VOYAGE_SAVE_FIELDS[key].restore(raw[key], ctx);
+}
+
+function pickField(key: VoyageField, state: SaveState, source: VoyageSaveSource): unknown {
+  return VOYAGE_SAVE_FIELDS[key].pick(state, source);
+}
+
+function collect(read: (key: VoyageField) => unknown): VoyageValues {
+  return Object.fromEntries(VOYAGE_FIELDS.map((key) => [key, read(key)])) as VoyageValues;
+}
 
 /** Shape check for an untrusted payload; domain fallbacks happen in restore. */
 export function validateVoyageSave(value: Record<string, unknown>): boolean {
-  return fieldEntries.every(([key, codec]) => codec.validate(value[key]));
+  return VOYAGE_FIELDS.every((key) => VOYAGE_SAVE_FIELDS[key].validate(value[key]));
 }
 
 /** Sanitize a saved payload against the live state, config and registry. */
@@ -264,18 +266,10 @@ export function restoreVoyageSave(
 ): SerializedVoyage {
   // A corrupt archive can be any JSON value, including null or a primitive.
   const raw: Record<string, unknown> = isRecord(saved) ? saved : {};
-  const out: Record<string, unknown> = {};
-  for (const [key, codec] of fieldEntries) {
-    out[key] = codec.restore(raw[key], ctx);
-  }
-  return out as unknown as SerializedVoyage;
+  return collect((key) => readField(key, raw, ctx));
 }
 
 /** Persist the live state; the conduit supplies the sector bag. */
 export function serializeVoyage(state: SaveState, source: VoyageSaveSource): SerializedVoyage {
-  const out: Record<string, unknown> = {};
-  for (const [key, codec] of fieldEntries) {
-    out[key] = codec.pick(state, source);
-  }
-  return out as unknown as SerializedVoyage;
+  return collect((key) => pickField(key, state, source));
 }

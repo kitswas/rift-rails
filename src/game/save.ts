@@ -1,9 +1,13 @@
 import type { AudioPrefs, SerializedVoyage } from "./types";
+import { isAmbientMode } from "./types";
+import { isRecord } from "./guards";
 import type { Voyage } from "./voyage";
 import { validateVoyageSave } from "./voyageSave";
 import type { SoundFXService } from "./audio";
 import { fitHostStorage } from "./pluginStorageBudget";
 import { MAX_ARRAY_LEN, MAX_HOST_STORAGE_BYTES, MAX_IMPORT_CHARS, MAX_PLUGIN_KEYS } from "./policy";
+import type { TimerDeps, Timers } from "./timing";
+import { makeTimers } from "./timing";
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -21,21 +25,16 @@ export type SaveImportResult = "ok" | "invalid" | "too-large" | "write-failed";
 
 export const SAVE_VERSION = 1;
 
-export interface SaveDeps {
+export interface SaveDeps extends TimerDeps {
   storage: StorageLike;
   voyage: Voyage;
   getEnabledPlugins?: () => string[];
   getHostStorage?: () => Record<string, Record<string, unknown>>;
   restoreHostStorage?: (storage: Record<string, Record<string, unknown>>) => void;
-  setTimeoutFn?: (cb: () => void, ms: number) => void;
   waitForIdle?: () => Promise<void>;
   sound?: Pick<SoundFXService, "prefsSnapshot">;
   log?: (msg: string) => void;
   warn?: (msg: string, err?: unknown) => void;
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 function toStringArray(v: unknown): string[] {
@@ -43,7 +42,7 @@ function toStringArray(v: unknown): string[] {
   return v.filter((x): x is string => typeof x === "string").slice(0, MAX_ARRAY_LEN);
 }
 
-function isFiniteInRange(v: unknown, min: number, max: number): boolean {
+function isFiniteInRange(v: unknown, min: number, max: number): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 }
 
@@ -67,30 +66,22 @@ function isValidPayload(v: unknown): v is PersistedPayload {
   return true;
 }
 
-function deepClonePayload(v: unknown): unknown {
-  return structuredClone(v);
-}
-
 function migrate(parsed: unknown): PersistedPayload | null {
   if (!isRecord(parsed)) return null;
   if (parsed["version"] !== undefined && parsed["version"] !== SAVE_VERSION) {
     return null;
   }
-  const cloned = deepClonePayload(parsed) as Record<string, unknown>;
+  const cloned = structuredClone(parsed);
   cloned["pluginState"] ??= {};
   cloned["storyProgress"] ??= {};
   cloned["completedMissions"] ??= [];
   // Optional field with a default: pre-difficulty saves stay valid, no version bump.
   cloned["difficulty"] ??= "normal";
   if (!isValidPayload(cloned)) return null;
-  const rawState: unknown = cloned["pluginState"];
-  const pluginState: Record<string, unknown> = isRecord(rawState) ? { ...rawState } : {};
-  const rawHost: unknown = cloned["hostStorage"];
-  const hostStorage: Record<string, Record<string, unknown>> = isRecord(rawHost)
-    ? (deepClonePayload(rawHost) as Record<string, Record<string, unknown>>)
-    : {};
+  const pluginState = { ...cloned.pluginState };
+  const hostStorage = cloned.hostStorage ? structuredClone(cloned.hostStorage) : {};
   return {
-    ...(cloned as SerializedVoyage),
+    ...cloned,
     version: SAVE_VERSION,
     pluginState,
     hostStorage,
@@ -113,7 +104,7 @@ export class SaveSystem {
   private readonly restoreHostStorage:
     | ((storage: Record<string, Record<string, unknown>>) => void)
     | undefined;
-  private readonly setTimeoutFn: ((cb: () => void, ms: number) => void) | undefined;
+  private readonly setTimeoutFn: Timers["setTimeoutFn"];
   private readonly waitForIdle: (() => Promise<void>) | undefined;
   private readonly sound: Pick<SoundFXService, "prefsSnapshot"> | undefined;
   private readonly log: ((msg: string) => void) | undefined;
@@ -126,7 +117,7 @@ export class SaveSystem {
     this.getEnabledPlugins = deps.getEnabledPlugins;
     this.getHostStorage = deps.getHostStorage;
     this.restoreHostStorage = deps.restoreHostStorage;
-    this.setTimeoutFn = deps.setTimeoutFn;
+    this.setTimeoutFn = makeTimers(deps).setTimeoutFn;
     this.waitForIdle = deps.waitForIdle;
     this.sound = deps.sound;
     this.log = deps.log;
@@ -139,10 +130,7 @@ export class SaveSystem {
       ...payload,
       version: SAVE_VERSION,
       pluginState: { ...payload.pluginState },
-      hostStorage: deepClonePayload(this.getHostStorage?.() ?? {}) as Record<
-        string,
-        Record<string, unknown>
-      >,
+      hostStorage: structuredClone(this.getHostStorage?.() ?? {}),
       enabledPlugins: [...(this.getEnabledPlugins?.() ?? [])],
     };
     if (!isValidPayload(full)) {
@@ -173,30 +161,33 @@ export class SaveSystem {
   /** Async-aware save: waits for in-flight plugin event handlers (e.g. afterJump grants) to settle before writing. */
   saveAsync(): Promise<void> {
     if (this.saveQueue) return this.saveQueue;
-    this.saveQueue = new Promise<void>((resolve) => {
+    const queue = new Promise<void>((resolve) => {
       let settled = false;
       const done = (): void => {
         if (settled) return;
         settled = true;
         try {
           this.save();
+        } catch (err) {
+          this.warn?.("Async save failed:", err);
         } finally {
-          this.saveQueue = null;
           resolve();
         }
       };
       // Safety cap: a stuck plugin must not block the save forever.
-      if (this.setTimeoutFn) this.setTimeoutFn(done, 2000);
-      else setTimeout(done, 2000);
+      this.setTimeoutFn(done, 2000);
       if (this.waitForIdle) {
         void this.waitForIdle().then(done, done);
-      } else if (this.setTimeoutFn) {
-        this.setTimeoutFn(done, 0);
       } else {
-        setTimeout(done, 0);
+        this.setTimeoutFn(done, 0);
       }
     });
-    return this.saveQueue;
+    this.saveQueue = queue;
+    // Clear after the promise is recorded: an injected timer may fire synchronously.
+    void queue.then(() => {
+      if (this.saveQueue === queue) this.saveQueue = null;
+    });
+    return queue;
   }
 
   load(): PersistedPayload | null {
@@ -266,18 +257,14 @@ export class SaveSystem {
       const parsed: unknown = JSON.parse(raw);
       if (!isRecord(parsed)) return null;
       const prefs: AudioPrefs = {};
-      if (
-        parsed["mode"] === "rails" ||
-        parsed["mode"] === "telemetry" ||
-        parsed["mode"] === "none"
-      ) {
+      if (isAmbientMode(parsed["mode"])) {
         prefs.mode = parsed["mode"];
       }
       if (isFiniteInRange(parsed["ambientSlider"], 0, 100)) {
-        prefs.ambientSlider = parsed["ambientSlider"] as number;
+        prefs.ambientSlider = parsed["ambientSlider"];
       }
       if (isFiniteInRange(parsed["sfxSlider"], 0, 100)) {
-        prefs.sfxSlider = parsed["sfxSlider"] as number;
+        prefs.sfxSlider = parsed["sfxSlider"];
       }
       if (typeof parsed["muted"] === "boolean") prefs.muted = parsed["muted"];
       return prefs;

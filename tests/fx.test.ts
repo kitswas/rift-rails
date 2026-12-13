@@ -36,7 +36,7 @@ describe("TransitionFXService reduced motion", () => {
     fx.bindChrome(game, bridge);
     fx.fxEl = canvas;
 
-    fx.playJumpEffect("res", "Red Station", onBreach, onComplete);
+    fx.playJumpEffect("Red Station", onBreach, onComplete);
 
     expect(requestFrame).not.toHaveBeenCalled();
     expect(vibrate).not.toHaveBeenCalled();
@@ -58,7 +58,7 @@ describe("TransitionFXService reduced motion", () => {
     expect(canvas.className).toBe("");
   });
 
-  it("invalidates pending jump callbacks when a jump is cancelled", () => {
+  it("settles pending jump callbacks once when a jump is cancelled", () => {
     const timers: (() => void)[] = [];
     const onBreach = vi.fn();
     const onComplete = vi.fn();
@@ -88,13 +88,13 @@ describe("TransitionFXService reduced motion", () => {
     fx.bindChrome(game, bridge);
     fx.fxEl = canvas;
 
-    fx.playJumpEffect("res", "Red Station", onBreach, onComplete);
+    fx.playJumpEffect("Red Station", onBreach, onComplete);
     fx.cancelJumpEffect();
     timers.forEach((callback) => callback());
 
     expect(cancelFrame).toHaveBeenCalledOnce();
-    expect(onBreach).not.toHaveBeenCalled();
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(onBreach).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledOnce();
     expect(game.className).toBe("");
     expect(bridge.className).toBe("");
     expect(canvas.className).toBe("");

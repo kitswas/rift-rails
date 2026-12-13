@@ -1,21 +1,33 @@
 import type { GameConfig, ProceduralTheme } from "./types";
 import type { SoundFXService } from "./audio";
+import type { FrameDeps, TimerDeps, Timers } from "./timing";
+import { makeTimers } from "./timing";
 
 interface Star {
   x: number;
   y: number;
   z: number;
   pz: number;
-  angle: number;
   colorShift: number;
 }
 
-export interface ThemeLookup {
+/** Perspective projection of one star at its current and previous depth. */
+function projectStar(
+  s: Star,
+  cx: number,
+  cy: number,
+): { px: number; py: number; sx: number; sy: number } {
+  const k = 280 / s.z;
+  const pk = 280 / s.pz;
+  return { px: s.x * pk + cx, py: s.y * pk + cy, sx: s.x * k + cx, sy: s.y * k + cy };
+}
+
+interface ThemeLookup {
   getTheme: (id: string) => ProceduralTheme | undefined;
   getDefaultTheme: () => ProceduralTheme;
 }
 
-export interface FXDeps {
+interface FXDeps extends TimerDeps, FrameDeps {
   config: GameConfig;
   themes: ThemeLookup;
   sound: Pick<
@@ -24,12 +36,9 @@ export interface FXDeps {
   >;
   setCssVars?: (vars: Record<string, string>) => void;
   vibrate?: (pattern: number[]) => void;
-  requestFrame?: (cb: (now: number) => void) => number;
-  cancelFrame?: (id: number) => void;
   reducedMotion?: () => boolean;
   now?: () => number;
   random?: () => number;
-  setTimeoutFn?: (cb: () => void, ms: number) => number;
   getViewportSize?: () => { width: number; height: number };
 }
 
@@ -57,9 +66,14 @@ export class TransitionFXService {
   private readonly reducedMotion: () => boolean;
   private readonly now: () => number;
   private readonly random: () => number;
-  private readonly setTimeoutFn: ((cb: () => void, ms: number) => number) | undefined;
+  private readonly setTimeoutFn: Timers["setTimeoutFn"];
   private readonly getViewportSize: (() => { width: number; height: number }) | undefined;
   private effectId = 0;
+  private pendingJump: {
+    onBreach: () => void;
+    onComplete: () => void;
+    breached: boolean;
+  } | null = null;
   private readonly onResize = (): void => this.resize();
 
   constructor(deps: FXDeps) {
@@ -73,7 +87,7 @@ export class TransitionFXService {
     this.reducedMotion = deps.reducedMotion ?? (() => false);
     this.now = deps.now ?? (() => performance.now());
     this.random = deps.random ?? Math.random;
-    this.setTimeoutFn = deps.setTimeoutFn;
+    this.setTimeoutFn = makeTimers(deps).setTimeoutFn;
     this.getViewportSize = deps.getViewportSize;
   }
 
@@ -116,7 +130,6 @@ export class TransitionFXService {
         y: (this.random() - 0.5) * h * 2,
         z: this.random() * w,
         pz: this.random() * w,
-        angle: this.random() * Math.PI * 2,
         colorShift: this.random(),
       });
     }
@@ -137,12 +150,7 @@ export class TransitionFXService {
     this.sound.updateAmbientTheme(adj);
   }
 
-  playJumpEffect(
-    _targetDimId: string,
-    targetDimName: string,
-    onBreach: () => void,
-    onComplete: () => void,
-  ): void {
+  playJumpEffect(targetDimName: string, onBreach: () => void, onComplete: () => void): void {
     if (this.running) return; // re-entry: a second jump effect would double-fire onBreach/onComplete
     this.sound.init();
     this.sound.playJumpCharge(this.config.JUMP_CHARGE_MS / 1000);
@@ -156,6 +164,7 @@ export class TransitionFXService {
       fxEl?.classList.add("active");
     }
     this.running = true;
+    this.pendingJump = { onBreach, onComplete, breached: false };
     const effectId = ++this.effectId;
     const adjective = targetDimName.split(" ")[0] ?? "";
     const theme: ProceduralTheme = this.themes.getTheme(adjective) ?? this.themes.getDefaultTheme();
@@ -171,6 +180,8 @@ export class TransitionFXService {
       const h = canvas.height;
       const cx = w / 2;
       const cy = h / 2;
+      // Star loops below set globalAlpha per segment; reset so the fade and ring stay opaque.
+      ctx.globalAlpha = 1;
       ctx.fillStyle = "rgba(7, 9, 14, 0.22)";
       ctx.fillRect(0, 0, w, h);
       if (elapsed < this.config.JUMP_CHARGE_MS) {
@@ -188,12 +199,7 @@ export class TransitionFXService {
             s.x = (this.random() - 0.5) * w * 2;
             s.y = (this.random() - 0.5) * h * 2;
           }
-          const k = 280 / s.z;
-          const pk = 280 / s.pz;
-          const px = s.x * pk + cx;
-          const py = s.y * pk + cy;
-          const sx = s.x * k + cx;
-          const sy = s.y * k + cy;
+          const { px, py, sx, sy } = projectStar(s, cx, cy);
           const alpha = Math.min(1, (1 - s.z / w) * 1.5);
           ctx.beginPath();
           ctx.moveTo(px, py);
@@ -203,6 +209,7 @@ export class TransitionFXService {
           ctx.lineWidth = Math.max(1, (1 - s.z / w) * 4);
           ctx.stroke();
         }
+        ctx.globalAlpha = 1;
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(warpRotation);
@@ -223,12 +230,9 @@ export class TransitionFXService {
         for (let i = 0; i < this.stars.length; i++) {
           const s = this.stars[i];
           if (!s) continue;
-          s.pz = s.z;
           s.z -= 10;
           if (s.z <= 0) s.z = w;
-          const k = 280 / s.z;
-          const sx = s.x * k + cx;
-          const sy = s.y * k + cy;
+          const { sx, sy } = projectStar(s, cx, cy);
           ctx.beginPath();
           ctx.arc(sx, sy, Math.max(0.8, (1 - s.z / w) * 2), 0, Math.PI * 2);
           ctx.fillStyle = s.colorShift > 0.5 ? theme.primary : theme.secondary;
@@ -245,11 +249,11 @@ export class TransitionFXService {
       this.animId = this.requestFrame(renderFrame);
     }
     const schedule = (cb: () => void, ms: number): void => {
-      if (this.setTimeoutFn) this.setTimeoutFn(cb, ms);
-      else cb();
+      this.setTimeoutFn(cb, ms);
     };
     schedule(() => {
       if (effectId !== this.effectId) return;
+      if (this.pendingJump) this.pendingJump.breached = true;
       onBreach();
       this.applyThemeStyles(adjective);
       gameEl?.classList.remove("screen-shake");
@@ -262,6 +266,7 @@ export class TransitionFXService {
     }, this.config.JUMP_CHARGE_MS);
     schedule(() => {
       if (effectId !== this.effectId) return;
+      this.pendingJump = null;
       this.running = false;
       this.cancelFrame?.(this.animId);
       fxEl?.classList.remove("active");
@@ -271,12 +276,22 @@ export class TransitionFXService {
     }, this.config.JUMP_TOTAL_MS);
   }
 
+  /** Stop the visuals, but settle the voyage callbacks exactly once. */
   cancelJumpEffect(): void {
+    const pending = this.pendingJump;
+    this.pendingJump = null;
     this.effectId++;
     this.running = false;
     this.cancelFrame?.(this.animId);
     this.fxEl?.classList.remove("active");
     this.gameEl?.classList.remove("screen-shake", "chromatic-flash");
     this.bridgeEl?.classList.remove("screen-shake", "chromatic-flash");
+    if (pending) {
+      try {
+        if (!pending.breached) pending.onBreach();
+      } finally {
+        pending.onComplete();
+      }
+    }
   }
 }

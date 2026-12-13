@@ -5,7 +5,7 @@
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
 import { GAME_DATA } from "../../src/game/data";
-import type { ActionId, SaveState, YardItem } from "../../src/game/types";
+import type { ActionId, NumericResource, SaveState, YardItem } from "../../src/game/types";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -124,20 +124,17 @@ const YARD_PRIORITY: Record<string, number> = {
  * repairs when Hull is low, and Forge upgrades when affordable. Still myopic
  * (one node at a time), so it is a floor for a thinking player, not a ceiling.
  */
-export interface CompetentOptions {
-  maxServices?: number;
+interface CompetentOptions {
   /** Off during per-item A/B, so the tested item is not replaced at the first hub. */
   shop?: boolean;
 }
 
 export class CompetentPolicy implements Policy {
   readonly name = "competent";
-  private readonly maxServices: number;
   private readonly shop: boolean;
   private lastForgeWaypoint = -1;
 
   constructor(options: CompetentOptions = {}) {
-    this.maxServices = options.maxServices ?? COMPETENT_MAX_SERVICES;
     this.shop = options.shop ?? true;
   }
 
@@ -199,7 +196,7 @@ export class CompetentPolicy implements Policy {
         if (
           this.shop &&
           yard &&
-          driver.servicesThisHub < this.maxServices &&
+          driver.servicesThisHub < COMPETENT_MAX_SERVICES &&
           this.yardTarget(driver)
         ) {
           return yard;
@@ -208,7 +205,7 @@ export class CompetentPolicy implements Policy {
           (action) => action.kind === "menu" && driver.menu[action.index]?.actId === "hub_mission",
         );
         if (board && !snap.mission) return board;
-        if (driver.servicesThisHub >= this.maxServices) {
+        if (driver.servicesThisHub >= COMPETENT_MAX_SERVICES) {
           const leave = jump ?? desperate ?? actions[0];
           if (leave) return leave;
         }
@@ -251,26 +248,22 @@ export class CompetentPolicy implements Policy {
   private pickHubService(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
     const snap = driver.snapshot();
     const travelCost = driver.voyage.getTravelCost();
-    const pick = (actId: string): LegalAction | undefined =>
-      actions.find(
-        (action) => action.kind === "menu" && driver.menu[action.index]?.actId === actId,
-      );
 
     if (
       driver.servicesThisHub === 0 &&
       snap.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD + 20
     ) {
-      return pick("hub_rest");
+      return this.findMenu(actions, driver, "hub_rest");
     }
     if (snap.fuel < travelCost * 2) {
-      const refuel = pick("hub_fuel");
+      const refuel = this.findMenu(actions, driver, "hub_fuel");
       if (refuel) return refuel;
     }
     if (
       driver.servicesThisHub === 0 &&
       snap.hull <= GAME_DATA.config.MAX_HULL - GAME_DATA.config.HUB_REST_HULL_YIELD
     ) {
-      const rest = pick("hub_rest");
+      const rest = this.findMenu(actions, driver, "hub_rest");
       if (rest) return rest;
     }
     return undefined;
@@ -292,7 +285,7 @@ export class CompetentPolicy implements Policy {
 
   /** Enter the best affordable item's category, then buy it. */
   private pickYardAction(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
-    if (driver.servicesThisHub >= this.maxServices) return undefined;
+    if (driver.servicesThisHub >= COMPETENT_MAX_SERVICES) return undefined;
     const target = this.yardTarget(driver);
     if (!target) return undefined;
 
@@ -370,13 +363,13 @@ export class CompetentPolicy implements Policy {
 // every band's judgement without touching this file.
 
 /** Fuel one Flux buys at the hub's refuel counter (tier 0). */
-export function fuelPerFlux(): number {
+function fuelPerFlux(): number {
   const c = GAME_DATA.config;
   return (c.TRAVEL_BASE_FUEL_COST * c.HUB_FUEL_JUMPS_RESTORED) / c.HUB_FUEL_BASE_COST;
 }
 
 /** Fuel one Hull point is worth, via repair cost, i.e. hull -> flux -> fuel. */
-export function fuelPerHull(): number {
+function fuelPerHull(): number {
   const c = GAME_DATA.config;
   return (c.HUB_REST_FLUX_COST / c.HUB_REST_HULL_YIELD) * fuelPerFlux();
 }
@@ -397,7 +390,7 @@ const MAX_SEQUENCES = 4096;
 const MAX_SEQUENCE_ACTIONS = 4;
 
 interface RuleLike {
-  res: string;
+  res: NumericResource;
   amount: (s: SaveState, c: typeof GAME_DATA.config) => number;
 }
 
@@ -454,7 +447,7 @@ interface GameActionLike {
  * Best first action at an encounter: backward induction over the energy budget.
  * Returns null when leaving the node beats every action.
  */
-export function bestMicroAction(driver: BalanceDriver): LegalAction | null {
+function bestMicroAction(driver: BalanceDriver): LegalAction | null {
   const snap = driver.snapshot();
   const menuActions = driver
     .legalActions()
@@ -503,8 +496,6 @@ export interface LookaheadOptions {
   depth: number;
   /** Paired trials per candidate action. */
   samples?: number;
-  /** Hard cap on rollout steps per trial. */
-  rolloutSteps?: number;
 }
 
 export interface ActionScore {
@@ -512,19 +503,25 @@ export interface ActionScore {
   score: number;
 }
 
+/** Hard cap on rollout steps per trial. */
+const LOOKAHEAD_ROLLOUT_STEPS = 200;
+
 const BAND_NAMES = ["easy", "normal", "hard", "expert"] as const;
+
+/** Lookahead depth per band name: easy sees one step, expert three jumps. */
+export const BAND_DEPTHS: Record<string, number> = Object.fromEntries(
+  BAND_NAMES.map((name, depth) => [name, depth]),
+);
 
 export class LookaheadPolicy implements Policy {
   readonly name: string;
   private readonly depth: number;
   private readonly samples: number;
-  private readonly rolloutSteps: number;
   private readonly base = new ScriptedPolicy({ hubServices: true });
 
   constructor(options: LookaheadOptions) {
     this.depth = options.depth;
     this.samples = options.samples ?? 1;
-    this.rolloutSteps = options.rolloutSteps ?? 200;
     this.name =
       BAND_NAMES[Math.min(options.depth, BAND_NAMES.length - 1)] ?? `depth${options.depth}`;
   }
@@ -548,6 +545,11 @@ export class LookaheadPolicy implements Policy {
     }
     if (actions.length === 1) return actions[0] as LegalAction;
     if (this.depth === 0) return this.myopic(actions, driver);
+    // Plugin state lives in closures and storage the checkpoint cannot restore,
+    // so lookahead trials would not be paired. Fail loudly instead of drifting.
+    if (driver.hasPlugins) {
+      throw new Error("lookahead policy does not support plugins; use scripted or competent");
+    }
     return this.scoreActions(actions, driver).reduce((best, entry) =>
       entry.score > best.score ? entry : best,
     ).action;
@@ -593,7 +595,7 @@ export class LookaheadPolicy implements Policy {
     while (
       !driver.isTerminal() &&
       driver.snapshot().jumpCount < startJump + this.depth &&
-      steps < this.rolloutSteps
+      steps < LOOKAHEAD_ROLLOUT_STEPS
     ) {
       const actions = driver.legalActions();
       if (actions.length === 0) break;

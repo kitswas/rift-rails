@@ -10,11 +10,11 @@ import { Registry } from "../src/game/registry";
 import { HOST_API_VERSION } from "../src/game/workerProtocol";
 import type { HostDeps, VoyageLike } from "../src/game/workerProtocol";
 import { Voyage } from "../src/game/voyage";
-import type { GameAction, NodeDefinition } from "../src/game/types";
+import type { GameAction, NodeDefinition, NumericResource } from "../src/game/types";
 import manifestJson from "../packages/rift-salvager/manifest.json";
 import riftSalvager from "../packages/rift-salvager/main";
 
-type Rule = { res: string; amount: number };
+type Rule = { res: NumericResource; amount: number };
 type ActionDef = {
   id: string;
   label: string;
@@ -138,11 +138,17 @@ describe("rift-salvager actual effect", () => {
     const deps: HostDeps = {
       voyage: voyage as unknown as VoyageLike,
       registry: {
-        registerAction: (pluginId, def) =>
-          registry.registerAction(`${pluginId}:${def.id}`, def as never),
-        registerNode: (pluginId, def) =>
-          registry.registerNode(`${pluginId}:${def.id}`, def as never),
+        registerAction: (pluginId, def) => registry.registerAction(`${pluginId}:${def.id}`, def),
+        registerNode: (pluginId, def) => {
+          const id = `${pluginId}:${def.id}`;
+          registry.registerNode(id, {
+            ...def,
+            id,
+            actions: def.actions.map((actionId) => `${pluginId}:${actionId}`),
+          });
+        },
         registerCutscene: () => {},
+        getAction: () => undefined,
         removePlugin: () => {},
       },
       log: () => {},

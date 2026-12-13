@@ -1,4 +1,5 @@
 // Aggregates for the balance CLI. Pure so tests can pin the math.
+import { DIFFICULTY_IDS } from "../../src/game/types";
 
 export interface RunOutcome {
   waypoint: number;
@@ -78,7 +79,7 @@ export interface PresetOverride {
 
 function parsePresetKey(key: string): { preset: string; field: PresetField } {
   const [preset, field] = key.split(".");
-  const knownPresets = ["easy", "normal", "hard"];
+  const knownPresets: readonly string[] = DIFFICULTY_IDS;
   if (!preset || !knownPresets.includes(preset)) {
     throw new Error(`unknown difficulty preset: ${key}`);
   }

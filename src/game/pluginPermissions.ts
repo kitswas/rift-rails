@@ -26,21 +26,24 @@ export const PLUGIN_PERMISSIONS = {
 /** Wildcard: the manifest grants every capability. */
 export const WILDCARD_PERMISSION = "*";
 
+/** Every permission a manifest may name, including the wildcard. */
+export type Permission = keyof typeof PLUGIN_PERMISSIONS | typeof WILDCARD_PERMISSION;
+
 export const KNOWN_PERMISSIONS: ReadonlySet<string> = new Set([
   WILDCARD_PERMISSION,
   ...Object.keys(PLUGIN_PERMISSIONS),
 ]);
 
-function grantPermission(kind: GrantOp["kind"]): string {
+function grantPermission(kind: GrantOp["kind"]): Permission {
   const entry = Object.entries(PLUGIN_PERMISSIONS).find(
     ([, spec]) => "grant" in spec && spec.grant === kind,
   );
   if (!entry) throw new Error(`no permission grants ${kind}`);
-  return entry[0];
+  return entry[0] as Permission;
 }
 
 /** Permission string each GrantOp kind requires (or "*"). */
-export const GRANT_PERMISSIONS: Record<GrantOp["kind"], string> = {
+export const GRANT_PERMISSIONS: Record<GrantOp["kind"], Permission> = {
   adjustResource: grantPermission("adjustResource"),
   executeAction: grantPermission("executeAction"),
   explore: grantPermission("explore"),

@@ -71,9 +71,12 @@ async function makeHarness(stored?: Store): Promise<Harness> {
     executeAction: vi.fn(),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
-    state: voyageState,
+    adjustResource: (resource, amount) => {
+      voyageState[resource] += amount;
+    },
+    canAffordAction: () => true,
   };
-  const registry: RegistryLike & { getAction: (id: string) => unknown } = {
+  const registry: RegistryLike = {
     registerAction: () => {},
     registerNode: () => {},
     registerCutscene: () => {},

@@ -2,15 +2,24 @@
 // the payloads they see in the real game.
 import type { ActionId } from "../../src/game/types";
 
-export type HarnessEvent =
-  | { event: "beforeAction"; actionId: ActionId }
-  | { event: "afterAction"; actionId: ActionId; success: boolean }
-  | { event: "afterJump"; jumpCount: number }
-  | { event: "onEnter"; phase: string }
-  | { event: "onDeath"; phase: string }
-  | { event: "onSave" };
+interface HarnessEvents {
+  beforeAction: { actionId: ActionId };
+  afterAction: { actionId: ActionId; success: boolean };
+  afterJump: { jumpCount: number };
+  afterMission: { missionId: string; label: string };
+  afterMissionComplete: {
+    missionId: string;
+    label: string;
+    rewardFlux: number;
+    rewardRep: number;
+  };
+  onEnter: { phase: string };
+  onDeath: { phase: string };
+  onSave: Record<string, never>;
+}
 
-export type HarnessEventHandler = (payload: unknown) => unknown;
+type HarnessEventName = keyof HarnessEvents;
+type HarnessEventHandler = (payload: unknown) => unknown;
 
 export class HarnessBus {
   private readonly handlers = new Map<string, HarnessEventHandler[]>();
@@ -21,9 +30,15 @@ export class HarnessBus {
     this.handlers.set(event, list);
   }
 
-  emit(event: string, payload: unknown): void {
+  emit<K extends HarnessEventName>(event: K, payload: HarnessEvents[K]): void {
     for (const handler of this.handlers.get(event) ?? []) {
-      void Promise.resolve(handler(payload)).catch(() => {});
+      // Run inline so synchronous handlers keep their ordering; catch both a
+      // synchronous throw and a rejected promise.
+      try {
+        void Promise.resolve(handler(payload)).catch(() => {});
+      } catch {
+        // A failing plugin handler must not abort the balance run.
+      }
     }
   }
 }

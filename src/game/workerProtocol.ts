@@ -1,6 +1,15 @@
-// Worker <-> host wire protocol. Types here are structural mirrors of the
-// core game types (SaveState, GameAction, NodeDefinition) so this file
-// stays independent of the core module layout; keep in sync manually.
+// Worker <-> host wire protocol. Runtime constants here are self-contained so
+// the in-blob worker bundle stays independent of the game modules. Host-side
+// payload types derive from the core types with type-only imports, which the
+// bundler erases; never import runtime values from the game into this file.
+
+import type {
+  GameAction,
+  MissionDefinition,
+  NumericResource,
+  NodeDefinition,
+  SaveState,
+} from "./types";
 
 export const HOST_API_VERSION = 5;
 export const MIN_SUPPORTED_API_VERSION = 5;
@@ -43,37 +52,28 @@ export const API_CALL_PHASE = {
 } as const;
 
 /** Frozen game-state snapshot (SaveState shape, JSON-only). */
-export type StateSnapshot = {
-  phase: string;
-  jumpCount: number;
-  dimId: string;
-  dimName: string;
-  hull: number;
-  fuel: number;
-  flux: number;
-  rep: number;
-  energy: number;
-  engineTier: number;
-  weaponTier: number;
-  module: string;
-  carriage: string;
-  crew: string;
-  isSurveyed: boolean;
-  seenCutscenes: string[];
-};
+export type StateSnapshot = Pick<
+  SaveState,
+  | "phase"
+  | "jumpCount"
+  | "dimId"
+  | "dimName"
+  | "hull"
+  | "fuel"
+  | "flux"
+  | "rep"
+  | "energy"
+  | "engineTier"
+  | "weaponTier"
+  | "module"
+  | "carriage"
+  | "crew"
+  | "isSurveyed"
+  | "seenCutscenes"
+>;
 
-export type PluginEventName =
-  | "onEnter"
-  | `onEnter:${string}`
-  | "beforeAction"
-  | "afterAction"
-  | "afterJump"
-  | "afterMission"
-  | "afterMissionComplete"
-  | "onDeath"
-  | "onSave";
-
-export const KNOWN_EVENTS: ReadonlySet<string> = new Set([
+/** Events a plugin may subscribe to besides the phase-scoped `onEnter:${phase}`. */
+export const PLUGIN_EVENT_NAMES = [
   "beforeAction",
   "afterAction",
   "afterJump",
@@ -81,7 +81,9 @@ export const KNOWN_EVENTS: ReadonlySet<string> = new Set([
   "afterMissionComplete",
   "onDeath",
   "onSave",
-]);
+] as const;
+
+export type PluginEventName = "onEnter" | `onEnter:${string}` | (typeof PLUGIN_EVENT_NAMES)[number];
 
 /** Mutation requests a plugin may make through api.grant(). Closed set. */
 export type GrantOp =
@@ -96,7 +98,7 @@ export type GrantOp =
  * function form (ActionRule in the core game types) when it normalizes.
  */
 export interface DeclaredActionRule {
-  res: string;
+  res: NumericResource;
   amount: number;
 }
 
@@ -123,14 +125,10 @@ export interface DeclaredAction {
 
 /**
  * Action as the host registers it (host side): validated and normalized by
- * host.ts parseActionDef, with function amounts. Plugins declare
+ * pluginDefs.ts parseActionDef, with function amounts. Plugins declare
  * DeclaredAction; consumers of the registry see this shape.
  */
-export interface RegisteredAction {
-  id: string;
-  label: string;
-  [key: string]: unknown;
-}
+export type RegisteredAction = GameAction & { id: string };
 
 export interface RegisteredNode {
   id: string;
@@ -238,25 +236,20 @@ export interface VoyageLike {
   executeAction(actionId: string): unknown;
   exploreNode(): boolean;
   desperateScavenge(): boolean;
-  /** Apply a validated numeric resource delta (optional; see host fallback). */
-  adjustResource?(resource: string, amount: number): void;
-  /** Live state bag, used as fallback when adjustResource is absent. */
-  state?: StateSnapshot;
-  enforceStateBounds?(): void;
-  /** Affordability check for plugin-granted actions (optional; host falls back to numeric check). */
-  canAffordAction?(action: unknown): boolean;
-  /** Legacy public registry handle, used as fallback action lookup when the registry does not expose getAction. */
-  registry?: { getAction?: (id: string) => unknown };
+  /** Apply a validated numeric resource delta. */
+  adjustResource(resource: NumericResource, amount: number): void;
+  /** Affordability check for plugin-granted actions. */
+  canAffordAction(action: GameAction): boolean;
 }
 
 export interface RegistryLike {
   registerAction(pluginId: string, def: RegisteredAction): void;
-  registerNode(pluginId: string, def: RegisteredNode): void;
+  registerNode(pluginId: string, def: NodeDefinition): void;
   registerCutscene(pluginId: string, def: RegisteredCutscene): void;
-  registerMission?(pluginId: string, def: RegisteredMission): void;
+  registerMission?(pluginId: string, def: MissionDefinition): void;
   removePlugin(pluginId: string): void;
-  /** Optional action lookup, used to validate and price plugin executeAction grants. */
-  getAction?(id: string): unknown;
+  /** Action lookup, used to validate and price plugin executeAction grants. */
+  getAction(id: string): GameAction | undefined;
 }
 
 export interface StorylineRegistryLike {
@@ -289,8 +282,4 @@ export interface HostDeps {
   isLocked?: () => boolean;
   /** Called when the host stops a plugin on its own (crash, timeout, disable). */
   onChange?: (id: string) => void;
-  /** Live hull ceiling; the host clamps plugin grants to it. */
-  getMaxHull?: () => number;
-  /** Live energy ceiling for the current engine tier. */
-  getMaxEnergy?: () => number;
 }

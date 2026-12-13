@@ -138,7 +138,7 @@ export class EngineService {
   }
 
   verifyGraphIntegrity(): void {
-    const phases = Object.values(this.phases) as Phase[];
+    const phases = Object.values(this.phases);
     const terminal: Phase[] = [this.phaseOf("dead"), this.phaseOf("stranded")];
     for (const [phase, targets] of Object.entries(this.transitions)) {
       if (targets.length === 0 && !terminal.includes(phase)) {
@@ -212,11 +212,7 @@ export class EngineService {
   transitionTo(newPhase: Phase): boolean {
     const currentPhase = this.voyage.getPhase();
     const allowed = this.transitions[currentPhase];
-    if (!allowed) {
-      this.report(`ILLEGAL TRANSITION: Cannot move from ${currentPhase} to ${newPhase}`);
-      return false;
-    }
-    if (!allowed.includes(newPhase)) {
+    if (!allowed?.includes(newPhase)) {
       this.report(`ILLEGAL TRANSITION: Cannot move from ${currentPhase} to ${newPhase}`);
       return false;
     }
@@ -312,7 +308,7 @@ export class EngineService {
     uiClass?: string,
     dataActId?: string,
   ): string {
-    return this.deps.addMenuItem(label, onClick, uiClass, dataActId as ActionId | undefined);
+    return this.deps.addMenuItem(label, onClick, uiClass, dataActId);
   }
 
   refreshActiveMenu(): void {
@@ -325,18 +321,6 @@ export class EngineService {
     if (!snap.isSurveyed) {
       this.fx?.applyThemeStyles(snap.dimName.split(" ")[0] ?? "");
     }
-  }
-
-  renderVitals(): void {
-    this.deps.syncUI();
-  }
-
-  renderInteractiveControls(): void {
-    this.deps.syncUI();
-  }
-
-  renderForge(): void {
-    this.deps.syncUI();
   }
 
   forgeUpgrade(tierKey: TierKey, onUpgrade?: () => void): void {
@@ -365,9 +349,7 @@ export class EngineService {
 
   updateUI(): void {
     this.voyage.enforceStateBounds();
-    this.renderVitals();
-    this.renderInteractiveControls();
-    this.renderForge();
+    this.deps.syncUI();
     this.refreshActiveMenu();
     this.renderSensors();
     this.assertInvariants();

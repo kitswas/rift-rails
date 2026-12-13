@@ -89,7 +89,8 @@ export class ConduitDeck {
 
   init(savedBag: string[] | null = null): void {
     this.injectedExtras.clear();
-    if (savedBag !== null && Array.isArray(savedBag) && savedBag.length > 0) {
+    // An empty saved bag is a real state (last card popped), not a fresh run.
+    if (Array.isArray(savedBag)) {
       this.sectorBag = [...savedBag];
     } else {
       this.sectorBag = this.createShuffledSectorBag();

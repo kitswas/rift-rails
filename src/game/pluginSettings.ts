@@ -5,7 +5,7 @@
 // Views and the save system derive from a snapshot - localStorage is not an
 // event bus.
 
-export type PluginLifecycle =
+export type PluginStatus =
   | "available"
   | "verifying"
   | "verified"
@@ -98,7 +98,7 @@ export class PluginSettings {
   }
 
   /** One lifecycle per plugin; `enabled` is a setting, `ready` is runtime. */
-  lifecycleOf(id: string): PluginLifecycle {
+  lifecycleOf(id: string): PluginStatus {
     const state = this.stateOf(id);
     if (state.reason) return "failed";
     if (state.busy) return this.isEnabled(id) ? "mounting" : "verifying";
@@ -170,7 +170,7 @@ export class PluginSettings {
   }
 
   markMounted(id: string): void {
-    this.setState(id, { active: true, busy: false, stopped: false });
+    this.setState(id, { active: true, busy: false, stopped: false, reason: "" });
   }
 
   markStopped(id: string): void {

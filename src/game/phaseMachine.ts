@@ -243,7 +243,6 @@ export class PhaseMachine {
           const adjective = targetDimName.split(" ")[0] ?? "";
           deps.fx?.applyThemeStyles(adjective);
           deps.fx?.playJumpEffect(
-            targetDimId,
             targetDimName,
             () => {
               const jumpResult = voyage.completeJump(targetDimId, targetDimName);

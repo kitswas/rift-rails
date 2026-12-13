@@ -1,3 +1,6 @@
+import type { TimerDeps, Timers } from "./timing";
+import { makeTimers } from "./timing";
+
 export type ArtworkKind = "pixel" | "vector";
 
 export interface ArtRenderSize {
@@ -23,13 +26,14 @@ export interface ArtBridgeHandle {
   subscribeMessage: (handler: (event: MessageEvent) => void) => void;
 }
 
-export interface ArtDeps {
+export interface ArtDeps extends TimerDeps {
   createBridge: () => ArtBridgeHandle | null;
   kind?: ArtworkKind;
-  setTimeoutFn?: (cb: () => void, ms: number) => number;
-  clearTimeoutFn?: (id: number) => void;
   timeoutMs?: number;
 }
+
+/** Viewport-sized keys multiply fast; keep the newest entries only. */
+const MAX_CACHE_ENTRIES = 100;
 
 const ARTWORK_MODES = {
   pixel: {
@@ -66,15 +70,13 @@ export class DioramaPipelineService {
   requestId = 0;
   private readonly createBridge: () => ArtBridgeHandle | null;
   private readonly mode: (typeof ARTWORK_MODES)[ArtworkKind];
-  private readonly setTimeoutFn: ((cb: () => void, ms: number) => number) | undefined;
-  private readonly clearTimeoutFn: ((id: number) => void) | undefined;
+  private readonly timers: Timers;
   private readonly timeoutMs: number;
 
   constructor(deps: ArtDeps) {
     this.createBridge = deps.createBridge;
     this.mode = ARTWORK_MODES[deps.kind ?? "pixel"];
-    this.setTimeoutFn = deps.setTimeoutFn;
-    this.clearTimeoutFn = deps.clearTimeoutFn;
+    this.timers = makeTimers(deps);
     this.timeoutMs = deps.timeoutMs ?? 8000;
   }
 
@@ -113,59 +115,10 @@ export class DioramaPipelineService {
     }
     this.init();
     if (!this.pending.has(key)) {
-      const started = this.ready
-        ?.then(
-          () =>
-            new Promise<string>((resolve, reject) => {
-              const reqId = ++this.requestId;
-              let timeoutId = 0;
-              if (this.setTimeoutFn) {
-                timeoutId = this.setTimeoutFn(() => {
-                  this.processing.delete(reqId);
-                  reject(new Error("Artwork bridge timed out."));
-                }, this.timeoutMs);
-              }
-              this.processing.set(reqId, {
-                resolve: (src) => {
-                  this.clearTimeoutFn?.(timeoutId);
-                  resolve(src);
-                },
-                reject: (error) => {
-                  this.clearTimeoutFn?.(timeoutId);
-                  reject(error);
-                },
-              });
-              try {
-                this.bridge?.postMessage({
-                  type: this.mode.requestType,
-                  dimName,
-                  reqId,
-                  ...normalizedSize,
-                });
-              } catch (error) {
-                this.clearTimeoutFn?.(timeoutId);
-                this.processing.delete(reqId);
-                reject(error as Error);
-              }
-            }),
-        )
-        .then((src) => {
-          // Bridge responses must be base64 data URIs; anything else (or any quote break-out) never reaches innerHTML.
-          const safeSrc =
-            typeof src === "string" &&
-            /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(src)
-              ? src
-              : "";
-          const markup = safeSrc
-            ? `<img class="${this.mode.className}" src="${safeSrc}" alt="${this.mode.alt}" />`
-            : "";
-          this.cache.set(key, markup);
-          return markup;
-        })
-        .finally(() => {
-          this.pending.delete(key);
-        });
-      this.pending.set(key, started ?? Promise.resolve(""));
+      this.pending.set(
+        key,
+        this.ready ? this.renderOnce(key, dimName, normalizedSize) : Promise.resolve(""),
+      );
     }
     this.pending
       .get(key)
@@ -174,5 +127,82 @@ export class DioramaPipelineService {
       })
       .catch((error: unknown) => console.error("Diorama rendering failed:", error));
     return "";
+  }
+
+  /** One bridge request with a timeout covering both bridge readiness and the reply. */
+  private renderOnce(
+    key: string,
+    dimName: string,
+    normalizedSize?: ArtRenderSize,
+  ): Promise<string> {
+    const ready = this.ready;
+    if (!ready) return Promise.resolve("");
+    const request = new Promise<string>((resolve, reject) => {
+      const reqId = ++this.requestId;
+      const timeoutId = this.timers.setTimeoutFn(() => {
+        this.processing.delete(reqId);
+        reject(new Error("Artwork bridge timed out."));
+      }, this.timeoutMs);
+      const settle = (): void => this.timers.clearTimeoutFn(timeoutId);
+      this.processing.set(reqId, {
+        resolve: (src) => {
+          settle();
+          resolve(src);
+        },
+        reject: (error) => {
+          settle();
+          reject(error);
+        },
+      });
+      void ready.then(
+        () => {
+          if (!this.processing.has(reqId)) return;
+          try {
+            this.bridge?.postMessage({
+              type: this.mode.requestType,
+              dimName,
+              reqId,
+              ...normalizedSize,
+            });
+          } catch (error) {
+            this.processing.delete(reqId);
+            settle();
+            reject(error instanceof Error ? error : new Error(String(error)));
+          }
+        },
+        (error: unknown) => {
+          this.processing.delete(reqId);
+          settle();
+          reject(error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    });
+    return request
+      .then((src) => {
+        // Bridge responses must be base64 data URIs; anything else (or any quote break-out) never reaches innerHTML.
+        const safeSrc =
+          typeof src === "string" &&
+          /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(src)
+            ? src
+            : "";
+        const markup = safeSrc
+          ? `<img class="${this.mode.className}" src="${safeSrc}" alt="${this.mode.alt}" />`
+          : "";
+        this.cacheMarkup(key, markup);
+        return markup;
+      })
+      .finally(() => {
+        this.pending.delete(key);
+      });
+  }
+
+  private cacheMarkup(key: string, markup: string): void {
+    this.cache.delete(key);
+    this.cache.set(key, markup);
+    while (this.cache.size > MAX_CACHE_ENTRIES) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
+    }
   }
 }
