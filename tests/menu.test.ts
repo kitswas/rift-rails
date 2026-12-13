@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { createMenu } from "../src/ui/menu";
 import type { MenuDeps } from "../src/ui/menu";
 import type { GameAction, SaveState } from "../src/game/types";
@@ -8,6 +10,12 @@ const SNAP = {
   flux: 10,
   module: "Hull",
 } as unknown as SaveState;
+
+const RULES = new DifficultyModule({
+  presets: GAME_DATA.difficulties,
+  config: GAME_DATA.config,
+  baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+}).rules("normal");
 
 const ACT = {
   id: "fire-laser",
@@ -20,7 +28,7 @@ const ACT = {
 function makeDeps(overrides: Partial<MenuDeps> = {}) {
   const voyage = {
     getSnapshot: vi.fn(() => SNAP),
-    getActualCost: vi.fn((_rule?: { amount: () => number }) => 3),
+    getActualCost: vi.fn((_rule?: { amount: (...args: unknown[]) => number }) => 3),
     canAffordAction: vi.fn(() => true),
   };
   const registry = {
@@ -36,6 +44,7 @@ function makeDeps(overrides: Partial<MenuDeps> = {}) {
   return {
     voyage,
     registry,
+    getRules: vi.fn(() => RULES),
     ...overrides,
   } as unknown as MenuDeps & {
     voyage: typeof voyage;
@@ -97,7 +106,9 @@ describe("createMenu", () => {
     } as unknown as GameAction;
     const deps = makeDeps();
     deps.registry.getAction.mockReturnValue(raid);
-    deps.voyage.getActualCost.mockImplementation((rule) => rule?.amount() ?? 3);
+    deps.voyage.getActualCost.mockImplementation(
+      (rule) => rule?.amount(SNAP, GAME_DATA.config, RULES) ?? 3,
+    );
     const menu = createMenu(deps);
     menu.addMenuItem("Raid", () => {}, undefined, "raid");
     menu.syncActiveMenu();
@@ -120,7 +131,9 @@ describe("createMenu", () => {
     } as unknown as GameAction;
     const deps = makeDeps();
     deps.registry.getAction.mockReturnValue(raid);
-    deps.voyage.getActualCost.mockImplementation((rule) => rule?.amount() ?? 3);
+    deps.voyage.getActualCost.mockImplementation(
+      (rule) => rule?.amount(SNAP, GAME_DATA.config, RULES) ?? 3,
+    );
     const menu = createMenu(deps);
     menu.addMenuItem("Raid", () => {}, undefined, "raid");
     menu.syncActiveMenu();

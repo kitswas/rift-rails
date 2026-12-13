@@ -430,7 +430,11 @@ const syncUI = (): void => {
   renderActionButtons(s, perms, nodeDeps);
   renderForge(s, perms.forge);
 };
-const menu = createMenu({ voyage, registry });
+const menu = createMenu({
+  voyage,
+  registry,
+  getRules: () => voyage.getDifficultyRules(),
+});
 const { addMenuItem, clearMenu, syncActiveMenu } = menu;
 const syncSensors = (): void => {
   const renderSeq = ++artRenderSeq;

@@ -191,7 +191,10 @@ export class Voyage {
   }
 
   getActualCost(rule: ActionRule): number {
-    return this.applyMitigation(rule.res, rule.amount(this.state, this.config));
+    return this.applyMitigation(
+      rule.res,
+      rule.amount(this.state, this.config, this.getDifficultyRules()),
+    );
   }
 
   private node(): { exploreCost: number; actions: ActionId[] } {
@@ -324,13 +327,14 @@ export class Voyage {
     }
 
     const roll = this.hooks.random?.() ?? 0.5;
-    const success = !act.probability || roll <= act.probability(this.state, this.config);
+    const rules = this.getDifficultyRules();
+    const success = !act.probability || roll <= act.probability(this.state, this.config, rules);
 
     let sound: "success" | "damage" | undefined;
     if (success) {
       if (act.produces) {
         for (const rule of act.produces) {
-          this.addRes(rule.res, rule.amount(this.state, this.config));
+          this.addRes(rule.res, rule.amount(this.state, this.config, rules));
         }
       }
       sound = "success";

@@ -95,15 +95,15 @@ describe("difficulty presets", () => {
     const { voyage } = makeVoyage();
     const action = GAME_DATA.actions.hunt_solitary as GameAction;
     if (!action.probability) throw new Error("hunt_solitary has no probability");
-    const base = action.probability(voyage.state, GAME_DATA.config);
+    const base = action.probability(voyage.state, GAME_DATA.config, voyage.getDifficultyRules());
     voyage.state.difficulty = "easy";
-    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(
-      base + (GAME_DATA.difficulties.easy.huntWinRateDelta ?? 0),
-    );
+    expect(
+      action.probability(voyage.state, GAME_DATA.config, voyage.getDifficultyRules()),
+    ).toBeCloseTo(base + (GAME_DATA.difficulties.easy.huntWinRateDelta ?? 0));
     voyage.state.difficulty = "hard";
-    expect(action.probability(voyage.state, GAME_DATA.config)).toBeCloseTo(
-      base + (GAME_DATA.difficulties.hard.huntWinRateDelta ?? 0),
-    );
+    expect(
+      action.probability(voyage.state, GAME_DATA.config, voyage.getDifficultyRules()),
+    ).toBeCloseTo(base + (GAME_DATA.difficulties.hard.huntWinRateDelta ?? 0));
   });
 
   it("hazard Hull damage, Hub service costs, and Desperate cost follow difficulty levers", () => {

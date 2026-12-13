@@ -315,7 +315,7 @@ function makeVoyage(entry: MatrixCase): { registry: Registry; voyage: Voyage } {
  *
  * - consumes / failConsumes: "resource:amount" via voyage.getActualCost, so
  *   Exoplating mitigation is included; produces: the raw rule amount.
- * - probability: action.probability(state, config), or null when absent.
+ * - probability: action.probability(state, config, rules), or null when absent.
  * - execution: "menu:<phase>", "success", "fail" (rolled a loss) or "denied"
  *   (unaffordable, so executeAction made no roll).
  * - after: [hull, fuel, flux, rep, energy, engineTier, weaponTier, phase].
@@ -350,12 +350,13 @@ function quote(entry: MatrixCase, actionId: string): QuoteLine {
   const affordable = voyage.canAffordAction(action);
   const consumes = action.consumes.map((rule) => `${rule.res}:${voyage.getActualCost(rule)}`);
   const produces = (action.produces ?? []).map(
-    (rule) => `${rule.res}:${rule.amount(voyage.state, config)}`,
+    (rule) => `${rule.res}:${rule.amount(voyage.state, config, voyage.getDifficultyRules())}`,
   );
   const failConsumes = (action.failConsumes ?? []).map(
     (rule) => `${rule.res}:${voyage.getActualCost(rule)}`,
   );
-  const probability = action.probability?.(voyage.state, config) ?? null;
+  const probability =
+    action.probability?.(voyage.state, config, voyage.getDifficultyRules()) ?? null;
 
   const result = voyage.executeAction(actionId);
   const execution = result.isMenu

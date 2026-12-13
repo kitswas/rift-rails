@@ -5,7 +5,7 @@
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
 import { GAME_DATA } from "../../src/game/data";
-import type { ActionId, NumericResource, SaveState, YardItem } from "../../src/game/types";
+import type { ActionId, GameAction, YardItem } from "../../src/game/types";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -323,7 +323,11 @@ export class CompetentPolicy implements Policy {
       if (!def) continue;
       const fuel = (def.produces ?? [])
         .filter((rule) => rule.res === "fuel")
-        .reduce((sum, rule) => sum + rule.amount(snap, GAME_DATA.config), 0);
+        .reduce(
+          (sum, rule) =>
+            sum + rule.amount(snap, GAME_DATA.config, driver.voyage.getDifficultyRules()),
+          0,
+        );
       if (fuel > (best?.fuel ?? 0)) best = { action, fuel };
     }
     return best?.action;
@@ -389,11 +393,6 @@ const MAX_SEQUENCES = 4096;
 /** Longest action chain the micro-MDP considers; zero-energy actions can cycle. */
 const MAX_SEQUENCE_ACTIONS = 4;
 
-interface RuleLike {
-  res: NumericResource;
-  amount: (s: SaveState, c: typeof GAME_DATA.config) => number;
-}
-
 interface ActionPlan {
   hull: number;
   fuel: number;
@@ -409,23 +408,20 @@ function applyAbsolute(plan: ActionPlan, res: string, amount: number): void {
 }
 
 /** Expected resource change of one action, mirroring voyage.executeAction. */
-function expectedDelta(
-  driver: BalanceDriver,
-  action: GameActionLike,
-  plan: ActionPlan,
-): ActionPlan {
+function expectedDelta(driver: BalanceDriver, action: GameAction, plan: ActionPlan): ActionPlan {
   const state = driver.snapshot();
+  const rules = driver.voyage.getDifficultyRules();
   const next = { ...plan };
   // Consumes and failConsumes go through getActualCost, so Exoplating applies.
-  for (const rule of action.consumes ?? []) {
+  for (const rule of action.consumes) {
     applyAbsolute(next, rule.res, -driver.voyage.getActualCost(rule));
   }
   const p = action.probability
-    ? Math.min(1, Math.max(0, action.probability(state, GAME_DATA.config)))
+    ? Math.min(1, Math.max(0, action.probability(state, GAME_DATA.config, rules)))
     : 1;
   if (p > 0) {
     for (const rule of action.produces ?? []) {
-      applyAbsolute(next, rule.res, p * rule.amount(state, GAME_DATA.config));
+      applyAbsolute(next, rule.res, p * rule.amount(state, GAME_DATA.config, rules));
     }
   }
   if (p < 1) {
@@ -434,13 +430,6 @@ function expectedDelta(
     }
   }
   return next;
-}
-
-interface GameActionLike {
-  consumes?: RuleLike[];
-  produces?: RuleLike[];
-  failConsumes?: RuleLike[];
-  probability?: (s: SaveState, c: typeof GAME_DATA.config) => number;
 }
 
 /**
@@ -456,10 +445,10 @@ function bestMicroAction(driver: BalanceDriver): LegalAction | null {
     .map((legal) => {
       const entry = driver.menu[legal.index];
       const def = entry?.actId ? driver.registry.getAction(entry.actId) : undefined;
-      return def ? { legal, def: def as unknown as GameActionLike } : null;
+      return def ? { legal, def } : null;
     })
     .filter(
-      (entry): entry is { legal: { kind: "menu"; index: number }; def: GameActionLike } =>
+      (entry): entry is { legal: { kind: "menu"; index: number }; def: GameAction } =>
         entry !== null,
     );
 

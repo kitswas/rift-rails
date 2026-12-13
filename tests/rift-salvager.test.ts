@@ -219,12 +219,13 @@ describe("rift-salvager actual effect", () => {
   it("rates the melt as a lossy conversion, below the best core Flux action", async () => {
     const mock = await loadPluginDefs();
     const meltFlux = mock.getAction()?.produces?.find((r) => r.res === "flux")?.amount ?? 0;
-    const state = makeVoyage().voyage.state;
+    const voyage = makeVoyage().voyage;
+    const state = voyage.state;
     const config = GAME_DATA.config;
     const harvestFlux =
       GAME_DATA.actions.res_harvest?.produces
         ?.find((r) => r.res === "flux")
-        ?.amount(state, config) ?? 0;
+        ?.amount(state, config, voyage.getDifficultyRules()) ?? 0;
     expect(meltFlux).toBe(4);
     // Hub contracts are Reputation-first now, so Harvest is the Flux baseline.
     expect(meltFlux).toBeLessThan(harvestFlux);

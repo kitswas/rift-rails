@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GAME_DATA, buildGameData } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import type { DifficultyId } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 
@@ -7,6 +8,14 @@ function stateAt(difficulty: DifficultyId) {
   const state = createInitialState(GAME_DATA.config);
   state.difficulty = difficulty;
   return state;
+}
+
+function rulesFor(data: ReturnType<typeof buildGameData>, state: ReturnType<typeof stateAt>) {
+  return new DifficultyModule({
+    presets: data.difficulties,
+    config: data.config,
+    baselineSectorPoolCounts: data.sectorPoolCounts,
+  }).rules(state.difficulty);
 }
 
 describe("buildGameData", () => {
@@ -46,10 +55,15 @@ describe("buildGameData", () => {
     expect(overridden.difficulties.hard.label).toBe("Survival");
     expect(overridden.difficulties.hard.hullDamageDelta).toBe(2);
 
-    const baseChance = base.actions.hunt_solitary!.probability!(state, base.config);
+    const baseChance = base.actions.hunt_solitary!.probability!(
+      state,
+      base.config,
+      rulesFor(base, state),
+    );
     const overriddenChance = overridden.actions.hunt_solitary!.probability!(
       state,
       overridden.config,
+      rulesFor(overridden, state),
     );
     expect(overriddenChance).toBeCloseTo(baseChance + (0.3 - -0.2));
   });
@@ -63,10 +77,15 @@ describe("buildGameData", () => {
 
     expect(overridden.actions.hunt_deep?.requires.weaponTier).toBe(5);
 
-    const baseChance = base.actions.hunt_solitary!.probability!(state, base.config);
+    const baseChance = base.actions.hunt_solitary!.probability!(
+      state,
+      base.config,
+      rulesFor(base, state),
+    );
     const overriddenChance = overridden.actions.hunt_solitary!.probability!(
       state,
       overridden.config,
+      rulesFor(overridden, state),
     );
     expect(overriddenChance).toBeGreaterThan(baseChance);
   });
