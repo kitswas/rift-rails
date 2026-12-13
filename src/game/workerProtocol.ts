@@ -92,6 +92,42 @@ export type GrantOp =
 
 export const MAX_GRANT_AMOUNT = 1_000_000;
 
+/**
+ * Action rule as a plugin declares it (worker side): plain numbers, so the
+ * definition stays JSON-serializable. The host converts each amount into the
+ * function form (ActionRule in the core game types) when it normalizes.
+ */
+export interface DeclaredActionRule {
+  res: string;
+  amount: number;
+}
+
+/**
+ * Action as a plugin declares it (worker side). Amounts are plain numbers and
+ * only the documented fields are typed; plugin-specific extras stay allowed
+ * through the index signature. The host validates this and normalizes it into
+ * RegisteredAction before it reaches the registry.
+ */
+export interface DeclaredAction {
+  id: string;
+  label: string;
+  consumes?: DeclaredActionRule[];
+  produces?: DeclaredActionRule[];
+  failConsumes?: DeclaredActionRule[];
+  requires?: Record<string, number | string>;
+  logSuccess?: string;
+  logFail?: string;
+  isMenu?: boolean;
+  menuTarget?: string;
+  uiClass?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Action as the host registers it (host side): validated and normalized by
+ * host.ts parseActionDef, with function amounts. Plugins declare
+ * DeclaredAction; consumers of the registry see this shape.
+ */
 export interface RegisteredAction {
   id: string;
   label: string;
@@ -136,7 +172,7 @@ export interface RegisteredMission {
 /** Worker-facing plugin API (implemented by the in-blob bridge). */
 export interface PluginApi {
   on(event: PluginEventName, fn: (payload: unknown) => void): void;
-  registerAction(def: RegisteredAction): void;
+  registerAction(def: DeclaredAction): void;
   registerNode(def: RegisteredNode): void;
   registerStoryline(def: RegisteredStoryline): void;
   registerCutscene(def: RegisteredCutscene): void;
@@ -165,7 +201,7 @@ export type WorkerMessage =
   | { type: "fatal"; message: string }
   | { type: "api-call"; method: string; args?: unknown; phase?: "call" | "result" | "event" }
   | { type: "log"; msg: string }
-  | { type: "register-action"; def: RegisteredAction }
+  | { type: "register-action"; def: DeclaredAction }
   | { type: "register-node"; def: RegisteredNode }
   | { type: "register-storyline"; def: RegisteredStoryline }
   | { type: "register-cutscene"; def: RegisteredCutscene }

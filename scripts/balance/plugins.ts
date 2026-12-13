@@ -1,8 +1,14 @@
 // Mounts bundled plugins through their real lifecycle with a mock host API, the
 // way tests/rift-salvager.test.ts does. Plugin actions and nodes are registered
 // into the same registry the voyage uses, so plugin rewards affect balance runs.
-import type { PluginLifecycle } from "../../src/game/workerProtocol";
-import type { GameAction, NodeDefinition, SaveState } from "../../src/game/types";
+import type {
+  DeclaredAction,
+  DeclaredActionRule,
+  PluginApi,
+  PluginLifecycle,
+  RegisteredNode,
+} from "../../src/game/workerProtocol";
+import type { ActionRule, GameAction, NodeDefinition, SaveState } from "../../src/game/types";
 import type { Registry } from "../../src/game/registry";
 import corvusTutorial from "../../packages/corvus-tutorial/main";
 import fieldRepair from "../../packages/field-repair/main";
@@ -39,78 +45,80 @@ export interface PluginMountDeps {
   log?: (message: string) => void;
 }
 
-interface RegisteredActionLike {
-  id: string;
-  consumes?: { amount?: unknown }[];
-  produces?: { amount?: unknown }[];
-  failConsumes?: { amount?: unknown }[];
-  [key: string]: unknown;
-}
-
-interface RegisteredNodeLike {
-  id: string;
-  actions?: string[];
-  [key: string]: unknown;
-}
-
 // The host registers plugin actions with function amounts (host.ts parseActionDef);
 // plugin sources declare plain numbers, so mirror that conversion here.
-function toFunctionAmounts(rules: unknown): unknown {
-  if (!Array.isArray(rules)) return rules;
-  return rules.map((rule: { amount?: unknown }) => ({
-    ...rule,
-    amount: typeof rule.amount === "number" ? () => rule.amount : rule.amount,
+function toActionRules(rules: DeclaredActionRule[] = []): ActionRule[] {
+  return rules.map((rule) => ({
+    res: rule.res,
+    amount: () => rule.amount,
   }));
+}
+
+/** Normalize a declared action into the registry shape, as host.ts parseActionDef does. */
+function toGameAction(action: DeclaredAction): GameAction {
+  return {
+    label: action.label,
+    requires: action.requires ?? {},
+    consumes: toActionRules(action.consumes),
+    ...(action.produces === undefined ? {} : { produces: toActionRules(action.produces) }),
+    ...(action.failConsumes === undefined
+      ? {}
+      : { failConsumes: toActionRules(action.failConsumes) }),
+    ...(action.logSuccess === undefined ? {} : { logSuccess: action.logSuccess }),
+    ...(action.logFail === undefined ? {} : { logFail: action.logFail }),
+    ...(action.isMenu === undefined ? {} : { isMenu: action.isMenu }),
+    ...(action.menuTarget === undefined ? {} : { menuTarget: action.menuTarget }),
+    ...(action.uiClass === undefined ? {} : { uiClass: action.uiClass }),
+  };
 }
 
 /** Mount one bundled plugin and register what it declares. */
 export function mountPlugin(pluginId: PluginId, deps: PluginMountDeps): void {
   const storage = new Map<string, unknown>();
-  let action: RegisteredActionLike | undefined;
-  let node: RegisteredNodeLike | undefined;
+  let action: DeclaredAction | undefined;
+  let node: RegisteredNode | undefined;
 
-  const api = {
-    on: (event: string, handler: (payload: unknown) => unknown) => deps.bus.on(event, handler),
-    registerAction: (def: RegisteredActionLike) => {
+  const api: PluginApi = {
+    on: (event, handler) => deps.bus.on(event, handler),
+    registerAction: (def) => {
       action = def;
     },
-    registerNode: (def: RegisteredNodeLike) => {
+    registerNode: (def) => {
       node = def;
     },
     registerStoryline: () => {},
     registerCutscene: () => {},
-    grant: (op: unknown) => deps.grant(op),
+    registerMission: () => {},
+    grant: (op) => deps.grant(op),
     state: () => deps.state(),
-    log: (message: unknown) => deps.log?.(String(message)),
+    log: (message) => deps.log?.(String(message)),
     storage: {
-      get: (key: string) => Promise.resolve(storage.get(key)),
-      set: (key: string, value: unknown) => {
+      get: (key) => Promise.resolve(storage.get(key)),
+      set: (key, value) => {
         storage.set(key, value);
         return Promise.resolve(true);
       },
     },
   };
 
-  PLUGIN_SOURCES[pluginId].mount(api as unknown as Parameters<PluginLifecycle["mount"]>[0]);
+  PLUGIN_SOURCES[pluginId].mount(api);
 
   if (action) {
     const resolvedId = `${pluginId}:${action.id}`;
-    const produces = toFunctionAmounts(action.produces) as GameAction["produces"];
-    const failConsumes = toFunctionAmounts(action.failConsumes) as GameAction["failConsumes"];
-    deps.registry.registerAction(resolvedId, {
-      ...(action as unknown as GameAction),
-      consumes: toFunctionAmounts(action.consumes) as GameAction["consumes"],
-      ...(produces === undefined ? {} : { produces }),
-      ...(failConsumes === undefined ? {} : { failConsumes }),
-    });
+    deps.registry.registerAction(resolvedId, toGameAction(action));
     deps.onAction?.(pluginId, action.id, resolvedId);
   }
   if (node) {
     const resolvedId = `${pluginId}:${node.id}`;
+    const actions = Array.isArray(node.actions)
+      ? node.actions.filter((actionId): actionId is string => typeof actionId === "string")
+      : [];
     deps.registry.registerNode(resolvedId, {
+      // RegisteredNode is validated but keeps plugin-specific fields behind an
+      // index signature, so this boundary needs one assertion to NodeDefinition.
       ...(node as unknown as NodeDefinition),
       id: resolvedId,
-      actions: (node.actions ?? []).map((actionId) => `${pluginId}:${actionId}`),
+      actions: actions.map((actionId) => `${pluginId}:${actionId}`),
     });
     deps.onNode?.(pluginId, node.id, resolvedId);
   }
