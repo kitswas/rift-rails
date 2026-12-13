@@ -5,6 +5,12 @@ import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
+import {
+  resolveDesperateQuote,
+  resolveForgeQuote,
+  resolveSurveyQuote,
+  resolveTravelQuote,
+} from "./game/actionQuote";
 import { PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
@@ -433,16 +439,45 @@ const nav = createNav({
 const { setChoices, resetNav } = nav;
 reducedMotionQuery.addEventListener?.("change", () => nav.handleReducedMotionChange());
 const nodeDeps = {
-  getTravelCost: () => voyage.getTravelCost(),
-  getDesperateHullCost: () => voyage.getDesperateHullCost(),
   getNode: (id: string) => registry.getNode(id) ?? GAME_DATA.nodes[id],
 };
 const syncUI = (): void => {
   const s = voyage.getSnapshot();
-  renderVitals(s, nodeDeps);
   const perms = GAME_DATA.permissions[s.phase] ?? { explore: false, travel: false, forge: false };
-  renderActionButtons(s, perms, nodeDeps);
-  renderForge(s, perms.forge);
+  const travel = resolveTravelQuote({ state: s, config: GAME_DATA.config, allowed: perms.travel });
+  renderVitals(s, travel, voyage.getMaxEnergy(), nodeDeps);
+  renderActionButtons(
+    s,
+    {
+      survey: resolveSurveyQuote({
+        state: s,
+        exploreCost: voyage.getExploreCost(),
+        allowed: perms.explore,
+      }),
+      travel,
+      desperate: resolveDesperateQuote({
+        state: s,
+        config: GAME_DATA.config,
+        rules: voyage.getDifficultyRules(),
+        allowed: perms.travel,
+      }),
+    },
+    nodeDeps,
+  );
+  renderForge({
+    engine: resolveForgeQuote({
+      tierKey: "engineTier",
+      state: s,
+      config: GAME_DATA.config,
+      allowed: perms.forge,
+    }),
+    weapon: resolveForgeQuote({
+      tierKey: "weaponTier",
+      state: s,
+      config: GAME_DATA.config,
+      allowed: perms.forge,
+    }),
+  });
 };
 const menu = createMenu({
   voyage,

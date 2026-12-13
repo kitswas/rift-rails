@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveActionQuote, resolveMissionQuote, resolveYardQuote } from "../src/game/actionQuote";
+import {
+  resolveActionQuote,
+  resolveDesperateQuote,
+  resolveForgeQuote,
+  resolveMissionQuote,
+  resolveSurveyQuote,
+  resolveTravelQuote,
+  resolveYardQuote,
+} from "../src/game/actionQuote";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
@@ -298,5 +306,124 @@ describe("resolveMissionQuote", () => {
     const quote = resolveMissionQuote({ mission: route, state });
     expect(quote.available).toBe(false);
     expect(quote.reason).toBe("route active");
+  });
+});
+
+describe("control quote producers", () => {
+  it("prices travel from engine tier and gates it on Fuel and permission", () => {
+    const rich = resolveTravelQuote({
+      state: makeState({ engineTier: 2, fuel: 7 }),
+      config: GAME_DATA.config,
+      allowed: true,
+    });
+    expect(rich).toMatchObject({
+      source: "travel",
+      id: "travel",
+      costs: [{ res: "fuel", amount: 7 }],
+      available: true,
+    });
+    expect(
+      resolveTravelQuote({
+        state: makeState({ fuel: 0 }),
+        config: GAME_DATA.config,
+        allowed: true,
+      }),
+    ).toMatchObject({ available: false, reason: "cannot afford fuel" });
+    expect(
+      resolveTravelQuote({
+        state: makeState({ fuel: 99 }),
+        config: GAME_DATA.config,
+        allowed: false,
+      }),
+    ).toMatchObject({ available: false, reason: "not allowed" });
+  });
+
+  it("prices survey from the Realm's explore cost", () => {
+    const quote = resolveSurveyQuote({
+      state: makeState({ energy: 1 }),
+      exploreCost: 1,
+      allowed: true,
+    });
+    expect(quote).toMatchObject({
+      source: "survey",
+      id: "survey",
+      costs: [{ res: "energy", amount: 1 }],
+      available: true,
+    });
+    expect(
+      resolveSurveyQuote({ state: makeState({ energy: 0 }), exploreCost: 1, allowed: true }),
+    ).toMatchObject({ available: false, reason: "cannot afford energy" });
+  });
+
+  it("prices the Desperate Measure with the difficulty delta and strict Hull gate", () => {
+    const preset = rules("normal");
+    const base = resolveDesperateQuote({
+      state: makeState({ hull: 10 }),
+      config: GAME_DATA.config,
+      rules: preset,
+      allowed: true,
+    });
+    expect(base).toMatchObject({
+      source: "desperate",
+      costs: [{ res: "hull", amount: GAME_DATA.config.DESPERATE_HULL_COST }],
+      gains: [{ res: "fuel", amount: GAME_DATA.config.DESPERATE_FUEL_YIELD }],
+      available: true,
+    });
+    const raised = resolveDesperateQuote({
+      state: makeState({ hull: 10 }),
+      config: GAME_DATA.config,
+      rules: { ...preset, desperateHullCostDelta: 3 },
+      allowed: true,
+    });
+    expect(raised.costs[0]?.amount).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 3);
+    expect(
+      resolveDesperateQuote({
+        state: makeState({ hull: GAME_DATA.config.DESPERATE_HULL_COST }),
+        config: GAME_DATA.config,
+        rules: preset,
+        allowed: true,
+      }).available,
+    ).toBe(false);
+  });
+
+  it("prices forge tiers from the current tier and reports maxed", () => {
+    const engine = resolveForgeQuote({
+      tierKey: "engineTier",
+      state: makeState({ flux: 15, fuel: 5 }),
+      config: GAME_DATA.config,
+      allowed: true,
+    });
+    expect(engine).toMatchObject({
+      source: "forge",
+      id: "forge_engine",
+      costs: [{ res: "flux", amount: GAME_DATA.config.FORGE_BASE_FLUX_COST }],
+      available: true,
+    });
+    expect(engine.requirements).toEqual([
+      {
+        key: "fuel",
+        required: GAME_DATA.config.TRAVEL_BASE_FUEL_COST + GAME_DATA.config.TRAVEL_TIER_MULT,
+        current: 5,
+        met: true,
+      },
+    ]);
+
+    const weapon = resolveForgeQuote({
+      tierKey: "weaponTier",
+      state: makeState({ flux: 15, weaponTier: 1 }),
+      config: GAME_DATA.config,
+      allowed: true,
+    });
+    expect(weapon.costs[0]?.amount).toBe(2 * GAME_DATA.config.FORGE_BASE_FLUX_COST);
+    expect(weapon.requirements).toEqual([]);
+
+    expect(
+      resolveForgeQuote({
+        tierKey: "weaponTier",
+        state: makeState({ flux: 999, weaponTier: GAME_DATA.config.MAX_TIER }),
+        config: GAME_DATA.config,
+        allowed: true,
+      }),
+    ).toMatchObject({ available: false, reason: "maxed", costs: [] });
   });
 });

@@ -15,6 +15,7 @@ import type {
 import type { DifficultyModule, DifficultyRules } from "./difficulty";
 import { resolveActionQuote } from "./actionQuote";
 import type { ActionQuote, QuoteSettlement } from "./actionQuote";
+import { resolveDesperateQuote, resolveSurveyQuote, resolveTravelQuote } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
@@ -173,13 +174,31 @@ export class Voyage {
     return { exploreCost: n?.exploreCost ?? 1, actions: n?.actions ?? [] };
   }
 
+  /** Explore cost of the current Realm, from the one node lookup. */
+  getExploreCost(): number {
+    return this.node().exploreCost;
+  }
+
   canSurvive(): boolean {
     if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) return false;
-    if (this.state.fuel >= this.getTravelCost()) return true;
-    if (this.state.hull > this.getDesperateHullCost()) return true;
-
-    const node = this.node();
-    if (this.state.phase === "IDLE" && this.state.energy >= node.exploreCost) return true;
+    const rules = this.getDifficultyRules();
+    if (resolveTravelQuote({ state: this.state, config: this.config, allowed: true }).available) {
+      return true;
+    }
+    if (
+      resolveDesperateQuote({ state: this.state, config: this.config, rules, allowed: true })
+        .available
+    ) {
+      return true;
+    }
+    if (this.state.phase === "IDLE") {
+      const survey = resolveSurveyQuote({
+        state: this.state,
+        exploreCost: this.getExploreCost(),
+        allowed: true,
+      });
+      if (survey.available) return true;
+    }
 
     // Yard phases exit into ENCOUNTER; survival there is the encounter's
     // affordability check, resolved through the same quotes the menu shows.
@@ -188,6 +207,7 @@ export class Voyage {
       this.state.phase === "YARD_ROOT" ||
       this.state.phase === "YARD_CATEGORY"
     ) {
+      const node = this.node();
       return node.actions.some((actId) => {
         const quote = this.getQuote(actId);
         // Menu actions only navigate; they never make a stranded voyage survivable.

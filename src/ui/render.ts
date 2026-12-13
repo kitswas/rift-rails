@@ -1,6 +1,7 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
 import { GAME_DATA } from "../game/data";
 import type { DifficultyModule } from "../game/difficulty";
+import type { ActionQuote } from "../game/actionQuote";
 import type { SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
@@ -10,13 +11,20 @@ const ids = GAME_DATA.dom.ids;
 const cls = GAME_DATA.dom.classes;
 
 export interface RenderDeps {
-  getTravelCost?: () => number;
-  getDesperateHullCost?: () => number;
   getNode?: (id: string) => { label?: string; exploreCost?: number; isHub?: boolean } | undefined;
 }
 
-function travelCost(s: SaveState): number {
-  return GAME_DATA.config.TRAVEL_BASE_FUEL_COST + s.engineTier * GAME_DATA.config.TRAVEL_TIER_MULT;
+/** One resolved number from a quote; a missing field is a producer bug. */
+function costOf(quote: ActionQuote, res: "fuel" | "energy" | "hull" | "flux"): number {
+  const cost = quote.costs.find((entry) => entry.res === res);
+  if (!cost) throw new Error(`quote ${quote.id} has no ${res} cost`);
+  return cost.amount;
+}
+
+function gainOf(quote: ActionQuote, res: "fuel"): number {
+  const gain = quote.gains.find((entry) => entry.res === res);
+  if (!gain) throw new Error(`quote ${quote.id} has no ${res} gain`);
+  return gain.amount;
 }
 
 function el(key: string): HTMLElement | null {
@@ -73,7 +81,12 @@ export function renderWreck(
   set("btnNewVoyage", GAME_DATA.text.btnNewVoyage);
 }
 
-export function renderVitals(s: SaveState, deps?: RenderDeps): void {
+export function renderVitals(
+  s: SaveState,
+  travel: ActionQuote,
+  maxEnergy: number,
+  deps?: RenderDeps,
+): void {
   const loc = el("locationName");
   if (loc) loc.textContent = GAME_DATA.text.formatDimName(s.dimName);
   const set = (key: string, v: string | number) => {
@@ -82,10 +95,7 @@ export function renderVitals(s: SaveState, deps?: RenderDeps): void {
   };
   set("statHull", GAME_DATA.text.formatPct(hullPercent(s.hull, GAME_DATA.config.MAX_HULL)));
   set("statFuel", Math.floor(s.fuel));
-  set(
-    "statEnergy",
-    GAME_DATA.text.formatStatPair(s.energy, GAME_DATA.config.START_ENERGY + s.engineTier),
-  );
+  set("statEnergy", GAME_DATA.text.formatStatPair(s.energy, maxEnergy));
   set("statFlux", Math.floor(s.flux));
   set("statRep", Math.floor(s.rep));
   set("statSector", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
@@ -96,7 +106,7 @@ export function renderVitals(s: SaveState, deps?: RenderDeps): void {
   set("eqCrew", s.crew);
   const node = deps?.getNode?.(s.dimId) ?? GAME_DATA.nodes[s.dimId];
   const nodeLabel = node?.label ?? s.dimId;
-  const cost = deps?.getTravelCost?.() ?? travelCost(s);
+  const cost = costOf(travel, "fuel");
   const lt = el("locationType");
   if (lt) lt.textContent = GAME_DATA.text.formatDimType(nodeLabel);
   const codex = el("dimTypeCodex");
@@ -111,92 +121,93 @@ export function renderVitals(s: SaveState, deps?: RenderDeps): void {
   if (energyEl) energyEl.style.color = s.energy === 0 ? "var(--warning)" : "var(--energy)";
 }
 
+export interface ActionButtonQuotes {
+  survey: ActionQuote;
+  travel: ActionQuote;
+  desperate: ActionQuote;
+}
+
 export function renderActionButtons(
   s: SaveState,
-  perms: { explore: boolean; travel: boolean },
+  quotes: ActionButtonQuotes,
   deps?: RenderDeps,
 ): void {
   const node = deps?.getNode?.(s.dimId) ?? GAME_DATA.nodes[s.dimId];
-  const exploreCost = node?.exploreCost ?? 1;
   const isHub = node?.isHub ?? s.dimId === "hub";
   const ex = el("btnExplore");
   if (ex) {
+    const exploreCost = costOf(quotes.survey, "energy");
     ex.textContent = isHub
       ? GAME_DATA.text.btnExploreHub(exploreCost)
       : GAME_DATA.text.btnExploreClosed(exploreCost);
-    (ex as HTMLButtonElement).disabled = !(perms.explore && s.energy >= exploreCost);
+    (ex as HTMLButtonElement).disabled = !quotes.survey.available;
   }
-  const cost = deps?.getTravelCost?.() ?? travelCost(s);
+  const travelCost = costOf(quotes.travel, "fuel");
   const tr = el("btnTravel");
   if (tr) {
-    tr.textContent = GAME_DATA.text.btnJump(cost);
-    (tr as HTMLButtonElement).disabled = !(perms.travel && s.fuel >= cost);
+    tr.textContent = GAME_DATA.text.btnJump(travelCost);
+    (tr as HTMLButtonElement).disabled = !quotes.travel.available;
   }
-  const despCost = deps?.getDesperateHullCost?.() ?? GAME_DATA.config.DESPERATE_HULL_COST;
   const dp = el("btnDesperate");
   if (dp) {
-    dp.style.display = s.fuel < cost && s.hull > despCost && perms.travel ? "block" : "none";
+    dp.style.display = s.fuel < travelCost && quotes.desperate.available ? "block" : "none";
     dp.textContent = GAME_DATA.text.btnDesperate(
-      hullPercent(despCost, GAME_DATA.config.MAX_HULL),
-      GAME_DATA.config.DESPERATE_FUEL_YIELD,
+      hullPercent(costOf(quotes.desperate, "hull"), GAME_DATA.config.MAX_HULL),
+      gainOf(quotes.desperate, "fuel"),
     );
   }
 }
 
-export function renderForge(s: SaveState, canForge: boolean): void {
-  const FORGE_BASE = GAME_DATA.config.FORGE_BASE_FLUX_COST;
+export interface ForgeQuotes {
+  engine: ActionQuote;
+  weapon: ActionQuote;
+}
+
+export function renderForge(quotes: ForgeQuotes): void {
   const fe = el("btnForgeEng") as HTMLButtonElement | null;
   if (fe) {
-    const maxed = s.engineTier >= GAME_DATA.config.MAX_TIER;
-    const cost = (s.engineTier + 1) * FORGE_BASE;
-    const nextJumpCost =
-      GAME_DATA.config.TRAVEL_BASE_FUEL_COST +
-      (s.engineTier + 1) * GAME_DATA.config.TRAVEL_TIER_MULT;
-    fe.disabled = !canForge || maxed || s.flux < cost;
-    renderShopEntry(
-      fe,
-      maxed
-        ? {
-            kind: "Engine",
-            name: GAME_DATA.text.forgeEngineName,
-            desc: GAME_DATA.text.forgeMaxed,
-            status: "Maxed",
-          }
-        : {
-            kind: "Engine",
-            name: GAME_DATA.text.forgeEngineName,
-            desc: [
-              GAME_DATA.text.forgeEngineDesc(GAME_DATA.config.TRAVEL_TIER_MULT),
-              s.fuel < nextJumpCost ? GAME_DATA.text.forgeLowFuel(nextJumpCost) : "",
-            ]
-              .filter(Boolean)
-              .join(" "),
-            cost: `${cost} Flux`,
-            gains: ["+1 Max Energy"],
-          },
-    );
+    fe.disabled = !quotes.engine.available;
+    if (quotes.engine.reason === "maxed") {
+      renderShopEntry(fe, {
+        kind: "Engine",
+        name: GAME_DATA.text.forgeEngineName,
+        desc: GAME_DATA.text.forgeMaxed,
+        status: "Maxed",
+      });
+    } else {
+      const lowFuel = quotes.engine.requirements.find((req) => req.key === "fuel" && !req.met);
+      renderShopEntry(fe, {
+        kind: "Engine",
+        name: GAME_DATA.text.forgeEngineName,
+        desc: [
+          GAME_DATA.text.forgeEngineDesc(GAME_DATA.config.TRAVEL_TIER_MULT),
+          lowFuel ? GAME_DATA.text.forgeLowFuel(Number(lowFuel.required)) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        cost: `${costOf(quotes.engine, "flux")} Flux`,
+        gains: ["+1 Max Energy"],
+      });
+    }
   }
   const fw = el("btnForgeWpn") as HTMLButtonElement | null;
   if (fw) {
-    const maxed = s.weaponTier >= GAME_DATA.config.MAX_TIER;
-    const cost = (s.weaponTier + 1) * FORGE_BASE;
-    fw.disabled = !canForge || maxed || s.flux < cost;
-    renderShopEntry(
-      fw,
-      maxed
-        ? {
-            kind: "Weapon",
-            name: GAME_DATA.text.forgeWeaponName,
-            desc: GAME_DATA.text.forgeMaxed,
-            status: "Maxed",
-          }
-        : {
-            kind: "Weapon",
-            name: GAME_DATA.text.forgeWeaponName,
-            desc: GAME_DATA.text.forgeWeaponDesc,
-            cost: `${cost} Flux`,
-          },
-    );
+    fw.disabled = !quotes.weapon.available;
+    if (quotes.weapon.reason === "maxed") {
+      renderShopEntry(fw, {
+        kind: "Weapon",
+        name: GAME_DATA.text.forgeWeaponName,
+        desc: GAME_DATA.text.forgeMaxed,
+        status: "Maxed",
+      });
+    } else {
+      renderShopEntry(fw, {
+        kind: "Weapon",
+        name: GAME_DATA.text.forgeWeaponName,
+        desc: GAME_DATA.text.forgeWeaponDesc,
+        cost: `${costOf(quotes.weapon, "flux")} Flux`,
+      });
+    }
   }
   const lbl = el("lblForge");
   if (lbl) lbl.textContent = GAME_DATA.text.lblForge;
