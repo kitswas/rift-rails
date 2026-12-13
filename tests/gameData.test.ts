@@ -18,6 +18,13 @@ function rulesFor(data: ReturnType<typeof buildGameData>, state: ReturnType<type
   }).rules(state.difficulty);
 }
 
+/** Every object reachable from `value` is frozen; functions are leaves. */
+function expectFrozen(value: unknown, path = "content"): void {
+  if (value === null || typeof value !== "object") return;
+  expect(Object.isFrozen(value), path).toBe(true);
+  for (const [key, child] of Object.entries(value)) expectFrozen(child, `${path}.${key}`);
+}
+
 describe("buildGameData", () => {
   it("defaults equal the shipped values", () => {
     expect(buildGameData().config).toEqual(GAME_DATA.config);
@@ -31,19 +38,38 @@ describe("buildGameData", () => {
     expect(GAME_DATA.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
   });
 
+  it("deep-freezes every built graph", () => {
+    expectFrozen(GAME_DATA);
+    expectFrozen(buildGameData());
+  });
+
+  it("rejects writes to content", () => {
+    const content = buildGameData();
+    expect(() => {
+      content.config.MAX_HULL = 1;
+    }).toThrow(TypeError);
+    expect(() => {
+      content.difficulties.hard.huntWinRateDelta = 1;
+    }).toThrow(TypeError);
+    expect(() => {
+      content.text.exploreName = () => "";
+    }).toThrow(TypeError);
+    expect(() => {
+      content.nodes.hub!.actions.push("hub_rest");
+    }).toThrow(TypeError);
+  });
+
   it("builds independent instances", () => {
     const a = buildGameData();
     const b = buildGameData();
-    a.difficulties.hard.huntWinRateDelta = 0.9;
-    a.difficulties.easy.sectorPoolCounts!.res = 99;
-    a.config.MAX_HULL = 1;
-    a.text.exploreName = () => "Mutated";
-
-    expect(b.difficulties.hard.huntWinRateDelta).toBe(-0.2);
-    expect(b.difficulties.easy.sectorPoolCounts?.res).toBe(4);
-    expect(b.config.MAX_HULL).toBe(20);
-    // Text closures read their own instance's text, not the module constant.
-    expect(a.text.btnExploreClosed(1)).toBe("Mutated (-1 EN)");
+    expect(a).not.toBe(b);
+    expect(a.config).not.toBe(b.config);
+    expect(a.difficulties.hard).not.toBe(b.difficulties.hard);
+    expect(a.text).not.toBe(b.text);
+    expect(a.actions).not.toBe(b.actions);
+    expect(a.config).toEqual(b.config);
+    expect(a.difficulties).toEqual(b.difficulties);
+    expect(a.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
     expect(b.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
   });
 

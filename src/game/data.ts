@@ -13,10 +13,19 @@ import type {
   YardKey,
 } from "./types";
 
+/** Recursively freezes plain objects and arrays; functions are left untouched. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+
 /**
  * Builds a complete game data graph. Overrides are merged into the config and
  * difficulty presets before any closure is created, so every action and text
- * function reads the values of the build it belongs to.
+ * function reads the values of the build it belongs to. The result is deep-frozen.
  */
 export function buildGameData(overrides?: {
   config?: Partial<GameConfig>;
@@ -552,7 +561,7 @@ export function buildGameData(overrides?: {
     },
   };
 
-  return {
+  return deepFreeze({
     config,
     audio: {
       chargeRumbleStartFreq: 55,
@@ -793,7 +802,7 @@ export function buildGameData(overrides?: {
       },
     },
     actions,
-  };
+  });
 }
 
 export const GAME_DATA: GameData = buildGameData();
