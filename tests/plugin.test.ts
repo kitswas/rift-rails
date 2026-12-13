@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, ManifestError, parseManifest } from "../src/game/manifest";
+import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
 import { MAX_GRANT_AMOUNT, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
 import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
 import type {
   GrantOp,
   HostDeps,
+  PluginStopReason,
   RegistryLike,
   StateSnapshot,
   VoyageLike,
@@ -94,6 +96,30 @@ describe("registry duplicate registration", () => {
 });
 
 // PluginHost grant handling with mocked deps (no Worker needed).
+function fakeStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => void map.set(key, value),
+  };
+}
+
+/** Session that already has test-plugin in its membership, for host stop tests. */
+function stopTestSession(): PluginSession {
+  const storage = fakeStorage();
+  storage.setItem(ENABLED_KEY, JSON.stringify(["test-plugin"]));
+  return new PluginSession({
+    mounter: {
+      isPluginActive: () => false,
+      waitUntilReady: async () => {},
+      loadZip: async () => ({}),
+      disable: vi.fn(),
+      waitUntilStopped: async () => {},
+    },
+    storage,
+  });
+}
+
 function makeHost(
   permissions: string[],
   ready = true,
@@ -195,6 +221,7 @@ function makeHost(
     stoppedWaiters: [],
     shutdownTimer: null,
     unloadAfterShutdown: false,
+    stopReason: "",
   });
   const grant = (op: GrantOp) => {
     (host as unknown as { handleGrant(id: string, reqId: number, op: GrantOp): void }).handleGrant(
@@ -550,6 +577,81 @@ describe("plugin registration", () => {
       });
     } finally {
       consoleLog.mockRestore();
+    }
+  });
+});
+
+describe("host stop notifications", () => {
+  const handle = (host: PluginHost, msg: unknown): void =>
+    (host as unknown as { handleMessage(id: string, message: unknown): void }).handleMessage(
+      "test-plugin",
+      msg,
+    );
+
+  const makeStopHost = (
+    settings: PluginSession,
+  ): { host: PluginHost; stops: PluginStopReason[] } => {
+    const stops: PluginStopReason[] = [];
+    const { host } = makeHost([], true, false, {
+      onChange: (id, reason) => {
+        stops.push(reason);
+        settings.noteHostStop(id, reason);
+      },
+    });
+    return { host, stops };
+  };
+
+  it("reports a plugin failure as failed with its reason, keeping membership", async () => {
+    const settings = stopTestSession();
+    const { host, stops } = makeStopHost(settings);
+
+    handle(host, { type: WORKER_MSG.fatal, message: "boom" });
+    handle(host, { type: WORKER_MSG.unmounted });
+
+    expect(stops).toEqual([{ outcome: "worker-error", detail: "boom" }]);
+    expect(settings.lifecycleOf("test-plugin")).toBe("failed");
+    expect(settings.view("test-plugin").reason).toBe("boom");
+    expect(settings.isEnabled("test-plugin")).toBe(true);
+  });
+
+  it("reports a user disable as stopped, keeping membership", async () => {
+    const settings = stopTestSession();
+    const { host, stops } = makeStopHost(settings);
+
+    host.disable("test-plugin", "user-disabled");
+    handle(host, { type: WORKER_MSG.unmounted });
+
+    expect(stops).toEqual([{ outcome: "disabled", detail: "user-disabled" }]);
+    expect(settings.lifecycleOf("test-plugin")).toBe("stopped");
+    expect(settings.view("test-plugin").reason).toBe("");
+    expect(settings.isEnabled("test-plugin")).toBe(true);
+  });
+
+  it("reports an unload as an intentional stop", () => {
+    const settings = stopTestSession();
+    const { host, stops } = makeStopHost(settings);
+
+    host.unload("test-plugin");
+    handle(host, { type: WORKER_MSG.unmounted });
+
+    expect(stops).toEqual([{ outcome: "unload", detail: "unloaded" }]);
+    expect(settings.lifecycleOf("test-plugin")).toBe("stopped");
+  });
+
+  it("reports a shutdown timeout as failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const settings = stopTestSession();
+      const { host, stops } = makeStopHost(settings);
+
+      host.disable("test-plugin", "user-disabled");
+      await vi.advanceTimersByTimeAsync(PLUGIN_SHUTDOWN_TIMEOUT_MS);
+
+      expect(stops).toEqual([{ outcome: "shutdown-timeout", detail: "unmount timed out" }]);
+      expect(settings.lifecycleOf("test-plugin")).toBe("failed");
+      expect(settings.view("test-plugin").reason).toBe("unmount timed out");
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

@@ -55,6 +55,8 @@ import type {
   RegisteredNode,
   RegisteredStoryline,
   StateSnapshot,
+  PluginStopOutcome,
+  PluginStopReason,
   WorkerMessage,
 } from "./workerProtocol";
 import { isNumericResource, type NumericResource } from "./types";
@@ -97,6 +99,8 @@ interface PluginRecord {
   stoppedWaiters: Array<() => void>;
   shutdownTimer: ReturnType<typeof setTimeout> | null;
   unloadAfterShutdown: boolean;
+  /** Classified reason for the stop that began this shutdown; null until stopped. */
+  stopReason: PluginStopReason | null;
 }
 
 export interface PluginInfo {
@@ -299,6 +303,7 @@ export class PluginHost {
       stoppedWaiters: [],
       shutdownTimer: null,
       unloadAfterShutdown: false,
+      stopReason: null,
     };
     this.plugins.set(manifest.id, record);
     if (!this.storage.has(manifest.id)) this.storage.set(manifest.id, new Map());
@@ -306,8 +311,9 @@ export class PluginHost {
     worker.onmessage = (e: MessageEvent<WorkerMessage>) =>
       this.handleMessage(manifest.id, e.data, record);
     worker.onerror = (e: ErrorEvent) =>
-      this.stopRecord(manifest.id, record, `worker error: ${e.message}`);
-    worker.onmessageerror = () => this.stopRecord(manifest.id, record, "message decode error");
+      this.stopRecord(manifest.id, record, `worker error: ${e.message}`, "worker-error");
+    worker.onmessageerror = () =>
+      this.stopRecord(manifest.id, record, "message decode error", "worker-error");
 
     const init: HostMessage = {
       type: WORKER_MSG.init,
@@ -317,7 +323,7 @@ export class PluginHost {
     };
     const ready = this.waitUntilReady(manifest.id);
     const mountTimer = setTimeout(() => {
-      this.stopRecord(manifest.id, record, "mount timed out");
+      this.stopRecord(manifest.id, record, "mount timed out", "mount-timeout");
     }, PLUGIN_MOUNT_TIMEOUT_MS);
     try {
       worker.postMessage(init);
@@ -327,6 +333,7 @@ export class PluginHost {
         manifest.id,
         record,
         `mount failed: ${err instanceof Error ? err.message : String(err)}`,
+        "worker-error",
       );
       throw err;
     } finally {
@@ -361,15 +368,22 @@ export class PluginHost {
     this.stopRecord(id, record, reason);
   }
 
-  private stopRecord(id: string, record: PluginRecord, reason: string): void {
+  private stopRecord(
+    id: string,
+    record: PluginRecord,
+    detail: string,
+    outcome: PluginStopOutcome = "disabled",
+  ): void {
     if (!record.active || record.stopping) return;
     record.active = false;
     record.ready = false;
     record.stopping = true;
-    this.resolveReadyWaiters(id, new Error(reason));
+    // First stop wins: a later shutdown problem cannot rewrite the cause.
+    if (!record.stopReason) record.stopReason = { outcome, detail };
+    this.resolveReadyWaiters(id, new Error(detail));
     this.deps.registry.removePlugin(id);
     this.deps.storylines?.removePlugin(id);
-    this.deps.log(`plugin disabled: ${id} (${reason})`);
+    this.deps.log(`plugin disabled: ${id} (${detail})`);
     record.shutdownTimer = setTimeout(() => {
       this.finishShutdown(id, record, "unmount timed out");
     }, PLUGIN_SHUTDOWN_TIMEOUT_MS);
@@ -402,7 +416,16 @@ export class PluginHost {
       this.grantUsage.delete(id);
     }
     this.resolveIdleIfDone();
-    this.deps.onChange?.(id);
+    // First failure wins; a shutdown problem only decides the outcome when the
+    // stop itself was requested (user disable, unload, resume).
+    const prior = record.stopReason;
+    const failed = prior !== null && prior.outcome !== "disabled" && prior.outcome !== "unload";
+    const reason: PluginStopReason = error
+      ? prior && failed
+        ? prior
+        : { outcome: "shutdown-timeout", detail: error }
+      : (prior ?? { outcome: "disabled", detail: "" });
+    this.deps.onChange?.(id, reason);
   }
 
   /** Disable a plugin and drop its namespaced storage. */
@@ -410,7 +433,7 @@ export class PluginHost {
     const record = this.plugins.get(id);
     if (!record) return;
     record.unloadAfterShutdown = true;
-    if (record.active) this.stopRecord(id, record, "unloaded");
+    if (record.active) this.stopRecord(id, record, "unloaded", "unload");
     else if (!record.stopping) {
       this.plugins.delete(id);
       this.storage.delete(id);
@@ -531,7 +554,7 @@ export class PluginHost {
         this.resolveReadyWaiters(id);
         break;
       case WORKER_MSG.fatal:
-        this.stopRecord(id, record, msg.message);
+        this.stopRecord(id, record, msg.message, "worker-error");
         break;
       case WORKER_MSG.apiCall:
         if (import.meta.env.DEV) {

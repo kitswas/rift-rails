@@ -230,6 +230,23 @@ export interface PluginRuntime {
 
 // ---- Host-side injected deps ----------------------------------------------
 
+/**
+ * Why the host stopped a plugin. Intentional stops are `disabled` and `unload`;
+ * the rest are failures the host detected on its own.
+ */
+export type PluginStopOutcome =
+  | "disabled"
+  | "unload"
+  | "worker-error"
+  | "mount-timeout"
+  | "shutdown-timeout";
+
+/** Stop notification: named outcome plus a human-readable detail. */
+export interface PluginStopReason {
+  outcome: PluginStopOutcome;
+  detail: string;
+}
+
 /** Minimal Voyage surface the host needs (structural; matches Voyage). */
 export interface VoyageLike {
   getSnapshot(): StateSnapshot;
@@ -280,6 +297,9 @@ export interface HostDeps {
   engine?: EngineLike;
   /** True once a voyage is under way: plugin cargo is sealed and cannot mount. */
   isLocked?: () => boolean;
-  /** Called when the host stops a plugin on its own (crash, timeout, disable). */
-  onChange?: (id: string) => void;
+  /**
+   * Called when the host stops a plugin. The outcome is classified by the
+   * host; `detail` carries the failure message or the requested stop reason.
+   */
+  onChange?: (id: string, reason: PluginStopReason) => void;
 }

@@ -1,22 +1,25 @@
 // Plugins panel and departure crates: mounts into Settings and the departure screen.
-// Registry is the sole plugin list; pluginSettings owns membership and lifecycle.
-import type { PluginHost } from "../game/host";
+// Registry is the sole plugin list; the plugin session owns membership and lifecycle.
+import type { PluginSession } from "../game/pluginSession";
 import { isEntryCompatible } from "../game/pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
-import { pluginSettings } from "../game/pluginSettings";
 import { PERMISSION_NOTES } from "../game/pluginPermissions";
 import { MAX_CRATE_COLUMNS, MIN_CRATE_COLUMNS, MIN_CRATE_PX } from "../game/policy";
 import { crateFootprint, packCrates, tierScales } from "./cratePacking";
 import { createSeal, sealGlyph } from "./seal";
-import type { PanelsHooks, PluginWorkflowDeps } from "./pluginWorkflow";
-import { disableEntry, isOn, onboardEntry, statusOf, verifyEntry } from "./pluginWorkflow";
+
+export interface PanelsHooks {
+  onLog: (msg: string) => void;
+  /** True while a voyage is active: plugin membership is fixed for the run. */
+  isLocked?: () => boolean;
+}
 
 export interface PluginsPanelHandle {
   refresh: () => void;
 }
 
 export function mountPluginsPanel(
-  host: PluginHost,
+  session: PluginSession,
   hooks: PanelsHooks,
   registry: PluginRegistry,
 ): PluginsPanelHandle {
@@ -42,7 +45,7 @@ export function mountPluginsPanel(
 
   const refresh = (): void => {
     if (!listEl) return;
-    const activeCount = registry.plugins.filter((entry) => host.isPluginActive(entry.id)).length;
+    const activeCount = registry.plugins.filter((entry) => session.isRunning(entry.id)).length;
     if (statusEl) statusEl.textContent = `${activeCount} of ${registry.plugins.length} active`;
     if (lockEl) {
       // The panel is only reachable mid-voyage, where cargo is fixed: read-only.
@@ -52,7 +55,7 @@ export function mountPluginsPanel(
     }
     listEl.replaceChildren();
     for (const entry of registry.plugins) {
-      if (!host.isPluginActive(entry.id)) continue;
+      if (!session.isRunning(entry.id)) continue;
       const row = document.createElement("div");
       row.className = "audio-control-row plugin-row";
       row.dataset.pluginId = entry.id;
@@ -79,7 +82,7 @@ export function mountPluginsPanel(
 
   refresh();
   // One owner: a change from any surface repaints this one too.
-  pluginSettings.subscribe(() => refresh());
+  session.subscribe(() => refresh());
   return { refresh };
 }
 
@@ -230,7 +233,7 @@ function barcodeHtml(text: string): string {
 /** Detail view under the scanner: full manifest before onboarding a crate. */
 function renderScanner(
   container: HTMLElement,
-  ops: PluginWorkflowDeps,
+  session: PluginSession,
   entry: PluginRegistryEntry | null,
   locked: boolean,
 ): void {
@@ -244,8 +247,8 @@ function renderScanner(
     container.appendChild(empty);
     return;
   }
-  const status = statusOf(ops, entry);
-  const loaded = isOn(ops, entry);
+  const status = session.statusOf(entry);
+  const loaded = session.isOn(entry);
   const compatible = isEntryCompatible(entry);
 
   const barcode = document.createElement("div");
@@ -294,7 +297,7 @@ function renderScanner(
   }
 
   // Two-step cargo: verify first, then the Onboard action appears.
-  const verified = ops.settings.isVerified(entry.id);
+  const verified = session.isVerified(entry.id);
   const failed = status === "failed";
   const action = document.createElement("button");
   action.type = "button";
@@ -311,9 +314,13 @@ function renderScanner(
         ? "Onboard this crate"
         : "Download and verify";
   action.addEventListener("click", () => {
-    if (loaded) disableEntry(ops, entry);
-    else if (verified) void onboardEntry(ops, entry);
-    else void verifyEntry(ops, entry);
+    const done = (): void => {
+      const error = document.getElementById("departure-error");
+      if (error) error.textContent = session.view(entry.id).reason;
+    };
+    if (loaded) void session.setEnabled(entry.id, false).then(done);
+    else if (verified) void session.onboard(entry).then(done);
+    else void session.verify(entry).then(done);
   });
 
   const reason = document.createElement("p");
@@ -323,7 +330,7 @@ function renderScanner(
     : locked
       ? "Cargo is sealed for this voyage."
       : status === "failed"
-        ? ops.settings.stateOf(entry.id).reason || "This crate failed verification."
+        ? session.view(entry.id).reason || "This crate failed verification."
         : "";
 
   container.append(barcode, hash, facts, desc, perms, action, reason);
@@ -331,27 +338,15 @@ function renderScanner(
 
 /** Pickable plugin crates for the departure screen, scanned before onboarding. */
 export function mountPluginCrates(
-  host: PluginHost,
+  session: PluginSession,
   hooks: PanelsHooks,
   registry: PluginRegistry,
-  registryUrl: string,
 ): PluginsPanelHandle {
   const container = document.getElementById("plugin-crates");
   const scanner = document.getElementById("scanner-body");
   if (!container) return { refresh: () => {} };
   let selectedId: string | null = null;
 
-  const ops: PluginWorkflowDeps = {
-    mounter: host,
-    hooks,
-    registryUrl,
-    settings: pluginSettings,
-    setError: (msg) => {
-      const error = document.getElementById("departure-error");
-      if (error) error.textContent = msg;
-    },
-    onChanged: () => refresh(),
-  };
   const locked = (): boolean => hooks.isLocked?.() ?? false;
   const gapPx = (): number => parseFloat(getComputedStyle(container).columnGap) || 0;
 
@@ -388,8 +383,8 @@ export function mountPluginCrates(
     registry.plugins.forEach((entry, index) => {
       const placement = placements[index];
       if (!placement) return;
-      const status = statusOf(ops, entry);
-      const loaded = isOn(ops, entry);
+      const status = session.statusOf(entry);
+      const loaded = session.isOn(entry);
       const selected = selectedId === entry.id;
       const wide = placement.spanW > placement.spanH;
 
@@ -429,7 +424,7 @@ export function mountPluginCrates(
 
     if (scanner) {
       const entry = registry.plugins.find((item) => item.id === selectedId) ?? null;
-      renderScanner(scanner, ops, entry, locked());
+      renderScanner(scanner, session, entry, locked());
     }
 
     if (focusedId) {
@@ -456,6 +451,6 @@ export function mountPluginCrates(
 
   refresh();
   // One owner: a change from any surface repaints this one too.
-  pluginSettings.subscribe(() => refresh());
+  session.subscribe(() => refresh());
   return { refresh };
 }
