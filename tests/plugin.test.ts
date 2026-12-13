@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluginHost, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/host";
+import { PluginHost } from "../src/game/host";
 import { isCompatible, ManifestError, parseManifest } from "../src/game/manifest";
+import { MAX_GRANT_AMOUNT, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
-import { HOST_API_VERSION, MAX_GRANT_AMOUNT, WORKER_MSG } from "../src/game/workerProtocol";
+import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
 import type {
   GrantOp,
   HostDeps,

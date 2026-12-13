@@ -12,12 +12,32 @@ import JSZip from "jszip";
 import { GAME_DATA } from "./data";
 import { ID_RE, isCompatible, ManifestError, parseManifest } from "./manifest";
 import type { PluginManifest } from "./manifest";
-import { MAX_GRANT_AMOUNT, WORKER_MSG } from "./workerProtocol";
+import { WORKER_MSG } from "./workerProtocol";
 import { ADJUSTABLE_RESOURCES } from "./resources";
 import { GRANT_PERMISSIONS } from "./pluginPermissions";
 import { WORKER_BOOTSTRAP } from "./workerBootstrap.generated";
-import { fitHostStorage, PLUGIN_STORAGE_BUDGET } from "./pluginStorageBudget";
+import { fitHostStorage } from "./pluginStorageBudget";
 import { parsePluginKey, pluginKey } from "./pluginKey";
+import {
+  GRANT_WINDOW_MS,
+  MAX_GRANT_AMOUNT,
+  MAX_GRANT_PER_PLUGIN_PER_WINDOW,
+  MAX_GRANTS_PER_PLUGIN_PER_WINDOW,
+  MAX_LABEL_CHARS,
+  MAX_LOG_CHARS,
+  MAX_LOGS_PER_WINDOW,
+  MAX_PLUGIN_ENTRY_BYTES as MAX_ENTRY_BYTES,
+  MAX_PLUGIN_MANIFEST_BYTES as MAX_MANIFEST_BYTES,
+  MAX_PLUGIN_UNCOMPRESSED_BYTES as MAX_ZIP_TOTAL_BYTES,
+  MAX_PLUGIN_ZIP_BYTES as MAX_ZIP_BYTES,
+  MAX_PLUGIN_ZIP_FILES as MAX_ZIP_FILES,
+  MAX_REQUIRES,
+  MAX_RESOURCE_VALUE,
+  MAX_RULES,
+  PLUGIN_MOUNT_TIMEOUT_MS,
+  PLUGIN_SHUTDOWN_TIMEOUT_MS,
+  PLUGIN_STORAGE_BUDGET,
+} from "./policy";
 import type {
   GrantOp,
   HostDeps,
@@ -31,13 +51,6 @@ import type {
   StateSnapshot,
   WorkerMessage,
 } from "./workerProtocol";
-import {
-  MAX_PLUGIN_ENTRY_BYTES as MAX_ENTRY_BYTES,
-  MAX_PLUGIN_MANIFEST_BYTES as MAX_MANIFEST_BYTES,
-  MAX_PLUGIN_UNCOMPRESSED_BYTES as MAX_ZIP_TOTAL_BYTES,
-  MAX_PLUGIN_ZIP_BYTES as MAX_ZIP_BYTES,
-  MAX_PLUGIN_ZIP_FILES as MAX_ZIP_FILES,
-} from "./pluginLimits";
 
 const {
   maxKeyChars: MAX_STORAGE_KEY,
@@ -46,17 +59,6 @@ const {
   maxBytesPerPlugin: MAX_STORAGE_TOTAL_BYTES,
   maxBytesAll: MAX_STORAGE_ALL_BYTES,
 } = PLUGIN_STORAGE_BUDGET;
-export const MAX_LABEL_CHARS = 128;
-export const MAX_LOG_CHARS = 500;
-export const MAX_RULES = 20;
-export const MAX_REQUIRES = 20;
-export const MAX_RESOURCE_VALUE = 100000;
-export const MAX_GRANT_PER_PLUGIN_PER_WINDOW = 10000;
-export const MAX_GRANTS_PER_PLUGIN_PER_WINDOW = 50;
-/** Fixed per-plugin one-second window for grant budgets (not tied to emitted events). */
-const GRANT_WINDOW_MS = 1000;
-/** Worker log lines allowed per plugin per window; beyond that they are dropped. */
-const MAX_LOGS_PER_WINDOW = 20;
 /** Phases where plugins must not mutate the game. Sourced from GAME_DATA so content overrides carry through. */
 const BLOCKED_GRANT_PHASES: ReadonlySet<string> = new Set([
   GAME_DATA.phases.jumping,
@@ -64,8 +66,6 @@ const BLOCKED_GRANT_PHASES: ReadonlySet<string> = new Set([
   GAME_DATA.phases.stranded,
   GAME_DATA.phases.dialogue,
 ]);
-export const PLUGIN_MOUNT_TIMEOUT_MS = 5000;
-export const PLUGIN_SHUTDOWN_TIMEOUT_MS = 1000;
 
 // ---- Worker source -------------------------------------------------------
 

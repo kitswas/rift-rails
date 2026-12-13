@@ -1,21 +1,4 @@
-/**
- * One budget for plugin storage. PluginHost enforces it on live writes and
- * restores; SaveSystem reads legacy payloads under the looser ceiling and
- * hands them to the same fitter.
- */
-export const PLUGIN_STORAGE_BUDGET = {
-  maxKeyChars: 128,
-  maxValueBytes: 64 * 1024,
-  maxKeysPerPlugin: 100,
-  maxBytesPerPlugin: 256 * 1024,
-  maxBytesAll: 1024 * 1024,
-} as const;
-
-/** Ceiling for saves written before host and save shared a budget. */
-export const LEGACY_HOST_STORAGE_READ_BYTES = 2 * 1024 * 1024;
-
-/** Legacy cap on plugin bags in a save payload. */
-export const LEGACY_HOST_STORAGE_BAGS = 200;
+import { PLUGIN_STORAGE_BUDGET } from "./policy";
 
 export interface FittedHostStorage {
   storage: Record<string, Record<string, unknown>>;

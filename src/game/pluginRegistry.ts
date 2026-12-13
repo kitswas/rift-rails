@@ -5,7 +5,16 @@
 import { ID_RE, isCompatible, parseManifest } from "./manifest";
 import { KNOWN_PERMISSIONS } from "./pluginPermissions";
 import type { PluginManifest } from "./manifest";
-import { MAX_PLUGIN_ZIP_BYTES } from "./pluginLimits";
+import {
+  FETCH_TIMEOUT_MS,
+  MAX_DESCRIPTION_CHARS,
+  MAX_NAME_CHARS,
+  MAX_PLUGIN_ZIP_BYTES,
+  MAX_PLUGINS,
+  MAX_REGISTRY_JSON_CHARS,
+  MAX_SOURCE_CHARS,
+  MAX_VERSION_CHARS,
+} from "./policy";
 import JSZip from "jszip";
 
 export interface PluginRegistryEntry {
@@ -40,16 +49,9 @@ export interface VerifiedPlugin {
 
 const REGISTRY_VERSION = 1 as const;
 const MIN_PLUGINS = 1;
-const MAX_PLUGINS = 64;
-const MAX_NAME_CHARS = 128;
-const MAX_VERSION_CHARS = 64;
-const MAX_DESCRIPTION_CHARS = 1024;
-const MAX_SOURCE_CHARS = 1024;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const MIN_ENTRY_API = 1;
-const MAX_REGISTRY_JSON_CHARS = 256 * 1024;
 const HASH_ALGORITHM = "SHA-256";
-const FETCH_TIMEOUT_MS = 5000;
 const ALLOWED_REGISTRY_KEYS: ReadonlySet<string> = new Set(["version", "plugins"]);
 const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
 

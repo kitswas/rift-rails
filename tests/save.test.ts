@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
-import { PLUGIN_STORAGE_BUDGET } from "../src/game/pluginStorageBudget";
+import { PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
 import { SaveSystem, migratePayload, SAVE_VERSION } from "../src/game/save";
 import type { StorageLike } from "../src/game/save";
 import { Voyage } from "../src/game/voyage";

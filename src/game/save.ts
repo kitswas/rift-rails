@@ -2,11 +2,8 @@ import type { AudioPrefs, SerializedVoyage } from "./types";
 import type { Voyage } from "./voyage";
 import { validateVoyageSave } from "./voyageSave";
 import type { SoundFXService } from "./audio";
-import {
-  fitHostStorage,
-  LEGACY_HOST_STORAGE_BAGS,
-  LEGACY_HOST_STORAGE_READ_BYTES,
-} from "./pluginStorageBudget";
+import { fitHostStorage } from "./pluginStorageBudget";
+import { MAX_ARRAY_LEN, MAX_HOST_STORAGE_BYTES, MAX_IMPORT_CHARS, MAX_PLUGIN_KEYS } from "./policy";
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -23,14 +20,6 @@ export interface PersistedPayload extends SerializedVoyage {
 export type SaveImportResult = "ok" | "invalid" | "too-large" | "write-failed";
 
 export const SAVE_VERSION = 1;
-const MAX_ARRAY_LEN = 1000;
-const MAX_PLUGIN_KEYS = LEGACY_HOST_STORAGE_BAGS;
-// Legacy read ceiling: accepts saves written before the host budget was shared.
-// The host truncates to its own budget on restore, so reading stays non-tightening.
-const MAX_HOST_STORAGE_BYTES = LEGACY_HOST_STORAGE_READ_BYTES;
-// Bound JSON.parse on imported files: twice the host ceiling leaves room for
-// voyage fields while keeping a hostile file from blocking the main thread.
-const MAX_IMPORT_CHARS = MAX_HOST_STORAGE_BYTES * 2;
 
 export interface SaveDeps {
   storage: StorageLike;

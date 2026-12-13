@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fitHostStorage, PLUGIN_STORAGE_BUDGET } from "../src/game/pluginStorageBudget";
+import { fitHostStorage } from "../src/game/pluginStorageBudget";
+import { PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
 
 const { maxKeyChars, maxValueBytes, maxKeysPerPlugin, maxBytesPerPlugin, maxBytesAll } =
   PLUGIN_STORAGE_BUDGET;

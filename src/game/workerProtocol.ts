@@ -90,8 +90,6 @@ export type GrantOp =
   | { kind: "explore" }
   | { kind: "desperateScavenge" };
 
-export const MAX_GRANT_AMOUNT = 1_000_000;
-
 /**
  * Action rule as a plugin declares it (worker side): plain numbers, so the
  * definition stays JSON-serializable. The host converts each amount into the

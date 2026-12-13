@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PluginHost } from "../src/game/host";
-import { MAX_PLUGIN_ZIP_BYTES } from "../src/game/pluginLimits";
 import { validatePluginRegistry } from "../src/game/pluginRegistry";
+import { MAX_PLUGIN_ZIP_BYTES } from "../src/game/policy";
 import type { HostDeps, VoyageLike } from "../src/game/workerProtocol";
 
 // The registry may only list what the host can actually mount: both sides read

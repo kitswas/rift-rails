@@ -1,5 +1,6 @@
 import { GAME_DATA } from "./data";
 import { pluginKey } from "./pluginKey";
+import { MAX_CHOICES, MAX_NODES, MAX_STORIES, MAX_STORY_BYTES } from "./policy";
 import type { StoryTraceEntry } from "./types";
 import type { Voyage } from "./voyage";
 
@@ -67,10 +68,6 @@ export interface StorylineHooks {
 }
 
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
-const MAX_STORY_BYTES = 64 * 1024;
-const MAX_NODES = 16;
-const MAX_CHOICES = 2;
-const MAX_STORIES = 32;
 const STORY_DIALOGUE_PHASES = new Set(["START", "IDLE", "ENCOUNTER"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -3,6 +3,13 @@
 import type { GameConfig, SaveState, SerializedVoyage, StoryProgress } from "./types";
 import { isDifficultyId } from "./types";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
+import {
+  MAX_ARRAY_LEN,
+  MAX_PLUGIN_FIELD_BYTES,
+  MAX_PLUGIN_STATE_KEYS,
+  MAX_STORY_KEYS,
+  MAX_STORY_TRACE,
+} from "./policy";
 
 export interface VoyageSaveContext {
   /** Live state, used as the fallback for each malformed field. */
@@ -21,12 +28,6 @@ interface FieldCodec {
   restore(value: unknown, ctx: VoyageSaveContext): unknown;
   pick(state: SaveState, source: VoyageSaveSource): unknown;
 }
-
-const MAX_ARRAY_LEN = 1000;
-const MAX_PLUGIN_STATE_KEYS = 200;
-const MAX_PLUGIN_FIELD_BYTES = 64 * 1024;
-const MAX_STORY_KEYS = 32;
-const MAX_STORY_TRACE = 16;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
