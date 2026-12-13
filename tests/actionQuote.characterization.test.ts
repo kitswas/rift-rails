@@ -265,9 +265,6 @@ function makeRegistry(): Registry {
   for (const [id, def] of Object.entries(GAME_DATA.actions)) registry.registerAction(id, def);
   registry.registerAction(PLUGIN_ACTION.id, PLUGIN_ACTION);
   for (const node of Object.values(GAME_DATA.nodes)) registry.registerNode(node.id, node);
-  for (const [id, preset] of Object.entries(GAME_DATA.difficulties)) {
-    registry.registerDifficulty(id, preset);
-  }
   for (const [key, item] of Object.entries(GAME_DATA.yard)) registry.registerYardItem(key, item);
   return registry;
 }
