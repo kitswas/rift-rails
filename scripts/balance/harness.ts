@@ -2,7 +2,6 @@
 // stubbed UI so balance analysis matches shipped semantics, and so new actions,
 // nodes or plugins appear without harness changes.
 import { ConduitDeck } from "../../src/game/conduit";
-import { GAME_DATA } from "../../src/game/data";
 import { DifficultyModule } from "../../src/game/difficulty";
 import { EngineService } from "../../src/game/engine";
 import type { EngineDeps, EngineServiceDeps } from "../../src/game/engine";
@@ -12,6 +11,7 @@ import type {
   ActionId,
   DifficultyId,
   GameAction,
+  GameData,
   NodeDefinition,
   Phase,
   SaveState,
@@ -81,6 +81,8 @@ export type LegalAction =
   | { kind: "vector"; index: number };
 
 export interface BalanceOptions {
+  /** Constructed content graph the driver plays; overrides are already baked in. */
+  content: GameData;
   seed: number;
   /** Test-only: override starting fuel to isolate drift measurements. */
   initialFuel?: number;
@@ -95,19 +97,22 @@ export interface BalanceOptions {
   difficulty?: DifficultyId;
 }
 
-function createRegistry(): Registry {
+function createRegistry(content: GameData): Registry {
   const registry = new Registry();
-  for (const [id, def] of Object.entries(GAME_DATA.actions)) {
+  for (const [id, def] of Object.entries(content.actions)) {
     registry.registerAction(id, def as GameAction);
   }
-  for (const node of Object.values(GAME_DATA.nodes)) {
+  for (const node of Object.values(content.nodes)) {
     registry.registerNode(node.id, node as NodeDefinition);
   }
-  for (const [id, item] of Object.entries(GAME_DATA.yard)) {
+  for (const [id, item] of Object.entries(content.yard)) {
     registry.registerYardItem(id, item);
   }
-  for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
+  for (const [id, mission] of Object.entries(content.missions)) {
     registry.registerMission(id, mission);
+  }
+  for (const [id, diff] of Object.entries(content.difficulties)) {
+    registry.registerDifficulty(id, diff);
   }
   return registry;
 }
@@ -136,6 +141,7 @@ function soundStub(): EngineSound {
 }
 
 export class BalanceDriver {
+  readonly content: GameData;
   readonly registry: Registry;
   readonly conduit: ConduitDeck;
   readonly difficulty: DifficultyModule;
@@ -155,28 +161,29 @@ export class BalanceDriver {
   servicesThisHub = 0;
 
   constructor(options: BalanceOptions) {
-    this.registry = createRegistry();
+    this.content = options.content;
+    this.registry = createRegistry(options.content);
     this.difficulty = new DifficultyModule({
-      presets: GAME_DATA.difficulties,
-      config: GAME_DATA.config,
-      baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+      presets: this.content.difficulties,
+      config: this.content.config,
+      baselineSectorPoolCounts: this.content.sectorPoolCounts,
     });
     this.hasPlugins = (options.plugins ?? []).length > 0;
     this.rng = new SeededRng(options.seed + 1);
     this.conduitRng = new SeededRng(options.seed);
     this.conduit = new ConduitDeck({
-      runway: GAME_DATA.runway,
-      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-      adjectives: GAME_DATA.procedural.adjectives,
-      nouns: GAME_DATA.procedural.nouns,
+      runway: this.content.runway,
+      sectorPoolCounts: this.content.sectorPoolCounts,
+      waypointHubInterval: this.content.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: this.content.procedural.adjectives,
+      nouns: this.content.procedural.nouns,
       random: () => this.conduitRng.next(),
       // Same rule as main.ts: every namespaced node joins the sector bag.
       getExtraNodeIds: () => this.registry.listNodeIds().filter((id) => id.includes(":")),
     });
     this.voyage = new Voyage(
       this.registry,
-      GAME_DATA.config,
+      this.content.config,
       this.conduit,
       this.difficulty,
       undefined,
@@ -252,13 +259,13 @@ export class BalanceDriver {
 
     this.engine = new EngineService({
       registry: this.registry,
-      config: GAME_DATA.config,
+      config: this.content.config,
       voyage: this.voyage,
       difficulty: this.difficulty,
       deps,
-      text: GAME_DATA.text,
-      transitions: GAME_DATA.transitions,
-      phases: GAME_DATA.phases,
+      text: this.content.text,
+      transitions: this.content.transitions,
+      phases: this.content.phases,
     });
 
     const phaseMachine = new PhaseMachine({
@@ -279,28 +286,28 @@ export class BalanceDriver {
       clearMenu: deps.clearMenu,
       registry: this.registry,
       voyage: this.voyage,
-      text: GAME_DATA.text,
+      text: this.content.text,
       phases: {
-        idle: GAME_DATA.phases.idle ?? "IDLE",
-        encounter: GAME_DATA.phases.encounter ?? "ENCOUNTER",
-        yardRoot: GAME_DATA.phases.yard_root ?? "YARD_ROOT",
-        yardCategory: GAME_DATA.phases.yard_category ?? "YARD_CATEGORY",
-        missionBoard: GAME_DATA.phases.mission_board ?? "MISSION_BOARD",
-        navigating: GAME_DATA.phases.navigating ?? "NAVIGATING",
-        jumping: GAME_DATA.phases.jumping ?? "JUMPING",
-        dead: GAME_DATA.phases.dead ?? "DEAD",
-        stranded: GAME_DATA.phases.stranded ?? "STRANDED",
+        idle: this.content.phases.idle ?? "IDLE",
+        encounter: this.content.phases.encounter ?? "ENCOUNTER",
+        yardRoot: this.content.phases.yard_root ?? "YARD_ROOT",
+        yardCategory: this.content.phases.yard_category ?? "YARD_CATEGORY",
+        missionBoard: this.content.phases.mission_board ?? "MISSION_BOARD",
+        navigating: this.content.phases.navigating ?? "NAVIGATING",
+        jumping: this.content.phases.jumping ?? "JUMPING",
+        dead: this.content.phases.dead ?? "DEAD",
+        stranded: this.content.phases.stranded ?? "STRANDED",
       },
       resources: {
-        module: GAME_DATA.resources.module ?? "module",
-        carriage: GAME_DATA.resources.carriage ?? "carriage",
-        crew: GAME_DATA.resources.crew ?? "crew",
+        module: this.content.resources.module ?? "module",
+        carriage: this.content.resources.carriage ?? "carriage",
+        crew: this.content.resources.crew ?? "crew",
       },
       classes: {
-        btnDesperate: GAME_DATA.dom.classes.btnDesperate ?? "btn-desperate",
-        btnTravel: GAME_DATA.dom.classes.btnTravel ?? "btn-travel",
-        btnAction: GAME_DATA.dom.classes.btnAction ?? "btn-action",
-        logSuccess: GAME_DATA.dom.classes.logSuccess ?? "log-success",
+        btnDesperate: this.content.dom.classes.btnDesperate ?? "btn-desperate",
+        btnTravel: this.content.dom.classes.btnTravel ?? "btn-travel",
+        btnAction: this.content.dom.classes.btnAction ?? "btn-action",
+        logSuccess: this.content.dom.classes.logSuccess ?? "log-success",
       },
       fx: fxStub(),
       sound: soundStub(),
@@ -419,7 +426,7 @@ export class BalanceDriver {
 
     const snap = this.snapshot();
     const node = this.registry.getNode(snap.dimId);
-    const permissions = GAME_DATA.permissions[phase];
+    const permissions = this.content.permissions[phase];
     const travelCost = this.voyage.getTravelCost();
     if (permissions?.explore && node && snap.energy >= node.exploreCost) {
       actions.push({ kind: "explore" });
@@ -435,7 +442,7 @@ export class BalanceDriver {
     if (permissions?.forge) {
       for (const tier of ["engineTier", "weaponTier"] as const) {
         if (
-          snap[tier] < GAME_DATA.config.MAX_TIER &&
+          snap[tier] < this.content.config.MAX_TIER &&
           snap.flux >= this.voyage.getForgeCost(snap[tier])
         ) {
           actions.push({ kind: "forge", tier });
