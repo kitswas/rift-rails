@@ -220,7 +220,6 @@ function makeHost(
     pendingEvents: 0,
     stoppedWaiters: [],
     shutdownTimer: null,
-    unloadAfterShutdown: false,
     stopReason: "",
   });
   const grant = (op: GrantOp) => {
@@ -342,7 +341,6 @@ describe("plugin registration", () => {
       pendingEvents: 0,
       stoppedWaiters: [],
       shutdownTimer: null,
-      unloadAfterShutdown: false,
     });
     let idle = false;
     const waiting = host.whenIdle().then(() => {
@@ -627,15 +625,16 @@ describe("host stop notifications", () => {
     expect(settings.isEnabled("test-plugin")).toBe(true);
   });
 
-  it("reports an unload as an intentional stop", () => {
+  it("reports an unmount error with its own outcome", () => {
     const settings = stopTestSession();
     const { host, stops } = makeStopHost(settings);
 
-    host.unload("test-plugin");
-    handle(host, { type: WORKER_MSG.unmounted });
+    host.disable("test-plugin", "user-disabled");
+    handle(host, { type: WORKER_MSG.unmountError, message: "cleanup failed" });
 
-    expect(stops).toEqual([{ outcome: "unload", detail: "unloaded" }]);
-    expect(settings.lifecycleOf("test-plugin")).toBe("stopped");
+    expect(stops).toEqual([{ outcome: "unmount-error", detail: "cleanup failed" }]);
+    expect(settings.lifecycleOf("test-plugin")).toBe("failed");
+    expect(settings.view("test-plugin").reason).toBe("cleanup failed");
   });
 
   it("reports a shutdown timeout as failed", async () => {

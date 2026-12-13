@@ -10,7 +10,7 @@
 
 import { fetchVerifiedPluginZip, isEntryCompatible } from "./pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "./pluginRegistry";
-import type { PluginStopReason } from "./workerProtocol";
+import type { PluginExecutor, PluginStopReason } from "./workerProtocol";
 
 export type PluginStatus =
   | "available"
@@ -54,19 +54,8 @@ export interface SettingsStorage {
 
 export const ENABLED_KEY = "rift.plugins.enabled";
 
-/** Narrow surface the session needs from the host executor. */
-export interface PluginMounter {
-  isPluginActive(id: string): boolean;
-  waitUntilReady(id: string): Promise<void>;
-  loadZip(bytes: ArrayBuffer): Promise<{ id: string }>;
-  disable(id: string, reason: string): void;
-  waitUntilStopped(id: string): Promise<void>;
-  /** Optional: lets reconcile and shutdown see plugins the registry forgot. */
-  listPlugins?(): Array<{ id: string; active: boolean }>;
-}
-
 export interface PluginSessionDeps {
-  mounter: PluginMounter;
+  mounter: PluginExecutor;
   registry?: () => PluginRegistry;
   registryUrl?: () => string;
   storage?: SettingsStorage;
@@ -100,7 +89,7 @@ function failureMessage(reason: unknown): string {
 }
 
 export class PluginSession {
-  private readonly mounter: PluginMounter;
+  private readonly mounter: PluginExecutor;
   private readonly registry: () => PluginRegistry;
   private readonly registryUrl: () => string;
   private readonly storage: SettingsStorage | null;
@@ -261,11 +250,11 @@ export class PluginSession {
 
   /**
    * Apply a host stop notification. The host classifies the outcome; only an
-   * intentional stop (disable/unload) becomes "stopped", everything else is a
+   * intentional stop (disable) becomes "stopped", everything else is a
    * failure with its detail.
    */
   noteHostStop(id: string, reason: PluginStopReason): void {
-    if (reason.outcome === "disabled" || reason.outcome === "unload") this.markStopped(id);
+    if (reason.outcome === "disabled") this.markStopped(id);
     else this.markFailed(id, reason.detail || reason.outcome);
   }
 

@@ -12,7 +12,7 @@ import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { PluginHost } from "../src/game/host";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
-import type { PluginMounter, SettingsStorage } from "../src/game/pluginSession";
+import type { SettingsStorage } from "../src/game/pluginSession";
 import { fitHostStorage } from "../src/game/pluginStorageBudget";
 import { PLUGIN_MOUNT_TIMEOUT_MS, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
@@ -25,6 +25,7 @@ import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
 import type {
   HostDeps,
   HostMessage,
+  PluginExecutor,
   PluginRuntime,
   StateSnapshot,
   VoyageLike,
@@ -214,7 +215,7 @@ function makeSession(
   host: PluginHost,
   options: { loads?: ArrayBuffer[]; logs?: string[]; registry?: PluginRegistry } = {},
 ): PluginSession {
-  const mounter: PluginMounter = {
+  const mounter: PluginExecutor = {
     isPluginActive: (id) => host.isPluginActive(id),
     waitUntilReady: (id) => host.waitUntilReady(id),
     loadZip: (bytes) => {

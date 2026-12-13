@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
-import type { PluginMounter, SettingsStorage } from "../src/game/pluginSession";
+import type { SettingsStorage } from "../src/game/pluginSession";
+import type { PluginExecutor } from "../src/game/workerProtocol";
 import type { PluginRegistryEntry } from "../src/game/pluginRegistry";
 
 const fetchZip = vi.hoisted(() => vi.fn(async () => new ArrayBuffer(8)));
@@ -34,7 +35,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-function stubMounter(overrides: Partial<PluginMounter> = {}): PluginMounter {
+function stubMounter(overrides: Partial<PluginExecutor> = {}): PluginExecutor {
   return {
     isPluginActive: () => false,
     waitUntilReady: async () => {},
@@ -48,7 +49,7 @@ function stubMounter(overrides: Partial<PluginMounter> = {}): PluginMounter {
 function makeSession(
   options: {
     storage?: SettingsStorage;
-    mounter?: PluginMounter;
+    mounter?: PluginExecutor;
     registry?: PluginRegistryEntry[];
     restoreHostStorage?: (storage: Record<string, Record<string, unknown>> | undefined) => void;
   } = {},
@@ -319,6 +320,15 @@ describe("PluginSession operations", () => {
     await session.reconcile([]);
 
     expect(active.size).toBe(0);
+  });
+
+  it("keeps saved membership for ids the registry no longer has", async () => {
+    const storage = fakeStorage({ [ENABLED_KEY]: JSON.stringify(["ghost"]) });
+    const session = makeSession({ storage, registry: [] });
+
+    await session.reconcile(["ghost"]);
+
+    expect(session.enabled).toEqual(["ghost"]);
   });
 
   it("resumes by stopping, restoring storage, then mounting the saved list", async () => {

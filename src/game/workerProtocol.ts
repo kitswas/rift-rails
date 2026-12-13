@@ -231,20 +231,34 @@ export interface PluginRuntime {
 // ---- Host-side injected deps ----------------------------------------------
 
 /**
- * Why the host stopped a plugin. Intentional stops are `disabled` and `unload`;
- * the rest are failures the host detected on its own.
+ * Why the host stopped a plugin. `disabled` is the intentional stop; every
+ * other outcome is a failure the host detected on its own.
  */
 export type PluginStopOutcome =
   | "disabled"
-  | "unload"
   | "worker-error"
   | "mount-timeout"
-  | "shutdown-timeout";
+  | "shutdown-timeout"
+  | "unmount-error";
 
 /** Stop notification: named outcome plus a human-readable detail. */
 export interface PluginStopReason {
   outcome: PluginStopOutcome;
   detail: string;
+}
+
+/**
+ * Narrow host surface the plugin session drives: mount and unmount only.
+ * Workers and plugin storage stay inside PluginHost.
+ */
+export interface PluginExecutor {
+  isPluginActive(id: string): boolean;
+  waitUntilReady(id: string): Promise<void>;
+  loadZip(bytes: ArrayBuffer): Promise<{ id: string }>;
+  disable(id: string, reason: string): void;
+  waitUntilStopped(id: string): Promise<void>;
+  /** Optional: lets the session see mounts the registry no longer lists. */
+  listPlugins?(): Array<{ id: string; active: boolean }>;
 }
 
 /** Minimal Voyage surface the host needs (structural; matches Voyage). */
