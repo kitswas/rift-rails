@@ -2,19 +2,9 @@
 // Presets, config and the sector baseline are injected; this module never reads GAME_DATA.
 
 import { DIFFICULTY_IDS } from "./types";
-import type { DifficultyId, DifficultyPreset, DimId, GameConfig } from "./types";
+import type { DifficultyId, DifficultyPreset, DifficultyRules, DimId, GameConfig } from "./types";
 
-/** Fully resolved difficulty modifiers: every field is concrete. */
-export interface DifficultyRules {
-  readonly id: DifficultyId;
-  readonly startFuel: number;
-  readonly startHull: number;
-  readonly huntWinRateDelta: number;
-  readonly hullDamageDelta: number;
-  readonly hubCostDelta: number;
-  readonly desperateHullCostDelta: number;
-  readonly sectorPoolCounts: Partial<Record<DimId, number>>;
-}
+export type { DifficultyRules } from "./types";
 
 export interface DifficultyModuleOptions {
   presets: Record<string, DifficultyPreset>;

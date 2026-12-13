@@ -6,6 +6,7 @@ import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, parseManifest } from "../src/game/manifest";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { HOST_API_VERSION } from "../src/game/workerProtocol";
 import type { HostDeps, VoyageLike } from "../src/game/workerProtocol";
@@ -76,7 +77,14 @@ function makeVoyage() {
     random: () => 0.5,
   });
   conduit.init();
-  const voyage = new Voyage(registry, config, conduit, undefined, { random: () => 0.5 });
+  const voyage = new Voyage(
+    registry,
+    config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config }),
+    undefined,
+    { random: () => 0.5 },
+  );
   return { registry, voyage };
 }
 
@@ -211,12 +219,13 @@ describe("rift-salvager actual effect", () => {
   it("rates the melt as a lossy conversion, below the best core Flux action", async () => {
     const mock = await loadPluginDefs();
     const meltFlux = mock.getAction()?.produces?.find((r) => r.res === "flux")?.amount ?? 0;
-    const state = makeVoyage().voyage.state;
+    const voyage = makeVoyage().voyage;
+    const state = voyage.state;
     const config = GAME_DATA.config;
     const harvestFlux =
       GAME_DATA.actions.res_harvest?.produces
         ?.find((r) => r.res === "flux")
-        ?.amount(state, config) ?? 0;
+        ?.amount(state, config, voyage.getDifficultyRules()) ?? 0;
     expect(meltFlux).toBe(4);
     // Hub contracts are Reputation-first now, so Harvest is the Flux baseline.
     expect(meltFlux).toBeLessThan(harvestFlux);

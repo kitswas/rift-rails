@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EngineService } from "../src/game/engine";
 import type { EngineDeps } from "../src/game/engine";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { SaveSystem } from "../src/game/save";
 import { VoyageArchive } from "../src/game/archive";
@@ -26,7 +27,11 @@ describe("EngineService corrupt save recovery", () => {
       random: () => 0.5,
     });
     conduit.init();
-    const voyage = new Voyage(registry, GAME_DATA.config, conduit);
+    const difficulty = new DifficultyModule({
+      presets: GAME_DATA.difficulties,
+      config: GAME_DATA.config,
+    });
+    const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty);
     const save = new SaveSystem({ storage, voyage });
     const logs: string[] = [];
     const deps: EngineDeps = {
@@ -45,6 +50,7 @@ describe("EngineService corrupt save recovery", () => {
       registry,
       config: GAME_DATA.config,
       voyage,
+      difficulty,
       deps,
       save,
       phases: GAME_DATA.phases,
@@ -75,13 +81,18 @@ describe("EngineService corrupt save recovery", () => {
       random: () => 0.5,
     });
     conduit.init();
-    const voyage = new Voyage(registry, GAME_DATA.config, conduit);
+    const difficulty = new DifficultyModule({
+      presets: GAME_DATA.difficulties,
+      config: GAME_DATA.config,
+    });
+    const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty);
     const save = new SaveSystem({ storage, voyage });
     const wrecks: string[] = [];
     const engine = new EngineService({
       registry,
       config: GAME_DATA.config,
       voyage,
+      difficulty,
       deps: {
         syncUI: () => {},
         addMenuItem: () => "",
@@ -137,7 +148,11 @@ describe("EngineService corrupt save recovery", () => {
       random: () => 0.5,
     });
     conduit.init();
-    const voyage = new Voyage(registry, GAME_DATA.config, conduit);
+    const difficulty = new DifficultyModule({
+      presets: GAME_DATA.difficulties,
+      config: GAME_DATA.config,
+    });
+    const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty);
     const save = new SaveSystem({ storage, voyage });
     save.save();
     reads = 0;
@@ -151,6 +166,7 @@ describe("EngineService corrupt save recovery", () => {
       registry,
       config: GAME_DATA.config,
       voyage,
+      difficulty,
       deps: {
         syncUI: () => {},
         addMenuItem: () => "",

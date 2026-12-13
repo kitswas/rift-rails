@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { Voyage } from "../src/game/voyage";
 import type { VoyageHooks } from "../src/game/voyage";
@@ -29,7 +30,14 @@ function makeVoyage(hooks: VoyageHooks = {}) {
     random: () => 0.5,
   });
   conduit.init();
-  const voyage = new Voyage(registry, config, conduit, undefined, hooks);
+  const voyage = new Voyage(
+    registry,
+    config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config }),
+    undefined,
+    hooks,
+  );
   return { registry, voyage };
 }
 

@@ -2,19 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { SoundFXService } from "../src/game/audio";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { EngineService } from "../src/game/engine";
 import type { EngineDeps } from "../src/game/engine";
 import type { TransitionFXService } from "../src/game/fx";
 import { PhaseMachine } from "../src/game/phaseMachine";
 import { Registry } from "../src/game/registry";
 import { SaveSystem } from "../src/game/save";
-import type {
-  ActionId,
-  DifficultyId,
-  DifficultyPreset,
-  GameAction,
-  Phase,
-} from "../src/game/types";
+import type { ActionId, GameAction, Phase } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
 interface LogEntry {
@@ -36,15 +31,8 @@ function makeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-function difficulty(id: DifficultyId): DifficultyPreset {
-  const preset = GAME_DATA.difficulties[id];
-  if (!preset) throw new Error(`missing difficulty preset: ${id}`);
-  return preset;
-}
-
 interface HarnessOptions {
   random?: () => number;
-  getDifficulty?: () => DifficultyPreset | undefined;
   withSchedule?: boolean;
   transitionGraph?: Record<string, Phase[]>;
 }
@@ -64,9 +52,12 @@ function makeHarness(options: HarnessOptions = {}) {
   for (const [id, item] of Object.entries(GAME_DATA.yard)) {
     registry.registerYardItem(id, item);
   }
-  for (const [id, preset] of Object.entries(GAME_DATA.difficulties)) {
-    registry.registerDifficulty(id, preset);
-  }
+
+  const difficulty = new DifficultyModule({
+    presets: GAME_DATA.difficulties,
+    config: GAME_DATA.config,
+    baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+  });
 
   const conduit = new ConduitDeck({
     runway: GAME_DATA.runway,
@@ -79,7 +70,14 @@ function makeHarness(options: HarnessOptions = {}) {
   conduit.init();
 
   const voyageHooks = options.random ? { random: options.random } : {};
-  const voyage = new Voyage(registry, GAME_DATA.config, conduit, undefined, voyageHooks);
+  const voyage = new Voyage(
+    registry,
+    GAME_DATA.config,
+    conduit,
+    difficulty,
+    undefined,
+    voyageHooks,
+  );
   const transitions: Phase[] = [];
   voyage.hooks.onTransition = (phase) => transitions.push(phase);
 
@@ -114,7 +112,6 @@ function makeHarness(options: HarnessOptions = {}) {
     onSyncTabs: vi.fn(),
     onScrollToPane: vi.fn(),
     afterUpdateUI: vi.fn(),
-    ...(options.getDifficulty ? { getDifficulty: options.getDifficulty } : {}),
     ...(options.withSchedule === false
       ? {}
       : {
@@ -151,6 +148,7 @@ function makeHarness(options: HarnessOptions = {}) {
     registry,
     config: GAME_DATA.config,
     voyage,
+    difficulty,
     deps,
     save,
     sound: sound as unknown as SoundFXService,
@@ -263,26 +261,23 @@ describe("EngineService ignite", () => {
     expect(h.deps.scrollStarted).toHaveBeenCalledTimes(1);
   });
 
-  it("applies an explicit difficulty preset over the deps default", () => {
-    const easy = difficulty("easy");
-    const hard = difficulty("hard");
-    const h = makeHarness({ getDifficulty: () => easy });
+  it("applies an explicit difficulty id", () => {
+    const h = makeHarness();
 
-    h.engine.ignite(hard);
+    h.engine.ignite("hard");
 
-    expect(h.voyage.state.difficulty).toBe(hard.id);
-    expect(h.voyage.state.fuel).toBe(hard.startFuel);
+    expect(h.voyage.state.difficulty).toBe("hard");
+    expect(h.voyage.state.fuel).toBe(5);
     expect(h.voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
   });
 
-  it("uses the deps difficulty for a fresh voyage when ignite gets no preset", () => {
-    const easy = difficulty("easy");
-    const h = makeHarness({ getDifficulty: () => easy });
+  it("starts a fresh voyage at Standard when ignite gets no id", () => {
+    const h = makeHarness();
 
     h.engine.ignite();
 
-    expect(h.voyage.state.difficulty).toBe(easy.id);
-    expect(h.voyage.state.fuel).toBe(easy.startFuel);
+    expect(h.voyage.state.difficulty).toBe("normal");
+    expect(h.voyage.state.fuel).toBe(GAME_DATA.config.START_FUEL);
   });
 
   it("resumes a saved voyage, restores its state, and logs the waypoint", () => {

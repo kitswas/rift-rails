@@ -37,6 +37,8 @@ export function renderWreck(
   cause: string,
   // Records drive the Best/Voyages rows and the NEW BEST stamp.
   records: WreckRecords,
+  // Difficulty naming comes from the Difficulty module, not a second preset table.
+  difficultyLabel: (id: string) => string,
 ): void {
   const set = (key: string, v: string) => {
     const e = el(key);
@@ -54,7 +56,7 @@ export function renderWreck(
   // Split resources plus realm/difficulty from the snapshot; the dt already says Realm, so the raw name only.
   if (s.dimName) set("wreckRealm", s.dimName);
   if (s.difficulty) {
-    set("wreckDifficulty", GAME_DATA.difficulties[s.difficulty]?.label ?? s.difficulty);
+    set("wreckDifficulty", difficultyLabel(s.difficulty));
   }
   set("wreckHull", `${hull}%`);
   set("wreckFuel", String(fuel));

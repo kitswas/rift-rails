@@ -6,9 +6,10 @@ import type { PersistedPayload } from "./archive";
 import type { SoundFXService } from "./audio";
 import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
+import type { DifficultyModule } from "./difficulty";
 import type {
   ActionId,
-  DifficultyPreset,
+  DifficultyId,
   GameConfig,
   GamePhaseNames,
   Phase,
@@ -50,8 +51,6 @@ export interface EngineDeps {
   onSyncTabs?: () => void;
   onScrollToPane?: (index: number) => void;
   readPaletteVar?: (logType: string, varName: string) => string | null;
-  /** Difficulty preset for a brand-new voyage; saved runs keep their own. */
-  getDifficulty?: () => DifficultyPreset | undefined;
   /** Runs last in updateUI, after every render has settled. */
   afterUpdateUI?: () => void;
 }
@@ -76,6 +75,7 @@ export interface EngineServiceDeps {
   registry: Registry;
   config: GameConfig;
   voyage: Voyage;
+  difficulty: DifficultyModule;
   deps: EngineDeps;
   save?: SaveSystem;
   sound?: SoundFXService;
@@ -95,6 +95,7 @@ export class EngineService {
   private readonly registry: Registry;
   private readonly config: GameConfig;
   private readonly voyage: Voyage;
+  private readonly difficulty: DifficultyModule;
   private readonly deps: EngineDeps;
   private readonly save: SaveSystem | undefined;
   private readonly sound: SoundFXService | undefined;
@@ -110,6 +111,7 @@ export class EngineService {
     this.registry = deps.registry;
     this.config = deps.config;
     this.voyage = deps.voyage;
+    this.difficulty = deps.difficulty;
     this.deps = deps.deps;
     this.save = deps.save;
     this.sound = deps.sound;
@@ -361,7 +363,7 @@ export class EngineService {
    * Start the voyage. `saved` is the already-loaded archive document: omit it
    * to read the archive here, pass null when the caller read none.
    */
-  ignite(preset?: DifficultyPreset, saved?: PersistedPayload | null): void {
+  ignite(id?: DifficultyId, saved?: PersistedPayload | null): void {
     this.sound?.init();
     this.deps.showStarted?.(true);
     const document = saved === undefined ? (this.save?.load() ?? null) : saved;
@@ -378,7 +380,8 @@ export class EngineService {
         this.save.clear();
         this.log("Auto-save unreadable; starting a new voyage.", this.logClasses.logSystem);
       }
-      this.voyage.resetState(preset ?? this.deps.getDifficulty?.());
+      // Resolve through the module so an unknown id can never reach the Voyage.
+      this.voyage.resetState(this.difficulty.rules(id).id);
     }
     this.transitionTo(this.phaseOf("idle"));
     // A resumed save may already be terminal (wrecked or stranded).

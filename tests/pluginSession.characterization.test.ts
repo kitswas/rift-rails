@@ -11,6 +11,7 @@ import JSZip from "jszip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { PluginHost } from "../src/game/host";
 import { ENABLED_KEY, PluginSettings, pluginSettings } from "../src/game/pluginSettings";
 import { fitHostStorage } from "../src/game/pluginStorageBudget";
@@ -220,7 +221,12 @@ function makeVoyage(): Voyage {
     random: () => 0.5,
   });
   conduit.init();
-  return new Voyage(new Registry(), GAME_DATA.config, conduit);
+  return new Voyage(
+    new Registry(),
+    GAME_DATA.config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+  );
 }
 
 function makeOps(
