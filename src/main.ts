@@ -974,6 +974,8 @@ engine.attachHooks(phaseMachine.hooks);
   voyage.hooks.onSave = () => {
     bus.emit("onSave", {});
     bus.emit("afterJump", { jumpCount: voyage.getSnapshot().jumpCount });
+    // Persist committed voyage state now; the async pass adds plugin grants once idle.
+    save.save();
     void save.saveAsync();
   };
   voyage.hooks.onYardPurchase = (itemKey) => {
