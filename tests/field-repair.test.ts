@@ -79,7 +79,7 @@ async function makeHarness(stored?: Store): Promise<Harness> {
       odds: null,
       available: true,
     }),
-    settleQuote: () => ({ isMenu: false, success: true }),
+    executeQuote: () => ({ isMenu: false, success: true }),
     exploreNode: vi.fn(() => true),
     desperateScavenge: vi.fn(() => true),
     adjustResource: (resource, amount) => {

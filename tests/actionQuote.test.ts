@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resolveActionQuote } from "../src/game/actionQuote";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
@@ -196,5 +196,17 @@ describe("resolveActionQuote", () => {
       });
     }
     expect(state).toEqual(before);
+  });
+});
+
+describe("parseActionDef", () => {
+  it("rejects a numeric probability at the parse boundary", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(parseActionDef({ id: "risky", label: "Risky", probability: 0.5 })).toBeNull();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("[rift-rails:plugins]"));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

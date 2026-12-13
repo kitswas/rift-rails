@@ -215,15 +215,17 @@ export class Voyage {
     const node = this.node();
     if (this.state.phase === "IDLE" && this.state.energy >= node.exploreCost) return true;
 
-    // Yard phases exit into ENCOUNTER; survival there is the encounter's affordability check.
+    // Yard phases exit into ENCOUNTER; survival there is the encounter's
+    // affordability check, resolved through the same quotes the menu shows.
     if (
       this.state.phase === "ENCOUNTER" ||
       this.state.phase === "YARD_ROOT" ||
       this.state.phase === "YARD_CATEGORY"
     ) {
       return node.actions.some((actId) => {
-        const act = this.registry.getAction(actId);
-        return act !== undefined && !act.isMenu && this.canAffordAction(act);
+        const quote = this.getQuote(actId);
+        // Menu actions only navigate; they never make a stranded voyage survivable.
+        return quote.menuTarget === undefined && quote.available;
       });
     }
     return false;

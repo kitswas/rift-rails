@@ -862,7 +862,7 @@ export class PluginHost {
             reply(detailed.success);
             return;
           }
-          const settled = voyage.settleQuote(quote);
+          const settled = voyage.executeQuote(quote);
           reply(settled.isMenu ? true : settled.success);
           return;
         }
