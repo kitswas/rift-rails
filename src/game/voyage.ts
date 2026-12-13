@@ -349,11 +349,12 @@ export class Voyage {
     if (sound === "damage") this.hooks.onSound?.("damage");
     this.enforceStateBounds();
 
+    const logText = success ? act.logSuccess : act.logFail;
     return {
       isMenu: false,
       success,
       sound,
-      logText: success ? act.logSuccess : act.logFail,
+      ...(logText === undefined ? {} : { logText }),
       logClass: success ? "log-success" : "log-damage",
     };
   }

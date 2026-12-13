@@ -78,7 +78,7 @@ function makeEngine(
     registry,
     voyage,
     transitionTo,
-    log: (text, cls) => logs.push({ text, cls }),
+    log: (text, cls) => logs.push({ text, ...(cls === undefined ? {} : { cls }) }),
     sound: { playDialogueChime: () => {} },
     refs: {
       get: (key) => document.getElementById(ids[key as keyof typeof ids] ?? ""),

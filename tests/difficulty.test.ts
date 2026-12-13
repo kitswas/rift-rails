@@ -120,7 +120,8 @@ describe("difficulty presets", () => {
       voyage.resetState(preset);
       expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 2);
     } finally {
-      preset.desperateHullCostDelta = original;
+      if (original === undefined) delete preset.desperateHullCostDelta;
+      else preset.desperateHullCostDelta = original;
     }
   });
 
@@ -151,7 +152,8 @@ describe("difficulty presets", () => {
 
   it("resumes pre-difficulty saves as Normal", () => {
     const { voyage } = makeVoyage();
-    const saved = { ...voyage.serialize(), difficulty: undefined };
+    const saved = voyage.serialize();
+    delete saved.difficulty;
     voyage.loadState(saved);
     expect(voyage.state.difficulty).toBe("normal");
   });

@@ -95,11 +95,13 @@ export function mountPlugin(pluginId: PluginId, deps: PluginMountDeps): void {
 
   if (action) {
     const resolvedId = `${pluginId}:${action.id}`;
+    const produces = toFunctionAmounts(action.produces) as GameAction["produces"];
+    const failConsumes = toFunctionAmounts(action.failConsumes) as GameAction["failConsumes"];
     deps.registry.registerAction(resolvedId, {
       ...(action as unknown as GameAction),
       consumes: toFunctionAmounts(action.consumes) as GameAction["consumes"],
-      produces: toFunctionAmounts(action.produces) as GameAction["produces"],
-      failConsumes: toFunctionAmounts(action.failConsumes) as GameAction["failConsumes"],
+      ...(produces === undefined ? {} : { produces }),
+      ...(failConsumes === undefined ? {} : { failConsumes }),
     });
     deps.onAction?.(pluginId, action.id, resolvedId);
   }

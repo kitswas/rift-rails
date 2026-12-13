@@ -946,7 +946,7 @@ const phaseMachine = new PhaseMachine({
     btnAction: GAME_DATA.dom.classes.btnAction ?? "btn-action",
     logSuccess: GAME_DATA.dom.classes.logSuccess ?? "log-success",
   },
-  showNavScreen: deps.showNavScreen,
+  showNavScreen,
   onIdle: restorePendingFocus,
   fx,
   sound,

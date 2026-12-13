@@ -35,9 +35,9 @@ export class ConduitDeck {
   private readonly nouns: Record<DimId, string[]>;
   private readonly random: () => number;
   private extraNodes: string[];
-  private readonly getExtraNodeIdsCb?: () => string[];
+  private readonly getExtraNodeIdsCb: (() => string[]) | undefined;
   private readonly extraNodeWeight: number;
-  private readonly getNodeLabel?: (id: string) => string | undefined;
+  private readonly getNodeLabel: ((id: string) => string | undefined) | undefined;
   private injectedExtras = new Set<string>();
 
   constructor(options: ConduitOptions) {

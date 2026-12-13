@@ -103,7 +103,10 @@ async function makeHarness(stored?: Store): Promise<Harness> {
         const resolve = pending.get(msg.reqId);
         if (resolve) {
           pending.delete(msg.reqId);
-          resolve({ ok: msg.ok === true, reason: msg.reason });
+          resolve({
+            ok: msg.ok === true,
+            ...(msg.reason === undefined ? {} : { reason: msg.reason }),
+          });
         }
       }
     },

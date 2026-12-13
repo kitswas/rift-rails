@@ -175,6 +175,13 @@ export function createMenu(deps: MenuDeps): MenuModule {
         const short = mission.costFuel > snap.fuel;
         const routeBusy = mission.steps.length > 0 && !!snap.mission;
         b.disabled = locked || short || routeBusy;
+        const status = locked
+          ? "Locked"
+          : short
+            ? "Short on Fuel"
+            : routeBusy
+              ? "Route active"
+              : undefined;
         renderShopEntry(b, {
           kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} stops` : "Contract",
           name: mission.label,
@@ -185,13 +192,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
             ...(mission.rewardRep > 0 ? [`+${mission.rewardRep} Rep`] : []),
           ],
           requires: mission.repReq > 0 ? [`${mission.repReq} Rep`] : [],
-          status: locked
-            ? "Locked"
-            : short
-              ? "Short on Fuel"
-              : routeBusy
-                ? "Route active"
-                : undefined,
+          ...(status === undefined ? {} : { status }),
           locked,
         });
       }
@@ -214,7 +215,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
               ? `${item.desc} Replaces ${currentEq}.`
               : item.desc,
           cost: `${item.cost} Flux`,
-          status: owned ? "Aboard" : undefined,
+          ...(owned ? { status: "Aboard" } : {}),
         });
       }
     }

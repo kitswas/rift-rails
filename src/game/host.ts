@@ -1090,7 +1090,12 @@ export class PluginHost {
     const reply = (ok: boolean, reason?: string) => {
       const record = this.plugins.get(id);
       if (!record?.active) return;
-      const msg: HostMessage = { type: WORKER_MSG.grantResult, reqId, ok, reason };
+      const msg: HostMessage = {
+        type: WORKER_MSG.grantResult,
+        reqId,
+        ok,
+        ...(reason === undefined ? {} : { reason }),
+      };
       record.worker.postMessage(msg);
     };
 

@@ -367,6 +367,29 @@ export interface GamePhaseNames {
   mission_board: Phase;
 }
 
+/** Fixed CSS class dictionary; known keys are always present. */
+export interface DomClasses {
+  logEntry: string;
+  logSystem: string;
+  logHelp: string;
+  logEvent: string;
+  logSuccess: string;
+  logDamage: string;
+  logLore: string;
+  lockedUI: string;
+  btnEnergy: string;
+  btnSuccess: string;
+  btnAction: string;
+  btnTravel: string;
+  btnDesperate: string;
+  btnNewGame: string;
+  screenShake: string;
+  chromaticFlash: string;
+  fxActive: string;
+  tutorialHighlight: string;
+  contextualCue: string;
+}
+
 export interface GameData {
   config: GameConfig;
   audio: AudioConfig;
@@ -377,7 +400,7 @@ export interface GameData {
   transitions: Record<string, Phase[]>;
   permissions: Record<string, { explore: boolean; travel: boolean; forge: boolean }>;
   dom: {
-    classes: Record<string, string>;
+    classes: DomClasses;
     ids: Record<string, string>;
   };
   cutscenes: Record<CutsceneId, Cutscene>;

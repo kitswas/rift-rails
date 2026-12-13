@@ -303,7 +303,10 @@ const api: PluginApi = {
     trace("grant", op);
     return call({ type: WORKER_MSG.grant, op }).then((result) => {
       const message = result as Extract<HostMessage, { type: "grant-result" }>;
-      const outcome = { ok: !!message.ok, reason: message.reason };
+      const outcome = {
+        ok: !!message.ok,
+        ...(message.reason === undefined ? {} : { reason: message.reason }),
+      };
       trace("grant", outcome, API_CALL_PHASE.result);
       return outcome;
     });

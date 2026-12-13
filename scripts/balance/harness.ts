@@ -213,7 +213,13 @@ export class BalanceDriver {
         yardId?: string,
         missionId?: string,
       ) => {
-        menu.push({ label, actId, yardId, missionId, click: onClick });
+        menu.push({
+          label,
+          click: onClick,
+          ...(actId === undefined ? {} : { actId }),
+          ...(yardId === undefined ? {} : { yardId }),
+          ...(missionId === undefined ? {} : { missionId }),
+        });
         return String(menu.length - 1);
       },
       clearMenu: () => {
@@ -228,7 +234,7 @@ export class BalanceDriver {
       appendLog: (message) => {
         log.push(message);
       },
-      getDifficulty: difficulty ? () => GAME_DATA.difficulties[difficulty] : undefined,
+      getDifficulty: () => (difficulty ? GAME_DATA.difficulties[difficulty] : undefined),
     };
 
     this.engine = new EngineService({
