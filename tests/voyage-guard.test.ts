@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
 import type { GameAction } from "../src/game/types";
@@ -23,9 +24,14 @@ function makeVoyage(actionId: string, action: GameAction) {
     random: () => 0.5,
   });
   conduit.init();
-  const voyage = new Voyage(registry, config, conduit, createInitialState(config), {
-    random: () => 0.5,
-  });
+  const voyage = new Voyage(
+    registry,
+    config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config }),
+    createInitialState(config),
+    { random: () => 0.5 },
+  );
   return voyage;
 }
 

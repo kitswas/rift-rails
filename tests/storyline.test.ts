@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { migratePayload } from "../src/game/archive";
 import { StorylineService, validateStoryline } from "../src/game/storyline";
@@ -58,7 +59,12 @@ function makeVoyage() {
     random: () => 0.5,
   });
   conduit.init();
-  return new Voyage(new Registry(), GAME_DATA.config, conduit);
+  return new Voyage(
+    new Registry(),
+    GAME_DATA.config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+  );
 }
 
 describe("storyline definitions", () => {

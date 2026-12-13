@@ -14,8 +14,9 @@ import type { EngineDeps } from "./game/engine";
 import { ART_RESIZE_DEBOUNCE_MS } from "./game/policy";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
-import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
-import { DIFFICULTY_IDS, isDifficultyId } from "./game/types";
+import { DifficultyModule } from "./game/difficulty";
+import type { AmbientMode, DifficultyId } from "./game/types";
+import { isDifficultyId } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
@@ -143,9 +144,14 @@ for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
 }
 for (const [id, cut] of Object.entries(GAME_DATA.cutscenes)) registry.registerCutscene(id, cut);
 for (const [id, th] of Object.entries(GAME_DATA.procedural.themes)) registry.registerTheme(id, th);
-for (const [id, diff] of Object.entries(GAME_DATA.difficulties)) {
-  registry.registerDifficulty(id, diff);
-}
+
+// One difficulty module for the whole app: the departure board, the Voyage and
+// the wreck screen all read the same resolved rules.
+const difficulty = new DifficultyModule({
+  presets: GAME_DATA.difficulties,
+  config: GAME_DATA.config,
+  baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+});
 
 const conduit = new ConduitDeck({
   runway: GAME_DATA.runway,
@@ -159,7 +165,7 @@ const conduit = new ConduitDeck({
 });
 conduit.init();
 
-const voyage = new Voyage(registry, GAME_DATA.config, conduit, undefined, {
+const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty, undefined, {
   random: () => Math.random(),
   onMission: (mission) => bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
   onMissionComplete: (mission) =>
@@ -632,22 +638,24 @@ const readStoredDifficulty = (): DifficultyId => {
   }
 };
 
-const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
+const createDifficultyCard = (id: DifficultyId): HTMLLabelElement => {
+  const preset = GAME_DATA.difficulties[id];
+  const label = difficulty.label(id);
   const card = document.createElement("label");
   card.className = "difficulty-card";
-  card.dataset.preset = preset.id;
+  card.dataset.preset = id;
 
   const head = document.createElement("span");
   head.className = "difficulty-card__head";
   const radio = document.createElement("input");
   radio.type = "radio";
   radio.name = "difficulty";
-  radio.value = preset.id;
+  radio.value = id;
   radio.className = "difficulty-card__radio";
-  radio.setAttribute("aria-label", preset.label);
+  radio.setAttribute("aria-label", label);
   const name = document.createElement("span");
   name.className = "difficulty-card__name";
-  name.textContent = preset.label;
+  name.textContent = label;
   const badge = document.createElement("span");
   badge.className = "difficulty-card__badge";
   badge.setAttribute("aria-hidden", "true");
@@ -658,14 +666,14 @@ const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
   const identity = document.createElement("span");
   if (preset.identity) {
     identity.className = "difficulty-card__identity";
-    identity.id = `difficulty-identity-${preset.id}`;
+    identity.id = `difficulty-identity-${id}`;
     identity.textContent = preset.identity;
     describedBy.push(identity.id);
   }
 
   const mods = document.createElement("span");
   mods.className = "difficulty-card__mods";
-  mods.id = `difficulty-mods-${preset.id}`;
+  mods.id = `difficulty-mods-${id}`;
   const lines = describeDifficulty(preset, GAME_DATA.config);
   if (lines.length === 0) {
     const empty = document.createElement("span");
@@ -718,8 +726,8 @@ const syncDifficultySelection = (id: DifficultyId, persist = true): void => {
 };
 
 if (difficultyGrid) {
-  for (const id of DIFFICULTY_IDS) {
-    difficultyGrid.append(createDifficultyCard(GAME_DATA.difficulties[id]));
+  for (const id of difficulty.ids()) {
+    difficultyGrid.append(createDifficultyCard(id));
   }
   syncDifficultySelection(readStoredDifficulty(), false);
   difficultyGrid.addEventListener("change", (event) => {
@@ -734,12 +742,12 @@ if (difficultyGrid) {
   });
 }
 
-const getDifficulty = (): DifficultyPreset | undefined => {
+const getDifficultyId = (): DifficultyId | undefined => {
   const checked = difficultyGrid?.querySelector<HTMLInputElement>(
     'input[name="difficulty"]:checked',
   );
-  return checked && isDifficultyId(checked.value)
-    ? GAME_DATA.difficulties[checked.value]
+  return checked && isDifficultyId(checked.value) && difficulty.has(checked.value)
+    ? checked.value
     : undefined;
 };
 
@@ -823,11 +831,17 @@ const deps: EngineDeps = {
     // New-best is decided against the stored best before this voyage folds in.
     const prevBest = readRecords(localStorage).bestWaypoint;
     const rec = recordVoyage(localStorage, snap.jumpCount);
-    renderWreck(snap, stranded, message, {
-      bestWaypoint: rec.bestWaypoint,
-      voyages: rec.voyages,
-      newBest: snap.jumpCount > prevBest,
-    });
+    renderWreck(
+      snap,
+      stranded,
+      message,
+      {
+        bestWaypoint: rec.bestWaypoint,
+        voyages: rec.voyages,
+        newBest: snap.jumpCount > prevBest,
+      },
+      (id) => difficulty.label(id),
+    );
     const screen = el("wreck-screen");
     if (screen) screen.hidden = false;
     el("game-container")?.setAttribute("inert", "");
@@ -876,7 +890,6 @@ const deps: EngineDeps = {
   schedule,
   onSyncTabs,
   onScrollToPane,
-  getDifficulty,
   afterUpdateUI: () => mentor.applyLocks(),
 };
 
@@ -884,6 +897,7 @@ engine = new EngineService({
   registry,
   config: GAME_DATA.config,
   voyage,
+  difficulty,
   deps,
   save,
   sound,
@@ -1087,7 +1101,7 @@ function bind(): void {
       voyageActive = true;
       refreshPluginsPanel();
       // The tutorial teaches the tuned Standard economy, never the stored preset.
-      engine.ignite(GAME_DATA.difficulties.normal);
+      engine.ignite("normal");
       // Persist the marker immediately: the first autosave is a mission accept
       // or jump, and a refresh before then still needs the resume guard.
       voyage.setTutorialInProgress(true);
@@ -1167,7 +1181,7 @@ function bind(): void {
         if (save.hasSave()) save.clear();
         voyageActive = true;
         refreshPluginsPanel();
-        engine.ignite();
+        engine.ignite(getDifficultyId());
         // Hide only the manifest: showStarted() owns the title screen now.
         const departure = el("departure-screen");
         if (departure) departure.hidden = true;

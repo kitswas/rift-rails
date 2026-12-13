@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { CutsceneEngine } from "../src/game/cutscene";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import type { StoryScene } from "../src/game/storyline";
 import type { Phase } from "../src/game/types";
@@ -17,7 +18,12 @@ function makeVoyage() {
     random: () => 0.5,
   });
   conduit.init();
-  return new Voyage(new Registry(), GAME_DATA.config, conduit);
+  return new Voyage(
+    new Registry(),
+    GAME_DATA.config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+  );
 }
 
 function makeScene(choiceCount = 2): StoryScene {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
+import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
 import type { SaveState } from "../src/game/types";
@@ -293,9 +294,18 @@ function makeVoyage(entry: MatrixCase): { registry: Registry; voyage: Voyage } {
     dimName: GAME_DATA.nodes[entry.dimId]?.label ?? entry.dimId,
     ...entry.state,
   };
-  const voyage = new Voyage(registry, GAME_DATA.config, makeConduit(entry.seed), initial, {
-    random: mulberry32(entry.seed),
-  });
+  const voyage = new Voyage(
+    registry,
+    GAME_DATA.config,
+    makeConduit(entry.seed),
+    new DifficultyModule({
+      presets: GAME_DATA.difficulties,
+      config: GAME_DATA.config,
+      baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    }),
+    initial,
+    { random: mulberry32(entry.seed) },
+  );
   return { registry, voyage };
 }
 

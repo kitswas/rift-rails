@@ -3,6 +3,7 @@
 // nodes or plugins appear without harness changes.
 import { ConduitDeck } from "../../src/game/conduit";
 import { GAME_DATA } from "../../src/game/data";
+import { DifficultyModule } from "../../src/game/difficulty";
 import { EngineService } from "../../src/game/engine";
 import type { EngineDeps, EngineServiceDeps } from "../../src/game/engine";
 import { PhaseMachine } from "../../src/game/phaseMachine";
@@ -108,9 +109,6 @@ function createRegistry(): Registry {
   for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
     registry.registerMission(id, mission);
   }
-  for (const [id, diff] of Object.entries(GAME_DATA.difficulties)) {
-    registry.registerDifficulty(id, diff);
-  }
   return registry;
 }
 
@@ -140,6 +138,7 @@ function soundStub(): EngineSound {
 export class BalanceDriver {
   readonly registry: Registry;
   readonly conduit: ConduitDeck;
+  readonly difficulty: DifficultyModule;
   readonly voyage: Voyage;
   readonly engine: EngineService;
   readonly menu: MenuEntry[] = [];
@@ -157,6 +156,11 @@ export class BalanceDriver {
 
   constructor(options: BalanceOptions) {
     this.registry = createRegistry();
+    this.difficulty = new DifficultyModule({
+      presets: GAME_DATA.difficulties,
+      config: GAME_DATA.config,
+      baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    });
     this.hasPlugins = (options.plugins ?? []).length > 0;
     this.rng = new SeededRng(options.seed + 1);
     this.conduitRng = new SeededRng(options.seed);
@@ -170,26 +174,33 @@ export class BalanceDriver {
       // Same rule as main.ts: every namespaced node joins the sector bag.
       getExtraNodeIds: () => this.registry.listNodeIds().filter((id) => id.includes(":")),
     });
-    this.voyage = new Voyage(this.registry, GAME_DATA.config, this.conduit, undefined, {
-      random: () => this.rng.next(),
-      onTransition: (phase) => {
-        this.bus.emit("onEnter", { phase });
-        if (phase === "DEAD" || phase === "STRANDED") this.bus.emit("onDeath", { phase });
+    this.voyage = new Voyage(
+      this.registry,
+      GAME_DATA.config,
+      this.conduit,
+      this.difficulty,
+      undefined,
+      {
+        random: () => this.rng.next(),
+        onTransition: (phase) => {
+          this.bus.emit("onEnter", { phase });
+          if (phase === "DEAD" || phase === "STRANDED") this.bus.emit("onDeath", { phase });
+        },
+        onSave: () => {
+          this.bus.emit("onSave", {});
+          this.bus.emit("afterJump", { jumpCount: this.voyage.getSnapshot().jumpCount });
+        },
+        onMission: (mission) =>
+          this.bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
+        onMissionComplete: (mission) =>
+          this.bus.emit("afterMissionComplete", {
+            missionId: mission.id,
+            label: mission.label,
+            rewardFlux: mission.rewardFlux,
+            rewardRep: mission.rewardRep,
+          }),
       },
-      onSave: () => {
-        this.bus.emit("onSave", {});
-        this.bus.emit("afterJump", { jumpCount: this.voyage.getSnapshot().jumpCount });
-      },
-      onMission: (mission) =>
-        this.bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
-      onMissionComplete: (mission) =>
-        this.bus.emit("afterMissionComplete", {
-          missionId: mission.id,
-          label: mission.label,
-          rewardFlux: mission.rewardFlux,
-          rewardRep: mission.rewardRep,
-        }),
-    });
+    );
 
     // Plugins mount before the bag is first shuffled, so their nodes can appear.
     for (const pluginId of options.plugins ?? []) {
@@ -206,7 +217,6 @@ export class BalanceDriver {
 
     const menu = this.menu;
     const log = this.log;
-    const difficulty = options.difficulty;
     const deps: EngineDeps = {
       syncUI: () => {},
       addMenuItem: (
@@ -238,13 +248,13 @@ export class BalanceDriver {
       appendLog: (message) => {
         log.push(message);
       },
-      getDifficulty: () => (difficulty ? GAME_DATA.difficulties[difficulty] : undefined),
     };
 
     this.engine = new EngineService({
       registry: this.registry,
       config: GAME_DATA.config,
       voyage: this.voyage,
+      difficulty: this.difficulty,
       deps,
       text: GAME_DATA.text,
       transitions: GAME_DATA.transitions,
@@ -296,7 +306,7 @@ export class BalanceDriver {
       sound: soundStub(),
     });
     this.engine.attachHooks(phaseMachine.hooks);
-    this.engine.ignite();
+    this.engine.ignite(options.difficulty);
     if (options.initialFuel !== undefined) this.voyage.state.fuel = options.initialFuel;
     if (options.initialEngineTier !== undefined) {
       this.voyage.state.engineTier = options.initialEngineTier;

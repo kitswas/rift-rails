@@ -6,6 +6,7 @@ import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, parseManifest } from "../src/game/manifest";
+import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { HOST_API_VERSION } from "../src/game/workerProtocol";
 import type { HostDeps, VoyageLike } from "../src/game/workerProtocol";
@@ -76,7 +77,14 @@ function makeVoyage() {
     random: () => 0.5,
   });
   conduit.init();
-  const voyage = new Voyage(registry, config, conduit, undefined, { random: () => 0.5 });
+  const voyage = new Voyage(
+    registry,
+    config,
+    conduit,
+    new DifficultyModule({ presets: GAME_DATA.difficulties, config }),
+    undefined,
+    { random: () => 0.5 },
+  );
   return { registry, voyage };
 }
 
