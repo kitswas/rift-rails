@@ -16,7 +16,7 @@ import type {
 } from "./types";
 import { isOwnedBy } from "./pluginKey";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
-import { ADJUSTABLE_RESOURCES } from "./resources";
+import { ADJUSTABLE_RESOURCES, MAX_PERSISTED_RESOURCE } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
 
 const HUB_ID = "hub";
@@ -252,13 +252,13 @@ export class Voyage {
     // Every player-facing resource is a whole number: no fractions in the HUD,
     // the wreck screen or the save. Floor at the single state choke point.
     s.hull = clampNum(Math.floor(finiteNum(s.hull, maxHull)), 0, maxHull);
-    s.fuel = clampNum(Math.floor(finiteNum(s.fuel, 0)), 0, Number.MAX_SAFE_INTEGER);
-    s.flux = clampNum(Math.floor(finiteNum(s.flux, 0)), 0, Number.MAX_SAFE_INTEGER);
-    s.rep = clampNum(Math.floor(finiteNum(s.rep, 0)), 0, Number.MAX_SAFE_INTEGER);
+    s.fuel = clampNum(Math.floor(finiteNum(s.fuel, 0)), 0, MAX_PERSISTED_RESOURCE);
+    s.flux = clampNum(Math.floor(finiteNum(s.flux, 0)), 0, MAX_PERSISTED_RESOURCE);
+    s.rep = clampNum(Math.floor(finiteNum(s.rep, 0)), 0, MAX_PERSISTED_RESOURCE);
     s.engineTier = clampNum(Math.floor(finiteNum(s.engineTier, 0)), 0, this.config.MAX_TIER);
     s.weaponTier = clampNum(Math.floor(finiteNum(s.weaponTier, 0)), 0, this.config.MAX_TIER);
     s.energy = clampNum(Math.floor(finiteNum(s.energy, 0)), 0, this.getMaxEnergy());
-    s.jumpCount = clampNum(Math.floor(finiteNum(s.jumpCount, 1)), 1, Number.MAX_SAFE_INTEGER);
+    s.jumpCount = clampNum(Math.floor(finiteNum(s.jumpCount, 1)), 1, MAX_PERSISTED_RESOURCE);
   }
 
   assertInvariants(): string[] {

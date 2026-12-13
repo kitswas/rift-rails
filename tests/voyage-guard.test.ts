@@ -4,6 +4,7 @@ import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
 import type { GameAction } from "../src/game/types";
 import { Voyage, createInitialState } from "../src/game/voyage";
+import { validateVoyageSave } from "../src/game/voyageSave";
 
 // executeAction must reject actions whose rules carry negative/non-finite
 // amounts (plugins can register arbitrary rule functions) without touching state.
@@ -43,6 +44,18 @@ describe("voyage state bounds", () => {
     voyage.enforceStateBounds();
 
     expect(snapshot(voyage)).toMatchObject({ hull: 12, fuel: 7, flux: 9, rep: 1, energy: 1 });
+  });
+
+  it("keeps resources above the old 1M cap serializable", () => {
+    const voyage = makeVoyage("noop", { label: "Noop", requires: {}, consumes: [] });
+    voyage.state.fuel = Number.MAX_SAFE_INTEGER;
+    voyage.state.flux = Number.MAX_SAFE_INTEGER;
+    voyage.state.rep = Number.MAX_SAFE_INTEGER;
+    voyage.state.jumpCount = Number.MAX_SAFE_INTEGER;
+
+    voyage.enforceStateBounds();
+
+    expect(validateVoyageSave(voyage.serialize() as unknown as Record<string, unknown>)).toBe(true);
   });
 });
 

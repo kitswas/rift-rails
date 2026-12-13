@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
@@ -188,6 +188,10 @@ describe("migratePayload rejection", () => {
     expect(migratePayload({ ...validPayload(), mission: { ...mission, index: -1 } })).toBeNull();
   });
 
+  it("rejects a version above SAVE_VERSION", () => {
+    expect(migratePayload({ ...validPayload(), version: SAVE_VERSION + 1 })).toBeNull();
+  });
+
   it("rejects a version more than 10 above SAVE_VERSION", () => {
     expect(migratePayload({ ...validPayload(), version: SAVE_VERSION + 11 })).toBeNull();
   });
@@ -279,6 +283,25 @@ describe("SaveSystem export/import", () => {
     expect(save.importSave(JSON.stringify({ ...validPayload(), hull: -1 }))).toBe("invalid");
     expect(save.importSave("x".repeat(4 * 1024 * 1024 + 1))).toBe("too-large");
     expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+  });
+});
+
+describe("SaveSystem save validation", () => {
+  it("keeps the previous save and warns when the payload is invalid", () => {
+    const storage = makeStorage();
+    const voyage = makeVoyage();
+    const warn = vi.fn();
+    const save = new SaveSystem({ storage, voyage, warn });
+
+    save.save();
+    const previous = storage.map.get(SaveSystem.STORAGE_KEY);
+    expect(previous).toBeDefined();
+
+    voyage.state.fuel = -1;
+    save.save();
+
+    expect(storage.map.get(SaveSystem.STORAGE_KEY)).toBe(previous);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 

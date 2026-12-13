@@ -2,6 +2,7 @@
 // cover every SerializedVoyage key, so adding a field is a single edit here.
 import type { GameConfig, SaveState, SerializedVoyage, StoryProgress } from "./types";
 import { isDifficultyId } from "./types";
+import { MAX_PERSISTED_RESOURCE } from "./resources";
 
 export interface VoyageSaveContext {
   /** Live state, used as the fallback for each malformed field. */
@@ -101,9 +102,9 @@ function isStoryProgress(v: unknown): v is Record<string, StoryProgress> {
 /** The persisted shape, field by field: acceptance, domain restore, and persist. */
 export const VOYAGE_SAVE_FIELDS = {
   jumpCount: {
-    validate: (v) => inRange(v, 1, 1_000_000),
+    validate: (v) => inRange(v, 1, MAX_PERSISTED_RESOURCE),
     restore: (v, { current }) =>
-      clampNum(Math.floor(finiteNum(v, current.jumpCount)), 1, Number.MAX_SAFE_INTEGER),
+      clampNum(Math.floor(finiteNum(v, current.jumpCount)), 1, MAX_PERSISTED_RESOURCE),
     pick: (state) => state.jumpCount,
   },
   sectorBag: {
@@ -151,18 +152,18 @@ export const VOYAGE_SAVE_FIELDS = {
     pick: (state) => state.hull,
   },
   fuel: {
-    validate: (v) => inRange(v, 0, 1_000_000),
-    restore: (v, { current }) => clampNum(finiteNum(v, current.fuel), 0, Number.MAX_SAFE_INTEGER),
+    validate: (v) => inRange(v, 0, MAX_PERSISTED_RESOURCE),
+    restore: (v, { current }) => clampNum(finiteNum(v, current.fuel), 0, MAX_PERSISTED_RESOURCE),
     pick: (state) => state.fuel,
   },
   flux: {
-    validate: (v) => inRange(v, 0, 1_000_000),
-    restore: (v, { current }) => clampNum(finiteNum(v, current.flux), 0, Number.MAX_SAFE_INTEGER),
+    validate: (v) => inRange(v, 0, MAX_PERSISTED_RESOURCE),
+    restore: (v, { current }) => clampNum(finiteNum(v, current.flux), 0, MAX_PERSISTED_RESOURCE),
     pick: (state) => state.flux,
   },
   rep: {
-    validate: (v) => inRange(v, 0, 1_000_000),
-    restore: (v, { current }) => clampNum(finiteNum(v, current.rep), 0, Number.MAX_SAFE_INTEGER),
+    validate: (v) => inRange(v, 0, MAX_PERSISTED_RESOURCE),
+    restore: (v, { current }) => clampNum(finiteNum(v, current.rep), 0, MAX_PERSISTED_RESOURCE),
     pick: (state) => state.rep,
   },
   energy: {

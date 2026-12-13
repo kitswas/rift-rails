@@ -75,8 +75,6 @@ function isValidPayload(v: unknown): v is PersistedPayload {
       return false;
     }
   }
-  if (v["version"] !== undefined && !isFiniteInRange(v["version"], 1, SAVE_VERSION + 10))
-    return false;
   return true;
 }
 
@@ -158,6 +156,10 @@ export class SaveSystem {
       >,
       enabledPlugins: [...(this.getEnabledPlugins?.() ?? [])],
     };
+    if (!isValidPayload(full)) {
+      this.warn?.("Auto-save skipped: payload failed validation");
+      return;
+    }
     try {
       this.storage.setItem(SaveSystem.STORAGE_KEY, JSON.stringify(full));
       this.log?.("[CONDUIT] Voyage telemetry archived automatically.");
