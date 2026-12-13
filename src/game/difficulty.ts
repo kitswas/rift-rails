@@ -48,6 +48,11 @@ export class DifficultyModule {
     return this.resolve(id)?.label ?? this.fallbackId;
   }
 
+  /** Presentation view of an id's preset; unknown ids resolve to the fallback. */
+  preset(id: string | undefined): DifficultyPreset | undefined {
+    return this.resolve(id);
+  }
+
   /**
    * Complete rules for an id. Unknown or missing ids resolve to the fallback
    * preset (Standard by default), so callers never need a null check.

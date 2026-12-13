@@ -2,7 +2,6 @@ import type {
   ActionId,
   Cutscene,
   CutsceneId,
-  DifficultyPreset,
   GameAction,
   MissionDefinition,
   MissionId,
@@ -32,7 +31,6 @@ export class Registry {
   private readonly cutscenes = new Map<CutsceneId, Cutscene>();
   private readonly themes = new Map<ThemeId, ProceduralTheme>();
   private readonly missions = new Map<MissionId, MissionDefinition>();
-  private readonly difficulties = new Map<string, DifficultyPreset>();
 
   // Actions
   registerAction(id: ActionId, def: GameAction): void {
@@ -100,14 +98,6 @@ export class Registry {
   }
   getMission(id: MissionId): MissionDefinition | undefined {
     return this.missions.get(id);
-  }
-
-  // Difficulties
-  registerDifficulty(id: string, def: DifficultyPreset): void {
-    register(this.difficulties, id, def);
-  }
-  getDifficulty(id: string): DifficultyPreset | undefined {
-    return this.difficulties.get(id);
   }
 
   // Cutscenes

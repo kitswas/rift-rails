@@ -111,9 +111,6 @@ function createRegistry(content: GameData): Registry {
   for (const [id, mission] of Object.entries(content.missions)) {
     registry.registerMission(id, mission);
   }
-  for (const [id, diff] of Object.entries(content.difficulties)) {
-    registry.registerDifficulty(id, diff);
-  }
   return registry;
 }
 

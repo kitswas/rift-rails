@@ -113,6 +113,15 @@ describe("DifficultyModule", () => {
     expect(module.has("nightmare")).toBe(false);
   });
 
+  it("exposes presets for presentation, resolving unknown ids to the fallback", () => {
+    const module = makeModule();
+    expect(module.preset("easy")).toEqual(fixturePresets().easy);
+    expect(module.preset("nightmare")).toEqual(fixturePresets().normal);
+    expect(module.preset(undefined)).toEqual(fixturePresets().normal);
+    const hardFallback = makeModule({ fallbackId: "hard" });
+    expect(hardFallback.preset("nightmare")).toEqual(fixturePresets().hard);
+  });
+
   it("honours a custom fallback id", () => {
     const module = makeModule({ fallbackId: "hard" });
     expect(module.rules(undefined)).toEqual(module.rules("hard"));
