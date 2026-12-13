@@ -5,9 +5,9 @@
 // `--set KEY=v,KEY=v` overrides config for one batch,
 // `--preset-set easy.huntWinRateDelta=0.1,easy.hubCostDelta=-1` overrides preset
 // fields, and `--preset-sweep easy.huntWinRateDelta=-0.1,0.1` sweeps one field.
-import { GAME_DATA } from "../../src/game/data";
-import type { DifficultyId } from "../../src/game/types";
-import { isDifficultyId } from "../../src/game/types";
+import { buildGameData } from "../../src/game/data";
+import type { DifficultyId, DifficultyPreset, GameConfig, GameData } from "../../src/game/types";
+import { DIFFICULTY_IDS, isDifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
 import type { LegalAction } from "./harness";
 import type { Policy } from "./policies";
@@ -20,6 +20,7 @@ import {
 } from "./policies";
 import type { PluginId } from "./plugins";
 import { PLUGIN_IDS } from "./plugins";
+import type { PresetOverride } from "./report";
 import {
   actionCounts,
   causeCounts,
@@ -106,6 +107,39 @@ function parseArgs(argv: string[]): Args {
 
 const ALL_BANDS = "all";
 
+/** Config keys the CLI may override: every numeric GameConfig field. */
+type NumericConfigKey = {
+  [K in keyof GameConfig]: GameConfig[K] extends number ? K : never;
+}[keyof GameConfig];
+
+function isNumericConfigKey(key: string, config: GameConfig): key is NumericConfigKey {
+  return typeof config[key as keyof GameConfig] === "number";
+}
+
+/** Preset field as a mergeable patch; the CLI parser already validated the field. */
+function presetPatch(field: PresetOverride["field"], value: number): Partial<DifficultyPreset> {
+  switch (field) {
+    case "startFuel":
+      return { startFuel: value };
+    case "startHull":
+      return { startHull: value };
+    case "huntWinRateDelta":
+      return { huntWinRateDelta: value };
+    case "hullDamageDelta":
+      return { hullDamageDelta: value };
+    case "hubCostDelta":
+      return { hubCostDelta: value };
+    case "desperateHullCostDelta":
+      return { desperateHullCostDelta: value };
+  }
+}
+
+/** Builds one content graph per batch with --set/--preset-set plus batch overrides. */
+type ContentFactory = (
+  config?: Partial<Record<NumericConfigKey, number>>,
+  difficulties?: Partial<Record<DifficultyId, Partial<DifficultyPreset>>>,
+) => GameData;
+
 function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "random") return new RandomPolicy(seed + 2);
   if (args.policy === "competent") {
@@ -190,7 +224,7 @@ async function runOnce(
         });
         collected += 1;
       }
-      driver.voyage.state.hull = GAME_DATA.config.MAX_HULL;
+      driver.voyage.state.hull = driver.content.config.MAX_HULL;
       last = driver.snapshot();
     }
   }
@@ -223,8 +257,7 @@ function percentile(sorted: number[], p: number): number {
 }
 
 /** Closed-form per-jump drift for the scripted line at engine tier 0. */
-function analyticDrift(): DriftSample {
-  const config = GAME_DATA.config;
+function analyticDrift(config: GameConfig): DriftSample {
   const solitaryWin = config.HUNT_SOLITARY_WIN_RATE;
   return {
     fuel:
@@ -239,9 +272,9 @@ function formatSigned(value: number): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
 }
 
-function reportDrift(drift: DriftSample[]): void {
+function reportDrift(drift: DriftSample[], config: GameConfig): void {
   if (drift.length === 0) return;
-  const expected = analyticDrift();
+  const expected = analyticDrift(config);
   const counts = new Map<string, number>();
   for (const sample of drift) counts.set(sample.node, (counts.get(sample.node) ?? 0) + 1);
   console.log(`\nper-jump drift (bag nodes, tier 0, n=${drift.length})`);
@@ -320,56 +353,45 @@ function reportRunHistogram(results: RunResult[]): void {
 }
 
 /** Rerun the same batch with one numeric config value changed at a time. */
-async function reportSweep(args: Args): Promise<void> {
+async function reportSweep(args: Args, contentFor: ContentFactory): Promise<void> {
   if (!args.sweep) return;
   const { key, values } = parseSweep(args.sweep);
-  const config = GAME_DATA.config as unknown as Record<string, number>;
-  const original = config[key];
-  if (typeof original !== "number") throw new Error(`unknown numeric config key: ${key}`);
-  try {
-    for (const value of values) {
-      config[key] = value;
-      reportRuns(`${key}=${value}`, await runBatch(args, args.plugins));
-    }
-  } finally {
-    config[key] = original;
+  if (!isNumericConfigKey(key, contentFor().config)) {
+    throw new Error(`unknown numeric config key: ${key}`);
+  }
+  for (const value of values) {
+    reportRuns(`${key}=${value}`, await runBatch(args, args.plugins, contentFor({ [key]: value })));
   }
 }
 
 /** Rerun the same batch with one difficulty preset field changed at a time. */
-async function reportPresetSweep(args: Args): Promise<void> {
+async function reportPresetSweep(args: Args, contentFor: ContentFactory): Promise<void> {
   if (!args.presetSweep) return;
   const { preset, field, values } = parsePresetSweep(args.presetSweep);
-  const difficulty = GAME_DATA.difficulties as unknown as Record<
-    string,
-    Record<string, number | undefined>
-  >;
-  const target = difficulty[preset];
-  if (!target) throw new Error(`unknown difficulty preset: ${preset}`);
-  const original = target[field];
-  try {
-    for (const value of values) {
-      target[field] = value;
-      reportRuns(
-        `${preset}.${field}=${value}`,
-        await runBatch({ ...args, difficulty: preset as DifficultyId }, args.plugins),
-      );
-    }
-  } finally {
-    if (original === undefined) delete target[field];
-    else target[field] = original;
+  if (!isDifficultyId(preset)) throw new Error(`unknown difficulty preset: ${preset}`);
+  for (const value of values) {
+    reportRuns(
+      `${preset}.${field}=${value}`,
+      await runBatch(
+        { ...args, difficulty: preset },
+        args.plugins,
+        contentFor({}, { [preset]: presetPatch(field, value) }),
+      ),
+    );
   }
 }
 
 async function runBatch(
   args: Args,
   plugins: PluginId[],
+  content: GameData,
   onDecision?: DecisionHook,
 ): Promise<RunResult[]> {
   const results: RunResult[] = [];
   for (let run = 0; run < args.runs; run += 1) {
     const seed = args.seed + run * 101;
     const driver = new BalanceDriver({
+      content,
       seed,
       plugins,
       difficulty: args.difficulty,
@@ -397,7 +419,7 @@ function actionLabel(driver: BalanceDriver, action: LegalAction): string {
  * action lose against the best one? A large gap for an action means it is a
  * trap; a zero gap means it is a genuine alternative.
  */
-async function reportDominance(args: Args): Promise<void> {
+async function reportDominance(args: Args, content: GameData): Promise<void> {
   const gaps = new Map<string, { n: number; total: number }>();
   const bestCount = new Map<string, number>();
   let decisions = 0;
@@ -418,7 +440,7 @@ async function reportDominance(args: Args): Promise<void> {
       gaps.set(key, record);
     }
   };
-  await runBatch(args, args.plugins, hook);
+  await runBatch(args, args.plugins, content, hook);
 
   console.log(`\ndominance report (${decisions} encounter decisions, paired trials)`);
   console.log("  action                              mean gap   best");
@@ -438,22 +460,31 @@ async function reportDominance(args: Args): Promise<void> {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  const defaults = buildGameData();
+  const configSet: Partial<Record<NumericConfigKey, number>> = {};
   if (args.set) {
-    const config = GAME_DATA.config as unknown as Record<string, number>;
     for (const [key, value] of Object.entries(parseConfigOverrides(args.set))) {
-      if (typeof config[key] !== "number") throw new Error(`unknown numeric config key: ${key}`);
-      config[key] = value;
+      if (!isNumericConfigKey(key, defaults.config)) {
+        throw new Error(`unknown numeric config key: ${key}`);
+      }
+      configSet[key] = value;
     }
   }
+  const presetSet: Partial<Record<DifficultyId, Partial<DifficultyPreset>>> = {};
   if (args.presetSet) {
     for (const { preset, field, value } of parsePresetOverrides(args.presetSet)) {
-      const target = GAME_DATA.difficulties[preset as DifficultyId] as unknown as Record<
-        string,
-        number | undefined
-      >;
-      target[field] = value;
+      if (!isDifficultyId(preset)) throw new Error(`unknown difficulty preset: ${preset}`);
+      presetSet[preset] = { ...presetSet[preset], ...presetPatch(field, value) };
     }
   }
+  const contentFor: ContentFactory = (config = {}, difficulties = {}) => {
+    const presets: Partial<Record<DifficultyId, Partial<DifficultyPreset>>> = { ...presetSet };
+    for (const id of DIFFICULTY_IDS) {
+      const patch = difficulties[id];
+      if (patch) presets[id] = { ...presets[id], ...patch };
+    }
+    return buildGameData({ config: { ...configSet, ...config }, difficulties: presets });
+  };
 
   console.log("Rift Rails balance report");
   console.log(
@@ -461,30 +492,31 @@ async function main(): Promise<void> {
   );
 
   if (args.sweep) {
-    await reportSweep(args);
+    await reportSweep(args, contentFor);
     return;
   }
 
   if (args.presetSweep) {
-    await reportPresetSweep(args);
+    await reportPresetSweep(args, contentFor);
     return;
   }
 
   if (args.report === "dominance") {
-    await reportDominance(args);
+    await reportDominance(args, contentFor());
     return;
   }
 
   // One row per difficulty band: where does each player model end up?
   if (args.policy === ALL_BANDS) {
     for (const band of Object.keys(BAND_DEPTHS)) {
-      const bandResults = await runBatch({ ...args, policy: band }, args.plugins);
+      const bandResults = await runBatch({ ...args, policy: band }, args.plugins, contentFor());
       reportRuns(band.padEnd(6), bandResults);
     }
     return;
   }
 
-  const baseline = await runBatch(args, args.plugins);
+  const content = contentFor();
+  const baseline = await runBatch(args, args.plugins, content);
   reportRuns("baseline", baseline);
   if (args.report === "bands") reportBands(baseline);
   else if (args.report === "runs") reportRunHistogram(baseline);
@@ -493,9 +525,9 @@ async function main(): Promise<void> {
   // Difficulty presets are part of the game surface: cover easy/hard by
   // default instead of only when --difficulty is passed by hand.
   if (!args.difficulty && args.plugins.length === 0) {
-    for (const preset of Object.keys(GAME_DATA.difficulties) as DifficultyId[]) {
+    for (const preset of DIFFICULTY_IDS) {
       if (preset === "normal") continue;
-      reportRuns(preset, await runBatch({ ...args, difficulty: preset }, []));
+      reportRuns(preset, await runBatch({ ...args, difficulty: preset }, [], content));
     }
   }
 
@@ -504,8 +536,9 @@ async function main(): Promise<void> {
     const without = await runBatch(
       args,
       args.plugins.filter((id) => id !== plugin),
+      content,
     );
-    const withIt = await runBatch(args, args.plugins);
+    const withIt = await runBatch(args, args.plugins, content);
     const delta = mean(withIt.map((r) => r.waypoint)) - mean(without.map((r) => r.waypoint));
     console.log(`plugin ${plugin.padEnd(14)} mean waypoints ${formatSigned(delta)} vs without`);
     const logs = new Set(withIt.flatMap((r) => r.pluginLogs));
@@ -516,10 +549,10 @@ async function main(): Promise<void> {
     const drift: DriftSample[] = [];
     for (let run = 0; run < args.runs; run += 1) {
       const seed = args.seed + run * 101;
-      const driver = new BalanceDriver({ seed, initialFuel: DRIFT_ISOLATION_FUEL });
+      const driver = new BalanceDriver({ content, seed, initialFuel: DRIFT_ISOLATION_FUEL });
       await runOnce(driver, new ScriptedPolicy({ hubServices: false }), args.maxSteps, drift);
     }
-    reportDrift(drift);
+    reportDrift(drift, content.config);
   }
 }
 

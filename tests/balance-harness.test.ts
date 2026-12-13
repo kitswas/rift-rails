@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildGameData } from "../src/game/data";
 import { BalanceDriver } from "../scripts/balance/harness";
 import type { Policy } from "../scripts/balance/policies";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../scripts/balance/report";
 
 const MAX_STEPS = 300;
+const CONTENT = buildGameData();
 
 function play(driver: BalanceDriver, policy: Policy): void {
   let steps = 0;
@@ -31,9 +33,17 @@ function play(driver: BalanceDriver, policy: Policy): void {
 }
 
 describe("balance harness", () => {
+  it("plays the content it is given", () => {
+    const content = buildGameData({ config: { START_FUEL: 99, HUNT_DEEP_WPN_REQ: 5 } });
+    const driver = new BalanceDriver({ content, seed: 1 });
+    expect(driver.content).toBe(content);
+    expect(driver.voyage.state.fuel).toBe(99);
+    expect(driver.registry.getAction("hunt_deep")?.requires.weaponTier).toBe(5);
+  });
+
   it("is deterministic for a fixed seed", () => {
-    const a = new BalanceDriver({ seed: 42 });
-    const b = new BalanceDriver({ seed: 42 });
+    const a = new BalanceDriver({ content: CONTENT, seed: 42 });
+    const b = new BalanceDriver({ content: CONTENT, seed: 42 });
     play(a, new ScriptedPolicy());
     play(b, new ScriptedPolicy());
     expect(JSON.stringify(a.snapshot())).toBe(JSON.stringify(b.snapshot()));
@@ -41,7 +51,7 @@ describe("balance harness", () => {
   });
 
   it("checkpoint/restore round-trips the voyage and the RNG", () => {
-    const driver = new BalanceDriver({ seed: 7 });
+    const driver = new BalanceDriver({ content: CONTENT, seed: 7 });
     const policy = new ScriptedPolicy();
     for (let i = 0; i < 5; i += 1) {
       driver.apply(policy.choose(driver.legalActions(), driver));
@@ -62,7 +72,7 @@ describe("balance harness", () => {
   });
 
   it("rebuilds a menu phase on restore", () => {
-    const driver = new BalanceDriver({ seed: 5 });
+    const driver = new BalanceDriver({ content: CONTENT, seed: 5 });
     driver.apply({ kind: "explore" });
     const yard = driver
       .legalActions()
@@ -81,7 +91,7 @@ describe("balance harness", () => {
   });
 
   it("mounts plugins through their real lifecycle", () => {
-    const driver = new BalanceDriver({ seed: 3, plugins: ["rift-salvager"] });
+    const driver = new BalanceDriver({ content: CONTENT, seed: 3, plugins: ["rift-salvager"] });
     expect(driver.pluginActions).toContain("rift-salvager:salvage_melt");
     expect(driver.pluginNodes).toContain("rift-salvager:salvage_yard");
     const action = driver.registry.getAction("rift-salvager:salvage_melt");
@@ -91,13 +101,13 @@ describe("balance harness", () => {
 
   it("values resources with hub-derived exchange rates", () => {
     // One hull point is worth less than one jump of fuel, but more than zero.
-    expect(scoreResources(100, 0, 0)).toBeGreaterThan(0);
-    expect(scoreResources(0, 100, 100)).toBe(-Infinity);
+    expect(scoreResources(100, 0, 0, CONTENT.config)).toBeGreaterThan(0);
+    expect(scoreResources(0, 100, 100, CONTENT.config)).toBe(-Infinity);
   });
 
   it("competent policy is deterministic for a fixed seed", () => {
-    const a = new BalanceDriver({ seed: 11 });
-    const b = new BalanceDriver({ seed: 11 });
+    const a = new BalanceDriver({ content: CONTENT, seed: 11 });
+    const b = new BalanceDriver({ content: CONTENT, seed: 11 });
     play(a, new CompetentPolicy());
     play(b, new CompetentPolicy());
     expect(JSON.stringify(a.snapshot())).toBe(JSON.stringify(b.snapshot()));
@@ -107,7 +117,7 @@ describe("balance harness", () => {
     const run = (policy: Policy): number => {
       const waypoints: number[] = [];
       for (let seed = 1; seed <= 3; seed += 1) {
-        const driver = new BalanceDriver({ seed });
+        const driver = new BalanceDriver({ content: CONTENT, seed });
         play(driver, policy);
         waypoints.push(driver.snapshot().jumpCount);
       }
@@ -122,7 +132,7 @@ describe("balance harness", () => {
     // Guards the forge gate in pickForge: if the hull-safety margin ever
     // exceeds max hull again, competent play silently stops upgrading.
     const tiers = [1, 2, 3].map((seed) => {
-      const driver = new BalanceDriver({ seed });
+      const driver = new BalanceDriver({ content: CONTENT, seed });
       play(driver, new CompetentPolicy());
       const snap = driver.snapshot();
       return snap.engineTier + snap.weaponTier;
@@ -209,7 +219,7 @@ describe("balance harness", () => {
     const run = (policy: ScriptedPolicy | LookaheadPolicy): number => {
       const waypoints: number[] = [];
       for (let seed = 1; seed <= 3; seed += 1) {
-        const driver = new BalanceDriver({ seed });
+        const driver = new BalanceDriver({ content: CONTENT, seed });
         play(driver, policy);
         waypoints.push(driver.snapshot().jumpCount);
       }
