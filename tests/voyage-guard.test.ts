@@ -1,7 +1,9 @@
+import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
+import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
 import type { GameAction } from "../src/game/types";
 import { Voyage, createInitialState } from "../src/game/voyage";
 import { validateVoyageSave } from "../src/game/voyageSave";
@@ -56,6 +58,68 @@ describe("voyage state bounds", () => {
     voyage.enforceStateBounds();
 
     expect(validateVoyageSave(voyage.serialize() as unknown as Record<string, unknown>)).toBe(true);
+  });
+
+  it("clamps every bounded field to an integer in range, idempotently", () => {
+    const extremeArb = fc.oneof(
+      fc.double(),
+      fc.constantFrom(
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+        Number.MAX_VALUE,
+        -Number.MAX_VALUE,
+        Number.MAX_SAFE_INTEGER,
+        Number.MIN_SAFE_INTEGER,
+        0,
+        -0,
+        1e-9,
+      ),
+    );
+    const extremesArb = fc.record({
+      hull: extremeArb,
+      fuel: extremeArb,
+      flux: extremeArb,
+      rep: extremeArb,
+      energy: extremeArb,
+      engineTier: extremeArb,
+      weaponTier: extremeArb,
+      jumpCount: extremeArb,
+    });
+    const pick = (voyage: Voyage) => {
+      const { hull, fuel, flux, rep, energy, engineTier, weaponTier, jumpCount } = voyage.state;
+      return { hull, fuel, flux, rep, energy, engineTier, weaponTier, jumpCount };
+    };
+
+    fc.assert(
+      fc.property(extremesArb, (extremes) => {
+        const voyage = makeVoyage("noop", { label: "Noop", requires: {}, consumes: [] });
+        Object.assign(voyage.state, extremes);
+        voyage.enforceStateBounds();
+
+        const once = pick(voyage);
+        const bounds: Array<[keyof typeof once, number, number]> = [
+          ["hull", 0, voyage.getMaxHull()],
+          ["fuel", 0, MAX_PERSISTED_RESOURCE],
+          ["flux", 0, MAX_PERSISTED_RESOURCE],
+          ["rep", 0, MAX_PERSISTED_RESOURCE],
+          ["energy", 0, voyage.getMaxEnergy()],
+          ["engineTier", 0, GAME_DATA.config.MAX_TIER],
+          ["weaponTier", 0, GAME_DATA.config.MAX_TIER],
+          ["jumpCount", 1, MAX_PERSISTED_RESOURCE],
+        ];
+        for (const [field, min, max] of bounds) {
+          const value = once[field];
+          expect(Number.isInteger(value), `${field} is an integer`).toBe(true);
+          expect(value, `${field} >= ${min}`).toBeGreaterThanOrEqual(min);
+          expect(value, `${field} <= ${max}`).toBeLessThanOrEqual(max);
+        }
+
+        voyage.enforceStateBounds();
+        expect(pick(voyage)).toEqual(once);
+      }),
+      { numRuns: 150 },
+    );
   });
 });
 

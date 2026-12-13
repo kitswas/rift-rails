@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { crateFootprint, packCrates, tierScales } from "../src/ui/cratePacking";
 
@@ -100,5 +101,49 @@ describe("packCrates", () => {
 
   it.each([0, -1, 1.5, Number.NaN])("rejects columns %s", (columns) => {
     expect(() => packCrates([{ spanW: 1, spanH: 1 }], columns)).toThrow(RangeError);
+  });
+});
+
+describe("packCrates properties", () => {
+  // Only input the guard accepts: columns 2..4, integer spans >= 1, spanW <= columns.
+  const packingArb = fc.integer({ min: 2, max: 4 }).chain((columns) =>
+    fc.tuple(
+      fc.constant(columns),
+      fc.array(
+        fc.record({
+          spanW: fc.integer({ min: 1, max: columns }),
+          spanH: fc.integer({ min: 1, max: 3 }),
+        }),
+        { maxLength: 8 },
+      ),
+    ),
+  );
+
+  // Termination is asserted by the runs themselves completing under the test
+  // timeout: every accepted footprint fits on a fresh row, so the row scan ends.
+  it("places every crate exactly once without overlap or overflow", () => {
+    fc.assert(
+      fc.property(packingArb, ([columns, footprints]) => {
+        const { placements, rows, fill } = packCrates(footprints, columns);
+        expect(placements.map(({ index }) => index).sort((a, b) => a - b)).toEqual(
+          footprints.map((_, index) => index),
+        );
+        const cells = new Set<string>();
+        for (const { row, col, spanW, spanH } of placements) {
+          expect(col + spanW).toBeLessThanOrEqual(columns);
+          expect(row + spanH).toBeLessThanOrEqual(rows);
+          for (let r = row; r < row + spanH; r += 1) {
+            for (let c = col; c < col + spanW; c += 1) {
+              const key = `${r},${c}`;
+              expect(cells.has(key)).toBe(false);
+              cells.add(key);
+            }
+          }
+        }
+        expect(fill).toBeGreaterThanOrEqual(0);
+        expect(fill).toBeLessThanOrEqual(1);
+      }),
+      { numRuns: 150 },
+    );
   });
 });
