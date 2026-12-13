@@ -364,7 +364,8 @@ export class Voyage {
 
   buyYardItem(itemKey: string): boolean {
     const item = this.registry.getYardItem(itemKey);
-    if (!item || this.state.flux < item.cost) return false;
+    if (!item || this.state[item.type] === item.name) return false;
+    if (this.state.flux < item.cost) return false;
     this.state.flux -= item.cost;
     this.state[item.type] = item.name;
     this.hooks.onSound?.("success");

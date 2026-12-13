@@ -8,10 +8,12 @@ import type {
   ActionRule,
   GameAction,
   GameConfig,
+  MissionDefinition,
   NumericResource,
   Phase,
   ResourceKey,
   SaveState,
+  YardItem,
 } from "./types";
 
 /** Surface that offers a quote. Closed set: every quote has exactly one home. */
@@ -196,5 +198,74 @@ export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
     available,
     ...(reason === undefined ? {} : { reason }),
     ...(invalid === undefined ? {} : { invalid }),
+  };
+}
+
+export interface YardQuoteContext {
+  itemKey: string;
+  item: YardItem;
+  state: SaveState;
+}
+
+/**
+ * Resolve a depot item. Owned equipment is unavailable even when Flux could
+ * pay for a rebuy, so the quote and the purchase agree on ownership.
+ */
+export function resolveYardQuote(ctx: YardQuoteContext): ActionQuote {
+  const { itemKey, item, state } = ctx;
+  const owned = state[item.type] === item.name;
+  const affordable = state.flux >= item.cost;
+  return {
+    source: "yard",
+    id: itemKey,
+    label: item.name,
+    requirements: [{ key: item.type, required: item.name, current: state[item.type], met: !owned }],
+    costs: [{ res: "flux", amount: item.cost }],
+    gains: [],
+    failCosts: [],
+    odds: null,
+    available: !owned && affordable,
+    ...(owned
+      ? { reason: "already equipped" }
+      : affordable
+        ? {}
+        : { reason: "cannot afford flux" }),
+  };
+}
+
+export interface MissionQuoteContext {
+  mission: MissionDefinition;
+  state: SaveState;
+}
+
+/** Resolve a mission-board offering from the same snapshot the UI renders. */
+export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
+  const { mission, state } = ctx;
+  const locked = mission.repReq > state.rep;
+  const short = mission.costFuel > state.fuel;
+  const routeBusy = mission.steps.length > 0 && state.mission !== null;
+  return {
+    source: "mission",
+    id: mission.id,
+    label: mission.label,
+    requirements:
+      mission.repReq > 0
+        ? [{ key: "rep", required: mission.repReq, current: state.rep, met: !locked }]
+        : [],
+    costs: mission.costFuel > 0 ? [{ res: "fuel", amount: mission.costFuel }] : [],
+    gains: [
+      { res: "flux", amount: mission.rewardFlux },
+      { res: "rep", amount: mission.rewardRep },
+    ],
+    failCosts: [],
+    odds: null,
+    available: !locked && !short && !routeBusy,
+    ...(locked
+      ? { reason: "locked" }
+      : short
+        ? { reason: "short on fuel" }
+        : routeBusy
+          ? { reason: "route active" }
+          : {}),
   };
 }

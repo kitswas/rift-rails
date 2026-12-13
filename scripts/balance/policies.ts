@@ -4,7 +4,7 @@
 // Difficulty bands are modelled as lookahead depth: how many Rift Jumps ahead a
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
-import type { ActionId, GameAction, GameConfig, YardItem } from "../../src/game/types";
+import type { ActionId, GameConfig, YardItem } from "../../src/game/types";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -319,15 +319,11 @@ export class CompetentPolicy implements Policy {
     for (const action of actions) {
       if (action.kind !== "menu") continue;
       const actId = driver.menu[action.index]?.actId;
-      const def = actId ? driver.registry.getAction(actId) : undefined;
-      if (!def) continue;
-      const fuel = (def.produces ?? [])
-        .filter((rule) => rule.res === "fuel")
-        .reduce(
-          (sum, rule) =>
-            sum + rule.amount(snap, driver.content.config, driver.voyage.getDifficultyRules()),
-          0,
-        );
+      if (!actId) continue;
+      const quote = driver.voyage.getQuote(actId);
+      const fuel = quote.gains
+        .filter((gain) => gain.res === "fuel")
+        .reduce((sum, gain) => sum + gain.amount, 0);
       if (fuel > (best?.fuel ?? 0)) best = { action, fuel };
     }
     return best?.action;
@@ -415,32 +411,6 @@ function applyAbsolute(plan: ActionPlan, res: string, amount: number): void {
   else if (res === "energy") plan.energy += amount;
 }
 
-/** Expected resource change of one action, mirroring quote settlement. */
-function expectedDelta(driver: BalanceDriver, action: GameAction, plan: ActionPlan): ActionPlan {
-  const state = driver.snapshot();
-  const rules = driver.voyage.getDifficultyRules();
-  const config = driver.content.config;
-  const next = { ...plan };
-  // Consumes and failConsumes go through getActualCost, so Exoplating applies.
-  for (const rule of action.consumes) {
-    applyAbsolute(next, rule.res, -driver.voyage.getActualCost(rule));
-  }
-  const p = action.probability
-    ? Math.min(1, Math.max(0, action.probability(state, config, rules)))
-    : 1;
-  if (p > 0) {
-    for (const rule of action.produces ?? []) {
-      applyAbsolute(next, rule.res, p * rule.amount(state, config, rules));
-    }
-  }
-  if (p < 1) {
-    for (const rule of action.failConsumes ?? []) {
-      applyAbsolute(next, rule.res, -(1 - p) * driver.voyage.getActualCost(rule));
-    }
-  }
-  return next;
-}
-
 /**
  * Best first action at an encounter: backward induction over the energy budget.
  * Returns null when leaving the node beats every action.
@@ -450,16 +420,10 @@ function bestMicroAction(driver: BalanceDriver): LegalAction | null {
   const menuActions = driver
     .legalActions()
     .flatMap((action) => (action.kind === "menu" ? [action] : []));
-  const actions = menuActions
-    .map((legal) => {
-      const entry = driver.menu[legal.index];
-      const def = entry?.actId ? driver.registry.getAction(entry.actId) : undefined;
-      return def ? { legal, def } : null;
-    })
-    .filter(
-      (entry): entry is { legal: { kind: "menu"; index: number }; def: GameAction } =>
-        entry !== null,
-    );
+  const actions = menuActions.flatMap((legal) => {
+    const actId = driver.menu[legal.index]?.actId;
+    return actId ? [{ legal, actId }] : [];
+  });
 
   let best: LegalAction | null = null;
   let bestScore = scoreResources(snap.hull, snap.fuel, snap.flux, driver.content.config);
@@ -474,8 +438,17 @@ function bestMicroAction(driver: BalanceDriver): LegalAction | null {
       bestScore = score;
       best = first;
     }
-    for (const { legal, def } of actions) {
-      const next = expectedDelta(driver, def, plan);
+    for (const { legal, actId } of actions) {
+      const quote = driver.voyage.getQuote(actId);
+      const next = { ...plan };
+      for (const cost of quote.costs) applyAbsolute(next, cost.res, -cost.amount);
+      const p = Math.min(1, Math.max(0, quote.odds ?? 1));
+      if (p > 0) {
+        for (const gain of quote.gains) applyAbsolute(next, gain.res, p * gain.amount);
+      }
+      if (p < 1) {
+        for (const fail of quote.failCosts) applyAbsolute(next, fail.res, -(1 - p) * fail.amount);
+      }
       if (next.energy < 0) continue;
       walk(next, first ?? legal, depth + 1);
     }

@@ -523,6 +523,18 @@ describe("voyage serialize", () => {
     expect(voyage.state.module).toBe("Astrolabe");
   });
 
+  it("refuses an already-owned yard item without charging Flux again", () => {
+    const { registry, voyage } = makeVoyage();
+    const astro = GAME_DATA.yard.astro;
+    if (!astro) throw new Error("astro missing from GAME_DATA");
+    registry.registerYardItem("astro", astro);
+    voyage.state.flux = 50;
+    expect(voyage.buyYardItem("astro")).toBe(true);
+    const spent = voyage.state.flux;
+    expect(voyage.buyYardItem("astro")).toBe(false);
+    expect(voyage.state.flux).toBe(spent);
+  });
+
   it("round-trips every persisted field through the save codec", () => {
     const { voyage } = makeVoyage();
     voyage.state.hull = 12;

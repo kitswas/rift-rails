@@ -4,6 +4,7 @@ import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
 import type { ActionId } from "../game/types";
 import type { ActionQuote } from "../game/actionQuote";
+import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
@@ -156,17 +157,16 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!missionId) continue;
         const mission = registry.getMission(missionId);
         if (!mission) continue;
-        const locked = mission.repReq > snap.rep;
-        const short = mission.costFuel > snap.fuel;
-        const routeBusy = mission.steps.length > 0 && !!snap.mission;
-        b.disabled = locked || short || routeBusy;
-        const status = locked
-          ? "Locked"
-          : short
-            ? "Short on Fuel"
-            : routeBusy
-              ? "Route active"
-              : undefined;
+        const quote = resolveMissionQuote({ mission, state: snap });
+        b.disabled = !quote.available;
+        const status =
+          quote.reason === "locked"
+            ? "Locked"
+            : quote.reason === "short on fuel"
+              ? "Short on Fuel"
+              : quote.reason === "route active"
+                ? "Route active"
+                : undefined;
         renderShopEntry(b, {
           kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} stops` : "Contract",
           name: mission.label,
@@ -178,7 +178,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
           ],
           requires: mission.repReq > 0 ? [`${mission.repReq} Rep`] : [],
           ...(status === undefined ? {} : { status }),
-          locked,
+          locked: quote.reason === "locked",
         });
       }
     } else if (snap.phase === yardCategory) {
@@ -189,7 +189,8 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!item) continue;
         const currentEq = snap[item.type] ?? GAME_DATA.text.noneState;
         const owned = currentEq === item.name;
-        b.disabled = owned || snap.flux < item.cost;
+        const quote = resolveYardQuote({ itemKey: yardId, item, state: snap });
+        b.disabled = !quote.available;
         renderShopEntry(b, {
           kind: GAME_DATA.resources[item.type] ?? item.type,
           name: item.name,
