@@ -21,6 +21,7 @@ import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
 import { clampNum, finiteNum } from "./guards";
+import { devLog } from "./devLog";
 
 const HUB_ID = "hub";
 const HUB_NAME = "Scrapyard Outpost";
@@ -219,8 +220,18 @@ export class Voyage {
 
   evaluateSurvival(): Phase | null {
     if (this.state.phase === "DIALOGUE") return null;
-    if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) return "DEAD";
-    if (!this.canSurvive()) return "STRANDED";
+    if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) {
+      if (this.state.phase !== "DEAD") {
+        devLog.warn("voyage", `wrecked at waypoint ${this.state.jumpCount}: hull destroyed`);
+      }
+      return "DEAD";
+    }
+    if (!this.canSurvive()) {
+      if (this.state.phase !== "STRANDED") {
+        devLog.warn("voyage", `wrecked at waypoint ${this.state.jumpCount}: stranded`);
+      }
+      return "STRANDED";
+    }
     return null;
   }
 
@@ -286,8 +297,7 @@ export class Voyage {
     if (quote.menuTarget !== undefined) return { isMenu: true, menuTarget: quote.menuTarget };
     if (quote.invalid !== undefined) {
       const msg = `${quote.id}: ${quote.invalid}`;
-      // eslint-disable-next-line no-console
-      console.error(`[voyage] settleQuote rejected: ${msg}`);
+      devLog.error("voyage", `settleQuote rejected: ${msg}`);
       return { isMenu: false, success: false, logText: `Action failed: ${msg}` };
     }
     if (!quote.available) return { isMenu: false, success: false };
@@ -565,6 +575,7 @@ export class Voyage {
   resetState(id?: DifficultyId): void {
     this.state = createInitialState(this.config);
     const rules = this.difficulty.rules(id);
+    devLog.info("voyage", `voyage started (${rules.id})`);
     this.state.difficulty = rules.id;
     this.state.fuel = rules.startFuel;
     this.state.hull = rules.startHull;

@@ -8,6 +8,7 @@ import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
 import type { DifficultyModule } from "./difficulty";
 import type { ActionQuote } from "./actionQuote";
+import { devLog } from "./devLog";
 import type {
   ActionId,
   DifficultyId,
@@ -222,6 +223,7 @@ export class EngineService {
     }
     this.hooks[currentPhase]?.onExit?.();
     this.voyage.setPhase(newPhase);
+    if (newPhase !== currentPhase) devLog.info("engine", `phase ${currentPhase} -> ${newPhase}`);
     this.hooks[newPhase]?.onEnter?.();
     this.updateUI();
     return true;

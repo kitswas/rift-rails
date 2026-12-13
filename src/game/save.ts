@@ -101,7 +101,7 @@ export class SaveSystem {
     const restore = this.restoreHostStorage;
     if (!restore) return;
     const { storage: fitted, dropped } = fitHostStorage(storage);
-    if (dropped) this.warn?.("Plugin storage truncated to the host budget on restore.");
+    if (dropped) devLog.warn("plugins", "Plugin storage truncated to the host budget on restore.");
     restore(fitted);
   }
 

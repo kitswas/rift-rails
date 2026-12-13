@@ -10,6 +10,7 @@ import eventHorizonSource from "./audio/event-horizon.rb?raw";
 import sfxSource from "./audio/sfx.rb?raw";
 import type { AmbientMode } from "./types";
 import { BOOT_TIMEOUT_MS } from "./policy";
+import { devLog } from "./devLog";
 
 // Page-relative: itch.io mounts the game under /html/<id>/, not the host root.
 const BASE = new URL("./sonic-pi/", document.baseURI).href;
@@ -62,7 +63,11 @@ export class SonicPiAudio {
         await session.run(`set :sfx_amp, 1.0\n${SFX_PROGRAM}`, { group: 3 });
         this.ready = true;
       } catch (e) {
-        console.warn("Sonic Pi audio unavailable:", e instanceof Error ? e.message : String(e));
+        devLog.warn(
+          "audio",
+          "Sonic Pi audio unavailable:",
+          e instanceof Error ? e.message : String(e),
+        );
       } finally {
         this.starting = null;
       }
@@ -95,7 +100,7 @@ export class SonicPiAudio {
         const runtime = await rt.loadRuntime(BASE, { sources: ["white"] });
         const engine = await app.bootEngine({}, { runtime });
         return app.createLiveSession(runtime, engine, {
-          error: (e: { message?: string }) => console.warn("Sonic Pi:", e?.message ?? e),
+          error: (e: { message?: string }) => devLog.warn("audio", "Sonic Pi:", e?.message ?? e),
         });
       })();
       const timeout = new Promise<never>((_, reject) => {
