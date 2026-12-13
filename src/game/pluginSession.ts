@@ -11,6 +11,7 @@
 import { fetchVerifiedPluginZip, isEntryCompatible } from "./pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "./pluginRegistry";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
+import type { PluginStopReason } from "./workerProtocol";
 
 export type PluginStatus =
   | "available"
@@ -22,12 +23,10 @@ export type PluginStatus =
   | "stopped"
   | "failed";
 
-/** One plugin's shadow state. */
+/** One plugin's shadow state. Running is a host fact, not stored here. */
 export interface PluginRecord {
   /** The artifact was downloaded, hashed and matched to the registry. */
   verified: boolean;
-  /** The plugin is mounted and running in the host. */
-  active: boolean;
   /** An operation (verify/mount/unmount) is in flight. */
   busy: boolean;
   /** Last failure reason; empty when healthy. Cleared by a retry. */
@@ -39,6 +38,8 @@ export interface PluginRecord {
 export interface PluginView extends PluginRecord {
   id: string;
   enabled: boolean;
+  /** Host fact: the worker for this plugin is mounted right now. */
+  running: boolean;
   status: PluginStatus;
 }
 
@@ -61,6 +62,8 @@ export interface PluginMounter {
   loadZip(bytes: ArrayBuffer): Promise<unknown>;
   disable(id: string, reason: string): void;
   waitUntilStopped(id: string): Promise<void>;
+  /** Optional: lets reconcile and shutdown see plugins the registry forgot. */
+  listPlugins?(): Array<{ id: string; active: boolean }>;
 }
 
 export interface PluginSessionDeps {
@@ -69,11 +72,12 @@ export interface PluginSessionDeps {
   registryUrl?: () => string;
   storage?: SettingsStorage;
   log?: (msg: string) => void;
+  /** Wired to the save system so resume restores host storage before mounts. */
+  restoreHostStorage?: (storage: Record<string, Record<string, unknown>> | undefined) => void;
 }
 
 const EMPTY_RECORD: PluginRecord = {
   verified: false,
-  active: false,
   busy: false,
   reason: "",
   stopped: false,
@@ -102,6 +106,9 @@ export class PluginSession {
   private readonly registryUrl: () => string;
   private readonly storage: SettingsStorage | null;
   private readonly log: (msg: string) => void;
+  private readonly restoreHostStorage:
+    | ((storage: Record<string, Record<string, unknown>> | undefined) => void)
+    | undefined;
   private readonly records = new Map<string, PluginRecord>();
   private readonly listeners = new Set<(snapshot: PluginSnapshot) => void>();
   /** Verified zips shared by every surface, so onboarding never re-downloads. */
@@ -120,6 +127,7 @@ export class PluginSession {
       deps.storage ??
       (typeof localStorage === "undefined" ? null : (localStorage as SettingsStorage));
     this.log = deps.log ?? (() => {});
+    this.restoreHostStorage = deps.restoreHostStorage;
   }
 
   // ---- Membership ----------------------------------------------------------
@@ -173,7 +181,8 @@ export class PluginSession {
   view(id: string): PluginView {
     const record = this.records.get(id) ?? EMPTY_RECORD;
     const enabled = this.isEnabled(id);
-    return { id, enabled, ...record, status: deriveStatus(record, enabled) };
+    const running = this.mounter.isPluginActive(id);
+    return { id, enabled, ...record, running, status: deriveStatus(record, enabled, running) };
   }
 
   snapshot(): PluginSnapshot {
@@ -230,26 +239,23 @@ export class PluginSession {
     this.setRecord(id, { verified: true, busy: false, reason: "" });
   }
 
-  private markMounted(id: string): void {
-    this.setRecord(id, { active: true, busy: false, stopped: false, reason: "" });
-  }
-
   private markFailed(id: string, reason: string): void {
     this.setRecord(id, { busy: false, reason });
   }
 
   private markStopped(id: string): void {
     // A requested stop is a fresh outcome: an older failure no longer describes it.
-    this.setRecord(id, { active: false, busy: false, stopped: true, reason: "" });
+    this.setRecord(id, { busy: false, stopped: true, reason: "" });
   }
 
   /**
-   * Apply a host stop notification. The host classifies: an empty reason is an
-   * intentional stop, anything else is a failure it detected on its own.
+   * Apply a host stop notification. The host classifies the outcome; only an
+   * intentional stop (disable/unload) becomes "stopped", everything else is a
+   * failure with its detail.
    */
-  noteHostStop(id: string, reason: string): void {
-    if (reason) this.markFailed(id, reason);
-    else this.markStopped(id);
+  noteHostStop(id: string, reason: PluginStopReason): void {
+    if (reason.outcome === "disabled" || reason.outcome === "unload") this.markStopped(id);
+    else this.markFailed(id, reason.detail || reason.outcome);
   }
 
   private emit(): void {
@@ -328,10 +334,12 @@ export class PluginSession {
         this.log(`Plugin not verified: ${entry.id}`);
         return;
       }
+      this.setRecord(entry.id, { busy: true, reason: "", stopped: false });
       try {
         await this.mounter.waitUntilStopped(entry.id);
         await this.mounter.loadZip(bytes);
         await this.update((enabled) => enabled.add(entry.id));
+        this.setRecord(entry.id, { busy: false, stopped: false, reason: "" });
         this.log(`Plugin enabled: ${entry.id}`);
       } catch (err) {
         // Keep the id persisted: a failed mount must not silently unsave a plugin.
@@ -378,9 +386,6 @@ export class PluginSession {
         );
       }
     });
-    // Boot is a mount too: record every plugin that is actually running, so the
-    // panel does not read a live plugin as merely "enabled".
-    for (const id of loaded) this.markMounted(id);
     // Commit the first-run list only when every default actually loaded: a
     // transient failure must be retried on the next boot, not silently skipped.
     const allLoaded = results.every((result) => result.status === "fulfilled");
@@ -396,6 +401,12 @@ export class PluginSession {
   /** Make the mounted plugin set match `wantedIds` exactly, then persist it. */
   async reconcile(wantedIds: string[]): Promise<void> {
     const wanted = new Set(wantedIds);
+    const known = new Set(this.registry().plugins.map((entry) => entry.id));
+    // The registry may have dropped a plugin since it mounted: unmount it even
+    // though there is no entry left to iterate.
+    for (const plugin of this.mounter.listPlugins?.() ?? []) {
+      if (plugin.active && !known.has(plugin.id)) await this.setEnabled(plugin.id, false);
+    }
     for (const entry of this.registry().plugins) {
       if (wanted.has(entry.id) && !this.mounter.isPluginActive(entry.id)) {
         await this.setEnabled(entry.id, true);
@@ -409,20 +420,43 @@ export class PluginSession {
     });
   }
 
-  /** Disable every mounted registry plugin and wait for each worker to stop. */
+  /** Disable every mounted plugin and wait for each worker to stop. */
   async shutdownAll(): Promise<void> {
-    const mounted = this.registry()
-      .plugins.map((entry) => entry.id)
-      .filter((id) => this.mounter.isPluginActive(id));
+    const mounted = this.mounter.listPlugins
+      ? this.mounter
+          .listPlugins()
+          .filter((plugin) => plugin.active)
+          .map((plugin) => plugin.id)
+      : this.registry()
+          .plugins.map((entry) => entry.id)
+          .filter((id) => this.mounter.isPluginActive(id));
     for (const id of mounted) this.mounter.disable(id, "session-shutdown");
     await Promise.all(mounted.map((id) => this.mounter.waitUntilStopped(id)));
   }
+
+  /**
+   * Resume a saved voyage: stop everything, restore the saved host storage,
+   * then reconcile to the saved membership. Resolves after the membership write
+   * lands, so the caller can start the engine knowing cargo is final.
+   */
+  async resume(saved: {
+    enabledPlugins?: string[];
+    hostStorage?: Record<string, Record<string, unknown>> | null;
+  }): Promise<void> {
+    await this.shutdownAll();
+    this.restoreHostStorage?.(saved.hostStorage ?? undefined);
+    const wanted = (saved.enabledPlugins ?? this.enabledForSave()).filter(
+      (id) => id !== TUTORIAL_PLUGIN_ID,
+    );
+    await this.reconcile(wanted);
+    await this.flush();
+  }
 }
 
-function deriveStatus(record: PluginRecord, enabled: boolean): PluginStatus {
-  if (record.reason) return "failed";
+function deriveStatus(record: PluginRecord, enabled: boolean, running: boolean): PluginStatus {
   if (record.busy) return enabled ? "mounting" : "verifying";
-  if (record.active) return "ready";
+  if (running) return "ready";
+  if (record.reason) return "failed";
   if (record.stopped) return "stopped";
   if (record.verified) return enabled ? "enabled" : "verified";
   if (enabled) return "enabled";

@@ -259,6 +259,7 @@ const session = new PluginSession({
   registry: () => pluginRegistryRef,
   registryUrl: () => registryUrl,
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
+  restoreHostStorage: (storage) => save.applyHostStorage(storage),
 });
 const tutorial = createTutorial({
   host,
@@ -1285,19 +1286,10 @@ function bind(): void {
           }
         }
         if (saved) {
-          // Drop mounted plugins first: their in-memory storage caches predate
-          // the restored save and would write stale values back over it.
-          const mounted = pluginRegistryRef.plugins
-            .map((entry) => entry.id)
-            .filter((id) => host.isPluginActive(id));
-          for (const id of mounted) host.disable(id, "resuming");
-          await Promise.all(mounted.map((id) => host.waitUntilStopped(id)));
-          if (saved.hostStorage) save.applyHostStorage(saved.hostStorage);
-          await session.reconcile(
-            (saved.enabledPlugins ?? session.enabledForSave()).filter(
-              (id) => id !== TUTORIAL_PLUGIN_ID,
-            ),
-          );
+          // Resume owns the order: stop every worker, restore host storage,
+          // then reconcile to the saved cargo. It resolves after the
+          // membership write, so ignite() starts with final plugin state.
+          await session.resume(saved);
         }
         voyageActive = true;
         refreshPluginsPanel();

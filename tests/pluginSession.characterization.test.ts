@@ -1,12 +1,10 @@
 // Characterization of the plugin session: boot, resume, tutorial membership,
 // toggle races, failure handling and save membership.
 //
-// This file pins today's externally visible behavior, not the internals. Two
-// known gaps are deliberately NOT pinned as correct:
-// - a crashed plugin currently reads as "stopped" in the UI (main.ts maps
-//   onChange to markStopped); only the host-level onChange fact is asserted;
-// - the boot path never calls markMounted; boot tests assert host membership
-//   and the stored list only.
+// This file pins externally visible behavior, not the internals. Host-level
+// facts are asserted directly (membership, active ids, onChange) so the shadow
+// lifecycle can be fixed without rewriting these tests: P3 now derives running
+// from the host and reports crashes as failed.
 import JSZip from "jszip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
@@ -315,9 +313,9 @@ describe("boot membership", () => {
 });
 
 describe("resume reconciliation", () => {
-  // The resume block is inline in src/main.ts (~1264-1279): its composition
-  // cannot be invoked at P0. These pin the host-level facts that composition
-  // depends on, plus the saved-list-wins behavior of the session reconciler.
+  // The resume composition now lives in PluginSession.resume; its ordering is
+  // characterized in tests/pluginSession.test.ts. These pin the host-level
+  // facts it depends on, plus the saved-list-wins behavior of the reconciler.
   it("reconcile makes the saved list win over the local one", async () => {
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["resume-local"]));
     const zips = new Map<string, ArrayBuffer>([
@@ -541,7 +539,10 @@ describe("host stops failing plugins", () => {
 
     expect(host.isPluginActive(id)).toBe(false);
     expect(removals).toContain(id);
-    expect(onChange).toHaveBeenCalledWith(id, expect.stringContaining("worker crashed"));
+    expect(onChange).toHaveBeenCalledWith(id, {
+      outcome: "worker-error",
+      detail: expect.stringContaining("worker crashed"),
+    });
   });
 
   it("stops a plugin whose mount times out and notifies onChange", async () => {
@@ -568,7 +569,10 @@ describe("host stops failing plugins", () => {
       await vi.advanceTimersByTimeAsync(PLUGIN_SHUTDOWN_TIMEOUT_MS);
 
       expect(host.isPluginActive(id)).toBe(false);
-      expect(onChange).toHaveBeenCalledWith(id, "mount timed out");
+      expect(onChange).toHaveBeenCalledWith(id, {
+        outcome: "mount-timeout",
+        detail: "mount timed out",
+      });
     } finally {
       vi.useRealTimers();
     }

@@ -50,6 +50,7 @@ function makeSession(
     storage?: SettingsStorage;
     mounter?: PluginMounter;
     registry?: PluginRegistryEntry[];
+    restoreHostStorage?: (storage: Record<string, Record<string, unknown>> | undefined) => void;
   } = {},
 ): PluginSession {
   return new PluginSession({
@@ -57,6 +58,7 @@ function makeSession(
     registry: () => ({ version: 1, plugins: options.registry ?? [] }),
     registryUrl: () => "registry.json",
     ...(options.storage ? { storage: options.storage } : {}),
+    ...(options.restoreHostStorage ? { restoreHostStorage: options.restoreHostStorage } : {}),
   });
 }
 
@@ -210,5 +212,101 @@ describe("PluginSession operations", () => {
 
     expect(disabled.sort()).toEqual(["a", "b"]);
     expect(stopped.sort()).toEqual(["a", "b"]);
+  });
+
+  it("also shuts down mounted plugins the registry forgot when the host lists them", async () => {
+    const active = new Set(["known", "orphan"]);
+    const disabled: string[] = [];
+    const session = makeSession({
+      registry: [entry("known")],
+      mounter: stubMounter({
+        isPluginActive: (id) => active.has(id),
+        listPlugins: () => [...active].map((id) => ({ id, active: true })),
+        disable: (id) => {
+          disabled.push(id);
+          active.delete(id);
+        },
+      }),
+    });
+
+    await session.shutdownAll();
+
+    expect(disabled.sort()).toEqual(["known", "orphan"]);
+  });
+
+  it("derives running from the host, so a fresh onboard reads ready", async () => {
+    const plugin = entry("derive-running");
+    const active = new Set<string>();
+    const session = makeSession({
+      registry: [plugin],
+      mounter: stubMounter({
+        isPluginActive: (id) => active.has(id),
+        loadZip: async () => {
+          active.add(plugin.id);
+          return {};
+        },
+      }),
+    });
+
+    await session.verify(plugin);
+    await session.onboard(plugin);
+
+    expect(session.view(plugin.id)).toMatchObject({ running: true, status: "ready" });
+  });
+
+  it("reconciles active plugins the registry no longer knows", async () => {
+    const active = new Set(["orphan"]);
+    const session = makeSession({
+      registry: [],
+      mounter: stubMounter({
+        isPluginActive: (id) => active.has(id),
+        listPlugins: () => [...active].map((id) => ({ id, active: true })),
+        disable: (id) => active.delete(id),
+      }),
+    });
+
+    await session.reconcile([]);
+
+    expect(active.size).toBe(0);
+  });
+
+  it("resumes by stopping, restoring storage, then mounting the saved list", async () => {
+    const events: string[] = [];
+    let restored: Record<string, Record<string, unknown>> | undefined;
+    const active = new Set(["resume-old"]);
+    const session = makeSession({
+      registry: [entry("resume-keep")],
+      storage: fakeStorage({ [ENABLED_KEY]: JSON.stringify(["resume-local"]) }),
+      restoreHostStorage: (storage) => {
+        events.push("restore");
+        restored = storage;
+      },
+      mounter: stubMounter({
+        isPluginActive: (id) => active.has(id),
+        listPlugins: () => [...active].map((id) => ({ id, active: true })),
+        disable: (id) => {
+          events.push(`disable:${id}`);
+          active.delete(id);
+        },
+        waitUntilStopped: async (id) => {
+          events.push(`stopped:${id}`);
+        },
+        loadZip: async () => {
+          events.push("mount");
+          active.add("resume-keep");
+          return {};
+        },
+      }),
+    });
+
+    await session.resume({
+      enabledPlugins: ["resume-keep"],
+      hostStorage: { "resume-keep": { token: "saved" } },
+    });
+
+    expect(events.indexOf("stopped:resume-old")).toBeLessThan(events.indexOf("restore"));
+    expect(events.indexOf("restore")).toBeLessThan(events.indexOf("mount"));
+    expect(restored).toEqual({ "resume-keep": { token: "saved" } });
+    expect(session.enabled).toEqual(["resume-keep"]);
   });
 });
