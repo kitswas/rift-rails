@@ -4,7 +4,14 @@ import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
-import type { ActionId, ActionRule, GameConfig, SaveState } from "../src/game/types";
+import type {
+  ActionId,
+  ActionRule,
+  GameAction,
+  GameConfig,
+  ResourceKey,
+  SaveState,
+} from "../src/game/types";
 import { createInitialState, Voyage } from "../src/game/voyage";
 import type { ActionQuote, QuoteSettlement } from "../src/game/actionQuote";
 
@@ -86,9 +93,32 @@ type LegacyResult =
 
 /**
  * Legacy reference: the settlement body exactly as Voyage.executeAction ran it
- * before quotes. It reads the action and the live state directly, so it is an
- * independent oracle for the quote path - kept only for this proof.
+ * before quotes, including the cost and affordability helpers it used. It reads
+ * the action and the live state directly, so it is an independent oracle for
+ * the quote path - kept only for this proof.
  */
+function legacyActualCost(voyage: Voyage, rule: ActionRule): number {
+  const raw = rule.amount(voyage.state, GAME_DATA.config, voyage.getDifficultyRules());
+  const exoName = REGISTRY.getYardItem("exo")?.name;
+  if (rule.res === "hull" && voyage.state.module === exoName) {
+    return Math.round(raw * GAME_DATA.config.EXO_DMG_MULT);
+  }
+  return raw;
+}
+
+function legacyCanAfford(voyage: Voyage, act: GameAction): boolean {
+  for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
+    const current = voyage.state[rKey as ResourceKey];
+    if (typeof current === "number" && typeof rVal === "number" && current < rVal) return false;
+    if (typeof rVal === "string" && current !== rVal) return false;
+    if (typeof rVal === "number" && typeof current !== "number") return false;
+  }
+  for (const rule of act.consumes) {
+    if (voyage.state[rule.res] < legacyActualCost(voyage, rule)) return false;
+  }
+  return true;
+}
+
 function legacyExecuteAction(actionId: ActionId, voyage: Voyage, config: GameConfig): LegacyResult {
   const act = REGISTRY.getAction(actionId);
   if (!act) return { isMenu: false, success: false };
@@ -100,7 +130,7 @@ function legacyExecuteAction(actionId: ActionId, voyage: Voyage, config: GameCon
   const checkRules = (rules: ActionRule[] | undefined): string | null => {
     if (!rules) return null;
     for (const rule of rules) {
-      const cost = voyage.getActualCost(rule);
+      const cost = legacyActualCost(voyage, rule);
       if (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0)
         return `invalid amount for ${rule.res}`;
     }
@@ -119,10 +149,10 @@ function legacyExecuteAction(actionId: ActionId, voyage: Voyage, config: GameCon
       return null;
     })();
   if (bad) return invalid(`${actionId}: ${bad}`);
-  if (!voyage.canAffordAction(act)) return { isMenu: false, success: false };
+  if (!legacyCanAfford(voyage, act)) return { isMenu: false, success: false };
 
   for (const rule of act.consumes) {
-    voyage.state[rule.res] -= voyage.getActualCost(rule);
+    voyage.state[rule.res] -= legacyActualCost(voyage, rule);
   }
 
   const roll = voyage.hooks.random?.() ?? 0.5;
@@ -140,7 +170,7 @@ function legacyExecuteAction(actionId: ActionId, voyage: Voyage, config: GameCon
   } else {
     if (act.failConsumes) {
       for (const rule of act.failConsumes) {
-        voyage.state[rule.res] -= voyage.getActualCost(rule);
+        voyage.state[rule.res] -= legacyActualCost(voyage, rule);
       }
     }
     sound = "damage";

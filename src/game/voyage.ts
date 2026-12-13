@@ -2,14 +2,11 @@ import type { ConduitDeck } from "./conduit";
 import type { Registry } from "./registry";
 import type {
   ActionId,
-  ActionRule,
   DifficultyId,
-  GameAction,
   GameConfig,
   MissionDefinition,
   NumericResource,
   Phase,
-  ResourceKey,
   SaveState,
   SerializedVoyage,
   TierKey,
@@ -171,40 +168,9 @@ export class Voyage {
     );
   }
 
-  private exoName(): string | undefined {
-    return this.registry.getYardItem("exo")?.name;
-  }
-
-  applyMitigation(resourceKey: NumericResource, rawAmount: number): number {
-    if (resourceKey === "hull" && this.state.module === this.exoName()) {
-      return Math.round(rawAmount * this.config.EXO_DMG_MULT);
-    }
-    return rawAmount;
-  }
-
-  getActualCost(rule: ActionRule): number {
-    return this.applyMitigation(
-      rule.res,
-      rule.amount(this.state, this.config, this.getDifficultyRules()),
-    );
-  }
-
   private node(): { exploreCost: number; actions: ActionId[] } {
     const n = this.registry.getNode(this.state.dimId);
     return { exploreCost: n?.exploreCost ?? 1, actions: n?.actions ?? [] };
-  }
-
-  canAffordAction(act: GameAction): boolean {
-    for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
-      const current = this.state[rKey as ResourceKey];
-      if (typeof current === "number" && typeof rVal === "number" && current < rVal) return false;
-      if (typeof rVal === "string" && current !== rVal) return false;
-      if (typeof rVal === "number" && typeof current !== "number") return false;
-    }
-    for (const rule of act.consumes) {
-      if (this.state[rule.res] < this.getActualCost(rule)) return false;
-    }
-    return true;
   }
 
   canSurvive(): boolean {
