@@ -23,6 +23,16 @@ export interface FittedHostStorage {
   dropped: boolean;
 }
 
+/** Define an own enumerable data property, so keys like "__proto__" cannot hit a setter. */
+function setOwn<T>(target: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
+
 /** Clamp host storage to the shared budget. The host remains the live authority. */
 export function fitHostStorage(
   storage: Record<string, Record<string, unknown>>,
@@ -78,13 +88,13 @@ export function fitHostStorage(
         exhausted = true;
         break;
       }
-      fittedBag[key] = cloned;
+      setOwn(fittedBag, key, cloned);
       keys += 1;
       pluginBytes += size;
       appBytes += size;
     }
     if (exhausted) break;
-    fitted[id] = fittedBag;
+    setOwn(fitted, id, fittedBag);
   }
   return { storage: fitted, dropped };
 }

@@ -129,3 +129,37 @@ describe("fitHostStorage malformed bags and values", () => {
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
   });
 });
+
+describe("fitHostStorage prototype-named keys", () => {
+  it("keeps a bag key named __proto__ as an own property", () => {
+    const bag = JSON.parse('{"__proto__": {"kept": true}}') as Record<string, unknown>;
+    const { storage, dropped } = fitHostStorage({ p: bag });
+    const fittedBag = storage["p"] ?? {};
+    expect(Object.hasOwn(fittedBag, "__proto__")).toBe(true);
+    expect(fittedBag["__proto__"]).toEqual({ kept: true });
+    expect(dropped).toBe(false);
+  });
+
+  it("keeps a plugin id named __proto__ as an own property", () => {
+    const input = JSON.parse('{"__proto__": {"kept": true}}') as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const { storage, dropped } = fitHostStorage(input);
+    expect(Object.hasOwn(storage, "__proto__")).toBe(true);
+    expect(storage["__proto__"]).toEqual({ kept: true });
+    expect(dropped).toBe(false);
+  });
+
+  it("does not pollute Object.prototype and returns ordinary objects", () => {
+    const input = JSON.parse('{"__proto__": {"__proto__": {"polluted": true}}}') as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const { storage } = fitHostStorage(input);
+    expect(Object.hasOwn(Object.prototype, "polluted")).toBe(false);
+    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+    expect(Object.getPrototypeOf(storage)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(storage["__proto__"])).toBe(Object.prototype);
+  });
+});
