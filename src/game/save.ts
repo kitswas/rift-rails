@@ -4,6 +4,7 @@ import { isRecord } from "./guards";
 import type { Voyage } from "./voyage";
 import type { SoundFXService } from "./audio";
 import { fitHostStorage } from "./pluginStorageBudget";
+import type { FittedHostStorage } from "./pluginStorageBudget";
 import type { TimerDeps, Timers } from "./timing";
 import { makeTimers } from "./timing";
 import { SAVE_VERSION, VoyageArchive } from "./archive";
@@ -14,7 +15,7 @@ export interface SaveDeps extends TimerDeps {
   voyage: Voyage;
   getEnabledPlugins?: () => string[];
   getHostStorage?: () => Record<string, Record<string, unknown>>;
-  restoreHostStorage?: (storage: Record<string, Record<string, unknown>>) => void;
+  restoreHostStorage?: (storage: FittedHostStorage) => void;
   waitForIdle?: () => Promise<void>;
   sound?: Pick<SoundFXService, "prefsSnapshot">;
   log?: (msg: string) => void;
@@ -33,9 +34,7 @@ export class SaveSystem {
   private readonly voyage: Voyage;
   private readonly getEnabledPlugins: (() => string[]) | undefined;
   private readonly getHostStorage: (() => Record<string, Record<string, unknown>>) | undefined;
-  private readonly restoreHostStorage:
-    | ((storage: Record<string, Record<string, unknown>>) => void)
-    | undefined;
+  private readonly restoreHostStorage: ((storage: FittedHostStorage) => void) | undefined;
   private readonly setTimeoutFn: Timers["setTimeoutFn"];
   private readonly waitForIdle: (() => Promise<void>) | undefined;
   private readonly sound: Pick<SoundFXService, "prefsSnapshot"> | undefined;

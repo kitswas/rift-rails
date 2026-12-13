@@ -1280,7 +1280,7 @@ function bind(): void {
         }
         voyageActive = true;
         refreshPluginsPanel();
-        engine.ignite();
+        engine.ignite(undefined, saved);
         if (saved?.tutorialInProgress) {
           voyage.setTutorialInProgress(false);
           save.save();

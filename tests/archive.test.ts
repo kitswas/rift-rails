@@ -366,3 +366,49 @@ describe("VoyageArchive clear and presence", () => {
     expect(archive.hasDocument()).toBe(false);
   });
 });
+
+describe("VoyageArchive read cache", () => {
+  function countingArchive(raw?: string) {
+    const storage = makeStorage();
+    if (raw !== undefined) storage.map.set(VoyageArchive.STORAGE_KEY, raw);
+    let reads = 0;
+    const getItem = storage.getItem;
+    storage.getItem = (key) => {
+      if (key === VoyageArchive.STORAGE_KEY) reads += 1;
+      return getItem(key);
+    };
+    return { storage, archive: new VoyageArchive({ storage }), reads: () => reads };
+  }
+
+  it("reads the key once and shares the document", () => {
+    const { archive, reads } = countingArchive(JSON.stringify(validPayload()));
+    const first = archive.read();
+    expect(archive.read()).toBe(first);
+    expect(archive.hasDocument()).toBe(true);
+    expect(reads()).toBe(1);
+  });
+
+  it("re-reads after a write", () => {
+    const { archive, reads } = countingArchive();
+    expect(archive.read()).toEqual({ status: "missing" });
+    expect(archive.write(document())).toBe("ok");
+    expect(archive.read().status).toBe("ok");
+    expect(reads()).toBe(2);
+  });
+
+  it("re-reads after an import", () => {
+    const { archive, reads } = countingArchive();
+    expect(archive.read()).toEqual({ status: "missing" });
+    expect(archive.importDocument(JSON.stringify(validPayload()))).toBe("ok");
+    expect(archive.read().status).toBe("ok");
+    expect(reads()).toBe(2);
+  });
+
+  it("re-reads after clear", () => {
+    const { archive, reads } = countingArchive(JSON.stringify(validPayload()));
+    expect(archive.read().status).toBe("ok");
+    archive.clear();
+    expect(archive.read()).toEqual({ status: "missing" });
+    expect(reads()).toBe(2);
+  });
+});

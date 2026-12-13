@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { fitHostStorage } from "../src/game/pluginStorageBudget";
 import { PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
@@ -85,6 +86,29 @@ describe("fitHostStorage byte budgets", () => {
     expect(total).toBeLessThanOrEqual(maxBytesAll);
     expect(Object.keys(storage).length).toBeLessThan(6);
     expect(dropped).toBe(true);
+  });
+});
+
+describe("fitHostStorage idempotence", () => {
+  // Short keys keep fast-check away from prototype-named keys, which the
+  // dedicated tests above already cover.
+  const storageArb = fc.dictionary(
+    fc.string({ maxLength: 8 }),
+    fc.dictionary(fc.string({ maxLength: 8 }), fc.jsonValue({ maxDepth: 2 })),
+    { maxKeys: 4 },
+  );
+
+  it("fit(fit(x)) equals fit(x), and nothing is left to drop", () => {
+    fc.assert(
+      fc.property(storageArb, (input) => {
+        const once = fitHostStorage(input);
+        const twice = fitHostStorage(once.storage);
+        expect(twice.storage).toEqual(once.storage);
+        // "fits" has no standalone predicate; nothing left to drop is it.
+        expect(twice.dropped).toBe(false);
+      }),
+      { numRuns: 100 },
+    );
   });
 });
 
