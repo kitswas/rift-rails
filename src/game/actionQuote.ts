@@ -13,6 +13,7 @@ import type {
   Phase,
   ResourceKey,
   SaveState,
+  TierKey,
   YardItem,
 } from "./types";
 
@@ -267,5 +268,133 @@ export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
         : routeBusy
           ? { reason: "route active" }
           : {}),
+  };
+}
+
+export interface TravelQuoteContext {
+  state: SaveState;
+  config: GameConfig;
+  /** Phase permission for the control; folded into availability. */
+  allowed: boolean;
+}
+
+/** The Rift Jump control: one Fuel cost, no roll. */
+export function resolveTravelQuote(ctx: TravelQuoteContext): ActionQuote {
+  const { state, config, allowed } = ctx;
+  const cost = config.TRAVEL_BASE_FUEL_COST + state.engineTier * config.TRAVEL_TIER_MULT;
+  const affordable = state.fuel >= cost;
+  return {
+    source: "travel",
+    id: "travel",
+    label: "Rift Jump",
+    requirements: [],
+    costs: [{ res: "fuel", amount: cost }],
+    gains: [],
+    failCosts: [],
+    odds: null,
+    available: allowed && affordable,
+    ...(allowed && affordable ? {} : { reason: affordable ? "not allowed" : "cannot afford fuel" }),
+  };
+}
+
+export interface SurveyQuoteContext {
+  state: SaveState;
+  exploreCost: number;
+  allowed: boolean;
+}
+
+/** The Survey control for the current Realm. */
+export function resolveSurveyQuote(ctx: SurveyQuoteContext): ActionQuote {
+  const { state, exploreCost, allowed } = ctx;
+  const affordable = state.energy >= exploreCost;
+  return {
+    source: "survey",
+    id: "survey",
+    label: "Survey",
+    requirements: [],
+    costs: [{ res: "energy", amount: exploreCost }],
+    gains: [],
+    failCosts: [],
+    odds: null,
+    available: allowed && affordable,
+    ...(allowed && affordable
+      ? {}
+      : { reason: affordable ? "not allowed" : "cannot afford energy" }),
+  };
+}
+
+export interface DesperateQuoteContext {
+  state: SaveState;
+  config: GameConfig;
+  rules: DifficultyRules;
+  allowed: boolean;
+}
+
+/** The Desperate Measure control: strip Hull for Fuel when travel is out of reach. */
+export function resolveDesperateQuote(ctx: DesperateQuoteContext): ActionQuote {
+  const { state, config, rules, allowed } = ctx;
+  const cost = Math.max(1, config.DESPERATE_HULL_COST + rules.desperateHullCostDelta);
+  // Must leave Hull above the cost: scavenging never takes the last plates.
+  const canPay = state.hull > cost;
+  return {
+    source: "desperate",
+    id: "desperate",
+    label: "Desperate Measure",
+    requirements: [],
+    costs: [{ res: "hull", amount: cost }],
+    gains: [{ res: "fuel", amount: config.DESPERATE_FUEL_YIELD }],
+    failCosts: [],
+    odds: null,
+    available: allowed && canPay,
+    ...(allowed && canPay ? {} : { reason: canPay ? "not allowed" : "not enough hull" }),
+  };
+}
+
+export interface ForgeQuoteContext {
+  tierKey: TierKey;
+  state: SaveState;
+  config: GameConfig;
+  allowed: boolean;
+}
+
+/**
+ * The Forge control for one tier. The Engine quote carries the next jump's
+ * Fuel cost as an advisory requirement so the UI can warn without re-deriving
+ * the travel formula.
+ */
+export function resolveForgeQuote(ctx: ForgeQuoteContext): ActionQuote {
+  const { tierKey, state, config, allowed } = ctx;
+  const tier = state[tierKey];
+  const maxed = tier >= config.MAX_TIER;
+  const cost = (tier + 1) * config.FORGE_BASE_FLUX_COST;
+  const affordable = state.flux >= cost;
+  const isEngine = tierKey === "engineTier";
+  const nextJumpCost = config.TRAVEL_BASE_FUEL_COST + (tier + 1) * config.TRAVEL_TIER_MULT;
+  return {
+    source: "forge",
+    id: isEngine ? "forge_engine" : "forge_weapon",
+    label: isEngine ? "Forge Engine" : "Forge Weapon",
+    requirements: isEngine
+      ? [
+          {
+            key: "fuel",
+            required: nextJumpCost,
+            current: state.fuel,
+            met: state.fuel >= nextJumpCost,
+          },
+        ]
+      : [],
+    costs: maxed ? [] : [{ res: "flux", amount: cost }],
+    gains: [],
+    failCosts: [],
+    odds: null,
+    available: allowed && !maxed && affordable,
+    ...(maxed
+      ? { reason: "maxed" }
+      : !affordable
+        ? { reason: "cannot afford flux" }
+        : allowed
+          ? {}
+          : { reason: "not allowed" }),
   };
 }
