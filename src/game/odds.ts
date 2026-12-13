@@ -12,5 +12,8 @@ export function hitChance(
   const progress = maxTier > 0 ? Math.log1p(clampedTier) / Math.log1p(maxTier) : 1;
   const chance = base + (ceiling - base) * progress + delta;
   // Whole percentage points only: players should never hold a fraction in mind.
-  return Math.round(Math.min(ceiling, Math.max(0, chance)) * 100) / 100;
+  const points = Math.round(Math.min(ceiling, Math.max(0, chance)) * 100);
+  // Rounding can land one point above a ceiling that is not a whole percentage,
+  // so step back once rather than hand back a chance above the ceiling.
+  return (points / 100 > ceiling ? points - 1 : points) / 100;
 }
