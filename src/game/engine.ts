@@ -2,6 +2,7 @@ import type { PhaseMachineDeps } from "./phaseMachine";
 import type { Registry } from "./registry";
 import type { Voyage } from "./voyage";
 import type { SaveSystem } from "./save";
+import type { PersistedPayload } from "./archive";
 import type { SoundFXService } from "./audio";
 import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
@@ -356,12 +357,16 @@ export class EngineService {
     this.deps.afterUpdateUI?.();
   }
 
-  ignite(preset?: DifficultyPreset): void {
+  /**
+   * Start the voyage. `saved` is the already-loaded archive document: omit it
+   * to read the archive here, pass null when the caller read none.
+   */
+  ignite(preset?: DifficultyPreset, saved?: PersistedPayload | null): void {
     this.sound?.init();
     this.deps.showStarted?.(true);
-    const saved = this.save?.load() ?? null;
-    if (saved) {
-      this.voyage.loadState(saved);
+    const document = saved === undefined ? (this.save?.load() ?? null) : saved;
+    if (document) {
+      this.voyage.loadState(document);
       const snap = this.voyage.getSnapshot();
       this.fx?.applyThemeStyles(snap.dimName.split(" ")[0] ?? "");
       this.log(

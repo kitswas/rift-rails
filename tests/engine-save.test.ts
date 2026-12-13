@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EngineService } from "../src/game/engine";
 import type { EngineDeps } from "../src/game/engine";
 import { GAME_DATA } from "../src/game/data";
@@ -114,5 +114,64 @@ describe("EngineService corrupt save recovery", () => {
     // the wreck screen from here in the app.
     expect(voyage.getPhase()).toBe("DEAD");
     expect(storage.getItem(VoyageArchive.STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("reads the archive once across the title, Continue and ignite", () => {
+    const values = new Map<string, string>();
+    let reads = 0;
+    const storage = {
+      getItem: (key: string) => {
+        if (key === VoyageArchive.STORAGE_KEY) reads += 1;
+        return values.get(key) ?? null;
+      },
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    };
+    const registry = new Registry();
+    const conduit = new ConduitDeck({
+      runway: GAME_DATA.runway,
+      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
+      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: GAME_DATA.procedural.adjectives,
+      nouns: GAME_DATA.procedural.nouns,
+      random: () => 0.5,
+    });
+    conduit.init();
+    const voyage = new Voyage(registry, GAME_DATA.config, conduit);
+    const save = new SaveSystem({ storage, voyage });
+    save.save();
+    reads = 0;
+
+    // Title Continue label.
+    const saved = save.hasSave() ? save.load() : null;
+    // Continue handler.
+    if (save.hasSave()) save.load();
+
+    const engine = new EngineService({
+      registry,
+      config: GAME_DATA.config,
+      voyage,
+      deps: {
+        syncUI: () => {},
+        addMenuItem: () => "",
+        clearMenu: () => {},
+        syncActiveMenu: () => {},
+        syncSensors: () => {},
+        syncSettings: () => {},
+        disableAllButtons: () => {},
+        setChoices: () => {},
+        resetNav: () => {},
+        appendLog: () => {},
+      },
+      save,
+      phases: GAME_DATA.phases,
+      transitions: GAME_DATA.transitions,
+    });
+    const load = vi.spyOn(save, "load");
+    engine.ignite(undefined, saved);
+
+    expect(saved).not.toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    expect(reads).toBe(1);
   });
 });
