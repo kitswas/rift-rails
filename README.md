@@ -29,8 +29,9 @@
 ```sh
 pnpm install
 pnpm dev          # no network needed; Sonic Pi runtime is vendored
-pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:docs && pnpm check:glossary && pnpm check:worker
-pnpm test && pnpm test:e2e
+pnpm check        # format:check, typecheck, lint, check:docs, unit tests
+pnpm check:glossary && pnpm check:worker
+pnpm test:e2e
 pnpm balance      # headless player-model balance report; see docs/DIFFICULTY.md
 pnpm build        # output in dist/
 ```
