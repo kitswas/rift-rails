@@ -2,6 +2,7 @@
 import { GAME_DATA } from "../game/data";
 import type { Cutscene, SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
+import { MAX_LOG_ENTRIES } from "../game/policy";
 import { renderShopEntry } from "./shopEntry";
 
 const ids = GAME_DATA.dom.ids;
@@ -213,7 +214,6 @@ export function renderForge(s: SaveState, canForge: boolean): void {
   if (lbl) lbl.textContent = GAME_DATA.text.lblForge;
 }
 
-const MAX_LOG_ENTRIES = 200;
 export function appendLog(text: string, styleClass = cls.logSystem): void {
   const log = el("storyLog");
   if (!log) return;

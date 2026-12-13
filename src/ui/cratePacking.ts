@@ -2,6 +2,8 @@
 // magnitude, and first-fit places the boxes so the shelf has no hole a
 // smaller crate could fill.
 
+import { HEAVY_EXPONENT, MIN_EXPONENT, WIDE_EXPONENT } from "../game/policy";
+
 export interface Footprint {
   spanW: number;
   spanH: number;
@@ -21,11 +23,6 @@ export interface PackResult {
   /** Occupied cells / grid cells; 1 means a perfectly tight shelf. */
   fill: number;
 }
-
-// Tier edges are the exponent of the byte size (1 KiB, 10 KiB, 1 MiB).
-const MIN_EXPONENT = 3;
-const WIDE_EXPONENT = 4;
-const HEAVY_EXPONENT = 6;
 
 /** Footprint from order of magnitude: 1x1, wide 2x1, or 2x2. */
 export function crateFootprint(bytes: number): Footprint {

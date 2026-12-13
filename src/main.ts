@@ -11,6 +11,7 @@ import { SaveSystem } from "./game/save";
 import { readRecords, recordVoyage } from "./game/records";
 import { EngineService } from "./game/engine";
 import type { EngineDeps } from "./game/engine";
+import { ART_RESIZE_DEBOUNCE_MS } from "./game/policy";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
 import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
@@ -480,7 +481,6 @@ const syncSensors = (): void => {
     fx.applyThemeStyles(snap.dimName.split(" ")[0] ?? "");
   }
 };
-const ART_RESIZE_DEBOUNCE_MS = 150;
 let artResizeTimer: number | undefined;
 window.addEventListener("resize", () => {
   window.clearTimeout(artResizeTimer);

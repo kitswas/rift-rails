@@ -5,6 +5,7 @@ import { isEntryCompatible } from "../game/pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
 import { pluginSettings } from "../game/pluginSettings";
 import { PERMISSION_NOTES } from "../game/pluginPermissions";
+import { MAX_CRATE_COLUMNS, MIN_CRATE_COLUMNS, MIN_CRATE_PX } from "../game/policy";
 import { crateFootprint, packCrates, tierScales } from "./cratePacking";
 import { createSeal, sealGlyph } from "./seal";
 import type { PanelsHooks, PluginWorkflowDeps } from "./pluginWorkflow";
@@ -152,12 +153,6 @@ function formatCargoSize(bytes: number): string {
   // Whole kilobytes only: a manifest weight is not something to do decimals on.
   return `${Math.round(bytes / 1024)} KB`;
 }
-
-// ---- cargo bay shelf -------------------------------------------------------
-// A crate never shrinks below a readable floor; the shelf just fits fewer.
-const MIN_CRATE_PX = 132;
-const MIN_CRATE_COLUMNS = 2;
-const MAX_CRATE_COLUMNS = 4;
 
 // ---- cargo barcode ---------------------------------------------------------
 // Code 39: nine elements per character, alternating bar/space, three wide.

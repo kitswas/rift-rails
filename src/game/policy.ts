@@ -160,3 +160,32 @@ export const MAX_CHOICES = 2;
 
 /** Most storylines live at once (and in a save); 32 bounds the progress map and journal. */
 export const MAX_STORIES = 32;
+
+// ---- UI, timing and cargo tiers ----
+
+/** Story log entries kept in the DOM; 200 bounds nodes without dropping recent context. */
+export const MAX_LOG_ENTRIES = 200;
+
+/** Floor for one crate's shelf width; 132 px keeps the cargo label readable. */
+export const MIN_CRATE_PX = 132;
+
+/** Fewest crate columns on the shelf; 2 keeps the bay usable on narrow screens. */
+export const MIN_CRATE_COLUMNS = 2;
+
+/** Most crate columns on the shelf; 4 stops crates from stretching too wide. */
+export const MAX_CRATE_COLUMNS = 4;
+
+/** Resize debounce for the art panel; 150 ms coalesces a drag into one redraw. */
+export const ART_RESIZE_DEBOUNCE_MS = 150;
+
+/** Time allowed for the Sonic Pi engine to boot; 20000 ms covers loading the runtime. */
+export const BOOT_TIMEOUT_MS = 20000;
+
+/** Fallback byte-size exponent for an unknown crate; 3 is the 1 KiB floor. */
+export const MIN_EXPONENT = 3;
+
+/** Byte-size exponent where a crate turns wide (10 KiB). */
+export const WIDE_EXPONENT = 4;
+
+/** Byte-size exponent where a crate turns heavy 2x2 (1 MiB). */
+export const HEAVY_EXPONENT = 6;
