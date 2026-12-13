@@ -84,7 +84,7 @@ describe("plugin workflow concurrency", () => {
     expect([a, b]).toEqual([true, true]);
   });
 
-  it("onboards a plugin once when two clicks race, and ends ready", async () => {
+  it("onboards a plugin once when two clicks race, and ends enabled", async () => {
     const h = makeOps("race-onboard");
     const plugin = entry(h.id);
     await verifyEntry(h.ops, plugin);
@@ -95,7 +95,7 @@ describe("plugin workflow concurrency", () => {
 
     h.release();
     await Promise.all([first, second]);
-    expect(h.settings.lifecycleOf(h.id)).toBe("ready");
+    expect(h.settings.lifecycleOf(h.id)).toBe("enabled");
     expect(h.settings.stateOf(h.id).reason).toBe("");
   });
 });

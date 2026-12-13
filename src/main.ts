@@ -246,7 +246,7 @@ const hostDeps: HostDeps = {
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
   events: bus,
   isLocked: () => voyageActive,
-  onChange: (id) => pluginSettings.markStopped(id),
+  onChange: (id, reason) => pluginSettings.noteHostStop(id, reason),
 };
 const host = new PluginHost(hostDeps);
 const tutorial = createTutorial({

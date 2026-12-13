@@ -113,7 +113,6 @@ export function onboardEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry
     // Already running (boot race, or enabled outside this screen): just agree with it.
     if (ops.mounter.isPluginActive(entry.id)) {
       await ops.settings.enable(entry.id);
-      ops.settings.markMounted(entry.id);
       ops.onChanged();
       return;
     }
@@ -126,7 +125,6 @@ export function onboardEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry
       await ops.mounter.waitUntilStopped(entry.id);
       await ops.mounter.loadZip(bytes);
       await ops.settings.enable(entry.id);
-      ops.settings.markMounted(entry.id);
       ops.setError("");
       ops.hooks.onLog(`Plugin enabled: ${entry.id}`);
     } catch (err) {
@@ -149,7 +147,6 @@ export function onboardEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry
 export function disableEntry(ops: PluginWorkflowDeps, entry: PluginRegistryEntry): void {
   ops.mounter.disable(entry.id, "user-disabled");
   void ops.settings.disable(entry.id);
-  ops.settings.markStopped(entry.id);
   ops.setError("");
   ops.onChanged();
   ops.hooks.onLog(`Plugin disabled: ${entry.id}`);
@@ -186,6 +183,9 @@ export async function loadRegistryPlugins(
       hooks.onLog(`registry plugin failed: ${entry?.id ?? "?"}: ${failureMessage(result.reason)}`);
     }
   });
+  // Boot is a mount too: record every plugin that is actually running, so the
+  // panel does not read a live plugin as merely "enabled".
+  for (const id of loaded) pluginSettings.markMounted(id);
   // Commit the first-run list only when every default actually loaded: a
   // transient failure must be retried on the next boot, not silently skipped.
   const allLoaded = results.every((result) => result.status === "fulfilled");

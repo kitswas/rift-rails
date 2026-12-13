@@ -510,9 +510,10 @@ describe("toggle races", () => {
 
     const onboard = onboardEntry(ops, entry(id));
     await Promise.resolve();
-    // Recorded today: the toggle waits (stopped), it does not mount early.
+    // Recorded today: the toggle waits, it does not mount early. (The shadow
+    // lifecycle is not pinned here: P1 removed the hand-mirrored markStopped.)
     expect(loads).toHaveLength(0);
-    expect(settings.lifecycleOf(id)).toBe("stopped");
+    expect(settings.isEnabled(id)).toBe(false);
 
     gates.shutdown!();
     await onboard;
@@ -542,7 +543,7 @@ describe("host stops failing plugins", () => {
 
     expect(host.isPluginActive(id)).toBe(false);
     expect(removals).toContain(id);
-    expect(onChange).toHaveBeenCalledWith(id);
+    expect(onChange).toHaveBeenCalledWith(id, expect.stringContaining("worker crashed"));
   });
 
   it("stops a plugin whose mount times out and notifies onChange", async () => {
@@ -569,7 +570,7 @@ describe("host stops failing plugins", () => {
       await vi.advanceTimersByTimeAsync(PLUGIN_SHUTDOWN_TIMEOUT_MS);
 
       expect(host.isPluginActive(id)).toBe(false);
-      expect(onChange).toHaveBeenCalledWith(id);
+      expect(onChange).toHaveBeenCalledWith(id, "mount timed out");
     } finally {
       vi.useRealTimers();
     }

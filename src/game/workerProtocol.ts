@@ -280,6 +280,10 @@ export interface HostDeps {
   engine?: EngineLike;
   /** True once a voyage is under way: plugin cargo is sealed and cannot mount. */
   isLocked?: () => boolean;
-  /** Called when the host stops a plugin on its own (crash, timeout, disable). */
-  onChange?: (id: string) => void;
+  /**
+   * Called when the host stops a plugin. `reason` is empty for an intentional
+   * stop (disable, unload, resume) and carries the failure detail when the host
+   * stopped it on its own (worker crash, mount timeout, shutdown timeout).
+   */
+  onChange?: (id: string, reason: string) => void;
 }

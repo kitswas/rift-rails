@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, ManifestError, parseManifest } from "../src/game/manifest";
+import { PluginSettings } from "../src/game/pluginSettings";
 import { MAX_GRANT_AMOUNT, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
 import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
@@ -94,6 +95,14 @@ describe("registry duplicate registration", () => {
 });
 
 // PluginHost grant handling with mocked deps (no Worker needed).
+function fakeStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => void map.set(key, value),
+  };
+}
+
 function makeHost(
   permissions: string[],
   ready = true,
@@ -195,6 +204,7 @@ function makeHost(
     stoppedWaiters: [],
     shutdownTimer: null,
     unloadAfterShutdown: false,
+    stopReason: "",
   });
   const grant = (op: GrantOp) => {
     (host as unknown as { handleGrant(id: string, reqId: number, op: GrantOp): void }).handleGrant(
@@ -550,6 +560,63 @@ describe("plugin registration", () => {
       });
     } finally {
       consoleLog.mockRestore();
+    }
+  });
+});
+
+describe("host stop notifications", () => {
+  const handle = (host: PluginHost, msg: unknown): void =>
+    (host as unknown as { handleMessage(id: string, message: unknown): void }).handleMessage(
+      "test-plugin",
+      msg,
+    );
+
+  it("reports a plugin failure as failed with its reason, keeping membership", async () => {
+    const settings = new PluginSettings(fakeStorage());
+    await settings.enable("test-plugin");
+    const { host } = makeHost([], true, false, {
+      onChange: (id, reason) => settings.noteHostStop(id, reason),
+    });
+
+    handle(host, { type: WORKER_MSG.fatal, message: "boom" });
+    handle(host, { type: WORKER_MSG.unmounted });
+
+    expect(settings.lifecycleOf("test-plugin")).toBe("failed");
+    expect(settings.stateOf("test-plugin").reason).toBe("boom");
+    expect(settings.isEnabled("test-plugin")).toBe(true);
+  });
+
+  it("reports a user disable as stopped, keeping membership", async () => {
+    const settings = new PluginSettings(fakeStorage());
+    await settings.enable("test-plugin");
+    const { host } = makeHost([], true, false, {
+      onChange: (id, reason) => settings.noteHostStop(id, reason),
+    });
+
+    host.disable("test-plugin", "user-disabled");
+    handle(host, { type: WORKER_MSG.unmounted });
+
+    expect(settings.lifecycleOf("test-plugin")).toBe("stopped");
+    expect(settings.stateOf("test-plugin").reason).toBe("");
+    expect(settings.isEnabled("test-plugin")).toBe(true);
+  });
+
+  it("reports a shutdown timeout as failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const settings = new PluginSettings(fakeStorage());
+      await settings.enable("test-plugin");
+      const { host } = makeHost([], true, false, {
+        onChange: (id, reason) => settings.noteHostStop(id, reason),
+      });
+
+      host.disable("test-plugin", "user-disabled");
+      await vi.advanceTimersByTimeAsync(PLUGIN_SHUTDOWN_TIMEOUT_MS);
+
+      expect(settings.lifecycleOf("test-plugin")).toBe("failed");
+      expect(settings.stateOf("test-plugin").reason).toBe("unmount timed out");
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

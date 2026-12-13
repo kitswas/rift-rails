@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginRegistry, PluginRegistryEntry } from "../src/game/pluginRegistry";
-import { ENABLED_KEY } from "../src/game/pluginSettings";
+import { ENABLED_KEY, pluginSettings } from "../src/game/pluginSettings";
 import { parseManifest } from "../src/game/manifest";
 import { loadRegistryPlugins, readEnabled } from "../src/ui/pluginWorkflow";
 import type { PluginMounter } from "../src/ui/pluginWorkflow";
@@ -98,6 +98,22 @@ describe("loadRegistryPlugins", () => {
     expect(loaded).toEqual(["alpha"]);
     expect(readEnabled()).toEqual(["alpha"]);
     expect(logs).toEqual([]);
+  });
+
+  it("records booted plugins as running", async () => {
+    localStorage.setItem(ENABLED_KEY, JSON.stringify(["boot-running"]));
+    stubFetch(await makeZip("boot-running"));
+    stubDigest(ZERO_HASH);
+    const { host } = makeHost();
+
+    await loadRegistryPlugins(
+      host,
+      { onLog: () => {} },
+      { version: 1, plugins: [entry("boot-running", false)] },
+      REGISTRY_URL,
+    );
+
+    expect(pluginSettings.lifecycleOf("boot-running")).toBe("ready");
   });
 
   it("keeps first run pending when a default fails, so it retries", async () => {

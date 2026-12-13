@@ -174,7 +174,14 @@ export class PluginSettings {
   }
 
   markStopped(id: string): void {
-    this.setState(id, { active: false, busy: false, stopped: true });
+    // A requested stop is a fresh outcome: an older failure no longer describes it.
+    this.setState(id, { active: false, busy: false, stopped: true, reason: "" });
+  }
+
+  /** Apply a host stop notification: a failure reason wins over a requested stop. */
+  noteHostStop(id: string, reason: string): void {
+    if (reason) this.markFailed(id, reason);
+    else this.markStopped(id);
   }
 
   private emit(): void {
