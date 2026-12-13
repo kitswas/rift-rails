@@ -15,7 +15,7 @@ describe("describeDifficulty", () => {
     expect(lines.map((line) => line.label)).toEqual([
       "Starting Fuel",
       "Hunt win chance",
-      "Hub service cost",
+      "Hub repairs & fuel",
       "Sector mix",
     ]);
     expect(lines[0]).toMatchObject({ value: "+3", tone: "boon" });
@@ -30,10 +30,40 @@ describe("describeDifficulty", () => {
       "Starting Fuel",
       "Hunt win chance",
       "Hazard Hull damage",
-      "Hub service cost",
+      "Hub repairs & fuel",
     ]);
     expect(lines.map((line) => line.value)).toEqual(["-5", "-20%", "+2", "+2 Flux"]);
     for (const line of lines) expect(line.tone).toBe("penalty");
+  });
+
+  it("describes a partial sector mix against the full baseline", () => {
+    const preset: DifficultyPreset = {
+      id: "normal",
+      label: "Standard",
+      sectorPoolCounts: { hunt: 1 },
+    };
+    expect(describeDifficulty(preset, config)).toEqual([
+      expect.objectContaining({
+        label: "Sector mix",
+        value: "3 Supply Sites / 1 Wilds / 3 Ruins",
+        tone: "boon",
+      }),
+    ]);
+  });
+
+  it("describes a non-zero Desperate Measure delta", () => {
+    const preset: DifficultyPreset = {
+      id: "normal",
+      label: "Standard",
+      desperateHullCostDelta: 2,
+    };
+    expect(describeDifficulty(preset, config)).toEqual([
+      expect.objectContaining({
+        label: "Desperate Measure cost",
+        value: "+2 Hull",
+        tone: "penalty",
+      }),
+    ]);
   });
 
   it("hides a zero hunt delta", () => {
@@ -64,7 +94,7 @@ describe("describeDifficulty", () => {
     ).toEqual([
       "Starting Fuel: 3 more than Standard.",
       "Hunt win chance: 19 percent higher than Standard.",
-      "Hub service cost: 1 Flux lower than Standard.",
+      "Hub repairs & fuel: 1 Flux lower than Standard.",
       "Sector mix: Supply Sites +1, Ruins -1 versus Standard.",
     ]);
     expect(
@@ -73,7 +103,7 @@ describe("describeDifficulty", () => {
       "Starting Fuel: 5 less than Standard.",
       "Hunt win chance: 20 percent lower than Standard.",
       "Hazard Hull damage: 2 higher than Standard.",
-      "Hub service cost: 2 Flux higher than Standard.",
+      "Hub repairs & fuel: 2 Flux higher than Standard.",
     ]);
   });
 });

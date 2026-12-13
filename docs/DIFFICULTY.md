@@ -34,10 +34,10 @@ waypoints, wp20 50%, over 1000 runs at seed 1**. Matched cells are casual
 lookahead d0 on Casual, d1 on Standard, and d2 on Survival. Expert d3 on
 Survival is a ceiling check only.
 
-The target is also the ~30-minute session target. One Hub-to-Hub leg is
-designed to take 15-20 minutes, so 20 waypoints is roughly two legs. Save and
-resume cover players who stop mid-Voyage. No timer metric exists in the
-harness; waypoint count is the proxy.
+The target is also the session-length guide. One Hub-to-Hub leg is designed to
+take 15-20 minutes, so 20 waypoints is roughly 30-40 minutes. Save and resume
+cover the rest of a shorter sitting. No timer metric exists in the harness;
+waypoint count is the proxy.
 
 ## Measuring
 

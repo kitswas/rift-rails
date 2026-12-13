@@ -111,6 +111,19 @@ describe("difficulty presets", () => {
     expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
   });
 
+  it("applies a Desperate Measure Hull cost delta", () => {
+    const { voyage } = makeVoyage();
+    const preset = GAME_DATA.difficulties.normal;
+    const original = preset.desperateHullCostDelta;
+    try {
+      preset.desperateHullCostDelta = 2;
+      voyage.resetState(preset);
+      expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 2);
+    } finally {
+      preset.desperateHullCostDelta = original;
+    }
+  });
+
   it("sector pool counts apply per difficulty on reset and restore on load", () => {
     const { voyage, conduit } = makeVoyage();
     voyage.resetState(GAME_DATA.difficulties.easy);

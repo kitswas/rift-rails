@@ -87,33 +87,33 @@ const DESCRIBERS: Record<PresetField, Describer> = {
     };
   },
   hullDamageDelta: (preset) => costLine("Hazard Hull damage", preset.hullDamageDelta ?? 0),
-  hubCostDelta: (preset) => costLine("Hub service cost", preset.hubCostDelta ?? 0, " Flux"),
+  hubCostDelta: (preset) => costLine("Hub repairs & fuel", preset.hubCostDelta ?? 0, " Flux"),
   desperateHullCostDelta: (preset) =>
     costLine("Desperate Measure cost", preset.desperateHullCostDelta ?? 0, " Hull"),
   sectorPoolCounts: (preset) => {
-    const counts = preset.sectorPoolCounts;
+    const counts = preset.sectorPoolCounts as Record<string, number | undefined> | undefined;
     if (!counts) return null;
-    const entries = Object.entries(counts).filter(([, count]) => Number.isFinite(count)) as [
-      string,
-      number,
-    ][];
-    if (entries.length === 0) return null;
-    const baseline = GAME_DATA.sectorPoolCounts;
-    const deltas = entries
-      .map(([id, count]) => ({
-        id,
-        delta: count - (baseline[id as keyof typeof baseline] ?? 0),
-      }))
-      .filter((entry) => entry.delta !== 0);
+    const baseline = GAME_DATA.sectorPoolCounts as Record<string, number | undefined>;
+    const entries = [...new Set([...Object.keys(baseline), ...Object.keys(counts)])].map((id) => ({
+      id,
+      count: counts[id] ?? baseline[id] ?? 0,
+      base: baseline[id] ?? 0,
+    }));
+    const deltas = entries.filter((entry) => entry.count !== entry.base);
     if (deltas.length === 0) return null;
-    const value = entries.map(([id, count]) => `${count} ${sectorLabel(id)}`).join(" / ");
+    const value = entries.map(({ id, count }) => `${count} ${sectorLabel(id)}`).join(" / ");
     const aria = deltas
-      .map(({ id, delta }) => `${sectorLabel(id)} ${formatDelta(delta)}`)
+      .map(({ id, count, base }) => `${sectorLabel(id)} ${formatDelta(count - base)}`)
       .join(", ");
+    // More Supply Sites or fewer Wilds/Ruins is easier; the sum keeps mixed changes honest.
+    const score = deltas.reduce(
+      (sum, { id, count, base }) => sum + (id === "res" ? count - base : base - count),
+      0,
+    );
     return {
       label: "Sector mix",
       value,
-      tone: (counts.res ?? baseline.res ?? 0) > (baseline.res ?? 0) ? "boon" : "penalty",
+      tone: score >= 0 ? "boon" : "penalty",
       aria: `Sector mix: ${aria} versus Standard.`,
     };
   },

@@ -657,9 +657,14 @@ const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
   badge.textContent = "Selected";
   head.append(radio, name, badge);
 
+  const describedBy: string[] = [];
   const identity = document.createElement("span");
-  identity.className = "difficulty-card__identity";
-  identity.textContent = preset.identity ?? "";
+  if (preset.identity) {
+    identity.className = "difficulty-card__identity";
+    identity.id = `difficulty-identity-${preset.id}`;
+    identity.textContent = preset.identity;
+    describedBy.push(identity.id);
+  }
 
   const mods = document.createElement("span");
   mods.className = "difficulty-card__mods";
@@ -692,10 +697,11 @@ const createDifficultyCard = (preset: DifficultyPreset): HTMLLabelElement => {
     spoken.id = `${mods.id}-spoken`;
     spoken.textContent = lines.map((line) => line.aria).join(" ");
     mods.append(spoken);
-    radio.setAttribute("aria-describedby", spoken.id);
+    describedBy.push(spoken.id);
   }
+  if (describedBy.length > 0) radio.setAttribute("aria-describedby", describedBy.join(" "));
 
-  card.append(head, identity, mods);
+  card.append(head, ...(preset.identity ? [identity] : []), mods);
   return card;
 };
 
