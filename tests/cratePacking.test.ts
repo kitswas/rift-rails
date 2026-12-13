@@ -102,6 +102,51 @@ describe("packCrates", () => {
   it.each([0, -1, 1.5, Number.NaN])("rejects columns %s", (columns) => {
     expect(() => packCrates([{ spanW: 1, spanH: 1 }], columns)).toThrow(RangeError);
   });
+
+  it("names the offending dimension and value when a guard rejects", () => {
+    expect(() => packCrates([], 0)).toThrow(/columns.*got 0/);
+    expect(() => packCrates([{ spanW: 1.5, spanH: 1 }], 2)).toThrow(/footprint 0 spanW.*got 1\.5/);
+    expect(() => packCrates([{ spanW: 1, spanH: 0 }], 2)).toThrow(/footprint 0 spanH.*got 0/);
+  });
+
+  it("breaks equal-area ties toward the wider crate", () => {
+    const { placements } = packCrates(
+      [
+        { spanW: 1, spanH: 2 },
+        { spanW: 2, spanH: 1 },
+      ],
+      2,
+    );
+    // The wider 2x1 takes row 0, so the 1x2 has to start on row 1.
+    expect(placements[0]).toMatchObject({ row: 1, col: 0 });
+  });
+
+  it("treats only a crate's own cells as occupied when choosing a slot", () => {
+    // Both shelves pack perfectly; a bounds check one cell too wide or tall
+    // would skip a valid slot and waste a row.
+    expect(
+      packCrates(
+        [
+          { spanW: 1, spanH: 1 },
+          { spanW: 1, spanH: 2 },
+          { spanW: 1, spanH: 3 },
+          { spanW: 2, spanH: 1 },
+        ],
+        2,
+      ),
+    ).toMatchObject({ rows: 4, fill: 1 });
+    expect(
+      packCrates(
+        [
+          { spanW: 1, spanH: 1 },
+          { spanW: 1, spanH: 2 },
+          { spanW: 1, spanH: 2 },
+          { spanW: 1, spanH: 3 },
+        ],
+        2,
+      ),
+    ).toMatchObject({ rows: 4, fill: 1 });
+  });
 });
 
 describe("packCrates properties", () => {

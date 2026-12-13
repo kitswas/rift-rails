@@ -4,3 +4,5 @@ dist/
 .vite/
 coverage/
 test-results/
+.stryker-tmp/
+reports/

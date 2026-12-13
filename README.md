@@ -32,6 +32,7 @@ pnpm dev          # no network needed; Sonic Pi runtime is vendored
 pnpm check        # format:check, typecheck, lint, check:docs, unit tests
 pnpm check:glossary && pnpm check:worker
 pnpm test:e2e
+pnpm test:mutation # Stryker pilot over src/game/odds.ts and src/ui/cratePacking.ts
 pnpm balance      # headless player-model balance report; see docs/DIFFICULTY.md
 pnpm build        # output in dist/
 ```
