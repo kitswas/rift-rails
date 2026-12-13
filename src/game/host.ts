@@ -804,6 +804,11 @@ export class PluginHost {
   // ---- Worker message handling ---------------------------------------------
 
   private handleMessage(id: string, msg: WorkerMessage, source?: PluginRecord): void {
+    // e.data is only *typed* WorkerMessage: a worker can post anything (null, a
+    // string, {}). Check the envelope before touching fields. This asserts the
+    // envelope only; per-message payload fields are still trusted per their
+    // declared WorkerMessage types.
+    if (!isRecord(msg) || typeof msg.type !== "string") return;
     const record = source ?? this.plugins.get(id);
     if (!record) return;
     if (this.plugins.get(id) !== record && !record.stopping) return;
@@ -895,7 +900,10 @@ export class PluginHost {
   }
 
   private noteEventSettled(record?: PluginRecord): void {
-    if (record) record.pendingEvents = Math.max(0, (record.pendingEvents ?? 0) - 1);
+    // Only a plugin with an event actually in flight may settle one: otherwise a
+    // forged settled message releases whenIdle() while another plugin still runs.
+    if (!record || record.pendingEvents <= 0) return;
+    record.pendingEvents -= 1;
     this.pendingEvents = Math.max(0, this.pendingEvents - 1);
     this.resolveIdleIfDone();
   }

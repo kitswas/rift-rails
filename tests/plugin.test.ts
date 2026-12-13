@@ -272,6 +272,52 @@ describe("plugin registration", () => {
     expect(idle).toBe(true);
   });
 
+  it("ignores malformed worker messages without stopping the host", () => {
+    const { host, logs } = makeHost([]);
+    const handle = (
+      host as unknown as { handleMessage(id: string, msg: unknown): void }
+    ).handleMessage.bind(host);
+    for (const msg of [null, "not-a-message", {}, { type: "unknown-type" }, 42]) {
+      expect(() => handle("test-plugin", msg)).not.toThrow();
+    }
+    handle("test-plugin", { type: WORKER_MSG.log, msg: "still alive" });
+    expect(logs).toContain("[test-plugin] still alive");
+    expect(host.isPluginActive("test-plugin")).toBe(true);
+  });
+
+  it("ignores a forged event-settled from a plugin with no events in flight", async () => {
+    const { host } = makeHost([]);
+    host.emit("afterJump", { jumpCount: 2 });
+    const plugins = (host as unknown as { plugins: Map<string, unknown> }).plugins;
+    plugins.set("other-plugin", {
+      manifest: { ...VALID_MANIFEST, id: "other-plugin", permissions: [] },
+      worker: { postMessage: vi.fn(), terminate: vi.fn() },
+      active: true,
+      ready: true,
+      stopping: false,
+      pendingEvents: 0,
+      stoppedWaiters: [],
+      shutdownTimer: null,
+      unloadAfterShutdown: false,
+    });
+    let idle = false;
+    const waiting = host.whenIdle().then(() => {
+      idle = true;
+    });
+    expect(idle).toBe(false);
+    const handle = (
+      host as unknown as { handleMessage(id: string, msg: { type: string }): void }
+    ).handleMessage.bind(host);
+
+    handle("other-plugin", { type: WORKER_MSG.eventSettled });
+    await Promise.resolve();
+    expect(idle).toBe(false);
+
+    handle("test-plugin", { type: WORKER_MSG.eventSettled });
+    await waiting;
+    expect(idle).toBe(true);
+  });
+
   it("refuses to mount plugin cargo once the voyage is locked", async () => {
     const { host } = makeHost([], true, true);
     await expect(host.loadZip(new ArrayBuffer(8))).rejects.toThrow(/sealed/);
