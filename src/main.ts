@@ -15,7 +15,7 @@ import { ART_RESIZE_DEBOUNCE_MS } from "./game/policy";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
 import { DifficultyModule } from "./game/difficulty";
-import type { AmbientMode, DifficultyId } from "./game/types";
+import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
 import { isDifficultyId } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
@@ -642,8 +642,7 @@ const readStoredDifficulty = (): DifficultyId => {
   }
 };
 
-const createDifficultyCard = (id: DifficultyId): HTMLLabelElement => {
-  const preset = GAME_DATA.difficulties[id];
+const createDifficultyCard = (id: DifficultyId, preset: DifficultyPreset): HTMLLabelElement => {
   const label = difficulty.label(id);
   const card = document.createElement("label");
   card.className = "difficulty-card";
@@ -731,7 +730,8 @@ const syncDifficultySelection = (id: DifficultyId, persist = true): void => {
 
 if (difficultyGrid) {
   for (const id of difficulty.ids()) {
-    difficultyGrid.append(createDifficultyCard(id));
+    const preset = difficulty.preset(id);
+    if (preset) difficultyGrid.append(createDifficultyCard(id, preset));
   }
   syncDifficultySelection(readStoredDifficulty(), false);
   difficultyGrid.addEventListener("change", (event) => {
@@ -844,7 +844,7 @@ const deps: EngineDeps = {
         voyages: rec.voyages,
         newBest: snap.jumpCount > prevBest,
       },
-      (id) => difficulty.label(id),
+      difficulty,
     );
     const screen = el("wreck-screen");
     if (screen) screen.hidden = false;

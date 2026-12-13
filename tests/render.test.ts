@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { appendLog, renderVitals, renderWreck } from "../src/ui/render";
 import type { SaveState } from "../src/game/types";
 
-const difficultyLabel = (id: string): string => `label:${id}`;
+const difficulty = { label: (id: string | undefined): string => `label:${id}` };
 
 describe("appendLog", () => {
   beforeEach(() => {
@@ -78,7 +78,7 @@ describe("renderWreck", () => {
       false,
       "TRAIN WRECKED.",
       { bestWaypoint: 12, voyages: 1, newBest: true },
-      difficultyLabel,
+      difficulty,
     );
     expect(document.getElementById("wreck-title")?.textContent).toBe("TRAIN WRECKED");
     expect(document.getElementById("wreck-waypoint")?.textContent).toBe("Waypoint 12");
@@ -115,7 +115,7 @@ describe("renderWreck", () => {
       true,
       "STRANDED.",
       { bestWaypoint: 20, voyages: 4, newBest: false },
-      difficultyLabel,
+      difficulty,
     );
     expect(document.getElementById("wreck-title")?.textContent).toBe("STRANDED");
     // Hull is points (8 of 20 max); the wreck screen speaks percent.
