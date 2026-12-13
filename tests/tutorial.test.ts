@@ -7,7 +7,7 @@ import {
 } from "../src/game/tutorial";
 import type { MentorDeps, TutorialDeps } from "../src/game/tutorial";
 import type { SaveState } from "../src/game/types";
-import { ENABLED_KEY } from "../src/game/pluginSettings";
+import { ENABLED_KEY } from "../src/game/pluginSession";
 
 function makeDeps(overrides: Partial<TutorialDeps> = {}) {
   const host = {

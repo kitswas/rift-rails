@@ -1,10 +1,9 @@
 import JSZip from "jszip";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginRegistry, PluginRegistryEntry } from "../src/game/pluginRegistry";
-import { ENABLED_KEY, pluginSettings } from "../src/game/pluginSettings";
+import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
+import type { PluginMounter } from "../src/game/pluginSession";
 import { parseManifest } from "../src/game/manifest";
-import { loadRegistryPlugins, readEnabled } from "../src/ui/pluginWorkflow";
-import type { PluginMounter } from "../src/ui/pluginWorkflow";
 
 const ZERO_HASH = "0".repeat(64);
 const REGISTRY_URL = "http://localhost/plugins/registry.json";
@@ -80,7 +79,16 @@ function stubDigest(hash: string): void {
   vi.stubGlobal("crypto", { subtle: { digest: async () => bytes.buffer } });
 }
 
-describe("loadRegistryPlugins", () => {
+function makeSession(host: PluginMounter, logs?: string[]): PluginSession {
+  return new PluginSession({
+    mounter: host,
+    registry: () => registry,
+    registryUrl: () => REGISTRY_URL,
+    ...(logs ? { log: (m: string) => logs.push(m) } : {}),
+  });
+}
+
+describe("PluginSession boot", () => {
   afterEach(() => {
     localStorage.clear();
     vi.unstubAllGlobals();
@@ -92,11 +100,9 @@ describe("loadRegistryPlugins", () => {
     const { host, loaded } = makeHost();
     const logs: string[] = [];
 
-    expect(
-      await loadRegistryPlugins(host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
-    ).toEqual(["alpha"]);
+    expect(await makeSession(host, logs).boot(registry)).toEqual(["alpha"]);
     expect(loaded).toEqual(["alpha"]);
-    expect(readEnabled()).toEqual(["alpha"]);
+    expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual(["alpha"]);
     expect(logs).toEqual([]);
   });
 
@@ -105,15 +111,11 @@ describe("loadRegistryPlugins", () => {
     stubFetch(await makeZip("boot-running"));
     stubDigest(ZERO_HASH);
     const { host } = makeHost();
+    const session = makeSession(host);
 
-    await loadRegistryPlugins(
-      host,
-      { onLog: () => {} },
-      { version: 1, plugins: [entry("boot-running", false)] },
-      REGISTRY_URL,
-    );
+    await session.boot({ version: 1, plugins: [entry("boot-running", false)] });
 
-    expect(pluginSettings.lifecycleOf("boot-running")).toBe("ready");
+    expect(session.lifecycleOf("boot-running")).toBe("ready");
   });
 
   it("keeps first run pending when a default fails, so it retries", async () => {
@@ -123,7 +125,7 @@ describe("loadRegistryPlugins", () => {
       vi.fn(async () => ({ ok: false, status: 503, arrayBuffer: async () => new ArrayBuffer(0) })),
     );
     const first = makeHost();
-    await loadRegistryPlugins(first.host, { onLog: () => {} }, registry, REGISTRY_URL);
+    await makeSession(first.host).boot(registry);
     vi.unstubAllGlobals();
     expect(localStorage.getItem(ENABLED_KEY)).toBeNull();
 
@@ -131,10 +133,8 @@ describe("loadRegistryPlugins", () => {
     stubFetch(await makeZip("alpha"));
     stubDigest(ZERO_HASH);
     const second = makeHost();
-    expect(
-      await loadRegistryPlugins(second.host, { onLog: () => {} }, registry, REGISTRY_URL),
-    ).toEqual(["alpha"]);
-    expect(readEnabled()).toEqual(["alpha"]);
+    expect(await makeSession(second.host).boot(registry)).toEqual(["alpha"]);
+    expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual(["alpha"]);
   });
 
   it("respects a stored selection on later runs", async () => {
@@ -143,10 +143,8 @@ describe("loadRegistryPlugins", () => {
     stubDigest(ZERO_HASH);
     const { host } = makeHost();
 
-    expect(await loadRegistryPlugins(host, { onLog: () => {} }, registry, REGISTRY_URL)).toEqual([
-      "beta",
-    ]);
-    expect(readEnabled()).toEqual(["beta"]);
+    expect(await makeSession(host).boot(registry)).toEqual(["beta"]);
+    expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual(["beta"]);
   });
 
   it("rejects a hash mismatch and leaves the plugin disabled", async () => {
@@ -156,9 +154,7 @@ describe("loadRegistryPlugins", () => {
     const { host, loaded } = makeHost();
     const logs: string[] = [];
 
-    expect(
-      await loadRegistryPlugins(host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
-    ).toEqual([]);
+    expect(await makeSession(host, logs).boot(registry)).toEqual([]);
     expect(loaded).toEqual([]);
     expect(logs[0]).toContain("sha256 mismatch: alpha");
   });
@@ -170,9 +166,7 @@ describe("loadRegistryPlugins", () => {
     const { host, loaded } = makeHost();
     const logs: string[] = [];
 
-    expect(
-      await loadRegistryPlugins(host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
-    ).toEqual([]);
+    expect(await makeSession(host, logs).boot(registry)).toEqual([]);
     expect(loaded).toEqual([]);
     expect(logs[0]).toContain("manifest/registry mismatch for alpha: id");
   });
@@ -184,9 +178,7 @@ describe("loadRegistryPlugins", () => {
     const { host, loaded } = makeHost();
     const logs: string[] = [];
 
-    expect(
-      await loadRegistryPlugins(host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
-    ).toEqual([]);
+    expect(await makeSession(host, logs).boot(registry)).toEqual([]);
     expect(loaded).toEqual([]);
     expect(logs[0]).toContain("manifest/registry mismatch for alpha: permissions");
   });

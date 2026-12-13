@@ -38,10 +38,9 @@ import {
   renderWreck,
 } from "./ui/render";
 import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
-import { applyEnabledPlugins, loadRegistryPlugins, readEnabled } from "./ui/pluginWorkflow";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
-import { pluginSettings } from "./game/pluginSettings";
+import { PluginSession } from "./game/pluginSession";
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -246,9 +245,15 @@ const hostDeps: HostDeps = {
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
   events: bus,
   isLocked: () => voyageActive,
-  onChange: (id, reason) => pluginSettings.noteHostStop(id, reason),
+  onChange: (id, reason) => session.noteHostStop(id, reason),
 };
 const host = new PluginHost(hostDeps);
+const session = new PluginSession({
+  mounter: host,
+  registry: () => pluginRegistryRef,
+  registryUrl: () => registryUrl,
+  log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
+});
 const tutorial = createTutorial({
   host,
   bundledPluginsReady: () => bundledPluginsReady,
@@ -274,7 +279,7 @@ const mentor = createMentorTutorial({
 const save = new SaveSystem({
   storage: localStorage,
   voyage,
-  getEnabledPlugins: () => readEnabled(),
+  getEnabledPlugins: () => session.enabledForSave(),
   getHostStorage: () => host.serializeAllStorage(),
   restoreHostStorage: (storage) => {
     host.restoreHostStorage(storage);
@@ -1270,12 +1275,10 @@ function bind(): void {
           for (const id of mounted) host.disable(id, "resuming");
           await Promise.all(mounted.map((id) => host.waitUntilStopped(id)));
           if (saved.hostStorage) save.applyHostStorage(saved.hostStorage);
-          await applyEnabledPlugins(
-            host,
-            pluginHooks,
-            pluginRegistryRef,
-            registryUrl,
-            (saved.enabledPlugins ?? readEnabled()).filter((id) => id !== TUTORIAL_PLUGIN_ID),
+          await session.reconcile(
+            (saved.enabledPlugins ?? session.enabledForSave()).filter(
+              (id) => id !== TUTORIAL_PLUGIN_ID,
+            ),
           );
         }
         voyageActive = true;
@@ -1336,7 +1339,7 @@ const logHook = {
   onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem),
 };
 const emptyRegistry = { version: 1 as const, plugins: [] };
-refreshPluginsPanel = mountPluginsPanel(host, pluginHooks, emptyRegistry).refresh;
+refreshPluginsPanel = mountPluginsPanel(session, pluginHooks, emptyRegistry).refresh;
 // Registry load runs in the background, but nothing mounts after the voyage
 // starts: departing waits for this chain instead of racing it with a timeout.
 bundledPluginsReady = loadPluginRegistry(registryUrl)
@@ -1348,17 +1351,15 @@ bundledPluginsReady = loadPluginRegistry(registryUrl)
   })
   .then(async (registry) => {
     pluginRegistryRef = registry;
-    const panel = mountPluginsPanel(host, pluginHooks, registry);
+    const panel = mountPluginsPanel(session, pluginHooks, registry);
     refreshPluginsPanel = panel.refresh;
     // The Corvus tutorial mounts only for standalone tutorial sessions, not cargo.
     const cargoRegistry = {
       version: registry.version,
       plugins: registry.plugins.filter((plugin) => plugin.id !== TUTORIAL_PLUGIN_ID),
     };
-    const crates = mountPluginCrates(host, pluginHooks, cargoRegistry, registryUrl);
-    const loaded = cargoRegistry.plugins.length
-      ? await loadRegistryPlugins(host, pluginHooks, cargoRegistry, registryUrl)
-      : [];
+    const crates = mountPluginCrates(session, pluginHooks, cargoRegistry);
+    const loaded = cargoRegistry.plugins.length ? await session.boot(cargoRegistry) : [];
     // Defaults finish loading after the bay was drawn: repaint both views.
     panel.refresh();
     crates.refresh();

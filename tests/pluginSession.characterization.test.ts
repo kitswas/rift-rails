@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { PluginHost } from "../src/game/host";
-import { ENABLED_KEY, PluginSettings, pluginSettings } from "../src/game/pluginSettings";
+import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
+import type { PluginMounter, SettingsStorage } from "../src/game/pluginSession";
 import { PLUGIN_MOUNT_TIMEOUT_MS, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
 import { VoyageArchive } from "../src/game/archive";
@@ -29,15 +30,6 @@ import type {
   VoyageLike,
 } from "../src/game/workerProtocol";
 import type { PluginRegistry, PluginRegistryEntry } from "../src/game/pluginRegistry";
-import {
-  applyEnabledPlugins,
-  disableEntry,
-  loadRegistryPlugins,
-  onboardEntry,
-  readEnabled,
-  verifyEntry,
-} from "../src/ui/pluginWorkflow";
-import type { PluginMounter, PluginWorkflowDeps } from "../src/ui/pluginWorkflow";
 import { createInMemoryRuntime } from "./helpers/inMemoryRuntime";
 
 const ZERO_HASH = "0".repeat(64);
@@ -127,7 +119,7 @@ function stubRegistryFetch(
 function makeHost(
   options: {
     createRuntime?: HostDeps["createRuntime"];
-    onChange?: (id: string) => void;
+    onChange?: HostDeps["onChange"];
   } = {},
 ): { host: PluginHost; logs: string[]; removals: string[] } {
   const voyage: VoyageLike = {
@@ -161,7 +153,7 @@ function makeHost(
 /** Host whose worker init and/or shutdown messages can be held and released. */
 function makeGatedHost(
   gate: { init?: boolean; shutdown?: boolean },
-  onChange?: (id: string) => void,
+  onChange?: HostDeps["onChange"],
 ): { host: PluginHost; gates: { init?: () => void; shutdown?: () => void } } {
   const gates: { init?: () => void; shutdown?: () => void } = {};
   const { host } = makeHost({
@@ -184,15 +176,6 @@ function makeGatedHost(
     },
   });
   return { host, gates };
-}
-
-function fakeStorage() {
-  const map = new Map<string, string>();
-  return {
-    map,
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => void map.set(key, value),
-  };
 }
 
 function makeStorage(): StorageLike & { map: Map<string, string> } {
@@ -222,29 +205,40 @@ function makeVoyage(): Voyage {
   return new Voyage(new Registry(), GAME_DATA.config, conduit);
 }
 
-function makeOps(
+function makeSession(
   host: PluginHost,
-  settings: PluginSettings,
-  loads?: ArrayBuffer[],
-): PluginWorkflowDeps {
+  options: { loads?: ArrayBuffer[]; logs?: string[]; registry?: PluginRegistry } = {},
+): PluginSession {
   const mounter: PluginMounter = {
     isPluginActive: (id) => host.isPluginActive(id),
     waitUntilReady: (id) => host.waitUntilReady(id),
     loadZip: (bytes) => {
-      loads?.push(bytes);
+      options.loads?.push(bytes);
       return host.loadZip(bytes);
     },
     disable: (id, reason) => host.disable(id, reason),
     waitUntilStopped: (id) => host.waitUntilStopped(id),
   };
-  return {
+  return new PluginSession({
     mounter,
-    hooks: { onLog: () => {} },
-    registryUrl: REGISTRY_URL,
-    settings,
-    setError: () => {},
-    onChanged: () => {},
-  };
+    registry: () => options.registry ?? { version: 1, plugins: [] },
+    registryUrl: () => REGISTRY_URL,
+    ...(options.logs ? { log: (message: string) => options.logs!.push(message) } : {}),
+  });
+}
+
+/** Membership-only session: no real host behind the mounter. */
+function membershipSession(storage: SettingsStorage = localStorage): PluginSession {
+  return new PluginSession({
+    mounter: {
+      isPluginActive: () => false,
+      waitUntilReady: async () => {},
+      loadZip: async () => ({}),
+      disable: () => {},
+      waitUntilStopped: async () => {},
+    },
+    storage,
+  });
 }
 
 beforeEach(() => {
@@ -273,7 +267,7 @@ describe("boot membership", () => {
     };
     const { host } = makeHost();
 
-    const loaded = await loadRegistryPlugins(host, { onLog: () => {} }, registry, REGISTRY_URL);
+    const loaded = await makeSession(host, { registry }).boot(registry);
 
     expect(loaded).toEqual(["boot-stored"]);
     expect(host.listPlugins().map((plugin) => plugin.id)).toEqual(["boot-stored"]);
@@ -298,18 +292,14 @@ describe("boot membership", () => {
     stubRegistryFetch(zips, new Set(["boot-gamma"]));
     const first = makeHost();
     const logs: string[] = [];
-    expect(
-      await loadRegistryPlugins(first.host, { onLog: (m) => logs.push(m) }, registry, REGISTRY_URL),
-    ).toEqual(["boot-alpha"]);
+    expect(await makeSession(first.host, { logs }).boot(registry)).toEqual(["boot-alpha"]);
     expect(localStorage.getItem(ENABLED_KEY)).toBeNull();
     expect(logs.join("\n")).toContain("boot-gamma");
 
     // Still a first run: the failed default is retried, not silently skipped.
     stubRegistryFetch(zips);
     const second = makeHost();
-    expect(
-      await loadRegistryPlugins(second.host, { onLog: () => {} }, registry, REGISTRY_URL),
-    ).toEqual(["boot-alpha", "boot-gamma"]);
+    expect(await makeSession(second.host).boot(registry)).toEqual(["boot-alpha", "boot-gamma"]);
     expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual([
       "boot-alpha",
       "boot-gamma",
@@ -320,8 +310,8 @@ describe("boot membership", () => {
 describe("resume reconciliation", () => {
   // The resume block is inline in src/main.ts (~1264-1279): its composition
   // cannot be invoked at P0. These pin the host-level facts that composition
-  // depends on, plus the saved-list-wins behavior of the exported reconciler.
-  it("applyEnabledPlugins makes the saved list win over the local one", async () => {
+  // depends on, plus the saved-list-wins behavior of the session reconciler.
+  it("reconcile makes the saved list win over the local one", async () => {
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["resume-local"]));
     const zips = new Map<string, ArrayBuffer>([
       ["resume-keep", await makeZip("resume-keep")],
@@ -333,18 +323,16 @@ describe("resume reconciliation", () => {
       plugins: [entry("resume-keep"), entry("resume-drop")],
     };
     const { host } = makeHost();
+    const session = makeSession(host, { registry });
     await host.loadZip(zips.get("resume-drop")!);
     expect(host.isPluginActive("resume-drop")).toBe(true);
 
-    await applyEnabledPlugins(host, { onLog: () => {} }, registry, REGISTRY_URL, ["resume-keep"]);
+    await session.reconcile(["resume-keep"]);
 
     expect(host.isPluginActive("resume-keep")).toBe(true);
     expect(host.isPluginActive("resume-drop")).toBe(false);
-    // The final list write is fire-and-forget today; wait for it to land.
-    await vi.waitFor(() =>
-      expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual(["resume-keep"]),
-    );
-    expect(readEnabled()).toEqual(["resume-keep"]);
+    expect(JSON.parse(localStorage.getItem(ENABLED_KEY) ?? "[]")).toEqual(["resume-keep"]);
+    expect(session.enabledForSave()).toEqual(["resume-keep"]);
     await host.waitUntilStopped("resume-drop");
   });
 
@@ -454,13 +442,14 @@ describe("tutorial membership", () => {
       "other-plugin",
       TUTORIAL_PLUGIN_ID,
     ]);
-    expect(readEnabled()).toEqual(["other-plugin"]);
+    const membership = membershipSession();
+    expect(membership.enabledForSave()).toEqual(["other-plugin"]);
 
     const storage = makeStorage();
     const save = new SaveSystem({
       storage,
       voyage: makeVoyage(),
-      getEnabledPlugins: () => readEnabled(),
+      getEnabledPlugins: () => membership.enabledForSave(),
     });
     save.save();
     const payload = JSON.parse(storage.map.get(VoyageArchive.STORAGE_KEY) ?? "{}") as {
@@ -475,23 +464,22 @@ describe("toggle races", () => {
     const id = "toggle-off-mount";
     stubRegistryFetch(new Map([[id, await makeZip(id)]]));
     const { host, gates } = makeGatedHost({ init: true });
-    const settings = new PluginSettings(fakeStorage());
-    const ops = makeOps(host, settings, []);
+    const session = makeSession(host);
 
-    await verifyEntry(ops, entry(id));
-    const onboard = onboardEntry(ops, entry(id));
+    await session.verify(entry(id));
+    const onboard = session.onboard(entry(id));
     await vi.waitFor(() => expect(gates.init).toBeTypeOf("function"));
     expect(host.isPluginActive(id)).toBe(true);
 
-    disableEntry(ops, entry(id));
+    await session.setEnabled(id, false);
     gates.init!();
     await onboard;
     await host.waitUntilStopped(id);
-    await vi.waitFor(() => expect(settings.enabled).toEqual([]));
+    await vi.waitFor(() => expect(session.enabled).toEqual([]));
 
     // Recorded today: the in-flight mount is rejected, not resumed.
     expect(host.isPluginActive(id)).toBe(false);
-    expect(settings.lifecycleOf(id)).toBe("failed");
+    expect(session.lifecycleOf(id)).toBe("failed");
   });
 
   it("toggling on while stopping waits for the shutdown, then mounts", async () => {
@@ -499,27 +487,26 @@ describe("toggle races", () => {
     const zips = new Map([[id, await makeZip(id)]]);
     stubRegistryFetch(zips);
     const { host, gates } = makeGatedHost({ shutdown: true });
-    const settings = new PluginSettings(fakeStorage());
     const loads: ArrayBuffer[] = [];
-    const ops = makeOps(host, settings, loads);
+    const session = makeSession(host, { loads });
 
     await host.loadZip(zips.get(id)!);
-    await verifyEntry(ops, entry(id));
-    disableEntry(ops, entry(id));
+    await session.verify(entry(id));
+    await session.setEnabled(id, false);
     await vi.waitFor(() => expect(gates.shutdown).toBeTypeOf("function"));
 
-    const onboard = onboardEntry(ops, entry(id));
+    const onboard = session.onboard(entry(id));
     await Promise.resolve();
     // Recorded today: the toggle waits, it does not mount early. (The shadow
     // lifecycle is not pinned here: P1 removed the hand-mirrored markStopped.)
     expect(loads).toHaveLength(0);
-    expect(settings.isEnabled(id)).toBe(false);
+    expect(session.isEnabled(id)).toBe(false);
 
     gates.shutdown!();
     await onboard;
     expect(loads).toHaveLength(1);
     expect(host.isPluginActive(id)).toBe(true);
-    expect(settings.isEnabled(id)).toBe(true);
+    expect(session.isEnabled(id)).toBe(true);
   });
 });
 
@@ -580,11 +567,12 @@ describe("host stops failing plugins", () => {
 describe("save payload membership", () => {
   it("writes the current enabled membership into the saved payload", async () => {
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["member-a", "member-b"]));
+    const membership = membershipSession();
     const storage = makeStorage();
     const save = new SaveSystem({
       storage,
       voyage: makeVoyage(),
-      getEnabledPlugins: () => readEnabled(),
+      getEnabledPlugins: () => membership.enabledForSave(),
     });
 
     save.save();
@@ -596,7 +584,7 @@ describe("save payload membership", () => {
       ).enabledPlugins;
     expect(read()).toEqual(["member-a", "member-b"]);
 
-    await pluginSettings.disable("member-b");
+    await membership.setEnabled("member-b", false);
     save.save();
     expect(read()).toEqual(["member-a"]);
   });

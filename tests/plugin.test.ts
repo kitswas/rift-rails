@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, ManifestError, parseManifest } from "../src/game/manifest";
-import { PluginSettings } from "../src/game/pluginSettings";
+import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
 import { MAX_GRANT_AMOUNT, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
 import { Registry } from "../src/game/registry";
 import { HOST_API_VERSION, WORKER_MSG } from "../src/game/workerProtocol";
@@ -101,6 +101,22 @@ function fakeStorage() {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => void map.set(key, value),
   };
+}
+
+/** Session that already has test-plugin in its membership, for host stop tests. */
+function stopTestSession(): PluginSession {
+  const storage = fakeStorage();
+  storage.setItem(ENABLED_KEY, JSON.stringify(["test-plugin"]));
+  return new PluginSession({
+    mounter: {
+      isPluginActive: () => false,
+      waitUntilReady: async () => {},
+      loadZip: async () => ({}),
+      disable: vi.fn(),
+      waitUntilStopped: async () => {},
+    },
+    storage,
+  });
 }
 
 function makeHost(
@@ -572,8 +588,7 @@ describe("host stop notifications", () => {
     );
 
   it("reports a plugin failure as failed with its reason, keeping membership", async () => {
-    const settings = new PluginSettings(fakeStorage());
-    await settings.enable("test-plugin");
+    const settings = stopTestSession();
     const { host } = makeHost([], true, false, {
       onChange: (id, reason) => settings.noteHostStop(id, reason),
     });
@@ -582,13 +597,12 @@ describe("host stop notifications", () => {
     handle(host, { type: WORKER_MSG.unmounted });
 
     expect(settings.lifecycleOf("test-plugin")).toBe("failed");
-    expect(settings.stateOf("test-plugin").reason).toBe("boom");
+    expect(settings.view("test-plugin").reason).toBe("boom");
     expect(settings.isEnabled("test-plugin")).toBe(true);
   });
 
   it("reports a user disable as stopped, keeping membership", async () => {
-    const settings = new PluginSettings(fakeStorage());
-    await settings.enable("test-plugin");
+    const settings = stopTestSession();
     const { host } = makeHost([], true, false, {
       onChange: (id, reason) => settings.noteHostStop(id, reason),
     });
@@ -597,15 +611,14 @@ describe("host stop notifications", () => {
     handle(host, { type: WORKER_MSG.unmounted });
 
     expect(settings.lifecycleOf("test-plugin")).toBe("stopped");
-    expect(settings.stateOf("test-plugin").reason).toBe("");
+    expect(settings.view("test-plugin").reason).toBe("");
     expect(settings.isEnabled("test-plugin")).toBe(true);
   });
 
   it("reports a shutdown timeout as failed", async () => {
     vi.useFakeTimers();
     try {
-      const settings = new PluginSettings(fakeStorage());
-      await settings.enable("test-plugin");
+      const settings = stopTestSession();
       const { host } = makeHost([], true, false, {
         onChange: (id, reason) => settings.noteHostStop(id, reason),
       });
@@ -614,7 +627,7 @@ describe("host stop notifications", () => {
       await vi.advanceTimersByTimeAsync(PLUGIN_SHUTDOWN_TIMEOUT_MS);
 
       expect(settings.lifecycleOf("test-plugin")).toBe("failed");
-      expect(settings.stateOf("test-plugin").reason).toBe("unmount timed out");
+      expect(settings.view("test-plugin").reason).toBe("unmount timed out");
     } finally {
       vi.useRealTimers();
     }
