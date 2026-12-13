@@ -30,6 +30,8 @@ export interface PluginRegistryEntry {
   bytes: number;
   minApi: number;
   permissions: string[];
+  /** Kept in the catalog but not offered as player cargo (e.g. session-only helpers). */
+  hidden?: boolean;
 }
 
 export interface PluginRegistry {
@@ -73,6 +75,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     bytes,
     minApi,
     permissions,
+    hidden,
   } = raw;
   if (typeof id !== "string" || !ID_RE.test(id)) return null;
   if (!isBoundedText(name, MAX_NAME_CHARS)) return null;
@@ -92,6 +95,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
   if (typeof minApi !== "number" || !Number.isInteger(minApi) || minApi < MIN_ENTRY_API) {
     return null;
   }
+  if (hidden !== undefined && typeof hidden !== "boolean") return null;
   if (!isStringArray(permissions)) return null;
   if (!permissions.every((p) => KNOWN_PERMISSIONS.has(p))) return null;
   return {
@@ -105,6 +109,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     bytes,
     minApi,
     permissions: [...permissions],
+    ...(hidden === true ? { hidden: true } : {}),
   };
 }
 
@@ -131,6 +136,11 @@ export function validatePluginRegistry(raw: unknown): PluginRegistry | null {
 /** True when the host API version satisfies the entry's declared minimum. */
 export function isEntryCompatible(entry: PluginRegistryEntry): boolean {
   return isCompatible(entry);
+}
+
+/** Entries the cargo bay may offer: hidden helpers stay in the catalog only. */
+export function cargoPlugins(registry: PluginRegistry): PluginRegistryEntry[] {
+  return registry.plugins.filter((entry) => !entry.hidden);
 }
 
 function absoluteUrl(url: string): string {

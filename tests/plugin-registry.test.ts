@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  cargoPlugins,
   downloadVerifiedPlugin,
   isEntryCompatible,
   loadPluginRegistry,
@@ -83,6 +84,24 @@ describe("validatePluginRegistry", () => {
 
   it("rejects unknown top-level keys", () => {
     expect(validatePluginRegistry({ ...makeRegistry(), extra: true })).toBeNull();
+  });
+
+  it("accepts the optional hidden flag and rejects a non-boolean one", () => {
+    const raw = makeRegistry();
+    raw.plugins[0]!.hidden = true;
+    expect(validatePluginRegistry(raw)?.plugins[0]?.hidden).toBe(true);
+    expect(
+      validatePluginRegistry({ version: 1, plugins: [{ ...makeEntry(), hidden: "yes" }] }),
+    ).toBeNull();
+  });
+});
+
+describe("cargoPlugins", () => {
+  it("keeps hidden entries in the catalog but out of cargo", () => {
+    const registry = makeRegistry();
+    registry.plugins[1]!.hidden = true;
+    expect(cargoPlugins(registry).map((entry) => entry.id)).toEqual(["alpha-plugin"]);
+    expect(registry.plugins.map((entry) => entry.id)).toEqual(["alpha-plugin", "beta-plugin"]);
   });
 });
 

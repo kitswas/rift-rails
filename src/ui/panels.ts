@@ -1,7 +1,7 @@
 // Plugins panel and departure crates: mounts into Settings and the departure screen.
 // Registry is the sole plugin list; the plugin session owns membership and lifecycle.
 import type { PluginSession } from "../game/pluginSession";
-import { isEntryCompatible } from "../game/pluginRegistry";
+import { cargoPlugins, isEntryCompatible } from "../game/pluginRegistry";
 import type { PluginRegistry, PluginRegistryEntry } from "../game/pluginRegistry";
 import { PERMISSION_NOTES } from "../game/pluginPermissions";
 import { MAX_CRATE_COLUMNS, MIN_CRATE_COLUMNS, MIN_CRATE_PX } from "../game/policy";
@@ -376,11 +376,12 @@ export function mountPluginCrates(
     // Crate art is 5:4, so one shelf row is 4/5 of a cell.
     container.style.setProperty("--bay-row", `${Math.round(cellWidth * 0.8)}px`);
 
-    const sizes = registry.plugins.map((entry) => entry.bytes);
+    const cargo = cargoPlugins(registry);
+    const sizes = cargo.map((entry) => entry.bytes);
     const footprints = sizes.map((bytes) => crateFootprint(bytes));
     const scales = tierScales(sizes);
     const { placements } = packCrates(footprints, columns);
-    registry.plugins.forEach((entry, index) => {
+    cargo.forEach((entry, index) => {
       const placement = placements[index];
       if (!placement) return;
       const status = session.statusOf(entry);
@@ -423,7 +424,7 @@ export function mountPluginCrates(
     });
 
     if (scanner) {
-      const entry = registry.plugins.find((item) => item.id === selectedId) ?? null;
+      const entry = cargo.find((item) => item.id === selectedId) ?? null;
       renderScanner(scanner, session, entry, locked());
     }
 
