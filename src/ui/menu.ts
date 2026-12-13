@@ -2,14 +2,15 @@
 import { GAME_DATA } from "../game/data";
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
-import type { DifficultyRules, ResourceKey } from "../game/types";
+import type { ActionId } from "../game/types";
+import type { ActionQuote } from "../game/actionQuote";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
 export interface MenuDeps {
-  voyage: Pick<Voyage, "getSnapshot" | "getActualCost" | "canAffordAction">;
-  registry: Pick<Registry, "getAction" | "getMission" | "getYardItem">;
-  getRules: () => DifficultyRules;
+  voyage: Pick<Voyage, "getSnapshot">;
+  registry: Pick<Registry, "getMission" | "getYardItem">;
+  getQuote: (actionId: ActionId) => ActionQuote;
 }
 
 export interface MenuModule {
@@ -66,7 +67,7 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
 }
 
 export function createMenu(deps: MenuDeps): MenuModule {
-  const { voyage, registry, getRules } = deps;
+  const { voyage, registry, getQuote } = deps;
   let menuSeq = 0;
 
   const addMenuItem = (
@@ -108,66 +109,46 @@ export function createMenu(deps: MenuDeps): MenuModule {
       snap.phase === GAME_DATA.phases.mission_board || snap.phase === yardCategory,
     );
     if (snap.phase === encounter) {
-      const rules = getRules();
       for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const actId = b.dataset.actId;
         if (!actId) continue;
-        const act = registry.getAction(actId);
-        if (!act) continue;
-        const reqStrs: string[] = [];
-        for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
-          const current = snap[rKey as ResourceKey];
-          const met =
-            typeof rVal === "number"
-              ? typeof current === "number" && current >= rVal
-              : current === rVal;
-          // Only unmet requirements earn screen space.
-          if (met) continue;
-          reqStrs.push(
-            typeof rVal === "number"
-              ? `Req: ${rVal} ${GAME_DATA.resources[rKey] ?? rKey}`
-              : `Req: ${String(rVal)}`,
+        const quote = getQuote(actId);
+        const reqStrs = quote.requirements
+          .filter((requirement) => !requirement.met)
+          .map((requirement) =>
+            typeof requirement.required === "number"
+              ? `Req: ${requirement.required} ${GAME_DATA.resources[requirement.key] ?? requirement.key}`
+              : `Req: ${String(requirement.required)}`,
           );
-        }
-        const costStrs = act.consumes.map((rule) =>
-          GAME_DATA.text.formatResVal(
-            voyage.getActualCost(rule),
-            GAME_DATA.resources[rule.res] ?? rule.res,
-          ),
+        const costStrs = quote.costs.map((cost) =>
+          GAME_DATA.text.formatResVal(cost.amount, GAME_DATA.resources[cost.res] ?? cost.res),
         );
-        const odds = act.probability
-          ? Math.min(
-              100,
-              Math.max(0, Math.round(act.probability(snap, GAME_DATA.config, rules) * 100)),
-            )
-          : null;
+        const odds =
+          quote.odds === null ? null : Math.min(100, Math.max(0, Math.round(quote.odds * 100)));
         // At 100% there is no failure branch left to warn about.
         const fail =
-          act.failConsumes?.length && (odds === null || odds < 100)
+          quote.failCosts.length && (odds === null || odds < 100)
             ? GAME_DATA.text.formatFail(
-                act.failConsumes.map((rule) =>
+                quote.failCosts.map((cost) =>
                   GAME_DATA.text.formatResVal(
-                    voyage.getActualCost(rule),
-                    GAME_DATA.resources[rule.res] ?? rule.res,
+                    cost.amount,
+                    GAME_DATA.resources[cost.res] ?? cost.res,
                   ),
                 ),
               )
             : null;
-        const prodStrs = (act.produces ?? []).map((rule) =>
-          GAME_DATA.text.formatResVal(
-            rule.amount(snap, GAME_DATA.config, rules),
-            GAME_DATA.resources[rule.res] ?? rule.res,
-          ),
+        const prodStrs = quote.gains.map((gain) =>
+          GAME_DATA.text.formatResVal(gain.amount, GAME_DATA.resources[gain.res] ?? gain.res),
         );
         renderActionTicket(b, {
-          name: act.label,
+          name: quote.label,
           costs: costStrs,
           gains: prodStrs,
           odds,
           fail,
           req: reqStrs.length ? reqStrs.join(", ") : null,
         });
-        b.disabled = !voyage.canAffordAction(act);
+        b.disabled = !quote.available;
       }
     } else if (snap.phase === GAME_DATA.phases.mission_board) {
       for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {

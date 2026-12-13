@@ -5,6 +5,7 @@ import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
+import { resolveActionQuote } from "./game/actionQuote";
 import { PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
@@ -433,7 +434,14 @@ const syncUI = (): void => {
 const menu = createMenu({
   voyage,
   registry,
-  getRules: () => voyage.getDifficultyRules(),
+  getQuote: (actionId) =>
+    resolveActionQuote({
+      actionId,
+      state: voyage.getSnapshot(),
+      config: GAME_DATA.config,
+      rules: voyage.getDifficultyRules(),
+      registry,
+    }),
 });
 const { addMenuItem, clearMenu, syncActiveMenu } = menu;
 const syncSensors = (): void => {

@@ -1,0 +1,189 @@
+// Action quotes: the single, pure resolution of what an action offers before
+// it is taken. Every number comes from the pre-action state snapshot; nothing
+// here mutates state, draws randomness, touches the DOM or reads GAME_DATA.
+import type { DifficultyRules } from "./difficulty";
+import type { Registry } from "./registry";
+import type {
+  ActionId,
+  ActionRule,
+  GameAction,
+  GameConfig,
+  NumericResource,
+  Phase,
+  ResourceKey,
+  SaveState,
+} from "./types";
+
+/** Surface that offers a quote. Closed set: every quote has exactly one home. */
+export type ActionQuoteSource =
+  | "encounter"
+  | "yard"
+  | "mission"
+  | "forge"
+  | "travel"
+  | "survey"
+  | "desperate";
+
+export interface QuoteAmount {
+  res: NumericResource;
+  amount: number;
+}
+
+export interface QuoteRequirement {
+  key: ResourceKey;
+  required: number | string;
+  current: SaveState[ResourceKey];
+  met: boolean;
+}
+
+/**
+ * A fully resolved action offering. `odds` is the exact probability (null when
+ * the action cannot fail); `available` is the affordability gate the UI shows.
+ */
+export interface ActionQuote {
+  source: ActionQuoteSource;
+  id: ActionId;
+  label: string;
+  uiClass?: string;
+  menuTarget?: Phase;
+  requirements: QuoteRequirement[];
+  costs: QuoteAmount[];
+  gains: QuoteAmount[];
+  failCosts: QuoteAmount[];
+  odds: number | null;
+  available: boolean;
+  reason?: string;
+  invalid?: string;
+}
+
+export interface ActionQuoteContext {
+  actionId: ActionId;
+  state: SaveState;
+  config: GameConfig;
+  rules: DifficultyRules;
+  registry: Registry;
+}
+
+/** Hull damage is the only amount Exoplating reduces. */
+function mitigate(
+  res: NumericResource,
+  amount: number,
+  state: SaveState,
+  config: GameConfig,
+  exoName: string | undefined,
+): number {
+  if (res === "hull" && state.module === exoName) return Math.round(amount * config.EXO_DMG_MULT);
+  return amount;
+}
+
+/** First rule defect in execution order, exactly as settlement rejects it. */
+function findInvalid(
+  action: GameAction,
+  state: SaveState,
+  config: GameConfig,
+  rules: DifficultyRules,
+  exoName: string | undefined,
+): string | null {
+  const checkRules = (list: ActionRule[] | undefined): string | null => {
+    if (!list) return null;
+    for (const rule of list) {
+      const amount = mitigate(rule.res, rule.amount(state, config, rules), state, config, exoName);
+      if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) {
+        return `invalid amount for ${rule.res}`;
+      }
+    }
+    return null;
+  };
+  const bad =
+    checkRules(action.consumes) ??
+    checkRules(action.produces) ??
+    checkRules(action.failConsumes) ??
+    (() => {
+      for (const [key, required] of Object.entries(action.requires ?? {})) {
+        if (!(key in state)) return `unknown requirement ${key}`;
+        if (typeof required === "number" && (!Number.isFinite(required) || required < 0)) {
+          return `invalid amount for ${key}`;
+        }
+      }
+      return null;
+    })();
+  return bad;
+}
+
+/**
+ * Resolve one action against a state snapshot. Pure: same inputs, same quote.
+ * Registry actions are encounter offerings; the other sources quote the
+ * non-action surfaces (yard, mission board, forge, travel, survey, desperate).
+ */
+export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
+  const { actionId, state, config, rules, registry } = ctx;
+  const action = registry.getAction(actionId);
+  if (!action) {
+    return {
+      source: "encounter",
+      id: actionId,
+      label: actionId,
+      requirements: [],
+      costs: [],
+      gains: [],
+      failCosts: [],
+      odds: null,
+      available: false,
+      reason: "unknown action",
+    };
+  }
+
+  const exoName = registry.getYardItem("exo")?.name;
+  const requirements: QuoteRequirement[] = Object.entries(action.requires ?? {}).map(
+    ([key, required]) => {
+      const current = state[key as ResourceKey];
+      const met =
+        typeof required === "number"
+          ? typeof current === "number" && current >= required
+          : current === required;
+      return { key: key as ResourceKey, required, current, met };
+    },
+  );
+  const costs: QuoteAmount[] = action.consumes.map((rule) => ({
+    res: rule.res,
+    amount: mitigate(rule.res, rule.amount(state, config, rules), state, config, exoName),
+  }));
+  const gains: QuoteAmount[] = (action.produces ?? []).map((rule) => ({
+    res: rule.res,
+    amount: rule.amount(state, config, rules),
+  }));
+  const failCosts: QuoteAmount[] = (action.failConsumes ?? []).map((rule) => ({
+    res: rule.res,
+    amount: mitigate(rule.res, rule.amount(state, config, rules), state, config, exoName),
+  }));
+  const odds = action.probability ? action.probability(state, config, rules) : null;
+  const invalid = findInvalid(action, state, config, rules, exoName) ?? undefined;
+
+  const unmet = requirements.find((requirement) => !requirement.met);
+  const unaffordable = costs.find((cost) => {
+    const current = state[cost.res];
+    return typeof current !== "number" || current < cost.amount;
+  });
+  const available = !invalid && !unmet && !unaffordable;
+
+  let reason: string | undefined;
+  if (invalid) reason = "invalid action";
+  else if (unmet) reason = `requires ${unmet.key}`;
+  else if (unaffordable) reason = `cannot afford ${unaffordable.res}`;
+
+  return {
+    source: "encounter",
+    id: actionId,
+    label: action.label,
+    ...(action.uiClass === undefined ? {} : { uiClass: action.uiClass }),
+    ...(action.isMenu === true ? { menuTarget: action.menuTarget ?? "IDLE" } : {}),
+    requirements,
+    costs,
+    gains,
+    failCosts,
+    odds,
+    available,
+    ...(reason === undefined ? {} : { reason }),
+    ...(invalid === undefined ? {} : { invalid }),
+  };
+}
