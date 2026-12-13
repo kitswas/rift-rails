@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readRecords, recordVoyage, RECORDS_KEY } from "../src/game/records";
-import type { StorageLike } from "../src/game/save";
+import type { StorageLike } from "../src/game/archive";
 
 function makeStorage(): StorageLike & { map: Map<string, string> } {
   const map = new Map<string, string>();

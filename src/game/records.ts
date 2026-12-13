@@ -1,6 +1,6 @@
 // Cross-voyage records live outside the voyage save: a wreck clears the run,
 // never the best waypoint. Values are integers, like every player-facing number.
-import type { StorageLike } from "./save";
+import type { StorageLike } from "./archive";
 import { isRecord } from "./guards";
 
 export interface VoyageRecords {
