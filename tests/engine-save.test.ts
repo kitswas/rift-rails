@@ -4,12 +4,13 @@ import type { EngineDeps } from "../src/game/engine";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
 import { SaveSystem } from "../src/game/save";
+import { VoyageArchive } from "../src/game/archive";
 import { ConduitDeck } from "../src/game/conduit";
 import { Voyage } from "../src/game/voyage";
 
 describe("EngineService corrupt save recovery", () => {
   it("clears an unreadable save and logs before starting a fresh voyage", () => {
-    const values = new Map([[SaveSystem.STORAGE_KEY, "{broken json"]]);
+    const values = new Map([[VoyageArchive.STORAGE_KEY, "{broken json"]]);
     const storage = {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => values.set(key, value),
@@ -52,7 +53,7 @@ describe("EngineService corrupt save recovery", () => {
 
     engine.ignite();
 
-    expect(storage.getItem(SaveSystem.STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(VoyageArchive.STORAGE_KEY)).toBeNull();
     expect(voyage.getPhase()).toBe("IDLE");
     expect(logs).toContain("Auto-save unreadable; starting a new voyage.");
   });
@@ -104,7 +105,7 @@ describe("EngineService corrupt save recovery", () => {
 
     engine.lockdownGameOver("TRAIN WRECKED.");
 
-    expect(storage.getItem(SaveSystem.STORAGE_KEY)).not.toBeNull();
+    expect(storage.getItem(VoyageArchive.STORAGE_KEY)).not.toBeNull();
     expect(wrecks).toEqual(["TRAIN WRECKED."]);
 
     engine.ignite();
@@ -112,6 +113,6 @@ describe("EngineService corrupt save recovery", () => {
     // Resuming must not hand back a playable wreck; the phase machine reopens
     // the wreck screen from here in the app.
     expect(voyage.getPhase()).toBe("DEAD");
-    expect(storage.getItem(SaveSystem.STORAGE_KEY)).not.toBeNull();
+    expect(storage.getItem(VoyageArchive.STORAGE_KEY)).not.toBeNull();
   });
 });

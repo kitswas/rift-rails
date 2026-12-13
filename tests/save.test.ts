@@ -9,8 +9,9 @@ import {
   MAX_PLUGIN_KEYS,
   PLUGIN_STORAGE_BUDGET,
 } from "../src/game/policy";
-import { SaveSystem, migratePayload, SAVE_VERSION } from "../src/game/save";
-import type { StorageLike } from "../src/game/save";
+import { SaveSystem } from "../src/game/save";
+import { migratePayload, SAVE_VERSION, VoyageArchive } from "../src/game/archive";
+import type { StorageLike } from "../src/game/archive";
 import { AMBIENT_MODES } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
@@ -303,7 +304,7 @@ describe("SaveSystem legacy host storage", () => {
       Array.from({ length: 30 }, (_, i) => [`plugin-${i}`, { blob: "x".repeat(50 * 1024) }]),
     );
     storage.map.set(
-      SaveSystem.STORAGE_KEY,
+      VoyageArchive.STORAGE_KEY,
       JSON.stringify({ ...validPayload(), hostStorage: legacy }),
     );
     let restored: Record<string, Record<string, unknown>> = {};
@@ -331,7 +332,7 @@ describe("SaveSystem legacy host storage", () => {
 describe("SaveSystem export/import", () => {
   it("round-trips a save through an exported file", () => {
     const source = makeStorage();
-    source.map.set(SaveSystem.STORAGE_KEY, JSON.stringify(validPayload()));
+    source.map.set(VoyageArchive.STORAGE_KEY, JSON.stringify(validPayload()));
     const sourceSave = new SaveSystem({ storage: source, voyage: makeVoyage() });
     const exported = sourceSave.exportSave();
     expect(exported).not.toBeNull();
@@ -355,7 +356,7 @@ describe("SaveSystem export/import", () => {
     expect(save.importSave("{")).toBe("invalid");
     expect(save.importSave(JSON.stringify({ ...validPayload(), hull: -1 }))).toBe("invalid");
     expect(save.importSave("x".repeat(4 * 1024 * 1024 + 1))).toBe("too-large");
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(false);
   });
 });
 
@@ -367,14 +368,31 @@ describe("SaveSystem save validation", () => {
     const save = new SaveSystem({ storage, voyage, warn });
 
     save.save();
-    const previous = storage.map.get(SaveSystem.STORAGE_KEY);
+    const previous = storage.map.get(VoyageArchive.STORAGE_KEY);
     expect(previous).toBeDefined();
 
     voyage.state.fuel = -1;
     save.save();
 
-    expect(storage.map.get(SaveSystem.STORAGE_KEY)).toBe(previous);
+    expect(storage.map.get(VoyageArchive.STORAGE_KEY)).toBe(previous);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns instead of throwing when host storage cannot be cloned", () => {
+    const storage = makeStorage();
+    const warn = vi.fn();
+    const cyclic: Record<string, unknown> = {};
+    cyclic["self"] = cyclic;
+    const save = new SaveSystem({
+      storage,
+      voyage: makeVoyage(),
+      getHostStorage: () => ({ p: cyclic }),
+      warn,
+    });
+
+    expect(() => save.save()).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(false);
   });
 });
 
@@ -447,7 +465,7 @@ describe("SaveSystem optional dependencies", () => {
     const save = new SaveSystem({ storage, voyage });
     voyage.state.fuel = -1;
     expect(() => save.save()).not.toThrow();
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(false);
   });
 
   it("warns instead of throwing when the archive cannot be written", () => {
@@ -528,7 +546,7 @@ describe("SaveSystem load and export failures", () => {
 
   it("warns and returns null when the archived save is unreadable", () => {
     const storage = makeStorage();
-    storage.map.set(SaveSystem.STORAGE_KEY, "{");
+    storage.map.set(VoyageArchive.STORAGE_KEY, "{");
     const warn = vi.fn();
     const save = new SaveSystem({ storage, voyage: makeVoyage(), warn });
     expect(save.load()).toBeNull();
@@ -538,7 +556,7 @@ describe("SaveSystem load and export failures", () => {
 
   it("warns and returns null for an unsupported payload shape", () => {
     const storage = makeStorage();
-    storage.map.set(SaveSystem.STORAGE_KEY, JSON.stringify({ version: 99 }));
+    storage.map.set(VoyageArchive.STORAGE_KEY, JSON.stringify({ version: 99 }));
     const warn = vi.fn();
     const save = new SaveSystem({ storage, voyage: makeVoyage(), warn });
     expect(save.load()).toBeNull();
@@ -566,14 +584,14 @@ describe("SaveSystem load and export failures", () => {
 
   it("returns null for an unsupported shape without a warn handler", () => {
     const storage = makeStorage();
-    storage.map.set(SaveSystem.STORAGE_KEY, JSON.stringify({ version: 99 }));
+    storage.map.set(VoyageArchive.STORAGE_KEY, JSON.stringify({ version: 99 }));
     const save = new SaveSystem({ storage, voyage: makeVoyage() });
     expect(save.load()).toBeNull();
   });
 
   it("returns null for an unreadable export without a warn handler", () => {
     const storage = makeStorage();
-    storage.map.set(SaveSystem.STORAGE_KEY, "{");
+    storage.map.set(VoyageArchive.STORAGE_KEY, "{");
     const save = new SaveSystem({ storage, voyage: makeVoyage() });
     expect(save.exportSave()).toBeNull();
   });
@@ -625,10 +643,10 @@ describe("SaveSystem saveAsync", () => {
     });
     const first = save.saveAsync();
     expect(save.saveAsync()).toBe(first);
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(false);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(false);
     idleResolve();
     await first;
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
     // The safety cap later fires after the save already settled: it must not save twice.
     timers[0]!();
     expect(writes).toHaveLength(1);
@@ -645,11 +663,11 @@ describe("SaveSystem saveAsync", () => {
       },
     });
     await save.saveAsync();
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
 
-    storage.map.delete(SaveSystem.STORAGE_KEY);
+    storage.map.delete(VoyageArchive.STORAGE_KEY);
     await save.saveAsync();
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
   });
 
   it("waits for idle when no timer is injected", async () => {
@@ -660,7 +678,7 @@ describe("SaveSystem saveAsync", () => {
       waitForIdle: () => Promise.resolve(),
     });
     await save.saveAsync();
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
   });
 
   it("schedules the zero-delay fallback after the safety cap", () => {
@@ -674,7 +692,7 @@ describe("SaveSystem saveAsync", () => {
     void save.saveAsync();
     expect(timers).toHaveLength(2);
     timers[1]!();
-    expect(storage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
   });
 
   it("falls back to real timers when no scheduler is injected", async () => {
@@ -688,13 +706,13 @@ describe("SaveSystem saveAsync", () => {
       });
       void capped.saveAsync();
       await vi.advanceTimersByTimeAsync(2000);
-      expect(cappedStorage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+      expect(cappedStorage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
 
       const deferredStorage = makeStorage();
       const deferred = new SaveSystem({ storage: deferredStorage, voyage: makeVoyage() });
       void deferred.saveAsync();
       await vi.advanceTimersByTimeAsync(0);
-      expect(deferredStorage.map.has(SaveSystem.STORAGE_KEY)).toBe(true);
+      expect(deferredStorage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -748,7 +766,7 @@ describe("SaveSystem audio prefs", () => {
 
 describe("SaveSystem storage keys", () => {
   it("keeps the persisted keys stable for existing saves", () => {
-    expect(SaveSystem.STORAGE_KEY).toBe("rift_rails_auto_save");
+    expect(VoyageArchive.STORAGE_KEY).toBe("rift_rails_auto_save");
     expect(SaveSystem.AUDIO_KEY).toBe("rift_rails_audio_prefs");
   });
 });

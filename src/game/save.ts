@@ -1,29 +1,13 @@
-import type { AudioPrefs, SerializedVoyage } from "./types";
+import type { AudioPrefs } from "./types";
 import { isAmbientMode } from "./types";
 import { isRecord } from "./guards";
 import type { Voyage } from "./voyage";
-import { validateVoyageSave } from "./voyageSave";
 import type { SoundFXService } from "./audio";
 import { fitHostStorage } from "./pluginStorageBudget";
-import { MAX_ARRAY_LEN, MAX_HOST_STORAGE_BYTES, MAX_IMPORT_CHARS, MAX_PLUGIN_KEYS } from "./policy";
 import type { TimerDeps, Timers } from "./timing";
 import { makeTimers } from "./timing";
-
-export interface StorageLike {
-  getItem: (key: string) => string | null;
-  setItem: (key: string, value: string) => void;
-  removeItem: (key: string) => void;
-}
-
-export interface PersistedPayload extends SerializedVoyage {
-  enabledPlugins: string[];
-  version?: number;
-  hostStorage?: Record<string, Record<string, unknown>>;
-}
-
-export type SaveImportResult = "ok" | "invalid" | "too-large" | "write-failed";
-
-export const SAVE_VERSION = 1;
+import { SAVE_VERSION, VoyageArchive } from "./archive";
+import type { PersistedPayload, SaveImportResult, StorageLike } from "./archive";
 
 export interface SaveDeps extends TimerDeps {
   storage: StorageLike;
@@ -37,67 +21,15 @@ export interface SaveDeps extends TimerDeps {
   warn?: (msg: string, err?: unknown) => void;
 }
 
-function toStringArray(v: unknown): string[] {
-  if (!Array.isArray(v) || v.length > MAX_ARRAY_LEN) return [];
-  return v.filter((x): x is string => typeof x === "string").slice(0, MAX_ARRAY_LEN);
-}
-
 function isFiniteInRange(v: unknown, min: number, max: number): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 }
 
-function isValidPayload(v: unknown): v is PersistedPayload {
-  if (!isRecord(v)) return false;
-  if (!validateVoyageSave(v)) return false;
-  // Plugin host storage rides in the same payload; cap it so a tampered save
-  // cannot smuggle unbounded data past the host's own budgets.
-  const hostStorage = v["hostStorage"];
-  if (hostStorage !== undefined) {
-    if (!isRecord(hostStorage) || Object.keys(hostStorage).length > MAX_PLUGIN_KEYS) return false;
-    for (const bag of Object.values(hostStorage)) {
-      if (!isRecord(bag)) return false;
-    }
-    try {
-      if ((JSON.stringify(hostStorage) ?? "").length > MAX_HOST_STORAGE_BYTES) return false;
-    } catch {
-      return false;
-    }
-  }
-  return true;
-}
-
-function migrate(parsed: unknown): PersistedPayload | null {
-  if (!isRecord(parsed)) return null;
-  if (parsed["version"] !== undefined && parsed["version"] !== SAVE_VERSION) {
-    return null;
-  }
-  const cloned = structuredClone(parsed);
-  cloned["pluginState"] ??= {};
-  cloned["storyProgress"] ??= {};
-  cloned["completedMissions"] ??= [];
-  // Optional field with a default: pre-difficulty saves stay valid, no version bump.
-  cloned["difficulty"] ??= "normal";
-  if (!isValidPayload(cloned)) return null;
-  const pluginState = { ...cloned.pluginState };
-  const hostStorage = cloned.hostStorage ? structuredClone(cloned.hostStorage) : {};
-  return {
-    ...cloned,
-    version: SAVE_VERSION,
-    pluginState,
-    hostStorage,
-    enabledPlugins: toStringArray(cloned["enabledPlugins"]),
-  };
-}
-
-export function migratePayload(parsed: unknown): PersistedPayload | null {
-  return migrate(parsed);
-}
-
 export class SaveSystem {
-  static readonly STORAGE_KEY = "rift_rails_auto_save";
   static readonly AUDIO_KEY = "rift_rails_audio_prefs";
 
   private readonly storage: StorageLike;
+  private readonly archive: VoyageArchive;
   private readonly voyage: Voyage;
   private readonly getEnabledPlugins: (() => string[]) | undefined;
   private readonly getHostStorage: (() => Record<string, Record<string, unknown>>) | undefined;
@@ -113,6 +45,7 @@ export class SaveSystem {
 
   constructor(deps: SaveDeps) {
     this.storage = deps.storage;
+    this.archive = new VoyageArchive({ storage: deps.storage, warn: deps.warn });
     this.voyage = deps.voyage;
     this.getEnabledPlugins = deps.getEnabledPlugins;
     this.getHostStorage = deps.getHostStorage;
@@ -125,21 +58,21 @@ export class SaveSystem {
   }
 
   save(): void {
-    const payload = this.voyage.serialize();
-    const full: PersistedPayload = {
-      ...payload,
-      version: SAVE_VERSION,
-      pluginState: { ...payload.pluginState },
-      hostStorage: structuredClone(this.getHostStorage?.() ?? {}),
-      enabledPlugins: [...(this.getEnabledPlugins?.() ?? [])],
-    };
-    if (!isValidPayload(full)) {
-      this.warn?.("Auto-save skipped: payload failed validation");
-      return;
-    }
     try {
-      this.storage.setItem(SaveSystem.STORAGE_KEY, JSON.stringify(full));
-      this.log?.("[CONDUIT] Voyage telemetry archived automatically.");
+      const payload = this.voyage.serialize();
+      const full: PersistedPayload = {
+        ...payload,
+        version: SAVE_VERSION,
+        pluginState: { ...payload.pluginState },
+        hostStorage: structuredClone(this.getHostStorage?.() ?? {}),
+        enabledPlugins: [...(this.getEnabledPlugins?.() ?? [])],
+      };
+      const result = this.archive.write(full);
+      if (result === "invalid") {
+        this.warn?.("Auto-save skipped: payload failed validation");
+      } else if (result === "ok") {
+        this.log?.("[CONDUIT] Voyage telemetry archived automatically.");
+      }
     } catch (e) {
       this.warn?.("Auto-save failed to write:", e);
     }
@@ -191,53 +124,19 @@ export class SaveSystem {
   }
 
   load(): PersistedPayload | null {
-    try {
-      const raw = this.storage.getItem(SaveSystem.STORAGE_KEY);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      const migrated = migrate(parsed);
-      if (!migrated) {
-        this.warn?.("Auto-save payload has an unsupported shape");
-        return null;
-      }
-      // Pure read: the caller applies host storage once, before plugins mount.
-      return migrated;
-    } catch (e) {
-      this.warn?.("Failed to parse auto-save:", e);
-      return null;
-    }
+    const result = this.archive.read();
+    if (result.status === "ok") return result.document;
+    if (result.status === "missing") return null;
+    this.warn?.("Auto-save payload has an unsupported shape");
+    return null;
   }
 
-  /** Migrated save as pretty JSON, or null when the archive is empty or unreadable. */
   exportSave(): string | null {
-    try {
-      const raw = this.storage.getItem(SaveSystem.STORAGE_KEY);
-      if (!raw) return null;
-      const migrated = migrate(JSON.parse(raw));
-      return migrated ? JSON.stringify(migrated, null, 2) : null;
-    } catch (e) {
-      this.warn?.("Failed to export auto-save:", e);
-      return null;
-    }
+    return this.archive.exportDocument();
   }
 
-  /** Validate an exported file and replace the archive with it. */
   importSave(raw: string): SaveImportResult {
-    if (raw.length > MAX_IMPORT_CHARS) return "too-large";
-    let migrated: PersistedPayload | null;
-    try {
-      migrated = migrate(JSON.parse(raw));
-    } catch {
-      return "invalid";
-    }
-    if (!migrated) return "invalid";
-    try {
-      this.storage.setItem(SaveSystem.STORAGE_KEY, JSON.stringify(migrated));
-      return "ok";
-    } catch (e) {
-      this.warn?.("Failed to import auto-save:", e);
-      return "write-failed";
-    }
+    return this.archive.importDocument(raw);
   }
 
   saveAudioPrefs(prefs?: AudioPrefs): void {
@@ -274,18 +173,10 @@ export class SaveSystem {
   }
 
   clear(): void {
-    try {
-      this.storage.removeItem(SaveSystem.STORAGE_KEY);
-    } catch (e) {
-      this.warn?.("Failed to clear auto-save:", e);
-    }
+    this.archive.clear();
   }
 
   hasSave(): boolean {
-    try {
-      return !!this.storage.getItem(SaveSystem.STORAGE_KEY);
-    } catch {
-      return false;
-    }
+    return this.archive.hasDocument();
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { Registry } from "../src/game/registry";
-import { migratePayload } from "../src/game/save";
+import { migratePayload } from "../src/game/archive";
 import { StorylineService, validateStoryline } from "../src/game/storyline";
 import type { StoryScene } from "../src/game/storyline";
 import { Voyage } from "../src/game/voyage";

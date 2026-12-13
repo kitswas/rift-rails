@@ -1,12 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { isRecord } from "../src/game/guards";
-import { MAX_HOST_STORAGE_BYTES, MAX_PLUGIN_KEYS } from "../src/game/policy";
+import { MAX_HOST_STORAGE_BYTES, MAX_IMPORT_CHARS, MAX_PLUGIN_KEYS } from "../src/game/policy";
 import { readRecords, RECORDS_KEY } from "../src/game/records";
 import { Registry } from "../src/game/registry";
-import { migratePayload, SAVE_VERSION, SaveSystem } from "../src/game/save";
-import type { StorageLike } from "../src/game/save";
+import { migratePayload, SAVE_VERSION, VoyageArchive } from "../src/game/archive";
+import type { PersistedPayload, StorageLike } from "../src/game/archive";
+import { SaveSystem } from "../src/game/save";
 import { Voyage } from "../src/game/voyage";
 import { validateVoyageSave } from "../src/game/voyageSave";
 
@@ -209,5 +210,159 @@ describe("legacy ancillary storage (frozen)", () => {
     );
     const save = new SaveSystem({ storage, voyage: makeVoyage() });
     expect(save.loadAudioPrefs()).toEqual({});
+  });
+});
+
+function archiveWith(raw?: string): VoyageArchive {
+  const storage = makeStorage();
+  if (raw !== undefined) storage.map.set(VoyageArchive.STORAGE_KEY, raw);
+  return new VoyageArchive({ storage });
+}
+
+function document(): PersistedPayload {
+  return validPayload() as unknown as PersistedPayload;
+}
+
+describe("VoyageArchive read", () => {
+  it("reports a missing document", () => {
+    expect(archiveWith().read()).toEqual({ status: "missing" });
+  });
+
+  it("reports invalid JSON as corrupt", () => {
+    expect(archiveWith("{").read().status).toBe("corrupt");
+  });
+
+  it("reports non-record JSON as corrupt", () => {
+    expect(archiveWith(JSON.stringify([1, 2])).read().status).toBe("corrupt");
+    expect(archiveWith(JSON.stringify(42)).read().status).toBe("corrupt");
+  });
+
+  it("reports a newer version as unsupported", () => {
+    expect(archiveWith(JSON.stringify({ ...validPayload(), version: 2 })).read()).toEqual({
+      status: "unsupported-version",
+      found: 2,
+    });
+  });
+
+  it("reads a versioned v1 document", () => {
+    const result = archiveWith(JSON.stringify(validPayload())).read();
+    if (result.status !== "ok") throw new Error("expected an ok read");
+    expect(result.document.version).toBe(SAVE_VERSION);
+    expect(result.document.jumpCount).toBe(3);
+  });
+
+  it("reads a versionless v1 document and stamps the defaults", () => {
+    const payload = without(
+      validPayload(),
+      "version",
+      "difficulty",
+      "pluginState",
+      "storyProgress",
+      "completedMissions",
+    );
+    const result = archiveWith(JSON.stringify(payload)).read();
+    if (result.status !== "ok") throw new Error("expected an ok read");
+    expect(result.document.version).toBe(SAVE_VERSION);
+    expect(result.document.difficulty).toBe("normal");
+    expect(result.document.pluginState).toEqual({});
+    expect(result.document.storyProgress).toEqual({});
+    expect(result.document.completedMissions).toEqual([]);
+    expect(result.document.hostStorage).toEqual({});
+  });
+});
+
+describe("VoyageArchive write", () => {
+  it("writes a valid document", () => {
+    const storage = makeStorage();
+    const archive = new VoyageArchive({ storage });
+    expect(archive.write(document())).toBe("ok");
+    expect(archive.hasDocument()).toBe(true);
+    expect(archive.read().status).toBe("ok");
+  });
+
+  it("leaves the previous document untouched when the new one is invalid", () => {
+    const storage = makeStorage();
+    const archive = new VoyageArchive({ storage });
+    expect(archive.write(document())).toBe("ok");
+    const previous = storage.map.get(VoyageArchive.STORAGE_KEY);
+    expect(archive.write({ ...validPayload(), hull: -1 } as unknown as PersistedPayload)).toBe(
+      "invalid",
+    );
+    expect(storage.map.get(VoyageArchive.STORAGE_KEY)).toBe(previous);
+  });
+
+  it("returns write-failed without throwing when storage rejects the write", () => {
+    const storage = makeStorage();
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    const warn = vi.fn();
+    const archive = new VoyageArchive({ storage, warn });
+    expect(archive.write(document())).toBe("write-failed");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("VoyageArchive export/import", () => {
+  it("round-trips a document through an exported file", () => {
+    const source = makeStorage();
+    source.map.set(
+      VoyageArchive.STORAGE_KEY,
+      JSON.stringify({
+        ...validPayload(),
+        enabledPlugins: ["rift-salvager"],
+        hostStorage: { "rift-salvager": { melts: 2 } },
+      }),
+    );
+    const exported = new VoyageArchive({ storage: source }).exportDocument();
+    expect(exported).not.toBeNull();
+
+    const target = makeStorage();
+    const archive = new VoyageArchive({ storage: target });
+    expect(archive.importDocument(exported ?? "")).toBe("ok");
+    const result = archive.read();
+    if (result.status !== "ok") throw new Error("expected an ok read");
+    expect(result.document.jumpCount).toBe(3);
+    expect(result.document.enabledPlugins).toEqual(["rift-salvager"]);
+    expect(result.document.hostStorage).toEqual({ "rift-salvager": { melts: 2 } });
+  });
+
+  it("exports nothing from an empty archive", () => {
+    expect(new VoyageArchive({ storage: makeStorage() }).exportDocument()).toBeNull();
+  });
+
+  it("rejects invalid and oversized imports without writing", () => {
+    const storage = makeStorage();
+    const archive = new VoyageArchive({ storage });
+    expect(archive.importDocument("{")).toBe("invalid");
+    expect(archive.importDocument("x".repeat(MAX_IMPORT_CHARS + 1))).toBe("too-large");
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(false);
+  });
+});
+
+describe("VoyageArchive clear and presence", () => {
+  it("tracks and clears the document", () => {
+    const storage = makeStorage();
+    const archive = new VoyageArchive({ storage });
+    expect(archive.hasDocument()).toBe(false);
+    expect(archive.write(document())).toBe("ok");
+    expect(archive.hasDocument()).toBe(true);
+    archive.clear();
+    expect(archive.hasDocument()).toBe(false);
+  });
+
+  it("warns instead of throwing when storage fails", () => {
+    const storage = makeStorage();
+    storage.removeItem = () => {
+      throw new Error("gone");
+    };
+    storage.getItem = () => {
+      throw new Error("gone");
+    };
+    const warn = vi.fn();
+    const archive = new VoyageArchive({ storage, warn });
+    expect(() => archive.clear()).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(archive.hasDocument()).toBe(false);
   });
 });
