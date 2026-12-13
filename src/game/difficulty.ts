@@ -1,6 +1,7 @@
 // Difficulty module: turns a preset id into the complete rules a Voyage applies.
 // Presets, config and the sector baseline are injected; this module never reads GAME_DATA.
 
+import { DIFFICULTY_IDS } from "./types";
 import type { DifficultyId, DifficultyPreset, DimId, GameConfig } from "./types";
 
 /** Fully resolved difficulty modifiers: every field is concrete. */
@@ -42,9 +43,9 @@ export class DifficultyModule {
     this.fallbackId = opts.fallbackId ?? DEFAULT_FALLBACK;
   }
 
-  /** Registered preset ids, in table order. The preset table is the source of truth. */
+  /** Baseline difficulty ids that have a registered preset, in canonical order. */
   ids(): DifficultyId[] {
-    return Object.keys(this.presets) as DifficultyId[];
+    return DIFFICULTY_IDS.filter((id) => Object.hasOwn(this.presets, id));
   }
 
   /** True when a preset is registered under this id. */

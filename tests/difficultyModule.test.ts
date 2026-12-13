@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import type { DifficultyModuleOptions } from "../src/game/difficulty";
+import { DIFFICULTY_IDS } from "../src/game/types";
 import type { DifficultyPreset } from "../src/game/types";
 
 const CONFIG = GAME_DATA.config;
@@ -86,9 +87,19 @@ describe("DifficultyModule", () => {
     });
   });
 
-  it("lists the shipped ids in table order", () => {
+  it("lists the shipped ids in canonical order", () => {
     const module = new DifficultyModule({ presets: shippedPresets(), config: CONFIG });
-    expect(module.ids()).toEqual(Object.keys(GAME_DATA.difficulties));
+    expect(module.ids()).toEqual([...DIFFICULTY_IDS]);
+  });
+
+  it("does not list presets registered under a non-baseline id", () => {
+    const presets = fixturePresets();
+    presets.nightmare = { ...presets.hard!, label: "Nightmare" };
+    const module = makeModule({ presets });
+    expect(module.ids()).toEqual([...DIFFICULTY_IDS]);
+    expect(module.has("nightmare")).toBe(true);
+    expect(module.label("nightmare")).toBe("Nightmare");
+    expect(module.rules("nightmare")).toEqual(module.rules("hard"));
   });
 
   it("resolves undefined and unknown ids to the fallback", () => {
