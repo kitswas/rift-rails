@@ -1,6 +1,9 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { GAME_DATA } from "../src/game/data";
+import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
 import type { SaveState, SerializedVoyage } from "../src/game/types";
+import { DIFFICULTY_IDS } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 import {
   restoreVoyageSave,
@@ -10,7 +13,8 @@ import {
 } from "../src/game/voyageSave";
 import type { VoyageSaveContext } from "../src/game/voyageSave";
 
-const KNOWN_NODES = new Set(["hub", "hunt", "res", "wilds"]);
+const KNOWN_NODE_IDS = ["hub", "hunt", "res", "wilds"] as const;
+const KNOWN_NODES = new Set<string>(KNOWN_NODE_IDS);
 
 function makeContext(overrides: Partial<VoyageSaveContext> = {}): VoyageSaveContext {
   return {
@@ -292,6 +296,17 @@ describe("restoreVoyageSave idempotence", () => {
     const twice = restoreVoyageSave(once, ctx);
     expect(twice).toEqual(once);
   });
+
+  it("restore(restore(x)) equals restore(x) for arbitrary JSON", () => {
+    const ctx = makeContext();
+    fc.assert(
+      fc.property(fc.jsonValue({ maxDepth: 4 }), (raw) => {
+        const once = restoreVoyageSave(raw as unknown as SerializedVoyage, ctx);
+        expect(restoreVoyageSave(once, ctx)).toEqual(once);
+      }),
+      { numRuns: 150 },
+    );
+  });
 });
 
 describe("serializeVoyage / restoreVoyageSave round-trip", () => {
@@ -337,6 +352,80 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
 
     const serialized = serializeVoyage(state, { sectorBag: ["hunt", "res"] });
     expect(restoreVoyageSave(serialized, makeContext())).toEqual(serialized);
+  });
+
+  // In-domain means every field already satisfies its persisted shape: bounded
+  // resources, a route validate accepts, short string collections, and a
+  // story/plugin bag small enough to stay under the JSON byte ceilings.
+  const shortString = fc.string({ maxLength: 8 });
+  const missionArb = fc
+    .tuple(
+      fc.string({ maxLength: 10 }),
+      fc.string({ maxLength: 10 }),
+      fc.array(fc.constantFrom(...KNOWN_NODE_IDS), { maxLength: 4 }),
+      fc.nat({ max: 100 }),
+      fc.integer({ min: 0, max: 1_000_000 }),
+      fc.integer({ min: 0, max: 1_000_000 }),
+    )
+    .map(([id, label, steps, index, rewardFlux, rewardRep]) => ({
+      id,
+      label,
+      steps,
+      index,
+      rewardFlux,
+      rewardRep,
+    }));
+  const storyProgressArb = fc.dictionary(
+    fc.string({ maxLength: 10 }),
+    fc.record({
+      status: fc.constantFrom("active", "complete"),
+      nodeId: fc.string({ maxLength: 10 }),
+      waiting: fc.boolean(),
+      trace: fc.array(
+        fc.record({ nodeId: fc.string({ maxLength: 10 }), choiceId: fc.string({ maxLength: 10 }) }),
+        { maxLength: 3 },
+      ),
+    }),
+    { maxKeys: 4 },
+  );
+  const saveStateArb: fc.Arbitrary<SaveState> = fc
+    .record({
+      jumpCount: fc.integer({ min: 1, max: MAX_PERSISTED_RESOURCE }),
+      sectorBag: fc.array(shortString, { maxLength: 4 }),
+      mission: fc.option(missionArb, { nil: null }),
+      completedMissions: fc.array(shortString, { maxLength: 4 }),
+      hull: fc.integer({ min: 0, max: GAME_DATA.config.MAX_HULL }),
+      fuel: fc.integer({ min: 0, max: MAX_PERSISTED_RESOURCE }),
+      flux: fc.integer({ min: 0, max: MAX_PERSISTED_RESOURCE }),
+      rep: fc.integer({ min: 0, max: MAX_PERSISTED_RESOURCE }),
+      energy: fc.integer({
+        min: 0,
+        max: GAME_DATA.config.START_ENERGY + GAME_DATA.config.MAX_TIER,
+      }),
+      engineTier: fc.integer({ min: 0, max: GAME_DATA.config.MAX_TIER }),
+      weaponTier: fc.integer({ min: 0, max: GAME_DATA.config.MAX_TIER }),
+      module: shortString,
+      carriage: shortString,
+      crew: shortString,
+      dimId: shortString,
+      dimName: shortString,
+      isSurveyed: fc.boolean(),
+      seenCutscenes: fc.array(shortString, { maxLength: 4 }),
+      storyProgress: storyProgressArb,
+      pluginState: fc.dictionary(shortString, fc.jsonValue({ maxDepth: 2 }), { maxKeys: 4 }),
+      difficulty: fc.constantFrom(...DIFFICULTY_IDS),
+      tutorialInProgress: fc.boolean(),
+    })
+    .map((overrides) => ({ ...createInitialState(GAME_DATA.config), ...overrides }));
+
+  it("serializes any in-domain SaveState into a payload validate accepts", () => {
+    fc.assert(
+      fc.property(saveStateArb, (state) => {
+        const serialized = serializeVoyage(state, { sectorBag: state.sectorBag });
+        expect(validateVoyageSave(serialized as unknown as Record<string, unknown>)).toBe(true);
+      }),
+      { numRuns: 150 },
+    );
   });
 });
 

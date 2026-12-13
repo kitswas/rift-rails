@@ -261,9 +261,11 @@ export function restoreVoyageSave(
   saved: SerializedVoyage,
   ctx: VoyageSaveContext,
 ): SerializedVoyage {
+  // A corrupt archive can be any JSON value, including null or a primitive.
+  const raw: Record<string, unknown> = isRecord(saved) ? saved : {};
   const out: Record<string, unknown> = {};
   for (const [key, codec] of fieldEntries) {
-    out[key] = codec.restore((saved as unknown as Record<string, unknown>)[key], ctx);
+    out[key] = codec.restore(raw[key], ctx);
   }
   return out as unknown as SerializedVoyage;
 }
