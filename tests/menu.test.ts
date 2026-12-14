@@ -174,5 +174,32 @@ describe("createMenu", () => {
     menu.syncActiveMenu();
     expect(b.disabled).toBe(true);
     expect(b.textContent).toContain("Thruster");
+    expect(b.textContent).toContain("Aboard");
+  });
+
+  it("renders mission entries from the resolved quote", () => {
+    const missionSnap = { ...SNAP, phase: "MISSION_BOARD", fuel: 10, rep: 0 } as SaveState;
+    const deps = makeDeps({
+      voyage: {
+        getSnapshot: vi.fn(() => missionSnap),
+      },
+    });
+    const mission = GAME_DATA.missions.supply_delivery!;
+    deps.registry.getMission.mockReturnValue(mission);
+    const menu = createMenu(deps);
+    menu.addMenuItem("", () => {}, undefined, undefined, undefined, mission.id);
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    expect(b.disabled).toBe(false);
+    expect(b.textContent).toContain("Contract");
+    expect(b.textContent).toContain(`${mission.costFuel} Fuel`);
+    expect(b.textContent).toContain(`+${mission.rewardFlux} Flux`);
+    expect(b.textContent).toContain(`+${mission.rewardRep} Rep`);
+
+    const locked = GAME_DATA.missions.vip_escort!;
+    deps.registry.getMission.mockReturnValue(locked);
+    menu.syncActiveMenu();
+    expect(b.disabled).toBe(true);
+    expect(b.textContent).toContain("Locked");
   });
 });

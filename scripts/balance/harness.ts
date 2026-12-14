@@ -17,7 +17,14 @@ import type {
   YardKey,
 } from "../../src/game/types";
 import { isNumericResource } from "../../src/game/types";
-import { resolveMissionQuote, resolveYardQuote } from "../../src/game/actionQuote";
+import {
+  resolveDesperateQuote,
+  resolveForgeQuote,
+  resolveMissionQuote,
+  resolveSurveyQuote,
+  resolveTravelQuote,
+  resolveYardQuote,
+} from "../../src/game/actionQuote";
 import type { GrantOp } from "../../src/game/workerProtocol";
 import { MAX_GRANT_AMOUNT } from "../../src/game/policy";
 import { Voyage } from "../../src/game/voyage";
@@ -411,26 +418,38 @@ export class BalanceDriver {
     const snap = this.snapshot();
     const node = this.registry.getNode(snap.dimId);
     const permissions = this.content.permissions[phase];
-    const travelCost = this.voyage.getTravelCost();
-    if (permissions?.explore && node && snap.energy >= node.exploreCost) {
-      actions.push({ kind: "explore" });
+    if (node) {
+      const survey = resolveSurveyQuote({
+        state: snap,
+        exploreCost: node.exploreCost,
+        allowed: permissions?.explore === true,
+      });
+      if (survey.available) actions.push({ kind: "explore" });
     }
-    if (permissions?.travel && snap.fuel >= travelCost) actions.push({ kind: "jump" });
-    if (
-      permissions?.travel &&
-      snap.fuel < travelCost &&
-      snap.hull > this.voyage.getDesperateHullCost()
-    ) {
-      actions.push({ kind: "desperate" });
+    const travel = resolveTravelQuote({
+      state: snap,
+      config: this.content.config,
+      allowed: true,
+    });
+    if (permissions?.travel && travel.available) actions.push({ kind: "jump" });
+    if (permissions?.travel && !travel.available) {
+      const desperate = resolveDesperateQuote({
+        state: snap,
+        config: this.content.config,
+        rules: this.voyage.getDifficultyRules(),
+        allowed: true,
+      });
+      if (desperate.available) actions.push({ kind: "desperate" });
     }
     if (permissions?.forge) {
       for (const tier of ["engineTier", "weaponTier"] as const) {
-        if (
-          snap[tier] < this.content.config.MAX_TIER &&
-          snap.flux >= this.voyage.getForgeCost(snap[tier])
-        ) {
-          actions.push({ kind: "forge", tier });
-        }
+        const forge = resolveForgeQuote({
+          tierKey: tier,
+          state: snap,
+          config: this.content.config,
+          allowed: true,
+        });
+        if (forge.available) actions.push({ kind: "forge", tier });
       }
     }
     if (phase === "ENCOUNTER") {

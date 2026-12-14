@@ -16,7 +16,12 @@ import { DEFAULT_DIFFICULTY_ID } from "./types";
 import type { DifficultyModule, DifficultyRules } from "./difficulty";
 import { resolveActionQuote } from "./actionQuote";
 import type { ActionQuote, QuoteSettlement } from "./actionQuote";
-import { resolveDesperateQuote, resolveSurveyQuote, resolveTravelQuote } from "./actionQuote";
+import {
+  resolveDesperateQuote,
+  resolveForgeQuote,
+  resolveSurveyQuote,
+  resolveTravelQuote,
+} from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
@@ -145,30 +150,9 @@ export class Voyage {
     return this.config.MAX_HULL;
   }
 
-  getTravelCost(): number {
-    return this.config.TRAVEL_BASE_FUEL_COST + this.state.engineTier * this.config.TRAVEL_TIER_MULT;
-  }
-
-  getNextTierTravelCost(): number {
-    return (
-      this.config.TRAVEL_BASE_FUEL_COST + (this.state.engineTier + 1) * this.config.TRAVEL_TIER_MULT
-    );
-  }
-
-  getForgeCost(tier: number): number {
-    return (tier + 1) * this.config.FORGE_BASE_FLUX_COST;
-  }
-
   /** Resolved rules for the Voyage's current difficulty. */
   getDifficultyRules(): DifficultyRules {
     return this.difficulty.rules(this.state.difficulty);
-  }
-
-  getDesperateHullCost(): number {
-    return Math.max(
-      1,
-      this.config.DESPERATE_HULL_COST + this.getDifficultyRules().desperateHullCostDelta,
-    );
   }
 
   private node(): { exploreCost: number; actions: ActionId[] } {
@@ -260,9 +244,13 @@ export class Voyage {
   }
 
   exploreNode(): boolean {
-    const node = this.node();
-    if (this.state.energy < node.exploreCost) return false;
-    this.state.energy -= node.exploreCost;
+    const quote = resolveSurveyQuote({
+      state: this.state,
+      exploreCost: this.getExploreCost(),
+      allowed: true,
+    });
+    if (!quote.available) return false;
+    this.payCosts(quote);
     this.state.isSurveyed = true;
     this.enforceStateBounds();
     return true;
@@ -270,6 +258,15 @@ export class Voyage {
 
   private addRes(res: NumericResource, delta: number): void {
     this.state[res] += delta;
+  }
+
+  /** Apply a quote's costs and gains exactly as resolved; never reads the state. */
+  private payCosts(quote: ActionQuote): void {
+    for (const cost of quote.costs) this.addRes(cost.res, -cost.amount);
+  }
+
+  private payGains(quote: ActionQuote): void {
+    for (const gain of quote.gains) this.addRes(gain.res, gain.amount);
   }
 
   /** Apply a host-validated numeric delta, then re-clamp the whole state. */
@@ -303,14 +300,14 @@ export class Voyage {
     }
     if (!quote.available) return { isMenu: false, success: false };
 
-    for (const cost of quote.costs) this.addRes(cost.res, -cost.amount);
+    this.payCosts(quote);
 
     const roll = this.hooks.random?.() ?? 0.5;
     const success = quote.odds === null || roll <= quote.odds;
 
     let sound: "success" | "damage" | undefined;
     if (success) {
-      for (const gain of quote.gains) this.addRes(gain.res, gain.amount);
+      this.payGains(quote);
       sound = "success";
     } else {
       for (const fail of quote.failCosts) this.addRes(fail.res, -fail.amount);
@@ -333,26 +330,34 @@ export class Voyage {
   }
 
   desperateScavenge(): boolean {
-    const cost = this.getDesperateHullCost();
-    if (this.state.hull <= cost) return false;
-    this.state.hull -= cost;
-    this.state.fuel += this.config.DESPERATE_FUEL_YIELD;
+    const quote = resolveDesperateQuote({
+      state: this.state,
+      config: this.config,
+      rules: this.getDifficultyRules(),
+      allowed: true,
+    });
+    if (!quote.available) return false;
+    this.payCosts(quote);
+    this.payGains(quote);
     this.enforceStateBounds();
     this.hooks.onSound?.("damage");
     return true;
   }
 
   forgeUpgrade(tierKey: TierKey, onUpgrade?: () => void): boolean {
-    const cost = this.getForgeCost(this.state[tierKey]);
-    if (this.state.flux >= cost && this.state[tierKey] < this.config.MAX_TIER) {
-      this.state.flux -= cost;
-      this.state[tierKey]++;
-      if (onUpgrade) onUpgrade();
-      this.enforceStateBounds();
-      this.hooks.onSound?.("success");
-      return true;
-    }
-    return false;
+    const quote = resolveForgeQuote({
+      tierKey,
+      state: this.state,
+      config: this.config,
+      allowed: true,
+    });
+    if (!quote.available) return false;
+    this.payCosts(quote);
+    this.state[tierKey]++;
+    if (onUpgrade) onUpgrade();
+    this.enforceStateBounds();
+    this.hooks.onSound?.("success");
+    return true;
   }
 
   setYardCategory(cat: string): void {
@@ -466,8 +471,8 @@ export class Voyage {
     | { isNavigating: true; choices: Trajectory[] }
     | { isNavigating: false; targetDimId: string; targetDimName: string }
     | null {
-    const cost = this.getTravelCost();
-    if (this.state.fuel < cost) return null;
+    const quote = resolveTravelQuote({ state: this.state, config: this.config, allowed: true });
+    if (!quote.available) return null;
     const hasAstrolabe = this.state.module === this.registry.getYardItem("astro")?.name;
     const choices = this.conduit.getTrajectories(
       this.state.jumpCount,
@@ -475,7 +480,7 @@ export class Voyage {
       this.nextRouteNode(),
     );
     if (!hasAstrolabe && !choices[0]) return null;
-    this.state.fuel -= cost;
+    this.payCosts(quote);
     if (hasAstrolabe) {
       this.state.navChoices = choices;
       return { isNavigating: true, choices };

@@ -2,7 +2,7 @@
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
 import type { ActionId, GameData } from "../game/types";
-import type { ActionQuote } from "../game/actionQuote";
+import type { ActionQuote, QuoteAmount, QuoteRequirement, QuoteStatus } from "../game/actionQuote";
 import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
@@ -72,6 +72,26 @@ export function createMenu(deps: MenuDeps): MenuModule {
   const { voyage, registry, getQuote } = deps;
   const { text, resources, phases } = deps.content;
   let menuSeq = 0;
+
+  const STATUS_LABELS: Record<QuoteStatus, string> = {
+    locked: "Locked",
+    "short-fuel": "Short on Fuel",
+    "route-active": "Route active",
+    owned: "Aboard",
+  };
+
+  const formatAmount = (amount: QuoteAmount): string =>
+    text.formatResVal(amount.amount, resources[amount.res] ?? amount.res);
+
+  const formatCosts = (costs: QuoteAmount[]): string =>
+    costs.length === 0 ? "Free" : costs.map(formatAmount).join(" · ");
+
+  const formatGain = (gain: QuoteAmount): string => `+${formatAmount(gain)}`;
+
+  const formatRequirement = (requirement: QuoteRequirement): string =>
+    typeof requirement.required === "number"
+      ? `${requirement.required} ${resources[requirement.key] ?? requirement.key}`
+      : String(requirement.required);
 
   const addMenuItem = (
     label: string,
@@ -158,26 +178,15 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!mission) continue;
         const quote = resolveMissionQuote({ mission, state: snap });
         b.disabled = !quote.available;
-        const status =
-          quote.reason === "locked"
-            ? "Locked"
-            : quote.reason === "short on fuel"
-              ? "Short on Fuel"
-              : quote.reason === "route active"
-                ? "Route active"
-                : undefined;
         renderShopEntry(b, {
-          kind: mission.steps.length > 0 ? `Route · ${mission.steps.length} stops` : "Contract",
-          name: mission.label,
-          desc: mission.desc,
-          cost: mission.costFuel > 0 ? `${mission.costFuel} Fuel` : "Free",
-          gains: [
-            `+${mission.rewardFlux} Flux`,
-            ...(mission.rewardRep > 0 ? [`+${mission.rewardRep} Rep`] : []),
-          ],
-          requires: mission.repReq > 0 ? [`${mission.repReq} Rep`] : [],
-          ...(status === undefined ? {} : { status }),
-          locked: quote.reason === "locked",
+          kind: quote.steps ? `Route · ${quote.steps} stops` : "Contract",
+          name: quote.label,
+          ...(quote.desc === undefined ? {} : { desc: quote.desc }),
+          cost: formatCosts(quote.costs),
+          gains: quote.gains.filter((gain) => gain.amount > 0).map(formatGain),
+          requires: quote.requirements.map(formatRequirement),
+          ...(quote.status === undefined ? {} : { status: STATUS_LABELS[quote.status] }),
+          locked: quote.status === "locked",
         });
       }
     } else if (snap.phase === yardCategory) {
@@ -186,19 +195,19 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!yardId) continue;
         const item = registry.getYardItem(yardId);
         if (!item) continue;
-        const currentEq = snap[item.type] ?? text.noneState;
-        const owned = currentEq === item.name;
         const quote = resolveYardQuote({ itemKey: yardId, item, state: snap });
         b.disabled = !quote.available;
+        const current = quote.requirements.find((req) => req.key === quote.category)?.current;
+        const replaces =
+          !quote.owned && current !== undefined && current !== text.noneState
+            ? ` Replaces ${current}.`
+            : "";
         renderShopEntry(b, {
-          kind: resources[item.type] ?? item.type,
-          name: item.name,
-          desc:
-            !owned && currentEq !== text.noneState
-              ? `${item.desc} Replaces ${currentEq}.`
-              : item.desc,
-          cost: `${item.cost} Flux`,
-          ...(owned ? { status: "Aboard" } : {}),
+          kind: resources[quote.category ?? ""] ?? quote.category ?? "",
+          name: quote.label,
+          ...(quote.desc === undefined ? {} : { desc: `${quote.desc}${replaces}` }),
+          cost: formatCosts(quote.costs),
+          ...(quote.status === undefined ? {} : { status: STATUS_LABELS[quote.status] }),
         });
       }
     }

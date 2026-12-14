@@ -39,6 +39,9 @@ export interface QuoteRequirement {
   met: boolean;
 }
 
+/** Shop-surface state a quote reports; the UI owns every label. */
+export type QuoteStatus = "locked" | "short-fuel" | "route-active" | "owned";
+
 /**
  * A fully resolved action offering. `odds` is the exact probability (null when
  * the action cannot fail); `available` is the affordability gate the UI shows.
@@ -57,6 +60,16 @@ export interface ActionQuote {
   available: boolean;
   reason?: string;
   invalid?: string;
+  /** Shop surfaces: the entry is already owned or equipped. */
+  owned?: boolean;
+  /** Shop surfaces: short state token the UI labels. */
+  status?: QuoteStatus;
+  /** Shop surfaces: definition description shown under the name. */
+  desc?: string;
+  /** Mission routes: fixed stop count; 0 is an instant contract. */
+  steps?: number;
+  /** Depot entries: the equipment slot (resource key) the item fills. */
+  category?: string;
 }
 
 export interface ActionQuoteContext {
@@ -216,6 +229,7 @@ export function resolveYardQuote(ctx: YardQuoteContext): ActionQuote {
   const { itemKey, item, state } = ctx;
   const owned = state[item.type] === item.name;
   const affordable = state.flux >= item.cost;
+  const status: QuoteStatus | undefined = owned ? "owned" : undefined;
   return {
     source: "yard",
     id: itemKey,
@@ -226,6 +240,10 @@ export function resolveYardQuote(ctx: YardQuoteContext): ActionQuote {
     failCosts: [],
     odds: null,
     available: !owned && affordable,
+    desc: item.desc,
+    category: item.type,
+    owned,
+    ...(status === undefined ? {} : { status }),
     ...(owned
       ? { reason: "already equipped" }
       : affordable
@@ -245,6 +263,13 @@ export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
   const locked = mission.repReq > state.rep;
   const short = mission.costFuel > state.fuel;
   const routeBusy = mission.steps.length > 0 && state.mission !== null;
+  const status: QuoteStatus | undefined = locked
+    ? "locked"
+    : short
+      ? "short-fuel"
+      : routeBusy
+        ? "route-active"
+        : undefined;
   return {
     source: "mission",
     id: mission.id,
@@ -261,6 +286,9 @@ export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
     failCosts: [],
     odds: null,
     available: !locked && !short && !routeBusy,
+    desc: mission.desc,
+    steps: mission.steps.length,
+    ...(status === undefined ? {} : { status }),
     ...(locked
       ? { reason: "locked" }
       : short
