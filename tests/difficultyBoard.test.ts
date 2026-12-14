@@ -7,11 +7,17 @@ const config = GAME_DATA.config;
 
 describe("describeDifficulty", () => {
   it("shows no lines for Normal", () => {
-    expect(describeDifficulty(GAME_DATA.difficulties.normal, config)).toEqual([]);
+    expect(
+      describeDifficulty(GAME_DATA.difficulties.normal, config, GAME_DATA.sectorPoolCounts),
+    ).toEqual([]);
   });
 
   it("lists Easy's boosts with no Hull row", () => {
-    const lines = describeDifficulty(GAME_DATA.difficulties.easy, config);
+    const lines = describeDifficulty(
+      GAME_DATA.difficulties.easy,
+      config,
+      GAME_DATA.sectorPoolCounts,
+    );
     expect(lines.map((line) => line.label)).toEqual([
       "Starting Fuel",
       "Hunt win chance",
@@ -25,7 +31,11 @@ describe("describeDifficulty", () => {
   });
 
   it("lists Hard's penalties", () => {
-    const lines = describeDifficulty(GAME_DATA.difficulties.hard, config);
+    const lines = describeDifficulty(
+      GAME_DATA.difficulties.hard,
+      config,
+      GAME_DATA.sectorPoolCounts,
+    );
     expect(lines.map((line) => line.label)).toEqual([
       "Starting Fuel",
       "Hunt win chance",
@@ -42,7 +52,7 @@ describe("describeDifficulty", () => {
       label: "Standard",
       sectorPoolCounts: { hunt: 1 },
     };
-    expect(describeDifficulty(preset, config)).toEqual([
+    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([
       expect.objectContaining({
         label: "Sector mix",
         value: "3 Supply Sites / 1 Wilds / 3 Ruins",
@@ -57,7 +67,7 @@ describe("describeDifficulty", () => {
       label: "Standard",
       desperateHullCostDelta: 2,
     };
-    expect(describeDifficulty(preset, config)).toEqual([
+    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([
       expect.objectContaining({
         label: "Desperate Measure cost",
         value: "+2 Hull",
@@ -68,29 +78,31 @@ describe("describeDifficulty", () => {
 
   it("hides a zero hunt delta", () => {
     const preset: DifficultyPreset = { id: "normal", label: "Normal", huntWinRateDelta: 0 };
-    expect(describeDifficulty(preset, config)).toEqual([]);
+    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([]);
   });
 
   it("clamps starting hull to the hull ceiling", () => {
     const preset: DifficultyPreset = { id: "easy", label: "Easy", startHull: 500 };
-    expect(describeDifficulty(preset, config)).toEqual([]);
+    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([]);
   });
 
   it("hides a hunt delta below the display resolution", () => {
     const preset: DifficultyPreset = { id: "normal", label: "Normal", huntWinRateDelta: 0.0004 };
-    expect(describeDifficulty(preset, config)).toEqual([]);
+    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([]);
   });
 
   it("keeps a small non-zero hunt delta visible", () => {
     const preset: DifficultyPreset = { id: "normal", label: "Normal", huntWinRateDelta: 0.004 };
-    expect(describeDifficulty(preset, config)).toEqual([
+    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([
       expect.objectContaining({ label: "Hunt win chance", value: "+0.4%" }),
     ]);
   });
 
   it("writes full aria sentences", () => {
     expect(
-      describeDifficulty(GAME_DATA.difficulties.easy, config).map((line) => line.aria),
+      describeDifficulty(GAME_DATA.difficulties.easy, config, GAME_DATA.sectorPoolCounts).map(
+        (line) => line.aria,
+      ),
     ).toEqual([
       "Starting Fuel: 3 more than Standard.",
       "Hunt win chance: 19 percent higher than Standard.",
@@ -98,7 +110,9 @@ describe("describeDifficulty", () => {
       "Sector mix: Supply Sites +1, Ruins -1 versus Standard.",
     ]);
     expect(
-      describeDifficulty(GAME_DATA.difficulties.hard, config).map((line) => line.aria),
+      describeDifficulty(GAME_DATA.difficulties.hard, config, GAME_DATA.sectorPoolCounts).map(
+        (line) => line.aria,
+      ),
     ).toEqual([
       "Starting Fuel: 5 less than Standard.",
       "Hunt win chance: 20 percent lower than Standard.",

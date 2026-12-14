@@ -144,6 +144,7 @@ function makeHost(
   const logs: string[] = [];
   const removals: string[] = [];
   const deps: HostDeps = {
+    blockedGrantPhases: new Set<string>(),
     voyage,
     registry: {
       registerAction: vi.fn(),

@@ -4,6 +4,7 @@ import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
+import { contentRegistry } from "./helpers/contentRegistry";
 import type {
   ActionId,
   ActionRule,
@@ -39,11 +40,8 @@ if (!normalizedPluginAction) throw new Error("plugin action failed to normalize"
 const PLUGIN_ACTION = normalizedPluginAction;
 
 function makeRegistry(): Registry {
-  const registry = new Registry();
-  for (const [id, def] of Object.entries(GAME_DATA.actions)) registry.registerAction(id, def);
+  const registry = contentRegistry();
   registry.registerAction(PLUGIN_ACTION.id, PLUGIN_ACTION);
-  for (const node of Object.values(GAME_DATA.nodes)) registry.registerNode(node.id, node);
-  for (const [key, item] of Object.entries(GAME_DATA.yard)) registry.registerYardItem(key, item);
   return registry;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
-import { Registry } from "../src/game/registry";
+import { contentRegistry } from "./helpers/contentRegistry";
 import type { DifficultyPreset, GameAction } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
@@ -20,11 +20,7 @@ function makeVoyage(difficulty: DifficultyModule = makeModule()): {
   voyage: Voyage;
   conduit: ConduitDeck;
 } {
-  const registry = new Registry();
-  for (const [id, def] of Object.entries(GAME_DATA.actions)) {
-    registry.registerAction(id, def as GameAction);
-  }
-  for (const node of Object.values(GAME_DATA.nodes)) registry.registerNode(node.id, node);
+  const registry = contentRegistry();
   const conduit = new ConduitDeck({
     runway: GAME_DATA.runway,
     sectorPoolCounts: GAME_DATA.sectorPoolCounts,

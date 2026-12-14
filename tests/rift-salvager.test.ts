@@ -7,11 +7,11 @@ import { GAME_DATA } from "../src/game/data";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, parseManifest } from "../src/game/manifest";
 import { DifficultyModule } from "../src/game/difficulty";
-import { Registry } from "../src/game/registry";
+import { contentRegistry } from "./helpers/contentRegistry";
 import { HOST_API_VERSION } from "../src/game/workerProtocol";
 import type { HostDeps, VoyageLike } from "../src/game/workerProtocol";
 import { Voyage } from "../src/game/voyage";
-import type { GameAction, NodeDefinition, NumericResource } from "../src/game/types";
+import type { NumericResource } from "../src/game/types";
 import manifestJson from "../packages/rift-salvager/manifest.json";
 import riftSalvager from "../packages/rift-salvager/main";
 
@@ -60,13 +60,7 @@ async function loadPluginDefs() {
 }
 
 function makeVoyage() {
-  const registry = new Registry();
-  for (const [id, def] of Object.entries(GAME_DATA.actions)) {
-    registry.registerAction(id, def as GameAction);
-  }
-  for (const node of Object.values(GAME_DATA.nodes)) {
-    registry.registerNode(node.id, node as NodeDefinition);
-  }
+  const registry = contentRegistry();
   const config = GAME_DATA.config;
   const conduit = new ConduitDeck({
     runway: GAME_DATA.runway,
@@ -144,6 +138,7 @@ describe("rift-salvager actual effect", () => {
     const mock = await loadPluginDefs();
     const { registry, voyage } = makeVoyage();
     const deps: HostDeps = {
+      blockedGrantPhases: new Set<string>(),
       voyage: voyage as unknown as VoyageLike,
       registry: {
         registerAction: (pluginId, def) => registry.registerAction(`${pluginId}:${def.id}`, def),

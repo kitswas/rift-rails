@@ -3,6 +3,7 @@ import type {
   Cutscene,
   CutsceneId,
   GameAction,
+  GameData,
   MissionDefinition,
   MissionId,
   NodeDefinition,
@@ -31,6 +32,23 @@ export class Registry {
   private readonly cutscenes = new Map<CutsceneId, Cutscene>();
   private readonly themes = new Map<ThemeId, ProceduralTheme>();
   private readonly missions = new Map<MissionId, MissionDefinition>();
+
+  /**
+   * Seeds a registry from a content graph: actions, nodes, yard, missions,
+   * cutscenes and themes. Difficulty stays in the DifficultyModule, never here.
+   */
+  static from(content: GameData): Registry {
+    const registry = new Registry();
+    for (const [id, def] of Object.entries(content.actions)) registry.registerAction(id, def);
+    for (const [id, def] of Object.entries(content.nodes)) registry.registerNode(id, def);
+    for (const [id, def] of Object.entries(content.yard)) registry.registerYardItem(id, def);
+    for (const [id, def] of Object.entries(content.missions)) registry.registerMission(id, def);
+    for (const [id, def] of Object.entries(content.cutscenes)) registry.registerCutscene(id, def);
+    for (const [id, def] of Object.entries(content.procedural.themes)) {
+      registry.registerTheme(id, def);
+    }
+    return registry;
+  }
 
   // Actions
   registerAction(id: ActionId, def: GameAction): void {

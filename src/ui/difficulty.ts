@@ -1,5 +1,4 @@
 // Difficulty preset descriptions: one source of truth for the departure board.
-import { GAME_DATA } from "../game/data";
 import type { DifficultyPreset, GameConfig } from "../game/types";
 
 /** How a modifier reads at a glance: helps the player or hurts them. */
@@ -14,7 +13,12 @@ export interface DifficultyLine {
 }
 
 type PresetField = Exclude<keyof DifficultyPreset, "id" | "label" | "identity">;
-type Describer = (preset: DifficultyPreset, config: GameConfig) => DifficultyLine | null;
+type BaselineSectorCounts = Partial<Record<string, number>>;
+type Describer = (
+  preset: DifficultyPreset,
+  config: GameConfig,
+  baseline: BaselineSectorCounts,
+) => DifficultyLine | null;
 
 /** Signed integer using an ASCII hyphen-minus, optionally suffixed. */
 function formatDelta(delta: number, suffix = ""): string {
@@ -90,10 +94,9 @@ const DESCRIBERS: Record<PresetField, Describer> = {
   hubCostDelta: (preset) => costLine("Hub repairs & fuel", preset.hubCostDelta ?? 0, " Flux"),
   desperateHullCostDelta: (preset) =>
     costLine("Desperate Measure cost", preset.desperateHullCostDelta ?? 0, " Hull"),
-  sectorPoolCounts: (preset) => {
+  sectorPoolCounts: (preset, _config, baseline) => {
     const counts = preset.sectorPoolCounts;
     if (!counts) return null;
-    const baseline = GAME_DATA.sectorPoolCounts;
     const entries = [...new Set([...Object.keys(baseline), ...Object.keys(counts)])].map((id) => ({
       id,
       count: counts[id] ?? baseline[id] ?? 0,
@@ -120,10 +123,14 @@ const DESCRIBERS: Record<PresetField, Describer> = {
 };
 
 /** Modifier lines for a difficulty preset, in a fixed display order. */
-export function describeDifficulty(preset: DifficultyPreset, config: GameConfig): DifficultyLine[] {
+export function describeDifficulty(
+  preset: DifficultyPreset,
+  config: GameConfig,
+  baseline: BaselineSectorCounts,
+): DifficultyLine[] {
   const lines: DifficultyLine[] = [];
   for (const describe of Object.values(DESCRIBERS)) {
-    const line = describe(preset, config);
+    const line = describe(preset, config, baseline);
     if (line) lines.push(line);
   }
   return lines;

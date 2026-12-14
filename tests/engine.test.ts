@@ -7,9 +7,9 @@ import { EngineService } from "../src/game/engine";
 import type { EngineDeps } from "../src/game/engine";
 import type { TransitionFXService } from "../src/game/fx";
 import { PhaseMachine } from "../src/game/phaseMachine";
-import { Registry } from "../src/game/registry";
+import { contentRegistry } from "./helpers/contentRegistry";
 import { SaveSystem } from "../src/game/save";
-import type { GameAction, Phase } from "../src/game/types";
+import type { Phase } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
 
 interface LogEntry {
@@ -42,16 +42,7 @@ interface HarnessOptions {
  * real PhaseMachine hooks, and only the DOM/audio/fx seam faked.
  */
 function makeHarness(options: HarnessOptions = {}) {
-  const registry = new Registry();
-  for (const [id, action] of Object.entries(GAME_DATA.actions)) {
-    registry.registerAction(id, action as GameAction);
-  }
-  for (const [id, node] of Object.entries(GAME_DATA.nodes)) {
-    registry.registerNode(id, node);
-  }
-  for (const [id, item] of Object.entries(GAME_DATA.yard)) {
-    registry.registerYardItem(id, item);
-  }
+  const registry = contentRegistry();
 
   const difficulty = new DifficultyModule({
     presets: GAME_DATA.difficulties,

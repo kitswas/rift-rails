@@ -313,6 +313,8 @@ export interface HostDeps {
   engine?: EngineLike;
   /** True once a voyage is under way: plugin cargo is sealed and cannot mount. */
   isLocked?: () => boolean;
+  /** Phases where a plugin grant must be refused instead of mutating the game. */
+  blockedGrantPhases: ReadonlySet<string>;
   /**
    * Called when the host stops a plugin. The outcome is classified by the
    * host; `detail` carries the failure message or the requested stop reason.

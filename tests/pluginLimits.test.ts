@@ -59,6 +59,7 @@ function makeHost(): PluginHost {
     state: {},
   };
   const deps = {
+    blockedGrantPhases: new Set<string>(),
     voyage: voyage as unknown as VoyageLike,
     registry: {
       registerAction: () => {},

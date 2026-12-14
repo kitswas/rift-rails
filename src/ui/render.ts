@@ -1,35 +1,16 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
-import { GAME_DATA } from "../game/data";
 import type { DifficultyModule } from "../game/difficulty";
 import type { ActionQuote } from "../game/actionQuote";
-import type { SaveState } from "../game/types";
+import type { GameData, SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
 import { renderShopEntry } from "./shopEntry";
 
-const ids = GAME_DATA.dom.ids;
-const cls = GAME_DATA.dom.classes;
+/** Content slices the renderer reads; main.ts passes them from GAME_DATA. */
+export type RenderContent = Pick<GameData, "dom" | "text" | "config">;
 
 export interface RenderDeps {
   getNode?: (id: string) => { label?: string; exploreCost?: number; isHub?: boolean } | undefined;
-}
-
-/** One resolved number from a quote; a missing field is a producer bug. */
-function costOf(quote: ActionQuote, res: "fuel" | "energy" | "hull" | "flux"): number {
-  const cost = quote.costs.find((entry) => entry.res === res);
-  if (!cost) throw new Error(`quote ${quote.id} has no ${res} cost`);
-  return cost.amount;
-}
-
-function gainOf(quote: ActionQuote, res: "fuel"): number {
-  const gain = quote.gains.find((entry) => entry.res === res);
-  if (!gain) throw new Error(`quote ${quote.id} has no ${res} gain`);
-  return gain.amount;
-}
-
-function el(key: string): HTMLElement | null {
-  const id = ids[key];
-  return id ? document.getElementById(id) : null;
 }
 
 /** Cross-voyage wreck records, supplied by main.ts showWreck. */
@@ -39,123 +20,10 @@ export interface WreckRecords {
   newBest: boolean;
 }
 
-/** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
-export function renderWreck(
-  s: SaveState,
-  stranded: boolean,
-  cause: string,
-  // Records drive the Best/Voyages rows and the NEW BEST stamp.
-  records: WreckRecords,
-  // Difficulty naming comes from the Difficulty module, not a second preset table.
-  difficulty: Pick<DifficultyModule, "label">,
-): void {
-  const set = (key: string, v: string) => {
-    const e = el(key);
-    if (e) e.textContent = v;
-  };
-  set("wreckTitle", stranded ? GAME_DATA.text.wreckTitleStranded : GAME_DATA.text.wreckTitleDead);
-  set("wreckCause", cause);
-  set("wreckWaypoint", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
-  const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== GAME_DATA.text.noneState);
-  set("wreckBuild", GAME_DATA.text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
-  const hull = hullPercent(s.hull, GAME_DATA.config.MAX_HULL);
-  const fuel = Math.floor(s.fuel);
-  const flux = Math.floor(s.flux);
-  const rep = Math.floor(s.rep);
-  // Split resources plus realm/difficulty from the snapshot; the dt already says Realm, so the raw name only.
-  if (s.dimName) set("wreckRealm", s.dimName);
-  if (s.difficulty) {
-    set("wreckDifficulty", difficulty.label(s.difficulty));
-  }
-  set("wreckHull", `${hull}%`);
-  set("wreckFuel", String(fuel));
-  set("wreckFlux", String(flux));
-  set("wreckRep", String(rep));
-  set("wreckVoyages", String(records.voyages));
-  set("wreckBest", GAME_DATA.text.formatSectorWaypoint(records.bestWaypoint));
-  // Best row hides when best equals final (Waypoint row already carries it; stamp covers new best).
-  const bestRow = el("wreckBestRow");
-  if (bestRow) bestRow.hidden = records.bestWaypoint === s.jumpCount;
-  const stamp = el("wreckStamp");
-  if (stamp) stamp.hidden = !records.newBest;
-  set("btnNewVoyage", GAME_DATA.text.btnNewVoyage);
-}
-
-export function renderVitals(
-  s: SaveState,
-  travel: ActionQuote,
-  maxEnergy: number,
-  deps?: RenderDeps,
-): void {
-  const loc = el("locationName");
-  if (loc) loc.textContent = GAME_DATA.text.formatDimName(s.dimName);
-  const set = (key: string, v: string | number) => {
-    const e = el(key);
-    if (e) e.textContent = String(v);
-  };
-  set("statHull", GAME_DATA.text.formatPct(hullPercent(s.hull, GAME_DATA.config.MAX_HULL)));
-  set("statFuel", Math.floor(s.fuel));
-  set("statEnergy", GAME_DATA.text.formatStatPair(s.energy, maxEnergy));
-  set("statFlux", Math.floor(s.flux));
-  set("statRep", Math.floor(s.rep));
-  set("statSector", GAME_DATA.text.formatSectorWaypoint(s.jumpCount));
-  set("eqEngine", GAME_DATA.text.formatTier(s.engineTier));
-  set("eqWeapon", GAME_DATA.text.formatTier(s.weaponTier));
-  set("eqModule", s.module);
-  set("eqCarriage", s.carriage);
-  set("eqCrew", s.crew);
-  const node = deps?.getNode?.(s.dimId) ?? GAME_DATA.nodes[s.dimId];
-  const nodeLabel = node?.label ?? s.dimId;
-  const cost = costOf(travel, "fuel");
-  const lt = el("locationType");
-  if (lt) lt.textContent = GAME_DATA.text.formatDimType(nodeLabel);
-  const codex = el("dimTypeCodex");
-  if (codex) codex.textContent = nodeLabel;
-  const hullEl = el("statHull");
-  if (hullEl)
-    hullEl.style.color =
-      s.hull <= GAME_DATA.config.CRITICAL_HULL_THRESHOLD ? "var(--danger)" : "var(--success)";
-  const fuelEl = el("statFuel");
-  if (fuelEl) fuelEl.style.color = s.fuel < cost ? "var(--danger)" : "var(--action)";
-  const energyEl = el("statEnergy");
-  if (energyEl) energyEl.style.color = s.energy === 0 ? "var(--warning)" : "var(--energy)";
-}
-
 export interface ActionButtonQuotes {
   survey: ActionQuote;
   travel: ActionQuote;
   desperate: ActionQuote;
-}
-
-export function renderActionButtons(
-  s: SaveState,
-  quotes: ActionButtonQuotes,
-  deps?: RenderDeps,
-): void {
-  const node = deps?.getNode?.(s.dimId) ?? GAME_DATA.nodes[s.dimId];
-  const isHub = node?.isHub ?? s.dimId === "hub";
-  const ex = el("btnExplore");
-  if (ex) {
-    const exploreCost = costOf(quotes.survey, "energy");
-    ex.textContent = isHub
-      ? GAME_DATA.text.btnExploreHub(exploreCost)
-      : GAME_DATA.text.btnExploreClosed(exploreCost);
-    (ex as HTMLButtonElement).disabled = !quotes.survey.available;
-  }
-  const travelCost = costOf(quotes.travel, "fuel");
-  const tr = el("btnTravel");
-  if (tr) {
-    tr.textContent = GAME_DATA.text.btnJump(travelCost);
-    (tr as HTMLButtonElement).disabled = !quotes.travel.available;
-  }
-  const dp = el("btnDesperate");
-  if (dp) {
-    dp.style.display = s.fuel < travelCost && quotes.desperate.available ? "block" : "none";
-    dp.textContent = GAME_DATA.text.btnDesperate(
-      hullPercent(costOf(quotes.desperate, "hull"), GAME_DATA.config.MAX_HULL),
-      gainOf(quotes.desperate, "fuel"),
-    );
-  }
 }
 
 export interface ForgeQuotes {
@@ -163,77 +31,226 @@ export interface ForgeQuotes {
   weapon: ActionQuote;
 }
 
-export function renderForge(quotes: ForgeQuotes): void {
-  const fe = el("btnForgeEng") as HTMLButtonElement | null;
-  if (fe) {
-    fe.disabled = !quotes.engine.available;
-    if (quotes.engine.reason === "maxed") {
-      renderShopEntry(fe, {
-        kind: "Engine",
-        name: GAME_DATA.text.forgeEngineName,
-        desc: GAME_DATA.text.forgeMaxed,
-        status: "Maxed",
-      });
-    } else {
-      const lowFuel = quotes.engine.requirements.find((req) => req.key === "fuel" && !req.met);
-      renderShopEntry(fe, {
-        kind: "Engine",
-        name: GAME_DATA.text.forgeEngineName,
-        desc: [
-          GAME_DATA.text.forgeEngineDesc(GAME_DATA.config.TRAVEL_TIER_MULT),
-          lowFuel ? GAME_DATA.text.forgeLowFuel(Number(lowFuel.required)) : "",
-        ]
-          .filter(Boolean)
-          .join(" "),
-        cost: `${costOf(quotes.engine, "flux")} Flux`,
-        gains: ["+1 Max Energy"],
-      });
-    }
-  }
-  const fw = el("btnForgeWpn") as HTMLButtonElement | null;
-  if (fw) {
-    fw.disabled = !quotes.weapon.available;
-    if (quotes.weapon.reason === "maxed") {
-      renderShopEntry(fw, {
-        kind: "Weapon",
-        name: GAME_DATA.text.forgeWeaponName,
-        desc: GAME_DATA.text.forgeMaxed,
-        status: "Maxed",
-      });
-    } else {
-      renderShopEntry(fw, {
-        kind: "Weapon",
-        name: GAME_DATA.text.forgeWeaponName,
-        desc: GAME_DATA.text.forgeWeaponDesc,
-        cost: `${costOf(quotes.weapon, "flux")} Flux`,
-      });
-    }
-  }
-  const lbl = el("lblForge");
-  if (lbl) lbl.textContent = GAME_DATA.text.lblForge;
+export interface RenderModule {
+  renderWreck(
+    s: SaveState,
+    stranded: boolean,
+    cause: string,
+    records: WreckRecords,
+    difficulty: Pick<DifficultyModule, "label">,
+  ): void;
+  renderVitals(s: SaveState, travel: ActionQuote, maxEnergy: number, deps?: RenderDeps): void;
+  renderActionButtons(s: SaveState, quotes: ActionButtonQuotes, deps?: RenderDeps): void;
+  renderForge(quotes: ForgeQuotes): void;
+  appendLog(message: string, styleClass?: string): void;
 }
 
-export function appendLog(text: string, styleClass = cls.logSystem): void {
-  const log = el("storyLog");
-  if (!log) return;
-  const div = document.createElement("div");
-  div.className = `${cls.logEntry} ${styleClass}`;
-  const encounterTitle = /^<b>([\s\S]*?)<\/b>([\s\S]*)$/.exec(text);
-  if (encounterTitle) {
-    const title = document.createElement("b");
-    title.textContent = encounterTitle[1] ?? "";
-    div.append(title, document.createTextNode(encounterTitle[2] ?? ""));
-  } else {
-    div.textContent = text;
+/** Binds the renderer to one content graph; nothing is captured at module scope. */
+export function createRender(content: RenderContent): RenderModule {
+  const ids = content.dom.ids;
+  const cls = content.dom.classes;
+  const text = content.text;
+  const config = content.config;
+
+  /** One resolved number from a quote; a missing field is a producer bug. */
+  function costOf(quote: ActionQuote, res: "fuel" | "energy" | "hull" | "flux"): number {
+    const cost = quote.costs.find((entry) => entry.res === res);
+    if (!cost) throw new Error(`quote ${quote.id} has no ${res} cost`);
+    return cost.amount;
   }
-  while (log.childElementCount >= MAX_LOG_ENTRIES) log.firstElementChild?.remove();
-  log.appendChild(div);
-  // Defer the forced layout to the next frame; per-append sync layout thrashes on long sessions.
-  if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(() => {
+
+  function gainOf(quote: ActionQuote, res: "fuel"): number {
+    const gain = quote.gains.find((entry) => entry.res === res);
+    if (!gain) throw new Error(`quote ${quote.id} has no ${res} gain`);
+    return gain.amount;
+  }
+
+  function el(key: string): HTMLElement | null {
+    const id = ids[key];
+    return id ? document.getElementById(id) : null;
+  }
+
+  /** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
+  function renderWreck(
+    s: SaveState,
+    stranded: boolean,
+    cause: string,
+    // Records drive the Best/Voyages rows and the NEW BEST stamp.
+    records: WreckRecords,
+    // Difficulty naming comes from the Difficulty module, not a second preset table.
+    difficulty: Pick<DifficultyModule, "label">,
+  ): void {
+    const set = (key: string, v: string) => {
+      const e = el(key);
+      if (e) e.textContent = v;
+    };
+    set("wreckTitle", stranded ? text.wreckTitleStranded : text.wreckTitleDead);
+    set("wreckCause", cause);
+    set("wreckWaypoint", text.formatSectorWaypoint(s.jumpCount));
+    const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== text.noneState);
+    set("wreckBuild", text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
+    const hull = hullPercent(s.hull, config.MAX_HULL);
+    const fuel = Math.floor(s.fuel);
+    const flux = Math.floor(s.flux);
+    const rep = Math.floor(s.rep);
+    // Split resources plus realm/difficulty from the snapshot; the dt already says Realm, so the raw name only.
+    if (s.dimName) set("wreckRealm", s.dimName);
+    if (s.difficulty) {
+      set("wreckDifficulty", difficulty.label(s.difficulty));
+    }
+    set("wreckHull", `${hull}%`);
+    set("wreckFuel", String(fuel));
+    set("wreckFlux", String(flux));
+    set("wreckRep", String(rep));
+    set("wreckVoyages", String(records.voyages));
+    set("wreckBest", text.formatSectorWaypoint(records.bestWaypoint));
+    // Best row hides when best equals final (Waypoint row already carries it; stamp covers new best).
+    const bestRow = el("wreckBestRow");
+    if (bestRow) bestRow.hidden = records.bestWaypoint === s.jumpCount;
+    const stamp = el("wreckStamp");
+    if (stamp) stamp.hidden = !records.newBest;
+    set("btnNewVoyage", text.btnNewVoyage);
+  }
+
+  function renderVitals(
+    s: SaveState,
+    travel: ActionQuote,
+    maxEnergy: number,
+    deps?: RenderDeps,
+  ): void {
+    const loc = el("locationName");
+    if (loc) loc.textContent = text.formatDimName(s.dimName);
+    const set = (key: string, v: string | number) => {
+      const e = el(key);
+      if (e) e.textContent = String(v);
+    };
+    set("statHull", text.formatPct(hullPercent(s.hull, config.MAX_HULL)));
+    set("statFuel", Math.floor(s.fuel));
+    set("statEnergy", text.formatStatPair(s.energy, maxEnergy));
+    set("statFlux", Math.floor(s.flux));
+    set("statRep", Math.floor(s.rep));
+    set("statSector", text.formatSectorWaypoint(s.jumpCount));
+    set("eqEngine", text.formatTier(s.engineTier));
+    set("eqWeapon", text.formatTier(s.weaponTier));
+    set("eqModule", s.module);
+    set("eqCarriage", s.carriage);
+    set("eqCrew", s.crew);
+    const node = deps?.getNode?.(s.dimId);
+    const nodeLabel = node?.label ?? s.dimId;
+    const cost = costOf(travel, "fuel");
+    const lt = el("locationType");
+    if (lt) lt.textContent = text.formatDimType(nodeLabel);
+    const codex = el("dimTypeCodex");
+    if (codex) codex.textContent = nodeLabel;
+    const hullEl = el("statHull");
+    if (hullEl)
+      hullEl.style.color =
+        s.hull <= config.CRITICAL_HULL_THRESHOLD ? "var(--danger)" : "var(--success)";
+    const fuelEl = el("statFuel");
+    if (fuelEl) fuelEl.style.color = s.fuel < cost ? "var(--danger)" : "var(--action)";
+    const energyEl = el("statEnergy");
+    if (energyEl) energyEl.style.color = s.energy === 0 ? "var(--warning)" : "var(--energy)";
+  }
+
+  function renderActionButtons(s: SaveState, quotes: ActionButtonQuotes, deps?: RenderDeps): void {
+    const node = deps?.getNode?.(s.dimId);
+    const isHub = node?.isHub ?? s.dimId === "hub";
+    const ex = el("btnExplore");
+    if (ex) {
+      const exploreCost = costOf(quotes.survey, "energy");
+      ex.textContent = isHub ? text.btnExploreHub(exploreCost) : text.btnExploreClosed(exploreCost);
+      (ex as HTMLButtonElement).disabled = !quotes.survey.available;
+    }
+    const travelCost = costOf(quotes.travel, "fuel");
+    const tr = el("btnTravel");
+    if (tr) {
+      tr.textContent = text.btnJump(travelCost);
+      (tr as HTMLButtonElement).disabled = !quotes.travel.available;
+    }
+    const dp = el("btnDesperate");
+    if (dp) {
+      dp.style.display = s.fuel < travelCost && quotes.desperate.available ? "block" : "none";
+      dp.textContent = text.btnDesperate(
+        hullPercent(costOf(quotes.desperate, "hull"), config.MAX_HULL),
+        gainOf(quotes.desperate, "fuel"),
+      );
+    }
+  }
+
+  function renderForge(quotes: ForgeQuotes): void {
+    const fe = el("btnForgeEng") as HTMLButtonElement | null;
+    if (fe) {
+      fe.disabled = !quotes.engine.available;
+      if (quotes.engine.reason === "maxed") {
+        renderShopEntry(fe, {
+          kind: "Engine",
+          name: text.forgeEngineName,
+          desc: text.forgeMaxed,
+          status: "Maxed",
+        });
+      } else {
+        const lowFuel = quotes.engine.requirements.find((req) => req.key === "fuel" && !req.met);
+        renderShopEntry(fe, {
+          kind: "Engine",
+          name: text.forgeEngineName,
+          desc: [
+            text.forgeEngineDesc(config.TRAVEL_TIER_MULT),
+            lowFuel ? text.forgeLowFuel(Number(lowFuel.required)) : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          cost: `${costOf(quotes.engine, "flux")} Flux`,
+          gains: ["+1 Max Energy"],
+        });
+      }
+    }
+    const fw = el("btnForgeWpn") as HTMLButtonElement | null;
+    if (fw) {
+      fw.disabled = !quotes.weapon.available;
+      if (quotes.weapon.reason === "maxed") {
+        renderShopEntry(fw, {
+          kind: "Weapon",
+          name: text.forgeWeaponName,
+          desc: text.forgeMaxed,
+          status: "Maxed",
+        });
+      } else {
+        renderShopEntry(fw, {
+          kind: "Weapon",
+          name: text.forgeWeaponName,
+          desc: text.forgeWeaponDesc,
+          cost: `${costOf(quotes.weapon, "flux")} Flux`,
+        });
+      }
+    }
+    const lbl = el("lblForge");
+    if (lbl) lbl.textContent = text.lblForge;
+  }
+
+  function appendLog(message: string, styleClass = cls.logSystem): void {
+    const log = el("storyLog");
+    if (!log) return;
+    const div = document.createElement("div");
+    div.className = `${cls.logEntry} ${styleClass}`;
+    const encounterTitle = /^<b>([\s\S]*?)<\/b>([\s\S]*)$/.exec(message);
+    if (encounterTitle) {
+      const title = document.createElement("b");
+      title.textContent = encounterTitle[1] ?? "";
+      div.append(title, document.createTextNode(encounterTitle[2] ?? ""));
+    } else {
+      div.textContent = message;
+    }
+    while (log.childElementCount >= MAX_LOG_ENTRIES) log.firstElementChild?.remove();
+    log.appendChild(div);
+    // Defer the forced layout to the next frame; per-append sync layout thrashes on long sessions.
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        log.scrollTop = log.scrollHeight;
+      });
+    } else {
       log.scrollTop = log.scrollHeight;
-    });
-  } else {
-    log.scrollTop = log.scrollHeight;
+    }
   }
+
+  return { renderWreck, renderVitals, renderActionButtons, renderForge, appendLog };
 }

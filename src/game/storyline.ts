@@ -1,7 +1,6 @@
-import { GAME_DATA } from "./data";
 import { pluginKey } from "./pluginKey";
 import { MAX_CHOICES, MAX_NODES, MAX_STORIES, MAX_STORY_BYTES } from "./policy";
-import type { StoryTraceEntry } from "./types";
+import type { StoryTraceEntry, TextStrings } from "./types";
 import type { Voyage } from "./voyage";
 import { isRecord } from "./guards";
 
@@ -235,6 +234,7 @@ function matches(trigger: StoryTrigger, event: StoryEvent, payload: unknown): bo
 export class StorylineService {
   private readonly voyage: Voyage;
   private readonly hooks: StorylineHooks;
+  private readonly text: TextStrings;
   private readonly stories = new Map<
     string,
     { pluginId: string; definition: StorylineDefinition }
@@ -242,9 +242,10 @@ export class StorylineService {
   private readonly presented = new Set<string>();
   private started = false;
 
-  constructor(voyage: Voyage, hooks: StorylineHooks) {
+  constructor(voyage: Voyage, hooks: StorylineHooks, text: TextStrings) {
     this.voyage = voyage;
     this.hooks = hooks;
+    this.text = text;
   }
 
   register(pluginId: string, raw: unknown): void {
@@ -357,7 +358,7 @@ export class StorylineService {
         description: definition.description,
         status: progress?.status === "complete" ? "complete" : progress ? "active" : "waiting",
         step: node
-          ? GAME_DATA.text.formatChainLine(node.actor, node.verb, node.target, node.outcome)
+          ? this.text.formatChainLine(node.actor, node.verb, node.target, node.outcome)
           : null,
         trace,
       };

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GAME_DATA } from "../src/game/data";
 import { createMenu } from "../src/ui/menu";
 import type { MenuDeps } from "../src/ui/menu";
 import type { ActionQuote } from "../src/game/actionQuote";
@@ -40,6 +41,7 @@ function makeDeps(overrides: Partial<MenuDeps> = {}) {
     voyage,
     registry,
     getQuote,
+    content: GAME_DATA,
     ...overrides,
   } as unknown as MenuDeps & {
     voyage: typeof voyage;

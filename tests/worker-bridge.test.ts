@@ -80,6 +80,7 @@ describe("worker bridge through the PluginRuntime seam", () => {
   it("runs the real bootstrap and routes a plugin grant to the voyage", async () => {
     const voyage = makeVoyageLike();
     const deps: HostDeps = {
+      blockedGrantPhases: new Set<string>(),
       voyage,
       registry: {
         registerAction: vi.fn(),
@@ -122,6 +123,7 @@ const plugin = {
     const logsFor = async (permissions: string[]): Promise<string[]> => {
       const logs: string[] = [];
       const host = new PluginHost({
+        blockedGrantPhases: new Set<string>(),
         voyage: makeVoyageLike(),
         registry: {
           registerAction: vi.fn(),
@@ -167,6 +169,7 @@ const plugin = {
 };
 `;
     const host = new PluginHost({
+      blockedGrantPhases: new Set<string>(),
       voyage: makeVoyageLike(),
       registry: {
         registerAction: vi.fn(),

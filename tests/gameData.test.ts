@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GAME_DATA, buildGameData } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
+import { Registry } from "../src/game/registry";
 import type { DifficultyId } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 
@@ -71,6 +72,15 @@ describe("buildGameData", () => {
     expect(a.difficulties).toEqual(b.difficulties);
     expect(a.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
     expect(b.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
+  });
+
+  it("seeds a Registry from content", () => {
+    const registry = Registry.from(GAME_DATA);
+    expect(registry.getAction("hunt_solitary")).toBe(GAME_DATA.actions.hunt_solitary);
+    expect(registry.getNode("hub")).toBe(GAME_DATA.nodes.hub);
+    expect(registry.getYardItem("astro")).toBe(GAME_DATA.yard.astro);
+    expect(registry.getMission("supply_run")).toBe(GAME_DATA.missions.supply_run);
+    expect(registry.getTheme("Crimson")).toBe(GAME_DATA.procedural.themes.Crimson);
   });
 
   it("applies difficulty overrides before actions close over them", () => {
