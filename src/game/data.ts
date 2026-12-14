@@ -805,7 +805,6 @@ export function buildGameData(overrides?: {
   });
 }
 
-export const GAME_DATA: GameData = buildGameData();
 /* ========================================================
           DIORAMA PIPELINE (BRIDGE TO ARTWORK-BROWSER.HTML)
           ======================================================== */

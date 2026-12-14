@@ -1,5 +1,5 @@
 import "./style.css";
-import { GAME_DATA } from "./game/data";
+import { buildGameData } from "./game/data";
 import { HUD_GLOSSARY } from "./game/hudGlossary.generated";
 import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
@@ -45,9 +45,12 @@ import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
 import { PluginSession } from "./game/pluginSession";
 
+// Composition root: one content graph feeds every service below.
+const content = buildGameData();
+
 // Renderers bound to the shipped content; call sites stay unchanged.
 const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
-  createRender(GAME_DATA);
+  createRender(content);
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -70,7 +73,7 @@ let voyageActive = false;
 const PURGE_CONFIRM_TEXT = "Purge the archived voyage and depart anew?";
 let pluginRegistryRef: PluginRegistry = { version: 1 as const, plugins: [] };
 const pluginHooks = {
-  onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem),
+  onLog: (m: string) => appendLog(m, content.dom.classes.logSystem),
   isLocked: () => voyageActive,
 };
 
@@ -140,29 +143,29 @@ function renderStoryJournal(): void {
   }
 }
 
-const registry = Registry.from(GAME_DATA);
+const registry = Registry.from(content);
 
 // One difficulty module for the whole app: the departure board, the Voyage and
 // the wreck screen all read the same resolved rules.
 const difficulty = new DifficultyModule({
-  presets: GAME_DATA.difficulties,
-  config: GAME_DATA.config,
-  baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+  presets: content.difficulties,
+  config: content.config,
+  baselineSectorPoolCounts: content.sectorPoolCounts,
 });
 
 const conduit = new ConduitDeck({
-  runway: GAME_DATA.runway,
-  sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-  waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-  adjectives: GAME_DATA.procedural.adjectives,
-  nouns: GAME_DATA.procedural.nouns,
+  runway: content.runway,
+  sectorPoolCounts: content.sectorPoolCounts,
+  waypointHubInterval: content.config.WAYPOINT_HUB_INTERVAL,
+  adjectives: content.procedural.adjectives,
+  nouns: content.procedural.nouns,
   random: () => Math.random(),
   getExtraNodeIds: () => registry.listNodeIds().filter((id) => parsePluginKey(id) !== null),
-  getNodeLabel: (id) => registry.getNode(id)?.label ?? GAME_DATA.nodes[id]?.label,
+  getNodeLabel: (id) => registry.getNode(id)?.label ?? content.nodes[id]?.label,
 });
 conduit.init();
 
-const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty, undefined, {
+const voyage = new Voyage(registry, content.config, conduit, difficulty, undefined, {
   random: () => Math.random(),
   onMission: (mission) => bus.emit("afterMission", { missionId: mission.id, label: mission.label }),
   onMissionComplete: (mission) =>
@@ -225,15 +228,15 @@ const hostDeps: HostDeps = {
         if (isOwnedBy(id, pluginId)) registry.unregisterMission(id);
       conduit.removePluginNodes(pluginId);
       const phase = voyage.getPhase();
-      const terminal = phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded;
+      const terminal = phase === content.phases.dead || phase === content.phases.stranded;
       if (voyage.evictPlugin(pluginId)) {
-        if (phase === GAME_DATA.phases.jumping) fx.cancelJumpEffect();
-        const idle = GAME_DATA.phases.idle;
+        if (phase === content.phases.jumping) fx.cancelJumpEffect();
+        const idle = content.phases.idle;
         if (!terminal && !cutscene.activeCutscene) {
-          const yardCategory = GAME_DATA.phases.yard_category;
-          const yardRoot = GAME_DATA.phases.yard_root;
+          const yardCategory = content.phases.yard_category;
+          const yardRoot = content.phases.yard_root;
           if (phase === yardCategory) engine.transitionTo(yardRoot);
-          if (voyage.getPhase() === yardRoot) engine.transitionTo(GAME_DATA.phases.encounter);
+          if (voyage.getPhase() === yardRoot) engine.transitionTo(content.phases.encounter);
           if (voyage.getPhase() === idle) {
             if (phase === idle) engine.updateUI();
           } else if (!engine.transitionTo(idle)) {
@@ -246,10 +249,10 @@ const hostDeps: HostDeps = {
     },
   },
   storylines,
-  log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
+  log: (msg) => appendLog(msg, content.dom.classes.logSystem),
   events: bus,
   isLocked: () => voyageActive,
-  blockedGrantPhases: blockedGrantPhases(GAME_DATA.phases),
+  blockedGrantPhases: blockedGrantPhases(content.phases),
   onChange: (id, reason) => session.noteHostStop(id, reason),
 };
 const host = new PluginHost(hostDeps);
@@ -257,7 +260,7 @@ const session = new PluginSession({
   mounter: host,
   registry: () => pluginRegistryRef,
   registryUrl: () => registryUrl,
-  log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
+  log: (msg) => appendLog(msg, content.dom.classes.logSystem),
   restoreHostStorage: (storage) => save.applyHostStorage(storage),
 });
 const tutorial = createTutorial({
@@ -273,8 +276,8 @@ const mentor = createMentorTutorial({
   voyage,
   bus,
   storage: localStorage,
-  highlightClass: GAME_DATA.dom.classes.tutorialHighlight,
-  content: GAME_DATA,
+  highlightClass: content.dom.classes.tutorialHighlight,
+  content,
   onFinish: () => {
     voyage.setTutorialInProgress(false);
     // Sync write: the tutorial ends between autosave points, and a reload right
@@ -303,10 +306,9 @@ const save = new SaveSystem({
 });
 
 const sound = new SoundFXService({
-  config: GAME_DATA.audio,
+  config: content.audio,
   getPhase: () => voyage.getPhase(),
-  isTerminalPhase: (phase) =>
-    phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded,
+  isTerminalPhase: (phase) => phase === content.phases.dead || phase === content.phases.stranded,
   onPrefsChanged: (prefs) => save.saveAudioPrefs(prefs),
 });
 
@@ -356,10 +358,10 @@ const art = new DioramaPipelineService({ ...artDeps, kind: "pixel" });
 const vectorArt = new DioramaPipelineService({ ...artDeps, kind: "vector" });
 
 const fx = new TransitionFXService({
-  config: GAME_DATA.config,
+  config: content.config,
   themes: {
     getTheme: (id) => registry.getTheme(id),
-    getDefaultTheme: () => GAME_DATA.procedural.defaultTheme,
+    getDefaultTheme: () => content.procedural.defaultTheme,
   },
   sound,
   setCssVars: (vars) => {
@@ -388,20 +390,20 @@ cutscene = new CutsceneEngine({
   registry,
   voyage,
   transitionTo: (phase) => engine.transitionTo(phase),
-  log: (text, cls) => appendLog(text, cls ?? GAME_DATA.dom.classes.logSystem),
+  log: (text, cls) => appendLog(text, cls ?? content.dom.classes.logSystem),
   sound,
   refs: {
     get: (key: string) => {
-      const id = GAME_DATA.dom.ids[key];
+      const id = content.dom.ids[key];
       return id ? document.getElementById(id) : null;
     },
     getActiveElement: () => document.activeElement,
   },
-  formatProgress: GAME_DATA.text.formatCutsceneProgress,
-  formatChainLine: GAME_DATA.text.formatChainLine,
-  logLoreClass: GAME_DATA.dom.classes.logLore,
-  dialoguePhase: GAME_DATA.phases.dialogue,
-  idlePhase: GAME_DATA.phases.idle,
+  formatProgress: content.text.formatCutsceneProgress,
+  formatChainLine: content.text.formatChainLine,
+  logLoreClass: content.dom.classes.logLore,
+  dialoguePhase: content.phases.dialogue,
+  idlePhase: content.phases.idle,
 });
 
 storylineService = new StorylineService(
@@ -411,7 +413,7 @@ storylineService = new StorylineService(
     changed: renderStoryJournal,
     save: () => void save.saveAsync(),
   },
-  GAME_DATA.text,
+  content.text,
 );
 for (const event of [
   "afterAction",
@@ -436,12 +438,12 @@ const nav = createNav({
 const { setChoices, resetNav } = nav;
 reducedMotionQuery.addEventListener?.("change", () => nav.handleReducedMotionChange());
 const nodeDeps = {
-  getNode: (id: string) => registry.getNode(id) ?? GAME_DATA.nodes[id],
+  getNode: (id: string) => registry.getNode(id) ?? content.nodes[id],
 };
 const syncUI = (): void => {
   const s = voyage.getSnapshot();
-  const perms = GAME_DATA.permissions[s.phase] ?? { explore: false, travel: false, forge: false };
-  const travel = resolveTravelQuote({ state: s, config: GAME_DATA.config, allowed: perms.travel });
+  const perms = content.permissions[s.phase] ?? { explore: false, travel: false, forge: false };
+  const travel = resolveTravelQuote({ state: s, config: content.config, allowed: perms.travel });
   renderVitals(s, travel, voyage.getMaxEnergy(), nodeDeps);
   renderActionButtons(
     s,
@@ -454,7 +456,7 @@ const syncUI = (): void => {
       travel,
       desperate: resolveDesperateQuote({
         state: s,
-        config: GAME_DATA.config,
+        config: content.config,
         rules: voyage.getDifficultyRules(),
         allowed: perms.travel,
       }),
@@ -465,13 +467,13 @@ const syncUI = (): void => {
     engine: resolveForgeQuote({
       tierKey: "engineTier",
       state: s,
-      config: GAME_DATA.config,
+      config: content.config,
       allowed: perms.forge,
     }),
     weapon: resolveForgeQuote({
       tierKey: "weaponTier",
       state: s,
-      config: GAME_DATA.config,
+      config: content.config,
       allowed: perms.forge,
     }),
   });
@@ -480,7 +482,7 @@ const menu = createMenu({
   voyage,
   registry,
   getQuote: (actionId) => voyage.getQuote(actionId),
-  content: GAME_DATA,
+  content,
 });
 const { addMenuItem, clearMenu, syncActiveMenu } = menu;
 const syncSensors = (): void => {
@@ -576,14 +578,14 @@ const syncSettings = (): void => {
   const recordLine = el("start-record");
   if (recordLine) {
     const record = readRecords(localStorage);
-    recordLine.textContent = GAME_DATA.text.formatVoyageRecord(record.bestWaypoint, record.voyages);
+    recordLine.textContent = content.text.formatVoyageRecord(record.bestWaypoint, record.voyages);
   }
   const ignite = btn("btn-ignite");
   if (ignite) {
     const saved = save.loadOrDiscard();
     ignite.textContent = saved
-      ? GAME_DATA.text.btnContinue(saved.jumpCount)
-      : GAME_DATA.text.btnContinueEmpty;
+      ? content.text.btnContinue(saved.jumpCount)
+      : content.text.btnContinueEmpty;
     ignite.disabled = !saved;
     // No archive means no Continue: a dead primary CTA reads as a broken game.
     ignite.hidden = !saved;
@@ -591,11 +593,11 @@ const syncSettings = (): void => {
   }
   const resetBtn = btn("btn-reset-save");
   const resetLabel = resetBtn?.querySelector<HTMLElement>(".archive-btn-label");
-  if (resetLabel) resetLabel.textContent = GAME_DATA.text.btnNewGame;
+  if (resetLabel) resetLabel.textContent = content.text.btnNewGame;
   const lblForge = el("lbl-forge");
-  if (lblForge) lblForge.textContent = GAME_DATA.text.lblForge;
+  if (lblForge) lblForge.textContent = content.text.lblForge;
   const navTitle = el("lbl-nav-title");
-  if (navTitle) navTitle.textContent = GAME_DATA.text.lblNavTitle;
+  if (navTitle) navTitle.textContent = content.text.lblNavTitle;
   const tabLabels: [string, string][] = [
     ["tab-settings", "Settings"],
     ["tab-sensors", "Sensors"],
@@ -724,7 +726,7 @@ const createDifficultyCard = (id: DifficultyId, preset: DifficultyPreset): HTMLL
   const mods = document.createElement("span");
   mods.className = "difficulty-card__mods";
   mods.id = `difficulty-mods-${id}`;
-  const lines = describeDifficulty(preset, GAME_DATA.config, GAME_DATA.sectorPoolCounts);
+  const lines = describeDifficulty(preset, content.config, content.sectorPoolCounts);
   if (lines.length === 0) {
     const empty = document.createElement("span");
     empty.className = "difficulty-card__empty";
@@ -879,7 +881,7 @@ const deps: EngineDeps = {
   disableAllButtons,
   showWreck: (message) => {
     const snap = voyage.getSnapshot();
-    const stranded = voyage.getPhase() === GAME_DATA.phases.stranded;
+    const stranded = voyage.getPhase() === content.phases.stranded;
     // New-best is decided against the stored best before this voyage folds in.
     const prevBest = readRecords(localStorage).bestWaypoint;
     const rec = recordVoyage(localStorage, snap.jumpCount);
@@ -911,7 +913,7 @@ const deps: EngineDeps = {
     mentor.disable();
     window.location.reload();
   },
-  lockUI: () => el("right-panel")?.classList.add(GAME_DATA.dom.classes.lockedUI),
+  lockUI: () => el("right-panel")?.classList.add(content.dom.classes.lockedUI),
   showStarted: (started) => {
     const start = el("start-screen");
     if (start) start.style.display = started ? "none" : "flex";
@@ -921,15 +923,15 @@ const deps: EngineDeps = {
   scrollStarted: () => engine.scrollToPane(2),
   readPaletteVar: (type, variable) => {
     const classes: Record<string, string> = {
-      damage: GAME_DATA.dom.classes.logDamage,
-      lore: GAME_DATA.dom.classes.logLore,
-      success: GAME_DATA.dom.classes.logSuccess,
-      system: GAME_DATA.dom.classes.logSystem,
-      event: GAME_DATA.dom.classes.logEvent,
-      help: GAME_DATA.dom.classes.logHelp,
+      damage: content.dom.classes.logDamage,
+      lore: content.dom.classes.logLore,
+      success: content.dom.classes.logSuccess,
+      system: content.dom.classes.logSystem,
+      event: content.dom.classes.logEvent,
+      help: content.dom.classes.logHelp,
     };
     const probe = document.createElement("div");
-    probe.className = `${GAME_DATA.dom.classes.logEntry} ${classes[type] ?? ""}`;
+    probe.className = `${content.dom.classes.logEntry} ${classes[type] ?? ""}`;
     document.body.appendChild(probe);
     const value = getComputedStyle(probe).getPropertyValue(variable).trim();
     probe.remove();
@@ -947,7 +949,7 @@ const deps: EngineDeps = {
 
 engine = new EngineService({
   registry,
-  config: GAME_DATA.config,
+  config: content.config,
   voyage,
   difficulty,
   deps,
@@ -955,16 +957,16 @@ engine = new EngineService({
   sound,
   fx,
   art,
-  text: GAME_DATA.text,
+  text: content.text,
   glossary: HUD_GLOSSARY,
-  transitions: GAME_DATA.transitions,
-  phases: GAME_DATA.phases,
+  transitions: content.transitions,
+  phases: content.phases,
   logClasses: {
-    logSystem: GAME_DATA.dom.classes.logSystem,
-    logEvent: GAME_DATA.dom.classes.logEvent,
-    logDamage: GAME_DATA.dom.classes.logDamage,
-    logHelp: GAME_DATA.dom.classes.logHelp,
-    logLore: GAME_DATA.dom.classes.logLore,
+    logSystem: content.dom.classes.logSystem,
+    logEvent: content.dom.classes.logEvent,
+    logDamage: content.dom.classes.logDamage,
+    logHelp: content.dom.classes.logHelp,
+    logLore: content.dom.classes.logLore,
   },
 });
 
@@ -990,28 +992,28 @@ const phaseMachine = new PhaseMachine({
   clearMenu: deps.clearMenu,
   registry,
   voyage,
-  text: GAME_DATA.text,
+  text: content.text,
   phases: {
-    idle: GAME_DATA.phases.idle,
-    encounter: GAME_DATA.phases.encounter,
-    yardRoot: GAME_DATA.phases.yard_root,
-    yardCategory: GAME_DATA.phases.yard_category,
-    missionBoard: GAME_DATA.phases.mission_board,
-    navigating: GAME_DATA.phases.navigating,
-    jumping: GAME_DATA.phases.jumping,
-    dead: GAME_DATA.phases.dead,
-    stranded: GAME_DATA.phases.stranded,
+    idle: content.phases.idle,
+    encounter: content.phases.encounter,
+    yardRoot: content.phases.yard_root,
+    yardCategory: content.phases.yard_category,
+    missionBoard: content.phases.mission_board,
+    navigating: content.phases.navigating,
+    jumping: content.phases.jumping,
+    dead: content.phases.dead,
+    stranded: content.phases.stranded,
   },
   resources: {
-    module: GAME_DATA.resources.module ?? "module",
-    carriage: GAME_DATA.resources.carriage ?? "carriage",
-    crew: GAME_DATA.resources.crew ?? "crew",
+    module: content.resources.module ?? "module",
+    carriage: content.resources.carriage ?? "carriage",
+    crew: content.resources.crew ?? "crew",
   },
   classes: {
-    btnDesperate: GAME_DATA.dom.classes.btnDesperate,
-    btnTravel: GAME_DATA.dom.classes.btnTravel,
-    btnAction: GAME_DATA.dom.classes.btnAction,
-    logSuccess: GAME_DATA.dom.classes.logSuccess,
+    btnDesperate: content.dom.classes.btnDesperate,
+    btnTravel: content.dom.classes.btnTravel,
+    btnAction: content.dom.classes.btnAction,
+    logSuccess: content.dom.classes.logSuccess,
   },
   showNavScreen,
   onIdle: restorePendingFocus,
@@ -1029,7 +1031,7 @@ engine.attachHooks(phaseMachine.hooks);
       lastPhase = phase;
       bus.emit("onEnter", { phase });
       bus.emit(`onEnter:${phase}`, { phase });
-      if (phase === GAME_DATA.phases.dead || phase === GAME_DATA.phases.stranded) {
+      if (phase === content.phases.dead || phase === content.phases.stranded) {
         bus.emit("onDeath", { phase });
       }
     } else {
@@ -1078,7 +1080,7 @@ function bind(): void {
   el("encounter-choices")?.addEventListener("click", () => {
     queueMicrotask(() => {
       const survey = btn("btn-explore") as HTMLButtonElement | null;
-      if (voyage.getPhase() === GAME_DATA.phases.idle && survey && !survey.disabled) {
+      if (voyage.getPhase() === content.phases.idle && survey && !survey.disabled) {
         survey.focus();
         return;
       }
@@ -1262,7 +1264,7 @@ function bind(): void {
     sound.setAmbientMode(mode);
     engine.log(
       `[ACOUSTICS] Soundscape shifted to: ${t.options[t.selectedIndex]?.text ?? t.value}`,
-      GAME_DATA.dom.classes.logSystem,
+      content.dom.classes.logSystem,
     );
   });
   const ambSlider = document.getElementById("slider-ambient-vol") as HTMLInputElement | null;
@@ -1339,7 +1341,7 @@ function bind(): void {
           if (abandonedTutorialEscort) {
             engine.log(
               `[ESCORT] ${abandonedTutorialEscort} abandoned: tutorial voyages do not resume.`,
-              GAME_DATA.dom.classes.logSystem,
+              content.dom.classes.logSystem,
             );
           }
         }
@@ -1385,7 +1387,7 @@ bind();
 }
 const registryUrl: string = import.meta.env.VITE_PLUGIN_REGISTRY || "./plugins/registry.json";
 const logHook = {
-  onLog: (m: string) => appendLog(m, GAME_DATA.dom.classes.logSystem),
+  onLog: (m: string) => appendLog(m, content.dom.classes.logSystem),
 };
 const emptyRegistry = { version: 1 as const, plugins: [] };
 refreshPluginsPanel = mountPluginsPanel(session, pluginHooks, emptyRegistry).refresh;
