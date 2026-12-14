@@ -222,13 +222,13 @@ export class Voyage {
     if (this.state.phase === "DIALOGUE") return null;
     if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) {
       if (this.state.phase !== "DEAD") {
-        devLog.warn("voyage", `wrecked at waypoint ${this.state.jumpCount}: hull destroyed`);
+        devLog.info("voyage", `wrecked at waypoint ${this.state.jumpCount}: hull destroyed`);
       }
       return "DEAD";
     }
     if (!this.canSurvive()) {
       if (this.state.phase !== "STRANDED") {
-        devLog.warn("voyage", `wrecked at waypoint ${this.state.jumpCount}: stranded`);
+        devLog.info("voyage", `wrecked at waypoint ${this.state.jumpCount}: stranded`);
       }
       return "STRANDED";
     }
