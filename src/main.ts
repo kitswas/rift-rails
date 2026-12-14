@@ -682,10 +682,10 @@ const difficultyGrid = el("difficulty-grid");
 const readStoredDifficulty = (): DifficultyId => {
   try {
     const stored = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
-    return isDifficultyId(stored) ? stored : "normal";
+    return isDifficultyId(stored) ? stored : DEFAULT_DIFFICULTY_ID;
   } catch {
     // Storage unavailable: fall back to Standard.
-    return "normal";
+    return DEFAULT_DIFFICULTY_ID;
   }
 };
 

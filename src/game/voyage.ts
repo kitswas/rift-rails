@@ -12,6 +12,7 @@ import type {
   TierKey,
   Trajectory,
 } from "./types";
+import { DEFAULT_DIFFICULTY_ID } from "./types";
 import type { DifficultyModule, DifficultyRules } from "./difficulty";
 import { resolveActionQuote } from "./actionQuote";
 import type { ActionQuote, QuoteSettlement } from "./actionQuote";
@@ -58,7 +59,7 @@ export function createInitialState(config: GameConfig): SaveState {
     storyProgress: {},
     isSurveyed: false,
     pluginState: {},
-    difficulty: "normal",
+    difficulty: DEFAULT_DIFFICULTY_ID,
     tutorialInProgress: false,
   };
 }

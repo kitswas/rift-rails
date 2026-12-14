@@ -143,7 +143,7 @@ export class VoyageArchive {
     const migrated = migrate(parsed);
     if (!migrated)
       return { result: { status: "corrupt", reason: "invalid payload" }, present: true };
-    this.log?.(`loaded waypoint ${migrated.jumpCount} (${migrated.difficulty ?? "normal"})`);
+    this.log?.(`loaded waypoint ${migrated.jumpCount} (${migrated.difficulty})`);
     return { result: { status: "ok", document: migrated }, present: true };
   }
 
