@@ -46,7 +46,7 @@ Failures are logged to the game log and shown in the Plugins panel. A rejected p
 
 - First run (no stored enable list): entries with `defaultEnabled: true` **and** a compatible `minApi` are enabled and loaded. Everything else is shown in the panel as disabled but visible.
 - Later runs: only ids in the stored enable list are loaded. Each is still re-downloaded, hash-verified, and manifest-checked on every load.
-- Toggling a plugin on re-runs the full verification + manifest check + load. On failure the toggle reverts to off and the error is shown in `#plugin-error`. Toggling off disables and unmounts it.
+- Toggling a plugin on re-runs the full verification + manifest check + load. On failure the plugin stays in the enable list but is reported as failed, with the reason shown in the plugins panel; it is not mounted. Toggling off disables and unmounts it.
 
 ## Custom registry
 

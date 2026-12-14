@@ -9,8 +9,8 @@ Three presets, chosen on the Departure Manifest and stored per Voyage.
 | Survival | `hard` | High-pressure |
 
 Standard carries no overrides: it is the game exactly as configured. Ids stay
-`easy`/`normal`/`hard` so existing saves keep working; only the labels changed.
-There is no Iron Rail preset.
+`easy`/`normal`/`hard`; they are stable identifiers, not player-facing text -
+only the labels changed. There is no Iron Rail preset.
 
 ## Model B levers
 
