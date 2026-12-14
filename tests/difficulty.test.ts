@@ -5,6 +5,7 @@ import { DifficultyModule } from "../src/game/difficulty";
 import { contentRegistry } from "./helpers/contentRegistry";
 import type { DifficultyPreset, GameAction } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
+import { resolveDesperateQuote } from "../src/game/actionQuote";
 
 function makeModule(
   presets: Record<string, DifficultyPreset> = GAME_DATA.difficulties,
@@ -107,11 +108,18 @@ describe("difficulty presets", () => {
     const blastHull = () =>
       voyage.getQuote("maze_blast").costs.find((c) => c.res === "hull")?.amount;
     const restFlux = () => voyage.getQuote("hub_rest").costs.find((c) => c.res === "flux")?.amount;
+    const desperateHull = () =>
+      resolveDesperateQuote({
+        state: voyage.state,
+        config: GAME_DATA.config,
+        rules: voyage.getDifficultyRules(),
+        allowed: true,
+      }).costs.find((c) => c.res === "hull")?.amount;
 
     voyage.resetState("normal");
     expect(blastHull()).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG);
     expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST);
-    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
+    expect(desperateHull()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
 
     voyage.resetState("easy");
     expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
@@ -119,7 +127,7 @@ describe("difficulty presets", () => {
     voyage.resetState("hard");
     expect(blastHull()).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 2);
     expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
-    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
+    expect(desperateHull()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
   });
 
   it("applies a Desperate Measure Hull cost delta", () => {
@@ -129,7 +137,14 @@ describe("difficulty presets", () => {
     };
     const { voyage } = makeVoyage(makeModule(presets));
     voyage.resetState("normal");
-    expect(voyage.getDesperateHullCost()).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 2);
+    expect(
+      resolveDesperateQuote({
+        state: voyage.state,
+        config: GAME_DATA.config,
+        rules: voyage.getDifficultyRules(),
+        allowed: true,
+      }).costs.find((c) => c.res === "hull")?.amount,
+    ).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 2);
   });
 
   it("sector pool counts apply per difficulty on reset and restore on load", () => {

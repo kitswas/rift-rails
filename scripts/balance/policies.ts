@@ -5,8 +5,34 @@
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
 import type { ActionId, GameConfig, YardItem } from "../../src/game/types";
+import { resolveForgeQuote, resolveTravelQuote } from "../../src/game/actionQuote";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
+
+/** Current jump Fuel price, resolved by the travel quote so no formula is copied. */
+function travelFuel(driver: BalanceDriver): number {
+  const quote = resolveTravelQuote({
+    state: driver.snapshot(),
+    config: driver.content.config,
+    allowed: true,
+  });
+  const cost = quote.costs.find((entry) => entry.res === "fuel");
+  if (!cost) throw new Error("travel quote has no Fuel cost");
+  return cost.amount;
+}
+
+/** Next jump's Fuel price, read from the engine Forge quote's advisory requirement. */
+function nextTravelFuel(driver: BalanceDriver): number {
+  const quote = resolveForgeQuote({
+    tierKey: "engineTier",
+    state: driver.snapshot(),
+    config: driver.content.config,
+    allowed: true,
+  });
+  const required = quote.requirements.find((entry) => entry.key === "fuel")?.required;
+  if (typeof required !== "number") throw new Error("engine forge quote has no Fuel requirement");
+  return required;
+}
 
 export interface Policy {
   readonly name: string;
@@ -152,7 +178,7 @@ export class CompetentPolicy implements Policy {
     if (exit) return exit;
 
     if (phase === "NAVIGATING") {
-      const travelCost = driver.voyage.getTravelCost();
+      const travelCost = travelFuel(driver);
       const order =
         snap.hull <= driver.content.config.CRITICAL_HULL_THRESHOLD + 20 ||
         snap.fuel < travelCost * 2
@@ -219,9 +245,7 @@ export class CompetentPolicy implements Policy {
           const mapFuel = this.findMenu(actions, driver, "maze_map_fuel");
           const mapFlux = this.findMenu(actions, driver, "maze_map_flux");
           const salvage =
-            snap.fuel < driver.voyage.getTravelCost() * 2
-              ? (mapFuel ?? mapFlux)
-              : (mapFlux ?? mapFuel);
+            snap.fuel < travelFuel(driver) * 2 ? (mapFuel ?? mapFlux) : (mapFlux ?? mapFuel);
           if (salvage) return salvage;
         }
         // Low Fuel outranks greed: take the best fuel-producing action.
@@ -247,7 +271,7 @@ export class CompetentPolicy implements Policy {
   /** Rest when hurt, then trade, then refuel: survives first, profits second. */
   private pickHubService(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
     const snap = driver.snapshot();
-    const travelCost = driver.voyage.getTravelCost();
+    const travelCost = travelFuel(driver);
 
     if (
       driver.servicesThisHub === 0 &&
@@ -314,7 +338,7 @@ export class CompetentPolicy implements Policy {
   /** When Fuel is tight, any fuel-producing menu action beats a richer one. */
   private pickFuelAction(actions: LegalAction[], driver: BalanceDriver): LegalAction | undefined {
     const snap = driver.snapshot();
-    if (snap.fuel >= driver.voyage.getTravelCost() * 2) return undefined;
+    if (snap.fuel >= travelFuel(driver) * 2) return undefined;
     let best: { action: LegalAction; fuel: number } | undefined;
     for (const action of actions) {
       if (action.kind !== "menu") continue;
@@ -340,7 +364,7 @@ export class CompetentPolicy implements Policy {
       driver.content.config.CRITICAL_HULL_THRESHOLD + driver.content.config.MAX_HULL / 5
     )
       return null;
-    if (snap.fuel < driver.voyage.getTravelCost() * 2) return null;
+    if (snap.fuel < travelFuel(driver) * 2) return null;
     const weapon = actions.find(
       (action): action is Extract<LegalAction, { kind: "forge" }> =>
         action.kind === "forge" && action.tier === "weaponTier",
@@ -353,7 +377,7 @@ export class CompetentPolicy implements Policy {
       (action): action is Extract<LegalAction, { kind: "forge" }> =>
         action.kind === "forge" && action.tier === "engineTier",
     );
-    if (engine && snap.fuel >= driver.voyage.getNextTierTravelCost() * 2) {
+    if (engine && snap.fuel >= nextTravelFuel(driver) * 2) {
       this.lastForgeWaypoint = snap.jumpCount;
       return engine;
     }
