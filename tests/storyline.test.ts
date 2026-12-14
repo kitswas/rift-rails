@@ -120,9 +120,13 @@ describe("storyline progression", () => {
   it("ignores events before start(), then presents on the next matching event", () => {
     const voyage = makeVoyage();
     const scenes: StoryScene[] = [];
-    const service = new StorylineService(voyage, {
-      show: (scene) => scenes.push(scene),
-    });
+    const service = new StorylineService(
+      voyage,
+      {
+        show: (scene) => scenes.push(scene),
+      },
+      GAME_DATA.text,
+    );
     service.register("fixture-plugin", story);
     service.handleEvent("afterJump", { jumpCount: 2 });
     expect(scenes).toHaveLength(0);
@@ -135,12 +139,16 @@ describe("storyline progression", () => {
     const voyage = makeVoyage();
     const scenes: StoryScene[] = [];
     const choices: ((index: number) => void)[] = [];
-    const service = new StorylineService(voyage, {
-      show: (scene, choose) => {
-        scenes.push(scene);
-        choices.push(choose);
+    const service = new StorylineService(
+      voyage,
+      {
+        show: (scene, choose) => {
+          scenes.push(scene);
+          choices.push(choose);
+        },
       },
-    });
+      GAME_DATA.text,
+    );
     service.register("fixture-plugin", story);
     service.start();
 
@@ -166,9 +174,13 @@ describe("storyline progression", () => {
   it("starts on mission completion, not on acceptance", () => {
     const voyage = makeVoyage();
     const scenes: StoryScene[] = [];
-    const service = new StorylineService(voyage, {
-      show: (scene) => scenes.push(scene),
-    });
+    const service = new StorylineService(
+      voyage,
+      {
+        show: (scene) => scenes.push(scene),
+      },
+      GAME_DATA.text,
+    );
     service.register("fixture-plugin", {
       ...story,
       start: { event: "afterMissionComplete", missionId: "supply_run" },
@@ -187,9 +199,13 @@ describe("storyline progression", () => {
     const voyage = makeVoyage();
     voyage.setPhase("YARD_ROOT");
     const scenes: StoryScene[] = [];
-    const service = new StorylineService(voyage, {
-      show: (scene) => scenes.push(scene),
-    });
+    const service = new StorylineService(
+      voyage,
+      {
+        show: (scene) => scenes.push(scene),
+      },
+      GAME_DATA.text,
+    );
     service.register("fixture-plugin", story);
     service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });
@@ -202,7 +218,7 @@ describe("storyline progression", () => {
 
   it("resumes an unfinished scene after save and plugin re-registration", () => {
     const voyage = makeVoyage();
-    const first = new StorylineService(voyage, { show: () => {} });
+    const first = new StorylineService(voyage, { show: () => {} }, GAME_DATA.text);
     first.register("fixture-plugin", story);
     first.start();
     first.handleEvent("afterJump", { jumpCount: 2 });
@@ -211,9 +227,13 @@ describe("storyline progression", () => {
     const resumedVoyage = makeVoyage();
     resumedVoyage.loadState(saved);
     const resumedScenes: StoryScene[] = [];
-    const resumed = new StorylineService(resumedVoyage, {
-      show: (scene) => resumedScenes.push(scene),
-    });
+    const resumed = new StorylineService(
+      resumedVoyage,
+      {
+        show: (scene) => resumedScenes.push(scene),
+      },
+      GAME_DATA.text,
+    );
     resumed.register("fixture-plugin", story);
     resumed.start();
     expect(resumedScenes.map((scene) => scene.node.id)).toEqual(["signal"]);
@@ -221,7 +241,7 @@ describe("storyline progression", () => {
 
   it("serializes the selected branch and its outcome trace", () => {
     const voyage = makeVoyage();
-    const service = new StorylineService(voyage, { show: () => {} });
+    const service = new StorylineService(voyage, { show: () => {} }, GAME_DATA.text);
     service.register("fixture-plugin", story);
     service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });
@@ -240,7 +260,7 @@ describe("storyline progression", () => {
 
   it("retains completed progress when a plugin is disabled and re-enabled", () => {
     const voyage = makeVoyage();
-    const service = new StorylineService(voyage, { show: () => {} });
+    const service = new StorylineService(voyage, { show: () => {} }, GAME_DATA.text);
     service.register("fixture-plugin", story);
     service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });

@@ -1,12 +1,11 @@
 // Tutorial bootstrap: load the standalone corvus-tutorial plugin on demand.
 // Membership is never persisted into the normal enabled set: the plugin mounts
 // for the tutorial session only and stays out of ordinary voyages.
-import { GAME_DATA } from "./data";
 import type { PluginSession } from "./pluginSession";
 import type { PluginRegistry } from "./pluginRegistry";
 import { fetchVerifiedPluginZip } from "./pluginRegistry";
 import type { Voyage } from "./voyage";
-import type { SaveState, YardItem } from "./types";
+import type { GameData, GamePhaseNames, SaveState, YardItem } from "./types";
 
 export const TUTORIAL_PLUGIN_ID = "corvus-tutorial";
 
@@ -65,12 +64,12 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
  */
 export const MENTOR_SEEN_KEY = "rift.tutorial.mentor.seen";
 const ESCORT_MISSION_ID = "corvus-tutorial:escort-corvus";
-function astroItem(): YardItem {
-  const astro = GAME_DATA.yard.astro;
-  if (!astro) throw new Error("yard astro missing from GAME_DATA");
-  return astro;
+
+/** Content slices the mentor steps read; supplied by main.ts from GAME_DATA. */
+interface MentorContent {
+  astro: YardItem;
+  phases: GamePhaseNames;
 }
-const ASTRO: YardItem = astroItem();
 
 interface MentorStep {
   request: string;
@@ -82,119 +81,124 @@ interface MentorStep {
 // Locked route: siphon at both salvage stops keeps the four-jump Fuel budget
 // (start 10, 2 per jump at tier 0, +5 per siphon). The escort pays exactly the
 // Astrolabe's 10 Flux, so the final buy step is always reachable.
-const MENTOR_STEPS: MentorStep[] = [
-  {
-    request:
-      "The Crucible needs Fuel, Conductor. Watch the gauges, or the cold between Realms will crack the Train. Look around this Mission Hub first.",
-    react:
-      "Hardly inspiring. The board and depot stand open — we need supplies before the next jump.",
-    targets: ["#btn-explore"],
-    done: (s) => s.isSurveyed,
-  },
-  {
-    request:
-      "Now the Mission Board. My escort card is pinned there — three stops of road, pay at the Sanctuary.",
-    react: "Corvus taps the board. There — Escort Master Corvus, free to take.",
-    targets: ['[data-act-id="hub_mission"]'],
-    done: (s) => s.phase === GAME_DATA.phases.mission_board,
-  },
-  {
-    request:
-      "Take my card. Three stops walk themselves — salvage, salvage, the wilds — then the Mission Hub pays us both.",
-    react: "Corvus seals it with a bow. Contract ours; the road decides the rest.",
-    targets: [`[data-mission-id="${ESCORT_MISSION_ID}"]`],
-    done: (s) => s.mission?.id === ESCORT_MISSION_ID,
-  },
-  {
-    request:
-      "Do make haste. When your Energy runs out, only a Rift Jump will refill it — and this one costs Fuel.",
-    react: "Corvus braces as the rails split. Energy returns with the landing.",
-    targets: ["#btn-travel"],
-    done: (s, base) => s.jumpCount > base.jumpCount,
-  },
-  {
-    request: "New realm, same law: survey before you spend. One Energy to see, then act.",
-    react:
-      "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
-    targets: ["#btn-explore"],
-    done: (s) => s.isSurveyed,
-  },
-  {
-    request:
-      "Ignorance is rampant in this cab. Siphon the vapors for Fuel. Do not leave a Sector Node empty-handed.",
-    react: "Corvus counts the take. The road onward is bought.",
-    targets: ['[data-act-id="res_siphon"]'],
-    done: (s, base) => s.fuel > base.fuel,
-  },
-  {
-    request: "Stop worked, bunkers counted. Jump again — salvage country once more.",
-    react: "Corvus rides quiet through the jump.",
-    targets: ["#btn-travel"],
-    done: (s, base) => s.jumpCount > base.jumpCount,
-  },
-  {
-    request: "Another realm. Survey before you spend.",
-    react:
-      "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
-    targets: ["#btn-explore"],
-    done: (s) => s.isSurveyed,
-  },
-  {
-    request: "Siphon the vapors for Fuel again — the jumps ahead are long.",
-    react: "Corvus counts the take. The road onward is bought.",
-    targets: ['[data-act-id="res_siphon"]'],
-    done: (s, base) => s.fuel > base.fuel,
-  },
-  {
-    request: "Wilds ahead. Hold course — jump onward.",
-    react: "Corvus rides quiet through the jump.",
-    targets: ["#btn-travel"],
-    done: (s, base) => s.jumpCount > base.jumpCount,
-  },
-  {
-    request: "Wilds. Survey the Realm before the last jump — one Energy buys the lay of the land.",
-    react: "Corvus reads the mist. The last jump waits.",
-    targets: ["#btn-explore"],
-    done: (s) => s.isSurveyed,
-  },
-  {
-    request:
-      "Last jump of the escort. The Sanctuary Mission Hub pays on arrival — this one comes early; every tenth Waypoint brings the next. Steel yourself, then go.",
-    react: "Corvus gathers his veil. Home ground, at last.",
-    targets: ["#btn-travel"],
-    done: (s, base) => s.jumpCount > base.jumpCount,
-  },
-  {
-    request: "Sanctuary at last. Look around the Mission Hub, then visit the depot.",
-    react: "The depot stands open — modules next.",
-    targets: ["#btn-explore"],
-    done: (s) => s.isSurveyed,
-  },
-  {
-    request: "Visit the depot.",
-    react: "Browse the modules aboard.",
-    targets: ['[data-act-id="hub_yard"]'],
-    done: (s) => s.phase === GAME_DATA.phases.yard_root,
-  },
-  {
-    request: "Browse Modules.",
-    react: "The Astrolabe steers when the rails split.",
-    targets: ['[data-act-id="hub_yard_module"]'],
-    done: (s) => s.phase === GAME_DATA.phases.yard_category,
-  },
-  {
-    request: "Buy the Astrolabe.",
-    react: "Steering secured.",
-    targets: ['[data-yard-id="astro"]'],
-    done: (s) => s.module === ASTRO.name,
-  },
-];
+function mentorSteps({ astro, phases }: MentorContent): MentorStep[] {
+  return [
+    {
+      request:
+        "The Crucible needs Fuel, Conductor. Watch the gauges, or the cold between Realms will crack the Train. Look around this Mission Hub first.",
+      react:
+        "Hardly inspiring. The board and depot stand open — we need supplies before the next jump.",
+      targets: ["#btn-explore"],
+      done: (s) => s.isSurveyed,
+    },
+    {
+      request:
+        "Now the Mission Board. My escort card is pinned there — three stops of road, pay at the Sanctuary.",
+      react: "Corvus taps the board. There — Escort Master Corvus, free to take.",
+      targets: ['[data-act-id="hub_mission"]'],
+      done: (s) => s.phase === phases.mission_board,
+    },
+    {
+      request:
+        "Take my card. Three stops walk themselves — salvage, salvage, the wilds — then the Mission Hub pays us both.",
+      react: "Corvus seals it with a bow. Contract ours; the road decides the rest.",
+      targets: [`[data-mission-id="${ESCORT_MISSION_ID}"]`],
+      done: (s) => s.mission?.id === ESCORT_MISSION_ID,
+    },
+    {
+      request:
+        "Do make haste. When your Energy runs out, only a Rift Jump will refill it — and this one costs Fuel.",
+      react: "Corvus braces as the rails split. Energy returns with the landing.",
+      targets: ["#btn-travel"],
+      done: (s, base) => s.jumpCount > base.jumpCount,
+    },
+    {
+      request: "New realm, same law: survey before you spend. One Energy to see, then act.",
+      react:
+        "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
+      targets: ["#btn-explore"],
+      done: (s) => s.isSurveyed,
+    },
+    {
+      request:
+        "Ignorance is rampant in this cab. Siphon the vapors for Fuel. Do not leave a Sector Node empty-handed.",
+      react: "Corvus counts the take. The road onward is bought.",
+      targets: ['[data-act-id="res_siphon"]'],
+      done: (s, base) => s.fuel > base.fuel,
+    },
+    {
+      request: "Stop worked, bunkers counted. Jump again — salvage country once more.",
+      react: "Corvus rides quiet through the jump.",
+      targets: ["#btn-travel"],
+      done: (s, base) => s.jumpCount > base.jumpCount,
+    },
+    {
+      request: "Another realm. Survey before you spend.",
+      react:
+        "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
+      targets: ["#btn-explore"],
+      done: (s) => s.isSurveyed,
+    },
+    {
+      request: "Siphon the vapors for Fuel again — the jumps ahead are long.",
+      react: "Corvus counts the take. The road onward is bought.",
+      targets: ['[data-act-id="res_siphon"]'],
+      done: (s, base) => s.fuel > base.fuel,
+    },
+    {
+      request: "Wilds ahead. Hold course — jump onward.",
+      react: "Corvus rides quiet through the jump.",
+      targets: ["#btn-travel"],
+      done: (s, base) => s.jumpCount > base.jumpCount,
+    },
+    {
+      request:
+        "Wilds. Survey the Realm before the last jump — one Energy buys the lay of the land.",
+      react: "Corvus reads the mist. The last jump waits.",
+      targets: ["#btn-explore"],
+      done: (s) => s.isSurveyed,
+    },
+    {
+      request:
+        "Last jump of the escort. The Sanctuary Mission Hub pays on arrival — this one comes early; every tenth Waypoint brings the next. Steel yourself, then go.",
+      react: "Corvus gathers his veil. Home ground, at last.",
+      targets: ["#btn-travel"],
+      done: (s, base) => s.jumpCount > base.jumpCount,
+    },
+    {
+      request: "Sanctuary at last. Look around the Mission Hub, then visit the depot.",
+      react: "The depot stands open — modules next.",
+      targets: ["#btn-explore"],
+      done: (s) => s.isSurveyed,
+    },
+    {
+      request: "Visit the depot.",
+      react: "Browse the modules aboard.",
+      targets: ['[data-act-id="hub_yard"]'],
+      done: (s) => s.phase === phases.yard_root,
+    },
+    {
+      request: "Browse Modules.",
+      react: "The Astrolabe steers when the rails split.",
+      targets: ['[data-act-id="hub_yard_module"]'],
+      done: (s) => s.phase === phases.yard_category,
+    },
+    {
+      request: "Buy the Astrolabe.",
+      react: "Steering secured.",
+      targets: ['[data-yard-id="astro"]'],
+      done: (s) => s.module === astro.name,
+    },
+  ];
+}
 
 export interface MentorDeps {
   voyage: Pick<Voyage, "getSnapshot">;
   bus: { on(event: string, cb: (payload: unknown) => void): void };
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   highlightClass: string;
+  /** Yard and phase content the steps reference; main.ts passes them from GAME_DATA. */
+  content: Pick<GameData, "yard" | "phases">;
   /** Fires once when the tutorial session completes. */
   onFinish?: () => void;
 }
@@ -208,6 +212,9 @@ export interface MentorTutorial {
 
 export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
   const { voyage, storage } = deps;
+  const astro = deps.content.yard.astro;
+  if (!astro) throw new Error("yard astro missing from content");
+  const steps = mentorSteps({ astro, phases: deps.content.phases });
   let active = false;
   let finished = false;
   let index = 0;
@@ -251,7 +258,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     highlighted = [];
   }
   function stepTargets(): HTMLElement[] {
-    const sels = MENTOR_STEPS[index]?.targets ?? [];
+    const sels = steps[index]?.targets ?? [];
     const out: HTMLElement[] = [];
     for (const sel of sels) out.push(...document.querySelectorAll<HTMLElement>(sel));
     return out;
@@ -262,7 +269,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     const target = targets.find((el) => !(el as HTMLButtonElement).disabled);
     if (!target) {
       // Menus render after the phase event that advanced the step; retry briefly.
-      if (retries > 0 && (MENTOR_STEPS[index]?.targets.length ?? 0) > 0)
+      if (retries > 0 && (steps[index]?.targets.length ?? 0) > 0)
         window.setTimeout(() => applyHighlight(retries - 1), 50);
       return;
     }
@@ -284,7 +291,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
   function applyLocks(): void {
     if (!active || finished) return;
     unlockAll();
-    const sels = MENTOR_STEPS[index]?.targets ?? [];
+    const sels = steps[index]?.targets ?? [];
     const scope = document.querySelectorAll<HTMLElement>(
       '#game-container button, #game-container select, #game-container input, #game-container [role="button"]',
     );
@@ -302,7 +309,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
   }
   function render(): void {
     const panel = panelEl();
-    const def = MENTOR_STEPS[index];
+    const def = steps[index];
     if (!panel || !def) return;
     const req = document.getElementById("mentor-request");
     const react = document.getElementById("mentor-reaction");
@@ -312,7 +319,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
       react.hidden = !lastReaction;
       react.textContent = lastReaction ?? "";
     }
-    if (step) step.textContent = `Step ${index + 1} of ${MENTOR_STEPS.length}`;
+    if (step) step.textContent = `Step ${index + 1} of ${steps.length}`;
   }
   function finish(): void {
     finished = true;
@@ -344,8 +351,8 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     if (!active || finished) return;
     const snap = voyage.getSnapshot();
     let advanced = false;
-    while (index < MENTOR_STEPS.length) {
-      const def = MENTOR_STEPS[index] as MentorStep;
+    while (index < steps.length) {
+      const def = steps[index] as MentorStep;
       if (def.done(snap, base)) {
         lastReaction = def.react;
         index += 1;
@@ -355,7 +362,7 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
       }
       break;
     }
-    if (index >= MENTOR_STEPS.length) {
+    if (index >= steps.length) {
       finish();
       return;
     }

@@ -9,7 +9,6 @@
 
 import JSZip from "jszip";
 
-import { GAME_DATA } from "./data";
 import { isCompatible, ManifestError, parseManifest } from "./manifest";
 import type { PluginManifest } from "./manifest";
 import { PLUGIN_EVENT_NAMES, WORKER_MSG } from "./workerProtocol";
@@ -60,7 +59,15 @@ import type {
   PluginStopReason,
   WorkerMessage,
 } from "./workerProtocol";
-import { isNumericResource, type NumericResource } from "./types";
+import { isNumericResource, type GamePhaseNames, type NumericResource } from "./types";
+
+/**
+ * Phases where plugins must not mutate the game. Host policy, derived from
+ * content phases so overrides carry through.
+ */
+export function blockedGrantPhases(phases: GamePhaseNames): ReadonlySet<string> {
+  return new Set([phases.jumping, phases.dead, phases.stranded, phases.dialogue]);
+}
 
 const {
   maxKeyChars: MAX_STORAGE_KEY,
@@ -69,13 +76,7 @@ const {
   maxBytesPerPlugin: MAX_STORAGE_TOTAL_BYTES,
   maxBytesAll: MAX_STORAGE_ALL_BYTES,
 } = PLUGIN_STORAGE_BUDGET;
-/** Phases where plugins must not mutate the game. Sourced from GAME_DATA so content overrides carry through. */
-const BLOCKED_GRANT_PHASES: ReadonlySet<string> = new Set([
-  GAME_DATA.phases.jumping,
-  GAME_DATA.phases.dead,
-  GAME_DATA.phases.stranded,
-  GAME_DATA.phases.dialogue,
-]);
+/** Phases where plugins must not mutate the game. */
 
 // ---- Worker source -------------------------------------------------------
 
@@ -788,7 +789,7 @@ export class PluginHost implements PluginExecutor {
       } catch {
         phaseNow = "";
       }
-      if (BLOCKED_GRANT_PHASES.has(phaseNow)) {
+      if (this.deps.blockedGrantPhases.has(phaseNow)) {
         reply(false, `cannot grant while ${phaseNow}`);
         return;
       }

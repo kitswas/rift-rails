@@ -171,12 +171,16 @@ describe("rail-keeper storyline", () => {
       const voyage = makeVoyage();
       const scenes: StoryScene[] = [];
       const choices: ((index: number) => void)[] = [];
-      const service = new StorylineService(voyage, {
-        show: (scene, choose) => {
-          scenes.push(scene);
-          choices.push(choose);
+      const service = new StorylineService(
+        voyage,
+        {
+          show: (scene, choose) => {
+            scenes.push(scene);
+            choices.push(choose);
+          },
         },
-      });
+        GAME_DATA.text,
+      );
       service.register(PLUGIN_ID, definition);
       service.start();
 

@@ -94,6 +94,7 @@ async function makeHarness(stored?: Store): Promise<Harness> {
     removePlugin: () => {},
   };
   const deps: HostDeps = {
+    blockedGrantPhases: new Set<string>(),
     voyage,
     registry,
     log: () => {},

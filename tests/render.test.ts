@@ -10,17 +10,13 @@ import {
 } from "../src/game/actionQuote";
 import type { ActionQuote } from "../src/game/actionQuote";
 import type { SaveState } from "../src/game/types";
-import {
-  appendLog,
-  renderActionButtons,
-  renderForge,
-  renderVitals,
-  renderWreck,
-} from "../src/ui/render";
+import { createRender } from "../src/ui/render";
 import type { ForgeQuotes } from "../src/ui/render";
 
 const difficulty = { label: (id: string | undefined): string => `label:${id}` };
 const GAME_CONFIG = GAME_DATA.config;
+const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
+  createRender(GAME_DATA);
 
 const FIXTURE = `
   <span id="location-name"></span>

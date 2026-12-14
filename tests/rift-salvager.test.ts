@@ -144,6 +144,7 @@ describe("rift-salvager actual effect", () => {
     const mock = await loadPluginDefs();
     const { registry, voyage } = makeVoyage();
     const deps: HostDeps = {
+      blockedGrantPhases: new Set<string>(),
       voyage: voyage as unknown as VoyageLike,
       registry: {
         registerAction: (pluginId, def) => registry.registerAction(`${pluginId}:${def.id}`, def),

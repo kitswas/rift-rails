@@ -4,6 +4,7 @@ import type { HostDeps } from "../src/game/workerProtocol";
 
 function makeHost(): PluginHost {
   const deps = {
+    blockedGrantPhases: new Set<string>(),
     voyage: {},
     registry: {},
     log: vi.fn(),

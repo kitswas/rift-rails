@@ -22,6 +22,7 @@ async function makeZip(): Promise<ArrayBuffer> {
 
 function makeHost(createRuntime: HostDeps["createRuntime"]): PluginHost {
   const deps = {
+    blockedGrantPhases: new Set<string>(),
     voyage: { getSnapshot: () => ({}) },
     registry: {
       registerAction: vi.fn(),

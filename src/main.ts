@@ -11,7 +11,7 @@ import {
   resolveSurveyQuote,
   resolveTravelQuote,
 } from "./game/actionQuote";
-import { PluginHost } from "./game/host";
+import { blockedGrantPhases, PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
 import { devLog } from "./game/devLog";
@@ -38,17 +38,15 @@ import { CutsceneEngine } from "./game/cutscene";
 import { StorylineService } from "./game/storyline";
 import type { StoryEvent } from "./game/storyline";
 import { RiftMotionService } from "./game/motion";
-import {
-  appendLog,
-  renderActionButtons,
-  renderForge,
-  renderVitals,
-  renderWreck,
-} from "./ui/render";
+import { createRender } from "./ui/render";
 import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
 import { PluginSession } from "./game/pluginSession";
+
+// Renderers bound to the shipped content; call sites stay unchanged.
+const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
+  createRender(GAME_DATA);
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -258,6 +256,7 @@ const hostDeps: HostDeps = {
   log: (msg) => appendLog(msg, GAME_DATA.dom.classes.logSystem),
   events: bus,
   isLocked: () => voyageActive,
+  blockedGrantPhases: blockedGrantPhases(GAME_DATA.phases),
   onChange: (id, reason) => session.noteHostStop(id, reason),
 };
 const host = new PluginHost(hostDeps);
@@ -282,6 +281,7 @@ const mentor = createMentorTutorial({
   bus,
   storage: localStorage,
   highlightClass: GAME_DATA.dom.classes.tutorialHighlight,
+  content: GAME_DATA,
   onFinish: () => {
     voyage.setTutorialInProgress(false);
     // Sync write: the tutorial ends between autosave points, and a reload right
@@ -411,11 +411,15 @@ cutscene = new CutsceneEngine({
   idlePhase: GAME_DATA.phases.idle,
 });
 
-storylineService = new StorylineService(voyage, {
-  show: (scene, choose) => cutscene.playStory(scene, choose),
-  changed: renderStoryJournal,
-  save: () => void save.saveAsync(),
-});
+storylineService = new StorylineService(
+  voyage,
+  {
+    show: (scene, choose) => cutscene.playStory(scene, choose),
+    changed: renderStoryJournal,
+    save: () => void save.saveAsync(),
+  },
+  GAME_DATA.text,
+);
 for (const event of [
   "afterAction",
   "afterJump",
@@ -483,6 +487,7 @@ const menu = createMenu({
   voyage,
   registry,
   getQuote: (actionId) => voyage.getQuote(actionId),
+  content: GAME_DATA,
 });
 const { addMenuItem, clearMenu, syncActiveMenu } = menu;
 const syncSensors = (): void => {
@@ -726,7 +731,7 @@ const createDifficultyCard = (id: DifficultyId, preset: DifficultyPreset): HTMLL
   const mods = document.createElement("span");
   mods.className = "difficulty-card__mods";
   mods.id = `difficulty-mods-${id}`;
-  const lines = describeDifficulty(preset, GAME_DATA.config);
+  const lines = describeDifficulty(preset, GAME_DATA.config, GAME_DATA.sectorPoolCounts);
   if (lines.length === 0) {
     const empty = document.createElement("span");
     empty.className = "difficulty-card__empty";

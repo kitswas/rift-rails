@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluginHost } from "../src/game/host";
+import { GAME_DATA } from "../src/game/data";
+import { blockedGrantPhases, PluginHost } from "../src/game/host";
 import { isCompatible, ManifestError, parseManifest } from "../src/game/manifest";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
 import { MAX_GRANT_AMOUNT, PLUGIN_SHUTDOWN_TIMEOUT_MS } from "../src/game/policy";
@@ -204,6 +205,7 @@ function makeHost(
     },
   };
   const deps: HostDeps = {
+    blockedGrantPhases: blockedGrantPhases(GAME_DATA.phases),
     voyage,
     registry,
     storylines: {

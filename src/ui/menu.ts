@@ -1,8 +1,7 @@
 // Menu module: encounter/yard action menu rendering and sync.
-import { GAME_DATA } from "../game/data";
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
-import type { ActionId } from "../game/types";
+import type { ActionId, GameData } from "../game/types";
 import type { ActionQuote } from "../game/actionQuote";
 import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
 import { el } from "./dom";
@@ -12,6 +11,8 @@ export interface MenuDeps {
   voyage: Pick<Voyage, "getSnapshot">;
   registry: Pick<Registry, "getMission" | "getYardItem">;
   getQuote: (actionId: ActionId) => ActionQuote;
+  /** Content slices the menu renders with; main.ts passes them from GAME_DATA. */
+  content: Pick<GameData, "text" | "resources" | "phases">;
 }
 
 export interface MenuModule {
@@ -69,6 +70,7 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
 
 export function createMenu(deps: MenuDeps): MenuModule {
   const { voyage, registry, getQuote } = deps;
+  const { text, resources, phases } = deps.content;
   let menuSeq = 0;
 
   const addMenuItem = (
@@ -103,11 +105,11 @@ export function createMenu(deps: MenuDeps): MenuModule {
     const hostEl = el("encounter-choices");
     if (!hostEl) return;
     const snap = voyage.getSnapshot();
-    const encounter = GAME_DATA.phases.encounter;
-    const yardCategory = GAME_DATA.phases.yard_category;
+    const encounter = phases.encounter;
+    const yardCategory = phases.yard_category;
     hostEl.classList.toggle(
       "shop-grid",
-      snap.phase === GAME_DATA.phases.mission_board || snap.phase === yardCategory,
+      snap.phase === phases.mission_board || snap.phase === yardCategory,
     );
     if (snap.phase === encounter) {
       for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
@@ -118,28 +120,25 @@ export function createMenu(deps: MenuDeps): MenuModule {
           .filter((requirement) => !requirement.met)
           .map((requirement) =>
             typeof requirement.required === "number"
-              ? `Req: ${requirement.required} ${GAME_DATA.resources[requirement.key] ?? requirement.key}`
+              ? `Req: ${requirement.required} ${resources[requirement.key] ?? requirement.key}`
               : `Req: ${String(requirement.required)}`,
           );
         const costStrs = quote.costs.map((cost) =>
-          GAME_DATA.text.formatResVal(cost.amount, GAME_DATA.resources[cost.res] ?? cost.res),
+          text.formatResVal(cost.amount, resources[cost.res] ?? cost.res),
         );
         const odds =
           quote.odds === null ? null : Math.min(100, Math.max(0, Math.round(quote.odds * 100)));
         // At 100% there is no failure branch left to warn about.
         const fail =
           quote.failCosts.length && (odds === null || odds < 100)
-            ? GAME_DATA.text.formatFail(
+            ? text.formatFail(
                 quote.failCosts.map((cost) =>
-                  GAME_DATA.text.formatResVal(
-                    cost.amount,
-                    GAME_DATA.resources[cost.res] ?? cost.res,
-                  ),
+                  text.formatResVal(cost.amount, resources[cost.res] ?? cost.res),
                 ),
               )
             : null;
         const prodStrs = quote.gains.map((gain) =>
-          GAME_DATA.text.formatResVal(gain.amount, GAME_DATA.resources[gain.res] ?? gain.res),
+          text.formatResVal(gain.amount, resources[gain.res] ?? gain.res),
         );
         renderActionTicket(b, {
           name: quote.label,
@@ -151,7 +150,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
         });
         b.disabled = !quote.available;
       }
-    } else if (snap.phase === GAME_DATA.phases.mission_board) {
+    } else if (snap.phase === phases.mission_board) {
       for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const missionId = b.dataset.missionId;
         if (!missionId) continue;
@@ -187,15 +186,15 @@ export function createMenu(deps: MenuDeps): MenuModule {
         if (!yardId) continue;
         const item = registry.getYardItem(yardId);
         if (!item) continue;
-        const currentEq = snap[item.type] ?? GAME_DATA.text.noneState;
+        const currentEq = snap[item.type] ?? text.noneState;
         const owned = currentEq === item.name;
         const quote = resolveYardQuote({ itemKey: yardId, item, state: snap });
         b.disabled = !quote.available;
         renderShopEntry(b, {
-          kind: GAME_DATA.resources[item.type] ?? item.type,
+          kind: resources[item.type] ?? item.type,
           name: item.name,
           desc:
-            !owned && currentEq !== GAME_DATA.text.noneState
+            !owned && currentEq !== text.noneState
               ? `${item.desc} Replaces ${currentEq}.`
               : item.desc,
           cost: `${item.cost} Flux`,
