@@ -24,6 +24,7 @@ import { SoundFXService } from "./game/audio";
 import { DifficultyModule } from "./game/difficulty";
 import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
 import { isDifficultyId } from "./game/types";
+import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
@@ -1149,7 +1150,7 @@ function bind(): void {
       voyageActive = true;
       refreshPluginsPanel();
       // The tutorial teaches the tuned Standard economy, never the stored preset.
-      engine.ignite("normal");
+      engine.ignite(DEFAULT_DIFFICULTY_ID);
       // Persist the marker immediately: the first autosave is a mission accept
       // or jump, and a refresh before then still needs the resume guard.
       voyage.setTutorialInProgress(true);
