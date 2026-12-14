@@ -5,6 +5,7 @@
   "description": "Escort Master Corvus to the Sanctuary; the core mentor panel guides the standalone tutorial voyage.",
   "defaultEnabled": false,
   "hidden": true,
+  "sessionOnly": true,
   "minApi": 5,
   "entry": "main.js",
   "permissions": []

@@ -32,6 +32,8 @@ export interface PluginRegistryEntry {
   permissions: string[];
   /** Kept in the catalog but not offered as player cargo (e.g. session-only helpers). */
   hidden?: boolean;
+  /** Mounts for one session only (e.g. the tutorial); never durable membership. */
+  sessionOnly?: boolean;
 }
 
 export interface PluginRegistry {
@@ -76,6 +78,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     minApi,
     permissions,
     hidden,
+    sessionOnly,
   } = raw;
   if (typeof id !== "string" || !ID_RE.test(id)) return null;
   if (!isBoundedText(name, MAX_NAME_CHARS)) return null;
@@ -96,6 +99,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     return null;
   }
   if (hidden !== undefined && typeof hidden !== "boolean") return null;
+  if (sessionOnly !== undefined && typeof sessionOnly !== "boolean") return null;
   if (!isStringArray(permissions)) return null;
   if (!permissions.every((p) => KNOWN_PERMISSIONS.has(p))) return null;
   return {
@@ -110,6 +114,7 @@ function parseEntry(raw: unknown): PluginRegistryEntry | null {
     minApi,
     permissions: [...permissions],
     ...(hidden === true ? { hidden: true } : {}),
+    ...(sessionOnly === true ? { sessionOnly: true } : {}),
   };
 }
 

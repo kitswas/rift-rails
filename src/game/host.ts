@@ -552,12 +552,10 @@ export class PluginHost implements PluginExecutor {
         this.stopRecord(id, record, msg.message, "worker-error");
         break;
       case WORKER_MSG.apiCall:
-        if (import.meta.env.DEV) {
-          devLog.info("plugins:api", `${id}.${msg.method}`, {
-            phase: msg.phase ?? "call",
-            args: msg.args,
-          });
-        }
+        devLog.debug("plugins:api", `${id}.${msg.method}`, {
+          phase: msg.phase ?? "call",
+          args: msg.args,
+        });
         break;
       case WORKER_MSG.log:
         if (this.allowLog(id)) {

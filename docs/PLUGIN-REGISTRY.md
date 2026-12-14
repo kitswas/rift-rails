@@ -26,7 +26,7 @@ The registry is the only source of plugins. There is no manual `.zip` install in
 }
 ```
 
-`version` must be `1`. `id`, `name`, `version`, `description`, `defaultEnabled`, `source`, `sha256`, `bytes`, `minApi`, and `permissions` are required on every entry. `hidden` is an optional boolean (default `false`): a hidden entry stays in the audited catalog and can still be fetched by the tutorial flow, but the cargo bay does not offer it as a crate. `bytes` is the zip size, used to size the departure-screen cargo crate. The registry is validated on load; an invalid document is rejected.
+`version` must be `1`. `id`, `name`, `version`, `description`, `defaultEnabled`, `source`, `sha256`, `bytes`, `minApi`, and `permissions` are required on every entry. `hidden` is an optional boolean (default `false`): a hidden entry stays in the audited catalog and can still be fetched by the tutorial flow, but the cargo bay does not offer it as a crate. `sessionOnly` is an optional boolean (default `false`): a session-only entry mounts only through `attach(..., { persist: false })` (the tutorial) and is never durable membership, even if a legacy enable list still contains its id. `bytes` is the zip size, used to size the departure-screen cargo crate. The registry is validated on load; an invalid document is rejected.
 
 ## Source resolution
 

@@ -566,9 +566,9 @@ describe("plugin registration", () => {
     expect(logs).toContain("[test-plugin] rejected mission: invalid definition");
   });
 
-  it("writes plugin API calls to the browser console", () => {
+  it("writes plugin API calls to the browser console at debug level", () => {
     const { host } = makeHost([]);
-    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+    const consoleDebug = vi.spyOn(console, "debug").mockImplementation(() => {});
     try {
       (
         host as unknown as {
@@ -584,7 +584,7 @@ describe("plugin registration", () => {
         args: { id: "lost-lantern" },
       });
 
-      expect(consoleInfo).toHaveBeenCalledWith(
+      expect(consoleDebug).toHaveBeenCalledWith(
         "[rift-rails:plugins:api]",
         "test-plugin.registerStoryline",
         {
@@ -593,7 +593,7 @@ describe("plugin registration", () => {
         },
       );
     } finally {
-      consoleInfo.mockRestore();
+      consoleDebug.mockRestore();
     }
   });
 });

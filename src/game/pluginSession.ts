@@ -89,6 +89,11 @@ function failureMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
 }
 
+/** Registry ids that mount per session only and never become durable membership. */
+function sessionOnlyIds(registry: PluginRegistry): Set<string> {
+  return new Set(registry.plugins.filter((entry) => entry.sessionOnly).map((entry) => entry.id));
+}
+
 export class PluginSession {
   private readonly mounter: PluginExecutor;
   private readonly registry: () => PluginRegistry;
@@ -394,11 +399,22 @@ export class PluginSession {
    * Returns the ids that actually mounted.
    */
   async boot(registry: PluginRegistry): Promise<string[]> {
-    const enabled = this.enabled;
     const firstRun = !this.hasStoredList();
-    const targets = firstRun
-      ? registry.plugins.filter((entry) => entry.defaultEnabled && isEntryCompatible(entry))
-      : registry.plugins.filter((entry) => enabled.includes(entry.id));
+    // A session-only id (the tutorial) is never durable membership: a legacy
+    // stored copy is dropped before it can mount as a boot member.
+    const sessionOnly = sessionOnlyIds(registry);
+    const stored = this.enabled;
+    const enabled = stored.filter((id) => !sessionOnly.has(id));
+    if (enabled.length !== stored.length) {
+      await this.update((next) => {
+        for (const id of sessionOnly) next.delete(id);
+      });
+    }
+    const targets = (
+      firstRun
+        ? registry.plugins.filter((entry) => entry.defaultEnabled && isEntryCompatible(entry))
+        : registry.plugins.filter((entry) => enabled.includes(entry.id))
+    ).filter((entry) => !sessionOnly.has(entry.id));
     const results = await Promise.allSettled(
       targets.map(async (entry) => {
         if (this.mounter.isPluginActive(entry.id)) {
@@ -478,7 +494,10 @@ export class PluginSession {
   }): Promise<void> {
     await this.shutdownAll();
     this.restoreHostStorage?.(saved.hostStorage ?? undefined);
-    const wanted = saved.enabledPlugins ?? this.enabledForSave();
+    const sessionOnly = sessionOnlyIds(this.registry());
+    const wanted = (saved.enabledPlugins ?? this.enabledForSave()).filter(
+      (id) => !sessionOnly.has(id),
+    );
     await this.reconcile(wanted);
     await this.flush();
   }

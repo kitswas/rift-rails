@@ -1,11 +1,14 @@
 // Namespaced console diagnostics: every runtime log line carries its
 // subsystem prefix so a bug report says where it came from.
 
-type Level = "info" | "warn" | "error";
+type Level = "debug" | "info" | "warn" | "error";
 
-const RANK: Record<Level, number> = { info: 0, warn: 1, error: 2 };
+const RANK: Record<Level, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
-let threshold: Level = "info";
+// Vite defines import.meta.env; a plain esbuild bundle (balance harness) does not.
+const DEV_BUILD = import.meta.env?.DEV === true;
+
+let threshold: Level = DEV_BUILD ? "debug" : "info";
 
 /** Raise the console threshold; tools like the balance harness run at "warn". */
 export function configureDevLog(opts: { level: Level }): void {
@@ -18,6 +21,9 @@ function emit(level: Level, namespace: string, args: unknown[]): void {
 }
 
 export const devLog = {
+  debug(namespace: string, ...args: unknown[]): void {
+    emit("debug", namespace, args);
+  },
   info(namespace: string, ...args: unknown[]): void {
     emit("info", namespace, args);
   },
