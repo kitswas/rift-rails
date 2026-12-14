@@ -579,7 +579,7 @@ const syncSettings = (): void => {
   }
   const ignite = btn("btn-ignite");
   if (ignite) {
-    const saved = save.hasSave() ? save.load() : null;
+    const saved = save.loadOrDiscard();
     ignite.textContent = saved
       ? GAME_DATA.text.btnContinue(saved.jumpCount)
       : GAME_DATA.text.btnContinueEmpty;
