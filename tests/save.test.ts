@@ -609,6 +609,33 @@ describe("SaveSystem load and export failures", () => {
   });
 });
 
+describe("SaveSystem loadOrDiscard", () => {
+  it("discards an unreadable archive so Continue stays hidden", () => {
+    const storage = makeStorage();
+    storage.map.set(VoyageArchive.STORAGE_KEY, "{");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const save = new SaveSystem({ storage, voyage: makeVoyage() });
+      expect(save.loadOrDiscard()).toBeNull();
+      expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        "[rift-rails:archive]",
+        "deleting unreadable save: invalid JSON",
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("keeps a readable archive and returns its document", () => {
+    const storage = makeStorage();
+    storage.map.set(VoyageArchive.STORAGE_KEY, JSON.stringify(validPayload()));
+    const save = new SaveSystem({ storage, voyage: makeVoyage() });
+    expect(save.loadOrDiscard()?.jumpCount).toBe(3);
+    expect(storage.map.has(VoyageArchive.STORAGE_KEY)).toBe(true);
+  });
+});
+
 describe("SaveSystem saveAsync", () => {
   it("coalesces concurrent saves and saves once even if the cap fires late", async () => {
     const storage = makeStorage();

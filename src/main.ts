@@ -24,6 +24,7 @@ import { SoundFXService } from "./game/audio";
 import { DifficultyModule } from "./game/difficulty";
 import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
 import { isDifficultyId } from "./game/types";
+import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
@@ -579,7 +580,7 @@ const syncSettings = (): void => {
   }
   const ignite = btn("btn-ignite");
   if (ignite) {
-    const saved = save.hasSave() ? save.load() : null;
+    const saved = save.loadOrDiscard();
     ignite.textContent = saved
       ? GAME_DATA.text.btnContinue(saved.jumpCount)
       : GAME_DATA.text.btnContinueEmpty;
@@ -681,10 +682,10 @@ const difficultyGrid = el("difficulty-grid");
 const readStoredDifficulty = (): DifficultyId => {
   try {
     const stored = localStorage.getItem(DIFFICULTY_STORAGE_KEY);
-    return isDifficultyId(stored) ? stored : "normal";
+    return isDifficultyId(stored) ? stored : DEFAULT_DIFFICULTY_ID;
   } catch {
     // Storage unavailable: fall back to Standard.
-    return "normal";
+    return DEFAULT_DIFFICULTY_ID;
   }
 };
 
@@ -1149,7 +1150,7 @@ function bind(): void {
       voyageActive = true;
       refreshPluginsPanel();
       // The tutorial teaches the tuned Standard economy, never the stored preset.
-      engine.ignite("normal");
+      engine.ignite(DEFAULT_DIFFICULTY_ID);
       // Persist the marker immediately: the first autosave is a mission accept
       // or jump, and a refresh before then still needs the resume guard.
       voyage.setTutorialInProgress(true);

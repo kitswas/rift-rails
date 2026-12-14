@@ -28,6 +28,9 @@ export type DifficultyId = "easy" | "normal" | "hard";
 
 export const DIFFICULTY_IDS = ["easy", "normal", "hard"] as const;
 
+/** Standard difficulty: what an unset or unknown id resolves to. */
+export const DEFAULT_DIFFICULTY_ID: DifficultyId = "normal";
+
 export function isDifficultyId(value: unknown): value is DifficultyId {
   return typeof value === "string" && (DIFFICULTY_IDS as readonly string[]).includes(value);
 }

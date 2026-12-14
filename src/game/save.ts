@@ -145,6 +145,18 @@ export class SaveSystem {
     return null;
   }
 
+  /**
+   * The archive document for the title screen, or null. An archive that exists
+   * but cannot be read is discarded (warned and removed) so a hidden Continue
+   * button never strands the player behind a dead save.
+   */
+  loadOrDiscard(): PersistedPayload | null {
+    if (!this.hasSave()) return null;
+    const document = this.load();
+    if (!document) this.discardArchive();
+    return document;
+  }
+
   exportSave(): string | null {
     return this.archive.exportDocument();
   }

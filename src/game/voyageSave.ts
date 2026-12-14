@@ -1,7 +1,7 @@
 // One codec for the persisted voyage shape. The field table is checked to
 // cover every SerializedVoyage key, so adding a field is a single edit here.
 import type { GameConfig, SaveState, SerializedVoyage, StoryProgress } from "./types";
-import { isDifficultyId } from "./types";
+import { DEFAULT_DIFFICULTY_ID, isDifficultyId } from "./types";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { clampNum, finiteNum, isFiniteNum, isRecord, isStringArray } from "./guards";
 import {
@@ -224,8 +224,8 @@ export const VOYAGE_SAVE_FIELDS = {
   },
   difficulty: {
     validate: (v) => v === undefined || isDifficultyId(v),
-    restore: (v) => (isDifficultyId(v) ? v : "normal"),
-    pick: (state) => state.difficulty ?? "normal",
+    restore: (v) => (isDifficultyId(v) ? v : DEFAULT_DIFFICULTY_ID),
+    pick: (state) => state.difficulty ?? DEFAULT_DIFFICULTY_ID,
   },
   // Optional marker: old saves restore to false, and a hand-edited value must
   // not invalidate the archive (fallback semantics, like isSurveyed).

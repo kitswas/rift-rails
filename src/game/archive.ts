@@ -1,6 +1,7 @@
 // The voyage document: its persisted shape, acceptance, migration and the one
 // place that reads or writes the auto-save key.
 import type { SerializedVoyage } from "./types";
+import { DEFAULT_DIFFICULTY_ID } from "./types";
 import { isRecord } from "./guards";
 import { validateVoyageSave } from "./voyageSave";
 import { MAX_ARRAY_LEN, MAX_IMPORT_CHARS, PLUGIN_STORAGE_BUDGET } from "./policy";
@@ -64,7 +65,7 @@ function migrate(parsed: unknown): PersistedPayload | null {
   cloned["storyProgress"] ??= {};
   cloned["completedMissions"] ??= [];
   // Optional field with a default: pre-difficulty saves stay valid, no version bump.
-  cloned["difficulty"] ??= "normal";
+  cloned["difficulty"] ??= DEFAULT_DIFFICULTY_ID;
   if (!isValidPayload(cloned)) return null;
   const pluginState = { ...cloned.pluginState };
   const hostStorage = cloned.hostStorage ? structuredClone(cloned.hostStorage) : {};
@@ -142,7 +143,7 @@ export class VoyageArchive {
     const migrated = migrate(parsed);
     if (!migrated)
       return { result: { status: "corrupt", reason: "invalid payload" }, present: true };
-    this.log?.(`loaded waypoint ${migrated.jumpCount} (${migrated.difficulty ?? "normal"})`);
+    this.log?.(`loaded waypoint ${migrated.jumpCount} (${migrated.difficulty})`);
     return { result: { status: "ok", document: migrated }, present: true };
   }
 

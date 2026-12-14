@@ -1,5 +1,5 @@
 // Difficulty preset descriptions: one source of truth for the departure board.
-import type { DifficultyPreset, GameConfig } from "../game/types";
+import type { DifficultyPreset, DimId, GameConfig } from "../game/types";
 
 /** How a modifier reads at a glance: helps the player or hurts them. */
 export type DifficultyTone = "boon" | "penalty";
@@ -13,7 +13,7 @@ export interface DifficultyLine {
 }
 
 type PresetField = Exclude<keyof DifficultyPreset, "id" | "label" | "identity">;
-type BaselineSectorCounts = Partial<Record<string, number>>;
+type BaselineSectorCounts = Partial<Record<DimId, number>>;
 type Describer = (
   preset: DifficultyPreset,
   config: GameConfig,
