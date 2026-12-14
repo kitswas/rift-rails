@@ -8,6 +8,7 @@ import { contentRegistry } from "./helpers/contentRegistry";
 import type {
   ActionId,
   ActionRule,
+  DeepReadonly,
   GameAction,
   GameConfig,
   ResourceKey,
@@ -95,7 +96,7 @@ type LegacyResult =
  * the action and the live state directly, so it is an independent oracle for
  * the quote path - kept only for this proof.
  */
-function legacyActualCost(voyage: Voyage, rule: ActionRule): number {
+function legacyActualCost(voyage: Voyage, rule: DeepReadonly<ActionRule>): number {
   const raw = rule.amount(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
   const exoName = REGISTRY.getYardItem("exo")?.name;
   if (rule.res === "hull" && voyage.state.module === exoName) {
@@ -104,7 +105,7 @@ function legacyActualCost(voyage: Voyage, rule: ActionRule): number {
   return raw;
 }
 
-function legacyCanAfford(voyage: Voyage, act: GameAction): boolean {
+function legacyCanAfford(voyage: Voyage, act: DeepReadonly<GameAction>): boolean {
   for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
     const current = voyage.state[rKey as ResourceKey];
     if (typeof current === "number" && typeof rVal === "number" && current < rVal) return false;
@@ -125,7 +126,7 @@ function legacyExecuteAction(actionId: ActionId, voyage: Voyage, config: GameCon
   const invalid = (msg: string): LegacyResult => {
     return { isMenu: false, success: false, logText: `Action failed: ${msg}` };
   };
-  const checkRules = (rules: ActionRule[] | undefined): string | null => {
+  const checkRules = (rules: readonly ActionRule[] | undefined): string | null => {
     if (!rules) return null;
     for (const rule of rules) {
       const cost = legacyActualCost(voyage, rule);

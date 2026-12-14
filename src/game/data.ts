@@ -1,6 +1,7 @@
 import { hitChance } from "./odds";
 import type {
   ActionId,
+  DeepReadonly,
   DifficultyId,
   DifficultyPreset,
   GameAction,
@@ -14,10 +15,10 @@ import type {
 } from "./types";
 
 /** Recursively freezes plain objects and arrays; functions are left untouched. */
-function deepFreeze<T>(value: T): T {
+function deepFreeze<T>(value: DeepReadonly<T>): DeepReadonly<T> {
   if (value && typeof value === "object") {
     Object.freeze(value);
-    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+    for (const child of Object.values(value)) deepFreeze(child);
   }
   return value;
 }
@@ -30,7 +31,7 @@ function deepFreeze<T>(value: T): T {
 export function buildGameData(overrides?: {
   config?: Partial<GameConfig>;
   difficulties?: Partial<Record<DifficultyId, Partial<DifficultyPreset>>>;
-}): GameData {
+}): DeepReadonly<GameData> {
   const config: GameConfig = {
     MAX_HULL: 20,
     START_FUEL: 10,
@@ -561,7 +562,7 @@ export function buildGameData(overrides?: {
     },
   };
 
-  return deepFreeze({
+  return deepFreeze<GameData>({
     config,
     audio: {
       chargeRumbleStartFreq: 55,

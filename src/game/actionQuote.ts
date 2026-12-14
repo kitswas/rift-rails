@@ -6,6 +6,7 @@ import type { Registry } from "./registry";
 import type {
   ActionId,
   ActionRule,
+  DeepReadonly,
   GameAction,
   GameConfig,
   MissionDefinition,
@@ -105,13 +106,13 @@ function mitigate(
 
 /** First rule defect in execution order, exactly as settlement rejects it. */
 function findInvalid(
-  action: GameAction,
+  action: DeepReadonly<GameAction>,
   state: SaveState,
   config: GameConfig,
   rules: DifficultyRules,
   exoName: string | undefined,
 ): string | null {
-  const checkRules = (list: ActionRule[] | undefined): string | null => {
+  const checkRules = (list: readonly ActionRule[] | undefined): string | null => {
     if (!list) return null;
     for (const rule of list) {
       const amount = mitigate(rule.res, rule.amount(state, config, rules), state, config, exoName);
@@ -253,7 +254,7 @@ export function resolveYardQuote(ctx: YardQuoteContext): ActionQuote {
 }
 
 export interface MissionQuoteContext {
-  mission: MissionDefinition;
+  mission: DeepReadonly<MissionDefinition>;
   state: SaveState;
 }
 

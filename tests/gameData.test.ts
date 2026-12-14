@@ -48,15 +48,19 @@ describe("buildGameData", () => {
   it("rejects writes to content", () => {
     const content = buildGameData();
     expect(() => {
+      // @ts-expect-error deliberate mutation: deep-frozen content rejects writes at runtime
       content.config.MAX_HULL = 1;
     }).toThrow(TypeError);
     expect(() => {
+      // @ts-expect-error deliberate mutation: deep-frozen content rejects writes at runtime
       content.difficulties.hard.huntWinRateDelta = 1;
     }).toThrow(TypeError);
     expect(() => {
+      // @ts-expect-error deliberate mutation: deep-frozen content rejects writes at runtime
       content.text.exploreName = () => "";
     }).toThrow(TypeError);
     expect(() => {
+      // @ts-expect-error deliberate mutation: deep-frozen content rejects array writes at runtime
       content.nodes.hub!.actions.push("hub_rest");
     }).toThrow(TypeError);
   });

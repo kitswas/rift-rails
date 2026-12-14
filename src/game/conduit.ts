@@ -2,17 +2,17 @@ import type { DimId, Trajectory } from "./types";
 import { isOwnedBy } from "./pluginKey";
 
 export interface ConduitOptions {
-  runway: DimId[];
+  runway: readonly DimId[];
   // Plugin node ids may be keys here too (DimId is an open string).
   sectorPoolCounts: Partial<Record<DimId, number>>;
   waypointHubInterval: number;
-  adjectives: string[];
-  nouns: Record<DimId, string[]>;
+  adjectives: readonly string[];
+  nouns: Record<DimId, readonly string[]>;
   random?: () => number;
   /** Extra (plugin) node ids included in the sector pool at low weight. */
-  extraNodes?: string[];
+  extraNodes?: readonly string[];
   /** Dynamic callback for plugin node ids registered after construction. */
-  getExtraNodeIds?: () => string[];
+  getExtraNodeIds?: () => readonly string[];
   /** Copies per extra node in each bag (default 1, vs baseline pool counts). */
   extraNodeWeight?: number;
   /** Label lookup for plugin node ids with no procedural nouns. */
@@ -35,7 +35,7 @@ export class ConduitDeck {
   private readonly nouns: Record<DimId, string[]>;
   private readonly random: () => number;
   private extraNodes: string[];
-  private readonly getExtraNodeIdsCb: (() => string[]) | undefined;
+  private readonly getExtraNodeIdsCb: (() => readonly string[]) | undefined;
   private readonly extraNodeWeight: number;
   private readonly getNodeLabel: ((id: string) => string | undefined) | undefined;
   private injectedExtras = new Set<string>();

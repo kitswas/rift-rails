@@ -2,6 +2,7 @@ import type { ConduitDeck } from "./conduit";
 import type { Registry } from "./registry";
 import type {
   ActionId,
+  DeepReadonly,
   DifficultyId,
   GameConfig,
   MissionDefinition,
@@ -155,7 +156,7 @@ export class Voyage {
     return this.difficulty.rules(this.state.difficulty);
   }
 
-  private node(): { exploreCost: number; actions: ActionId[] } {
+  private node(): { exploreCost: number; actions: readonly ActionId[] } {
     const n = this.registry.getNode(this.state.dimId);
     return { exploreCost: n?.exploreCost ?? 1, actions: n?.actions ?? [] };
   }
@@ -376,7 +377,7 @@ export class Voyage {
   }
 
   /** Take a contract or route from the board; a contract pays out at once. */
-  acceptMission(mission: MissionDefinition): {
+  acceptMission(mission: DeepReadonly<MissionDefinition>): {
     ok: boolean;
     completed: boolean;
     reason?: "rep" | "fuel" | "active" | "done";

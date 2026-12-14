@@ -85,7 +85,7 @@ export interface EngineServiceDeps {
   art?: DioramaPipelineService;
   text?: TextStrings;
   glossary?: Record<string, string>;
-  transitions: Record<string, Phase[]>;
+  transitions: Record<string, readonly Phase[]>;
   phases: GamePhaseNames;
   logClasses?: Partial<LogClasses>;
   phaseMachine?: Partial<PhaseMachineDeps>;
@@ -105,7 +105,7 @@ export class EngineService {
   private readonly art: DioramaPipelineService | undefined;
   private readonly text: TextStrings | undefined;
   private readonly glossary: Record<string, string> | undefined;
-  private readonly transitions: Record<string, Phase[]>;
+  private readonly transitions: Record<string, readonly Phase[]>;
   private readonly phases: GamePhaseNames;
   private readonly logClasses: LogClasses;
 

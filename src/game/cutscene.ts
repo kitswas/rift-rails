@@ -1,4 +1,4 @@
-import type { Cutscene, Phase } from "./types";
+import type { Cutscene, DeepReadonly, Phase } from "./types";
 import type { Registry } from "./registry";
 import type { Voyage } from "./voyage";
 import type { SoundFXService } from "./audio";
@@ -25,7 +25,7 @@ export interface CutsceneDeps {
 }
 
 interface QueuedScene {
-  cutscene: Cutscene;
+  cutscene: DeepReadonly<Cutscene>;
   speaker: string;
   onChoice?: (choiceIndex: number) => void;
   pluginId?: string;
@@ -33,7 +33,7 @@ interface QueuedScene {
 }
 
 export class CutsceneEngine {
-  activeCutscene: Cutscene | null = null;
+  activeCutscene: DeepReadonly<Cutscene> | null = null;
   beatIndex = 0;
   returnFocus: Element | null = null;
   private readonly pending: QueuedScene[] = [];

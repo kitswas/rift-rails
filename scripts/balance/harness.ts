@@ -9,6 +9,7 @@ import { PhaseMachine } from "../../src/game/phaseMachine";
 import { Registry } from "../../src/game/registry";
 import type {
   ActionId,
+  DeepReadonly,
   DifficultyId,
   GameData,
   Phase,
@@ -88,7 +89,7 @@ export type LegalAction =
 
 export interface BalanceOptions {
   /** Constructed content graph the driver plays; overrides are already baked in. */
-  content: GameData;
+  content: DeepReadonly<GameData>;
   seed: number;
   /** Test-only: override starting fuel to isolate drift measurements. */
   initialFuel?: number;
@@ -127,7 +128,7 @@ function soundStub(): EngineSound {
 }
 
 export class BalanceDriver {
-  readonly content: GameData;
+  readonly content: DeepReadonly<GameData>;
   readonly registry: Registry;
   readonly conduit: ConduitDeck;
   readonly difficulty: DifficultyModule;

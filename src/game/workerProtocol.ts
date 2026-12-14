@@ -4,6 +4,7 @@
 // bundler erases; never import runtime values from the game into this file.
 
 import type {
+  DeepReadonly,
   GameAction,
   MissionDefinition,
   NumericResource,
@@ -282,7 +283,7 @@ export interface RegistryLike {
   registerMission?(pluginId: string, def: MissionDefinition): void;
   removePlugin(pluginId: string): void;
   /** Action lookup, used to resolve plugin executeAction grants. */
-  getAction(id: string): GameAction | undefined;
+  getAction(id: string): DeepReadonly<GameAction> | undefined;
 }
 
 export interface StorylineRegistryLike {
