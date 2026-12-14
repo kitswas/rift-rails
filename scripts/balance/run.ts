@@ -6,6 +6,7 @@
 // `--preset-set easy.huntWinRateDelta=0.1,easy.hubCostDelta=-1` overrides preset
 // fields, and `--preset-sweep easy.huntWinRateDelta=-0.1,0.1` sweeps one field.
 import { buildGameData } from "../../src/game/data";
+import { configureDevLog } from "../../src/game/devLog";
 import type { DifficultyId, DifficultyPreset, GameConfig, GameData } from "../../src/game/types";
 import { DIFFICULTY_IDS, isDifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
@@ -459,6 +460,8 @@ async function reportDominance(args: Args, content: GameData): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  // The harness is a tool, not a player: keep only warnings and errors on the console.
+  configureDevLog({ level: "warn" });
   const args = parseArgs(process.argv.slice(2));
   const defaults = buildGameData();
   const configSet: Partial<Record<NumericConfigKey, number>> = {};

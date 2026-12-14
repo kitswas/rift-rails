@@ -585,8 +585,8 @@ describe("plugin registration", () => {
       });
 
       expect(consoleInfo).toHaveBeenCalledWith(
-        "[rift-rails:plugins]",
-        "[plugin-api] test-plugin.registerStoryline",
+        "[rift-rails:plugins:api]",
+        "test-plugin.registerStoryline",
         {
           phase: "call",
           args: { id: "lost-lantern" },

@@ -554,7 +554,7 @@ export class PluginHost implements PluginExecutor {
         break;
       case WORKER_MSG.apiCall:
         if (import.meta.env.DEV) {
-          devLog.info("plugins", `[plugin-api] ${id}.${msg.method}`, {
+          devLog.info("plugins:api", `${id}.${msg.method}`, {
             phase: msg.phase ?? "call",
             args: msg.args,
           });
