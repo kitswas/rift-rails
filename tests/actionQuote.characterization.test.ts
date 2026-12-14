@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
@@ -269,11 +269,11 @@ function makeRegistry(): Registry {
 
 function makeConduit(seed: number): ConduitDeck {
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: mulberry32(seed),
   });
   conduit.init();
@@ -283,20 +283,20 @@ function makeConduit(seed: number): ConduitDeck {
 function makeVoyage(entry: MatrixCase): { registry: Registry; voyage: Voyage } {
   const registry = makeRegistry();
   const initial: SaveState = {
-    ...createInitialState(GAME_DATA.config),
+    ...createInitialState(TEST_CONTENT.config),
     phase: "ENCOUNTER",
     dimId: entry.dimId,
-    dimName: GAME_DATA.nodes[entry.dimId]?.label ?? entry.dimId,
+    dimName: TEST_CONTENT.nodes[entry.dimId]?.label ?? entry.dimId,
     ...entry.state,
   };
   const voyage = new Voyage(
     registry,
-    GAME_DATA.config,
+    TEST_CONTENT.config,
     makeConduit(entry.seed),
     new DifficultyModule({
-      presets: GAME_DATA.difficulties,
-      config: GAME_DATA.config,
-      baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+      presets: TEST_CONTENT.difficulties,
+      config: TEST_CONTENT.config,
+      baselineSectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
     }),
     initial,
     { random: mulberry32(entry.seed) },
@@ -362,7 +362,7 @@ function quote(entry: MatrixCase, actionId: string): QuoteLine {
   ];
 }
 
-const ACTION_IDS: string[] = [...Object.keys(GAME_DATA.actions), PLUGIN_ACTION.id];
+const ACTION_IDS: string[] = [...Object.keys(TEST_CONTENT.actions), PLUGIN_ACTION.id];
 
 /** Recorded quotes, keyed by action id then matrix case name. */
 const EXPECTED: Record<string, Record<string, QuoteLine>> = {
@@ -1918,8 +1918,8 @@ describe("action quote characterization", () => {
       new Set(["easy", "normal", "hard"]),
     );
     expect(new Set(matrix.map((state) => state.weaponTier))).toEqual(new Set([0, 1, 2, 3]));
-    expect(matrix.some((state) => state.module === GAME_DATA.yard.exo?.name)).toBe(true);
-    expect(matrix.some((state) => state.module !== GAME_DATA.yard.exo?.name)).toBe(true);
+    expect(matrix.some((state) => state.module === TEST_CONTENT.yard.exo?.name)).toBe(true);
+    expect(matrix.some((state) => state.module !== TEST_CONTENT.yard.exo?.name)).toBe(true);
     expect(matrix.some((state) => state.hull === 0 && state.energy === 0 && state.flux === 0)).toBe(
       true,
     );

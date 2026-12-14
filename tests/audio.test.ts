@@ -26,11 +26,11 @@ vi.mock("../src/game/sonicPi", async (importOriginal) => {
 });
 
 import { ambientProgram } from "../src/game/sonicPi";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { SoundFXService } from "../src/game/audio";
 
 const makeSound = (): SoundFXService =>
-  new SoundFXService({ config: GAME_DATA.audio, getPhase: () => "IDLE" });
+  new SoundFXService({ config: TEST_CONTENT.audio, getPhase: () => "IDLE" });
 
 describe("SoundFXService Sonic Pi backend", () => {
   beforeEach(() => {

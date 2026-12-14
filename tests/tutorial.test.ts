@@ -7,7 +7,7 @@ import {
 } from "../src/game/tutorial";
 import type { MentorDeps, TutorialDeps } from "../src/game/tutorial";
 import type { SaveState } from "../src/game/types";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { ENABLED_KEY, PluginSession } from "../src/game/pluginSession";
 
 function fakeStorage(initial: Record<string, string> = {}) {
@@ -137,7 +137,7 @@ describe("createMentorTutorial", () => {
         removeItem: (key) => void store.delete(key),
       },
       highlightClass: "tutorial-highlight",
-      content: GAME_DATA,
+      content: TEST_CONTENT,
     };
     const emit = (event: string): void => listeners.get(event)?.({});
     const mentor = createMentorTutorial(deps);

@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import type { DifficultyPreset } from "../src/game/types";
 import { describeDifficulty } from "../src/ui/difficulty";
 
-const config = GAME_DATA.config;
+const config = TEST_CONTENT.config;
 
 describe("describeDifficulty", () => {
   it("shows no lines for Normal", () => {
     expect(
-      describeDifficulty(GAME_DATA.difficulties.normal, config, GAME_DATA.sectorPoolCounts),
+      describeDifficulty(TEST_CONTENT.difficulties.normal, config, TEST_CONTENT.sectorPoolCounts),
     ).toEqual([]);
   });
 
   it("lists Easy's boosts with no Hull row", () => {
     const lines = describeDifficulty(
-      GAME_DATA.difficulties.easy,
+      TEST_CONTENT.difficulties.easy,
       config,
-      GAME_DATA.sectorPoolCounts,
+      TEST_CONTENT.sectorPoolCounts,
     );
     expect(lines.map((line) => line.label)).toEqual([
       "Starting Fuel",
@@ -32,9 +32,9 @@ describe("describeDifficulty", () => {
 
   it("lists Hard's penalties", () => {
     const lines = describeDifficulty(
-      GAME_DATA.difficulties.hard,
+      TEST_CONTENT.difficulties.hard,
       config,
-      GAME_DATA.sectorPoolCounts,
+      TEST_CONTENT.sectorPoolCounts,
     );
     expect(lines.map((line) => line.label)).toEqual([
       "Starting Fuel",
@@ -52,7 +52,7 @@ describe("describeDifficulty", () => {
       label: "Standard",
       sectorPoolCounts: { hunt: 1 },
     };
-    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([
+    expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([
       expect.objectContaining({
         label: "Sector mix",
         value: "3 Supply Sites / 1 Wilds / 3 Ruins",
@@ -67,7 +67,7 @@ describe("describeDifficulty", () => {
       label: "Standard",
       desperateHullCostDelta: 2,
     };
-    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([
+    expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([
       expect.objectContaining({
         label: "Desperate Measure cost",
         value: "+2 Hull",
@@ -78,29 +78,29 @@ describe("describeDifficulty", () => {
 
   it("hides a zero hunt delta", () => {
     const preset: DifficultyPreset = { id: "normal", label: "Normal", huntWinRateDelta: 0 };
-    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([]);
+    expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([]);
   });
 
   it("clamps starting hull to the hull ceiling", () => {
     const preset: DifficultyPreset = { id: "easy", label: "Easy", startHull: 500 };
-    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([]);
+    expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([]);
   });
 
   it("hides a hunt delta below the display resolution", () => {
     const preset: DifficultyPreset = { id: "normal", label: "Normal", huntWinRateDelta: 0.0004 };
-    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([]);
+    expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([]);
   });
 
   it("keeps a small non-zero hunt delta visible", () => {
     const preset: DifficultyPreset = { id: "normal", label: "Normal", huntWinRateDelta: 0.004 };
-    expect(describeDifficulty(preset, config, GAME_DATA.sectorPoolCounts)).toEqual([
+    expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([
       expect.objectContaining({ label: "Hunt win chance", value: "+0.4%" }),
     ]);
   });
 
   it("writes full aria sentences", () => {
     expect(
-      describeDifficulty(GAME_DATA.difficulties.easy, config, GAME_DATA.sectorPoolCounts).map(
+      describeDifficulty(TEST_CONTENT.difficulties.easy, config, TEST_CONTENT.sectorPoolCounts).map(
         (line) => line.aria,
       ),
     ).toEqual([
@@ -110,7 +110,7 @@ describe("describeDifficulty", () => {
       "Sector mix: Supply Sites +1, Ruins -1 versus Standard.",
     ]);
     expect(
-      describeDifficulty(GAME_DATA.difficulties.hard, config, GAME_DATA.sectorPoolCounts).map(
+      describeDifficulty(TEST_CONTENT.difficulties.hard, config, TEST_CONTENT.sectorPoolCounts).map(
         (line) => line.aria,
       ),
     ).toEqual([

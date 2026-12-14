@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DifficultyModule } from "../src/game/difficulty";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import {
   resolveDesperateQuote,
   resolveForgeQuote,
@@ -14,9 +14,9 @@ import { createRender } from "../src/ui/render";
 import type { ForgeQuotes } from "../src/ui/render";
 
 const difficulty = { label: (id: string | undefined): string => `label:${id}` };
-const GAME_CONFIG = GAME_DATA.config;
+const GAME_CONFIG = TEST_CONTENT.config;
 const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
-  createRender(GAME_DATA);
+  createRender(TEST_CONTENT);
 
 const FIXTURE = `
   <span id="location-name"></span>
@@ -64,9 +64,9 @@ function makeState(overrides: Partial<SaveState> = {}): SaveState {
 
 function rulesFor(id: string | undefined) {
   return new DifficultyModule({
-    presets: GAME_DATA.difficulties,
+    presets: TEST_CONTENT.difficulties,
     config: GAME_CONFIG,
-    baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    baselineSectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
   }).rules(id);
 }
 
@@ -90,7 +90,7 @@ function quotesFor(
     travel: resolveTravelQuote({ state: s, config: GAME_CONFIG, allowed: allowed.travel }),
     survey: resolveSurveyQuote({
       state: s,
-      exploreCost: GAME_DATA.nodes[s.dimId]?.exploreCost ?? 1,
+      exploreCost: TEST_CONTENT.nodes[s.dimId]?.exploreCost ?? 1,
       allowed: allowed.explore,
     }),
     desperate: resolveDesperateQuote({
@@ -285,7 +285,7 @@ describe("quote-driven controls", () => {
       fc.property(arb, (v) => {
         const s = makeState({
           dimId: v.dimId,
-          dimName: GAME_DATA.nodes[v.dimId]?.label ?? v.dimId,
+          dimName: TEST_CONTENT.nodes[v.dimId]?.label ?? v.dimId,
           hull: v.hull,
           fuel: v.fuel,
           flux: v.flux,

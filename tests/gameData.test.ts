@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { GAME_DATA, buildGameData } from "../src/game/data";
+import { buildGameData } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import type { DifficultyId } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 
 function stateAt(difficulty: DifficultyId) {
-  const state = createInitialState(GAME_DATA.config);
+  const state = createInitialState(TEST_CONTENT.config);
   state.difficulty = difficulty;
   return state;
 }
@@ -28,19 +29,19 @@ function expectFrozen(value: unknown, path = "content"): void {
 
 describe("buildGameData", () => {
   it("defaults equal the shipped values", () => {
-    expect(buildGameData().config).toEqual(GAME_DATA.config);
-    expect(buildGameData().difficulties).toEqual(GAME_DATA.difficulties);
-    expect(GAME_DATA.config.MAX_HULL).toBe(20);
-    expect(GAME_DATA.config.START_FUEL).toBe(10);
-    expect(GAME_DATA.difficulties.normal.label).toBe("Standard");
-    expect(GAME_DATA.difficulties.easy.huntWinRateDelta).toBe(0.19);
-    expect(GAME_DATA.difficulties.hard.hullDamageDelta).toBe(2);
-    expect(GAME_DATA.actions.hunt_solitary?.label).toBe("Engage Solitary Beast");
-    expect(GAME_DATA.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
+    expect(buildGameData().config).toEqual(TEST_CONTENT.config);
+    expect(buildGameData().difficulties).toEqual(TEST_CONTENT.difficulties);
+    expect(TEST_CONTENT.config.MAX_HULL).toBe(20);
+    expect(TEST_CONTENT.config.START_FUEL).toBe(10);
+    expect(TEST_CONTENT.difficulties.normal.label).toBe("Standard");
+    expect(TEST_CONTENT.difficulties.easy.huntWinRateDelta).toBe(0.19);
+    expect(TEST_CONTENT.difficulties.hard.hullDamageDelta).toBe(2);
+    expect(TEST_CONTENT.actions.hunt_solitary?.label).toBe("Engage Solitary Beast");
+    expect(TEST_CONTENT.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
   });
 
   it("deep-freezes every built graph", () => {
-    expectFrozen(GAME_DATA);
+    expectFrozen(TEST_CONTENT);
     expectFrozen(buildGameData());
   });
 
@@ -75,12 +76,12 @@ describe("buildGameData", () => {
   });
 
   it("seeds a Registry from content", () => {
-    const registry = Registry.from(GAME_DATA);
-    expect(registry.getAction("hunt_solitary")).toBe(GAME_DATA.actions.hunt_solitary);
-    expect(registry.getNode("hub")).toBe(GAME_DATA.nodes.hub);
-    expect(registry.getYardItem("astro")).toBe(GAME_DATA.yard.astro);
-    expect(registry.getMission("supply_run")).toBe(GAME_DATA.missions.supply_run);
-    expect(registry.getTheme("Crimson")).toBe(GAME_DATA.procedural.themes.Crimson);
+    const registry = Registry.from(TEST_CONTENT);
+    expect(registry.getAction("hunt_solitary")).toBe(TEST_CONTENT.actions.hunt_solitary);
+    expect(registry.getNode("hub")).toBe(TEST_CONTENT.nodes.hub);
+    expect(registry.getYardItem("astro")).toBe(TEST_CONTENT.yard.astro);
+    expect(registry.getMission("supply_run")).toBe(TEST_CONTENT.missions.supply_run);
+    expect(registry.getTheme("Crimson")).toBe(TEST_CONTENT.procedural.themes.Crimson);
   });
 
   it("applies difficulty overrides before actions close over them", () => {

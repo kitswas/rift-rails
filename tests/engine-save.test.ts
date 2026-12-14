@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { EngineService } from "../src/game/engine";
 import type { EngineDeps } from "../src/game/engine";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { SaveSystem } from "../src/game/save";
@@ -19,19 +19,19 @@ describe("EngineService corrupt save recovery", () => {
     };
     const registry = new Registry();
     const conduit = new ConduitDeck({
-      runway: GAME_DATA.runway,
-      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-      adjectives: GAME_DATA.procedural.adjectives,
-      nouns: GAME_DATA.procedural.nouns,
+      runway: TEST_CONTENT.runway,
+      sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+      waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: TEST_CONTENT.procedural.adjectives,
+      nouns: TEST_CONTENT.procedural.nouns,
       random: () => 0.5,
     });
     conduit.init();
     const difficulty = new DifficultyModule({
-      presets: GAME_DATA.difficulties,
-      config: GAME_DATA.config,
+      presets: TEST_CONTENT.difficulties,
+      config: TEST_CONTENT.config,
     });
-    const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty);
+    const voyage = new Voyage(registry, TEST_CONTENT.config, conduit, difficulty);
     const save = new SaveSystem({ storage, voyage });
     const logs: string[] = [];
     const deps: EngineDeps = {
@@ -48,13 +48,13 @@ describe("EngineService corrupt save recovery", () => {
     };
     const engine = new EngineService({
       registry,
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       voyage,
       difficulty,
       deps,
       save,
-      phases: GAME_DATA.phases,
-      transitions: GAME_DATA.transitions,
+      phases: TEST_CONTENT.phases,
+      transitions: TEST_CONTENT.transitions,
     });
 
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -82,24 +82,24 @@ describe("EngineService corrupt save recovery", () => {
     };
     const registry = new Registry();
     const conduit = new ConduitDeck({
-      runway: GAME_DATA.runway,
-      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-      adjectives: GAME_DATA.procedural.adjectives,
-      nouns: GAME_DATA.procedural.nouns,
+      runway: TEST_CONTENT.runway,
+      sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+      waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: TEST_CONTENT.procedural.adjectives,
+      nouns: TEST_CONTENT.procedural.nouns,
       random: () => 0.5,
     });
     conduit.init();
     const difficulty = new DifficultyModule({
-      presets: GAME_DATA.difficulties,
-      config: GAME_DATA.config,
+      presets: TEST_CONTENT.difficulties,
+      config: TEST_CONTENT.config,
     });
-    const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty);
+    const voyage = new Voyage(registry, TEST_CONTENT.config, conduit, difficulty);
     const save = new SaveSystem({ storage, voyage });
     const wrecks: string[] = [];
     const engine = new EngineService({
       registry,
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       voyage,
       difficulty,
       deps: {
@@ -116,8 +116,8 @@ describe("EngineService corrupt save recovery", () => {
         appendLog: () => {},
       },
       save,
-      phases: GAME_DATA.phases,
-      transitions: GAME_DATA.transitions,
+      phases: TEST_CONTENT.phases,
+      transitions: TEST_CONTENT.transitions,
     });
 
     voyage.state.hull = 0;
@@ -149,19 +149,19 @@ describe("EngineService corrupt save recovery", () => {
     };
     const registry = new Registry();
     const conduit = new ConduitDeck({
-      runway: GAME_DATA.runway,
-      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-      adjectives: GAME_DATA.procedural.adjectives,
-      nouns: GAME_DATA.procedural.nouns,
+      runway: TEST_CONTENT.runway,
+      sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+      waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: TEST_CONTENT.procedural.adjectives,
+      nouns: TEST_CONTENT.procedural.nouns,
       random: () => 0.5,
     });
     conduit.init();
     const difficulty = new DifficultyModule({
-      presets: GAME_DATA.difficulties,
-      config: GAME_DATA.config,
+      presets: TEST_CONTENT.difficulties,
+      config: TEST_CONTENT.config,
     });
-    const voyage = new Voyage(registry, GAME_DATA.config, conduit, difficulty);
+    const voyage = new Voyage(registry, TEST_CONTENT.config, conduit, difficulty);
     const save = new SaveSystem({ storage, voyage });
     save.save();
     reads = 0;
@@ -173,7 +173,7 @@ describe("EngineService corrupt save recovery", () => {
 
     const engine = new EngineService({
       registry,
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       voyage,
       difficulty,
       deps: {
@@ -189,8 +189,8 @@ describe("EngineService corrupt save recovery", () => {
         appendLog: () => {},
       },
       save,
-      phases: GAME_DATA.phases,
-      transitions: GAME_DATA.transitions,
+      phases: TEST_CONTENT.phases,
+      transitions: TEST_CONTENT.transitions,
     });
     const load = vi.spyOn(save, "load");
     engine.ignite(undefined, saved);

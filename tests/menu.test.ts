@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { createMenu } from "../src/ui/menu";
 import type { MenuDeps } from "../src/ui/menu";
 import type { ActionQuote } from "../src/game/actionQuote";
@@ -41,7 +41,7 @@ function makeDeps(overrides: Partial<MenuDeps> = {}) {
     voyage,
     registry,
     getQuote,
-    content: GAME_DATA,
+    content: TEST_CONTENT,
     ...overrides,
   } as unknown as MenuDeps & {
     voyage: typeof voyage;
@@ -184,7 +184,7 @@ describe("createMenu", () => {
         getSnapshot: vi.fn(() => missionSnap),
       },
     });
-    const mission = GAME_DATA.missions.supply_delivery!;
+    const mission = TEST_CONTENT.missions.supply_delivery!;
     deps.registry.getMission.mockReturnValue(mission);
     const menu = createMenu(deps);
     menu.addMenuItem("", () => {}, undefined, undefined, undefined, mission.id);
@@ -196,7 +196,7 @@ describe("createMenu", () => {
     expect(b.textContent).toContain(`+${mission.rewardFlux} Flux`);
     expect(b.textContent).toContain(`+${mission.rewardRep} Rep`);
 
-    const locked = GAME_DATA.missions.vip_escort!;
+    const locked = TEST_CONTENT.missions.vip_escort!;
     deps.registry.getMission.mockReturnValue(locked);
     menu.syncActiveMenu();
     expect(b.disabled).toBe(true);

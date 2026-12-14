@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { migratePayload } from "../src/game/archive";
@@ -51,19 +51,19 @@ const story = {
 
 function makeVoyage() {
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
   return new Voyage(
     new Registry(),
-    GAME_DATA.config,
+    TEST_CONTENT.config,
     conduit,
-    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+    new DifficultyModule({ presets: TEST_CONTENT.difficulties, config: TEST_CONTENT.config }),
   );
 }
 
@@ -125,7 +125,7 @@ describe("storyline progression", () => {
       {
         show: (scene) => scenes.push(scene),
       },
-      GAME_DATA.text,
+      TEST_CONTENT.text,
     );
     service.register("fixture-plugin", story);
     service.handleEvent("afterJump", { jumpCount: 2 });
@@ -147,7 +147,7 @@ describe("storyline progression", () => {
           choices.push(choose);
         },
       },
-      GAME_DATA.text,
+      TEST_CONTENT.text,
     );
     service.register("fixture-plugin", story);
     service.start();
@@ -179,7 +179,7 @@ describe("storyline progression", () => {
       {
         show: (scene) => scenes.push(scene),
       },
-      GAME_DATA.text,
+      TEST_CONTENT.text,
     );
     service.register("fixture-plugin", {
       ...story,
@@ -204,7 +204,7 @@ describe("storyline progression", () => {
       {
         show: (scene) => scenes.push(scene),
       },
-      GAME_DATA.text,
+      TEST_CONTENT.text,
     );
     service.register("fixture-plugin", story);
     service.start();
@@ -218,7 +218,7 @@ describe("storyline progression", () => {
 
   it("resumes an unfinished scene after save and plugin re-registration", () => {
     const voyage = makeVoyage();
-    const first = new StorylineService(voyage, { show: () => {} }, GAME_DATA.text);
+    const first = new StorylineService(voyage, { show: () => {} }, TEST_CONTENT.text);
     first.register("fixture-plugin", story);
     first.start();
     first.handleEvent("afterJump", { jumpCount: 2 });
@@ -232,7 +232,7 @@ describe("storyline progression", () => {
       {
         show: (scene) => resumedScenes.push(scene),
       },
-      GAME_DATA.text,
+      TEST_CONTENT.text,
     );
     resumed.register("fixture-plugin", story);
     resumed.start();
@@ -241,7 +241,7 @@ describe("storyline progression", () => {
 
   it("serializes the selected branch and its outcome trace", () => {
     const voyage = makeVoyage();
-    const service = new StorylineService(voyage, { show: () => {} }, GAME_DATA.text);
+    const service = new StorylineService(voyage, { show: () => {} }, TEST_CONTENT.text);
     service.register("fixture-plugin", story);
     service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });
@@ -260,7 +260,7 @@ describe("storyline progression", () => {
 
   it("retains completed progress when a plugin is disabled and re-enabled", () => {
     const voyage = makeVoyage();
-    const service = new StorylineService(voyage, { show: () => {} }, GAME_DATA.text);
+    const service = new StorylineService(voyage, { show: () => {} }, TEST_CONTENT.text);
     service.register("fixture-plugin", story);
     service.start();
     service.handleEvent("afterJump", { jumpCount: 2 });

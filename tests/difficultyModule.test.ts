@@ -1,18 +1,18 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import type { DifficultyModuleOptions } from "../src/game/difficulty";
 import { DIFFICULTY_IDS } from "../src/game/types";
 import type { DifficultyPreset } from "../src/game/types";
 
-const CONFIG = GAME_DATA.config;
-const BASELINE = GAME_DATA.sectorPoolCounts;
+const CONFIG = TEST_CONTENT.config;
+const BASELINE = TEST_CONTENT.sectorPoolCounts;
 
-/** A read-only copy of the shipped presets; tests never mutate GAME_DATA. */
+/** A read-only copy of the shipped presets; tests never mutate TEST_CONTENT. */
 function shippedPresets(): Record<string, DifficultyPreset> {
   const presets: Record<string, DifficultyPreset> = {};
-  for (const [id, preset] of Object.entries(GAME_DATA.difficulties)) presets[id] = preset;
+  for (const [id, preset] of Object.entries(TEST_CONTENT.difficulties)) presets[id] = preset;
   return presets;
 }
 

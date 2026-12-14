@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { isRecord } from "../src/game/guards";
 import { MAX_IMPORT_CHARS, PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
 import { readRecords, RECORDS_KEY } from "../src/game/records";
@@ -14,19 +14,19 @@ import { validateVoyageSave } from "../src/game/voyageSave";
 
 function makeVoyage() {
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
   return new Voyage(
     new Registry(),
-    GAME_DATA.config,
+    TEST_CONTENT.config,
     conduit,
-    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+    new DifficultyModule({ presets: TEST_CONTENT.difficulties, config: TEST_CONTENT.config }),
   );
 }
 

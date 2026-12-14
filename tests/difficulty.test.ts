@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { contentRegistry } from "./helpers/contentRegistry";
 import type { DifficultyPreset, GameAction } from "../src/game/types";
@@ -8,12 +8,12 @@ import { Voyage } from "../src/game/voyage";
 import { resolveDesperateQuote } from "../src/game/actionQuote";
 
 function makeModule(
-  presets: Record<string, DifficultyPreset> = GAME_DATA.difficulties,
+  presets: Record<string, DifficultyPreset> = TEST_CONTENT.difficulties,
 ): DifficultyModule {
   return new DifficultyModule({
     presets,
-    config: GAME_DATA.config,
-    baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    config: TEST_CONTENT.config,
+    baselineSectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
   });
 }
 
@@ -23,16 +23,16 @@ function makeVoyage(difficulty: DifficultyModule = makeModule()): {
 } {
   const registry = contentRegistry();
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
   return {
-    voyage: new Voyage(registry, GAME_DATA.config, conduit, difficulty, undefined, {
+    voyage: new Voyage(registry, TEST_CONTENT.config, conduit, difficulty, undefined, {
       random: () => 0.5,
     }),
     conduit,
@@ -41,7 +41,7 @@ function makeVoyage(difficulty: DifficultyModule = makeModule()): {
 
 describe("difficulty presets", () => {
   it("Normal is the unmodified game", () => {
-    const preset = GAME_DATA.difficulties.normal;
+    const preset = TEST_CONTENT.difficulties.normal;
     expect(preset.startFuel).toBeUndefined();
     expect(preset.startHull).toBeUndefined();
     expect(preset.huntWinRateDelta ?? 0).toBe(0);
@@ -52,13 +52,13 @@ describe("difficulty presets", () => {
   });
 
   it("every preset starts at full hull", () => {
-    for (const preset of Object.values(GAME_DATA.difficulties)) {
+    for (const preset of Object.values(TEST_CONTENT.difficulties)) {
       expect(preset.startHull).toBeUndefined();
     }
   });
 
   it("every preset is labelled and keyed by its id", () => {
-    for (const [key, preset] of Object.entries(GAME_DATA.difficulties)) {
+    for (const [key, preset] of Object.entries(TEST_CONTENT.difficulties)) {
       expect(preset.id).toBe(key);
       expect(preset.label.length).toBeGreaterThan(0);
       expect(preset.identity?.length).toBeGreaterThan(0);
@@ -70,37 +70,37 @@ describe("difficulty presets", () => {
     voyage.resetState("hard");
     expect(voyage.state.difficulty).toBe("hard");
     expect(voyage.state.fuel).toBe(5);
-    expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
+    expect(voyage.state.hull).toBe(TEST_CONTENT.config.MAX_HULL);
 
     voyage.resetState();
     expect(voyage.state.difficulty).toBe("normal");
-    expect(voyage.state.fuel).toBe(GAME_DATA.config.START_FUEL);
-    expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
+    expect(voyage.state.fuel).toBe(TEST_CONTENT.config.START_FUEL);
+    expect(voyage.state.hull).toBe(TEST_CONTENT.config.MAX_HULL);
   });
 
   it("starting hull never exceeds the hull ceiling", () => {
     const presets = {
-      ...GAME_DATA.difficulties,
-      easy: { ...GAME_DATA.difficulties.easy, startHull: 500 },
+      ...TEST_CONTENT.difficulties,
+      easy: { ...TEST_CONTENT.difficulties.easy, startHull: 500 },
     };
     const { voyage } = makeVoyage(makeModule(presets));
     voyage.resetState("easy");
-    expect(voyage.state.hull).toBe(GAME_DATA.config.MAX_HULL);
+    expect(voyage.state.hull).toBe(TEST_CONTENT.config.MAX_HULL);
   });
 
   it("hunt win chance follows the difficulty delta", () => {
     const { voyage } = makeVoyage();
-    const action = GAME_DATA.actions.hunt_solitary as GameAction;
+    const action = TEST_CONTENT.actions.hunt_solitary as GameAction;
     if (!action.probability) throw new Error("hunt_solitary has no probability");
-    const base = action.probability(voyage.state, GAME_DATA.config, voyage.getDifficultyRules());
+    const base = action.probability(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
     voyage.state.difficulty = "easy";
     expect(
-      action.probability(voyage.state, GAME_DATA.config, voyage.getDifficultyRules()),
-    ).toBeCloseTo(base + (GAME_DATA.difficulties.easy.huntWinRateDelta ?? 0));
+      action.probability(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules()),
+    ).toBeCloseTo(base + (TEST_CONTENT.difficulties.easy.huntWinRateDelta ?? 0));
     voyage.state.difficulty = "hard";
     expect(
-      action.probability(voyage.state, GAME_DATA.config, voyage.getDifficultyRules()),
-    ).toBeCloseTo(base + (GAME_DATA.difficulties.hard.huntWinRateDelta ?? 0));
+      action.probability(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules()),
+    ).toBeCloseTo(base + (TEST_CONTENT.difficulties.hard.huntWinRateDelta ?? 0));
   });
 
   it("hazard Hull damage, Hub service costs, and Desperate cost follow difficulty levers", () => {
@@ -111,40 +111,40 @@ describe("difficulty presets", () => {
     const desperateHull = () =>
       resolveDesperateQuote({
         state: voyage.state,
-        config: GAME_DATA.config,
+        config: TEST_CONTENT.config,
         rules: voyage.getDifficultyRules(),
         allowed: true,
       }).costs.find((c) => c.res === "hull")?.amount;
 
     voyage.resetState("normal");
-    expect(blastHull()).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG);
-    expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST);
-    expect(desperateHull()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
+    expect(blastHull()).toBe(TEST_CONTENT.config.MAZE_BLAST_BASE_DMG);
+    expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST);
+    expect(desperateHull()).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST);
 
     voyage.resetState("easy");
-    expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
+    expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST - 1);
 
     voyage.resetState("hard");
-    expect(blastHull()).toBe(GAME_DATA.config.MAZE_BLAST_BASE_DMG + 2);
-    expect(restFlux()).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
-    expect(desperateHull()).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
+    expect(blastHull()).toBe(TEST_CONTENT.config.MAZE_BLAST_BASE_DMG + 2);
+    expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 2);
+    expect(desperateHull()).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST);
   });
 
   it("applies a Desperate Measure Hull cost delta", () => {
     const presets: Record<string, DifficultyPreset> = {
-      ...GAME_DATA.difficulties,
-      normal: { ...GAME_DATA.difficulties.normal, desperateHullCostDelta: 2 },
+      ...TEST_CONTENT.difficulties,
+      normal: { ...TEST_CONTENT.difficulties.normal, desperateHullCostDelta: 2 },
     };
     const { voyage } = makeVoyage(makeModule(presets));
     voyage.resetState("normal");
     expect(
       resolveDesperateQuote({
         state: voyage.state,
-        config: GAME_DATA.config,
+        config: TEST_CONTENT.config,
         rules: voyage.getDifficultyRules(),
         allowed: true,
       }).costs.find((c) => c.res === "hull")?.amount,
-    ).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 2);
+    ).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST + 2);
   });
 
   it("sector pool counts apply per difficulty on reset and restore on load", () => {

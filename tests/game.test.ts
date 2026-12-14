@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { contentRegistry } from "./helpers/contentRegistry";
 import { Voyage } from "../src/game/voyage";
@@ -11,13 +11,13 @@ import type { MissionDefinition } from "../src/game/types";
 // tests/game.test.ts, which used the VoyageSession singleton instead).
 function makeVoyage(hooks: VoyageHooks = {}) {
   const registry = contentRegistry();
-  const config = GAME_DATA.config;
+  const config = TEST_CONTENT.config;
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
     waypointHubInterval: config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
@@ -25,7 +25,7 @@ function makeVoyage(hooks: VoyageHooks = {}) {
     registry,
     config,
     conduit,
-    new DifficultyModule({ presets: GAME_DATA.difficulties, config }),
+    new DifficultyModule({ presets: TEST_CONTENT.difficulties, config }),
     undefined,
     hooks,
   );
@@ -49,11 +49,11 @@ function mission(
 describe("conduit plugin node names", () => {
   it("uses a registered plugin node label when no procedural nouns exist", () => {
     const conduit = new ConduitDeck({
-      runway: GAME_DATA.runway,
-      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-      adjectives: GAME_DATA.procedural.adjectives,
-      nouns: GAME_DATA.procedural.nouns,
+      runway: TEST_CONTENT.runway,
+      sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+      waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: TEST_CONTENT.procedural.adjectives,
+      nouns: TEST_CONTENT.procedural.nouns,
       getNodeLabel: (id) => (id === "plugin:yard" ? "Salvage Yard" : undefined),
       random: () => 0.5,
     });
@@ -99,11 +99,11 @@ describe("conduit plugin node names", () => {
 describe("conduit place names", () => {
   function makeConduit(): ConduitDeck {
     return new ConduitDeck({
-      runway: GAME_DATA.runway,
-      sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-      waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-      adjectives: GAME_DATA.procedural.adjectives,
-      nouns: GAME_DATA.procedural.nouns,
+      runway: TEST_CONTENT.runway,
+      sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+      waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+      adjectives: TEST_CONTENT.procedural.adjectives,
+      nouns: TEST_CONTENT.procedural.nouns,
       random: () => 0.5,
     });
   }
@@ -123,15 +123,15 @@ describe("conduit place names", () => {
 describe("voyage quotes and settlement", () => {
   it("keeps deep hunt affordable without an engine upgrade", () => {
     const { voyage } = makeVoyage();
-    voyage.state.weaponTier = GAME_DATA.config.HUNT_DEEP_WPN_REQ;
+    voyage.state.weaponTier = TEST_CONTENT.config.HUNT_DEEP_WPN_REQ;
 
-    expect(voyage.state.energy).toBe(GAME_DATA.config.START_ENERGY);
+    expect(voyage.state.energy).toBe(TEST_CONTENT.config.START_ENERGY);
     expect(voyage.getQuote("hunt_deep").available).toBe(true);
   });
 
   it("executes deep hunt once the weapon requirement is met", () => {
     const { voyage } = makeVoyage();
-    voyage.state.weaponTier = GAME_DATA.config.HUNT_DEEP_WPN_REQ;
+    voyage.state.weaponTier = TEST_CONTENT.config.HUNT_DEEP_WPN_REQ;
     const result = voyage.settleQuote(voyage.getQuote("hunt_deep"));
     expect(result.isMenu).toBe(false);
     if (result.isMenu) throw new Error("unexpected menu result");
@@ -145,8 +145,8 @@ describe("voyage quotes and settlement", () => {
     expect(result.isMenu).toBe(false);
     if (result.isMenu) throw new Error("unexpected menu result");
     expect(result.success).toBe(true);
-    expect(voyage.state.energy).toBe(before.energy - GAME_DATA.config.RES_HARVEST_ENERGY);
-    expect(voyage.state.flux).toBe(before.flux + GAME_DATA.config.RES_HARVEST_FLUX);
+    expect(voyage.state.energy).toBe(before.energy - TEST_CONTENT.config.RES_HARVEST_ENERGY);
+    expect(voyage.state.flux).toBe(before.flux + TEST_CONTENT.config.RES_HARVEST_FLUX);
   });
 
   it("returns failure for unknown action ids", () => {
@@ -191,18 +191,18 @@ describe("voyage quotes and settlement", () => {
 
 describe("hub layout", () => {
   it("serves contracts from the mission board, not the hub menu", () => {
-    const actions = GAME_DATA.nodes["hub"]?.actions ?? [];
+    const actions = TEST_CONTENT.nodes["hub"]?.actions ?? [];
     expect(actions).toContain("hub_mission");
     expect(actions).not.toContain("hub_quest_easy");
   });
 
   it("never lets an instant contract convert into more Fuel than it cost", () => {
-    const c = GAME_DATA.config;
+    const c = TEST_CONTENT.config;
     // Worst case for the house: refuelling at max Engine tier.
     const refuelPerFlux =
       ((c.TRAVEL_BASE_FUEL_COST + c.MAX_TIER * c.TRAVEL_TIER_MULT) * c.HUB_FUEL_JUMPS_RESTORED) /
       (c.HUB_FUEL_BASE_COST + c.MAX_TIER * c.HUB_FUEL_TIER_COST);
-    for (const item of Object.values(GAME_DATA.missions)) {
+    for (const item of Object.values(TEST_CONTENT.missions)) {
       if (item.steps.length > 0) continue;
       expect(item.rewardFlux).toBeLessThanOrEqual(item.costFuel * refuelPerFlux);
     }
@@ -228,7 +228,7 @@ describe("voyage canSurvive", () => {
 
   it("is false when dead", () => {
     const { voyage } = makeVoyage();
-    voyage.state.hull = GAME_DATA.config.DEATH_HULL_THRESHOLD;
+    voyage.state.hull = TEST_CONTENT.config.DEATH_HULL_THRESHOLD;
     expect(voyage.canSurvive()).toBe(false);
   });
 
@@ -301,7 +301,7 @@ describe("mission routes", () => {
     expect(travel).not.toBeNull();
     if (!travel || travel.isNavigating) throw new Error("expected a direct jump");
     // The tutorial narrates the runway nodes; a mission may not replace them.
-    expect(travel.targetDimId).toBe(GAME_DATA.runway[1]);
+    expect(travel.targetDimId).toBe(TEST_CONTENT.runway[1]);
     expect(voyage.nextRouteNode()).toBe("maze");
   });
 
@@ -333,7 +333,7 @@ describe("mission routes", () => {
     ).toBe(true);
     expect(voyage.acceptMission(mission({ id: "m2", steps: ["hub"] })).ok).toBe(false);
     // Past the opening runway, where fixed tutorial nodes no longer win.
-    voyage.state.jumpCount = GAME_DATA.runway.length + 1;
+    voyage.state.jumpCount = TEST_CONTENT.runway.length + 1;
 
     const step = (target: string): void => {
       expect(voyage.nextRouteNode()).toBe(target);
