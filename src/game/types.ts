@@ -9,17 +9,22 @@ export type MissionId = string;
 export type Phase = string;
 
 /**
- * Recursively readonly view of a value type. Functions are preserved as-is
- * (their parameter types are not widened), arrays become ReadonlyArray and
- * object properties become readonly. Mutable values stay assignable to it.
+ * A deeply read-only view of content data: every property and index
+ * signature becomes readonly, arrays become readonly arrays (tuples keep
+ * their length and element types), and functions are left untouched.
+ *
+ * This is a view, not a guarantee: TypeScript ignores `readonly` when
+ * checking assignability, so a DeepReadonly value can be passed where the
+ * mutable type is expected and mutated through that alias, and
+ * Object.assign/Reflect.set still mutate it. It only prevents writes typed
+ * directly against the deep-readonly value. It does not protect mutable
+ * built-ins (Map, Set, Date) or `any`.
  */
 export type DeepReadonly<T> = T extends (...args: never[]) => unknown
   ? T
-  : T extends readonly (infer U)[]
-    ? ReadonlyArray<DeepReadonly<U>>
-    : T extends object
-      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
-      : T;
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
 
 /** Numeric voyage resources an action rule may adjust. */
 export const NUMERIC_RESOURCES = ["hull", "fuel", "energy", "flux", "rep"] as const;

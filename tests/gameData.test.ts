@@ -3,7 +3,7 @@ import { buildGameData } from "../src/game/data";
 import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
-import type { DifficultyId } from "../src/game/types";
+import type { DeepReadonly, DifficultyId } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 
 function stateAt(difficulty: DifficultyId) {
@@ -63,6 +63,20 @@ describe("buildGameData", () => {
       // @ts-expect-error deliberate mutation: deep-frozen content rejects array writes at runtime
       content.nodes.hub!.actions.push("hub_rest");
     }).toThrow(TypeError);
+  });
+
+  it("preserves tuple shape through DeepReadonly", () => {
+    const pair: DeepReadonly<[number, string]> = [1, "one"];
+    const length: 2 = pair.length;
+    expect(length).toBe(2);
+    const [count, label] = pair;
+    expect(count).toBe(1);
+    expect(label).toBe("one");
+    // @ts-expect-error wrong order: position 0 is a number
+    const wrongOrder: DeepReadonly<[number, string]> = ["one", 1];
+    expect(wrongOrder).toEqual(["one", 1]);
+    // @ts-expect-error out of range: a 2-tuple has no index 2
+    expect(pair[2]).toBeUndefined();
   });
 
   it("builds independent instances", () => {
