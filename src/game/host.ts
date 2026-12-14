@@ -77,7 +77,6 @@ const {
   maxBytesPerPlugin: MAX_STORAGE_TOTAL_BYTES,
   maxBytesAll: MAX_STORAGE_ALL_BYTES,
 } = PLUGIN_STORAGE_BUDGET;
-/** Phases where plugins must not mutate the game. */
 
 // ---- Worker source -------------------------------------------------------
 
