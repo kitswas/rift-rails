@@ -232,7 +232,11 @@ describe("resolveYardQuote", () => {
       label: item.name,
       costs: [{ res: "flux", amount: item.cost }],
       available: true,
+      desc: item.desc,
+      category: item.type,
+      owned: false,
     });
+    expect(quote.status).toBeUndefined();
   });
 
   it("refuses an owned item even with surplus Flux", () => {
@@ -242,6 +246,8 @@ describe("resolveYardQuote", () => {
       state: makeState({ flux: 999, module: item.name }),
     });
     expect(quote.available).toBe(false);
+    expect(quote.owned).toBe(true);
+    expect(quote.status).toBe("owned");
     expect(quote.reason).toBe("already equipped");
     expect(quote.requirements).toEqual([
       { key: "module", required: item.name, current: item.name, met: false },
@@ -275,12 +281,16 @@ describe("resolveMissionQuote", () => {
         { res: "rep", amount: contract.rewardRep },
       ],
       available: true,
+      desc: contract.desc,
+      steps: 0,
     });
+    expect(quote.status).toBeUndefined();
   });
 
   it("locks a mission below its reputation gate", () => {
     const quote = resolveMissionQuote({ mission: locked, state: makeState({ fuel: 10, rep: 0 }) });
     expect(quote.available).toBe(false);
+    expect(quote.status).toBe("locked");
     expect(quote.reason).toBe("locked");
     expect(quote.requirements).toEqual([
       { key: "rep", required: locked.repReq, current: 0, met: false },
@@ -290,6 +300,7 @@ describe("resolveMissionQuote", () => {
   it("refuses a mission Fuel cannot cover", () => {
     const quote = resolveMissionQuote({ mission: locked, state: makeState({ fuel: 0, rep: 5 }) });
     expect(quote.available).toBe(false);
+    expect(quote.status).toBe("short-fuel");
     expect(quote.reason).toBe("short on fuel");
   });
 
@@ -307,6 +318,8 @@ describe("resolveMissionQuote", () => {
     });
     const quote = resolveMissionQuote({ mission: route, state });
     expect(quote.available).toBe(false);
+    expect(quote.status).toBe("route-active");
+    expect(quote.steps).toBe(route.steps.length);
     expect(quote.reason).toBe("route active");
   });
 });
