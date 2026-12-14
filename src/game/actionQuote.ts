@@ -218,7 +218,7 @@ export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
 
 export interface YardQuoteContext {
   itemKey: string;
-  item: YardItem;
+  item: DeepReadonly<YardItem>;
   state: SaveState;
 }
 
