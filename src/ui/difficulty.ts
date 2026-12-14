@@ -1,5 +1,5 @@
 // Difficulty preset descriptions: one source of truth for the departure board.
-import type { DifficultyPreset, DimId, GameConfig } from "../game/types";
+import type { DeepReadonly, DifficultyPreset, DimId, GameConfig } from "../game/types";
 
 /** How a modifier reads at a glance: helps the player or hurts them. */
 export type DifficultyTone = "boon" | "penalty";
@@ -15,9 +15,9 @@ export interface DifficultyLine {
 type PresetField = Exclude<keyof DifficultyPreset, "id" | "label" | "identity">;
 type BaselineSectorCounts = Partial<Record<DimId, number>>;
 type Describer = (
-  preset: DifficultyPreset,
-  config: GameConfig,
-  baseline: BaselineSectorCounts,
+  preset: DeepReadonly<DifficultyPreset>,
+  config: DeepReadonly<GameConfig>,
+  baseline: DeepReadonly<BaselineSectorCounts>,
 ) => DifficultyLine | null;
 
 /** Signed integer using an ASCII hyphen-minus, optionally suffixed. */
@@ -124,9 +124,9 @@ const DESCRIBERS: Record<PresetField, Describer> = {
 
 /** Modifier lines for a difficulty preset, in a fixed display order. */
 export function describeDifficulty(
-  preset: DifficultyPreset,
-  config: GameConfig,
-  baseline: BaselineSectorCounts,
+  preset: DeepReadonly<DifficultyPreset>,
+  config: DeepReadonly<GameConfig>,
+  baseline: DeepReadonly<BaselineSectorCounts>,
 ): DifficultyLine[] {
   const lines: DifficultyLine[] = [];
   for (const describe of Object.values(DESCRIBERS)) {

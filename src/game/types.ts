@@ -8,6 +8,19 @@ export type ThemeId = string;
 export type MissionId = string;
 export type Phase = string;
 
+/**
+ * Recursively readonly view of a value type. Functions are preserved as-is
+ * (their parameter types are not widened), arrays become ReadonlyArray and
+ * object properties become readonly. Mutable values stay assignable to it.
+ */
+export type DeepReadonly<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends readonly (infer U)[]
+    ? ReadonlyArray<DeepReadonly<U>>
+    : T extends object
+      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+      : T;
+
 /** Numeric voyage resources an action rule may adjust. */
 export const NUMERIC_RESOURCES = ["hull", "fuel", "energy", "flux", "rep"] as const;
 export type NumericResource = (typeof NUMERIC_RESOURCES)[number];
@@ -250,7 +263,7 @@ export type GameConfig = {
   JUMP_CHARGE_MS: number;
   JUMP_TOTAL_MS: number;
   FX_STAR_COUNT: number;
-  FX_VIBRATE_PATTERN: number[];
+  FX_VIBRATE_PATTERN: readonly number[];
 };
 
 export interface AudioConfig {

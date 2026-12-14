@@ -154,7 +154,7 @@ export class TransitionFXService {
     if (this.running) return; // re-entry: a second jump effect would double-fire onBreach/onComplete
     this.sound.init();
     this.sound.playJumpCharge(this.config.JUMP_CHARGE_MS / 1000);
-    if (!this.reducedMotion()) this.vibrate?.(this.config.FX_VIBRATE_PATTERN);
+    if (!this.reducedMotion()) this.vibrate?.([...this.config.FX_VIBRATE_PATTERN]);
     const gameEl = this.gameEl;
     const bridgeEl = this.bridgeEl;
     const fxEl = this.fxEl;

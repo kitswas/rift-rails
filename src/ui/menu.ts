@@ -1,7 +1,7 @@
 // Menu module: encounter/yard action menu rendering and sync.
 import type { Registry } from "../game/registry";
 import type { Voyage } from "../game/voyage";
-import type { ActionId, GameData } from "../game/types";
+import type { ActionId, DeepReadonly, GameData } from "../game/types";
 import type { ActionQuote, QuoteAmount, QuoteRequirement, QuoteStatus } from "../game/actionQuote";
 import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
 import { el } from "./dom";
@@ -12,7 +12,7 @@ export interface MenuDeps {
   registry: Pick<Registry, "getMission" | "getYardItem">;
   getQuote: (actionId: ActionId) => ActionQuote;
   /** Content slices the menu renders with; main.ts passes them from the content graph. */
-  content: Pick<GameData, "text" | "resources" | "phases">;
+  content: DeepReadonly<Pick<GameData, "text" | "resources" | "phases">>;
 }
 
 export interface MenuModule {
