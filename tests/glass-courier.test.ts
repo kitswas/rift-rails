@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import manifest from "../packages/glass-courier/manifest.json";
 import glassCourier from "../packages/glass-courier/main";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { isCompatible, parseManifest } from "../src/game/manifest";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
@@ -30,19 +30,19 @@ function fireTrigger(service: StorylineService, trigger: StoryTrigger | undefine
 
 function makeVoyage(): Voyage {
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
   return new Voyage(
     new Registry(),
-    GAME_DATA.config,
+    TEST_CONTENT.config,
     conduit,
-    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+    new DifficultyModule({ presets: TEST_CONTENT.difficulties, config: TEST_CONTENT.config }),
   );
 }
 
@@ -126,8 +126,8 @@ describe("glass-courier storyline", () => {
     expect(triggers).toContainEqual({ event: "afterMission", missionId: "vip_escort" });
     expect(triggers).toContainEqual({ event: "afterAction", actionId: "hub_rest", success: true });
 
-    const missions = new Set(Object.keys(GAME_DATA.missions));
-    const actions = new Set(Object.keys(GAME_DATA.actions));
+    const missions = new Set(Object.keys(TEST_CONTENT.missions));
+    const actions = new Set(Object.keys(TEST_CONTENT.actions));
     for (const trigger of [definition.start, ...triggers]) {
       if (!trigger) continue;
       if (trigger.event === "afterMission") expect(missions.has(trigger.missionId)).toBe(true);
@@ -161,7 +161,7 @@ describe("glass-courier storyline", () => {
             choices.push(choose);
           },
         },
-        GAME_DATA.text,
+        TEST_CONTENT.text,
       );
       service.register(PLUGIN_ID, definition);
       service.start();

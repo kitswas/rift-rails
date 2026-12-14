@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
 import type { SaveState, SerializedVoyage } from "../src/game/types";
 import { DIFFICULTY_IDS } from "../src/game/types";
@@ -18,8 +18,8 @@ const KNOWN_NODES = new Set<string>(KNOWN_NODE_IDS);
 
 function makeContext(overrides: Partial<VoyageSaveContext> = {}): VoyageSaveContext {
   return {
-    current: createInitialState(GAME_DATA.config),
-    config: GAME_DATA.config,
+    current: createInitialState(TEST_CONTENT.config),
+    config: TEST_CONTENT.config,
     hasNode: (id) => KNOWN_NODES.has(id),
     ...overrides,
   };
@@ -528,7 +528,7 @@ describe("restoreVoyageSave idempotence", () => {
 describe("restoreVoyageSave fallbacks", () => {
   it("keeps live values when a saved scalar is unusable", () => {
     const current = {
-      ...createInitialState(GAME_DATA.config),
+      ...createInitialState(TEST_CONTENT.config),
       jumpCount: 5,
       hull: 10,
       energy: 4,
@@ -563,7 +563,7 @@ describe("restoreVoyageSave fallbacks", () => {
 
   it("keeps live ids when a saved id is empty", () => {
     const current = {
-      ...createInitialState(GAME_DATA.config),
+      ...createInitialState(TEST_CONTENT.config),
       dimId: "hub" as const,
       dimName: "Scrapyard Outpost",
     };
@@ -595,7 +595,7 @@ describe("restoreVoyageSave fallbacks", () => {
 
   it("keeps the live collections when saved collections are missing", () => {
     const current = {
-      ...createInitialState(GAME_DATA.config),
+      ...createInitialState(TEST_CONTENT.config),
       completedMissions: ["done"],
       seenCutscenes: ["kept"],
     };
@@ -641,7 +641,7 @@ describe("restoreVoyageSave fallbacks", () => {
 describe("serializeVoyage / restoreVoyageSave round-trip", () => {
   it("round-trips a canonical SaveState with resolvable mission and sector ids", () => {
     const state: SaveState = {
-      ...createInitialState(GAME_DATA.config),
+      ...createInitialState(TEST_CONTENT.config),
       jumpCount: 4,
       hull: 12,
       fuel: 7,
@@ -723,16 +723,16 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
       sectorBag: fc.array(shortString, { maxLength: 4 }),
       mission: fc.option(missionArb, { nil: null }),
       completedMissions: fc.array(shortString, { maxLength: 4 }),
-      hull: fc.integer({ min: 0, max: GAME_DATA.config.MAX_HULL }),
+      hull: fc.integer({ min: 0, max: TEST_CONTENT.config.MAX_HULL }),
       fuel: fc.integer({ min: 0, max: MAX_PERSISTED_RESOURCE }),
       flux: fc.integer({ min: 0, max: MAX_PERSISTED_RESOURCE }),
       rep: fc.integer({ min: 0, max: MAX_PERSISTED_RESOURCE }),
       energy: fc.integer({
         min: 0,
-        max: GAME_DATA.config.START_ENERGY + GAME_DATA.config.MAX_TIER,
+        max: TEST_CONTENT.config.START_ENERGY + TEST_CONTENT.config.MAX_TIER,
       }),
-      engineTier: fc.integer({ min: 0, max: GAME_DATA.config.MAX_TIER }),
-      weaponTier: fc.integer({ min: 0, max: GAME_DATA.config.MAX_TIER }),
+      engineTier: fc.integer({ min: 0, max: TEST_CONTENT.config.MAX_TIER }),
+      weaponTier: fc.integer({ min: 0, max: TEST_CONTENT.config.MAX_TIER }),
       module: shortString,
       carriage: shortString,
       crew: shortString,
@@ -745,7 +745,7 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
       difficulty: fc.constantFrom(...DIFFICULTY_IDS),
       tutorialInProgress: fc.boolean(),
     })
-    .map((overrides) => ({ ...createInitialState(GAME_DATA.config), ...overrides }));
+    .map((overrides) => ({ ...createInitialState(TEST_CONTENT.config), ...overrides }));
 
   it("serializes any in-domain SaveState into a payload validate accepts", () => {
     fc.assert(
@@ -761,7 +761,7 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
 describe("serializeVoyage picks", () => {
   it("persists the live collections, plugin state and tutorial marker", () => {
     const state: SaveState = {
-      ...createInitialState(GAME_DATA.config),
+      ...createInitialState(TEST_CONTENT.config),
       completedMissions: ["intro"],
       seenCutscenes: ["wp1"],
       pluginState: { fixture: { melts: 2 } },
@@ -776,7 +776,7 @@ describe("serializeVoyage picks", () => {
 
   it("falls back for absent optional collections and difficulty", () => {
     const state = {
-      ...createInitialState(GAME_DATA.config),
+      ...createInitialState(TEST_CONTENT.config),
       seenCutscenes: undefined,
       difficulty: undefined,
     } as unknown as SaveState;

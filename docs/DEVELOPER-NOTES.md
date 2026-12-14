@@ -20,7 +20,7 @@ DEVELOPER NOTES: THE ENERGY & SECTOR ECONOMY
    - Energy resets completely upon entering a new Realm.
 
 2. INFINITE PLAYABILITY BALANCE & CADENCE
-   - All numerical values and strings are stored in a central GAME_DATA object.
+   - All numerical values and strings live in one content graph built by buildGameData().
    - Onboarding Runway: An initial fixed sequence safely introduces mining,
      harvesting, combat, and upgrading without opening RNG death spirals.
    - Sector Cadence: Hubs are fixed at recurring waypoints to provide reliable
@@ -47,7 +47,7 @@ DEVELOPER NOTES: THE ENERGY & SECTOR ECONOMY
 
 5. PROGRAM CORRECTNESS
    - The game uses embedded Runtime Assertions to verify its own logic.
-   - verifyGraphIntegrity(): Runs on boot. Ensures GAME_DATA.transitions
+   - verifyGraphIntegrity(): Runs on boot. Ensures content.transitions
      has no deadlocks or orphaned states (crucial when AI hallucinates edits).
    - verifyPaletteIntegrity(): Ensure log colour types remain visually distinct.
    - assertInvariants(): Runs after every UI update. Verifies mathematically

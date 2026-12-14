@@ -39,8 +39,9 @@ Triggers:
 { event: "onEnter", phase: "ENCOUNTER" }
 ```
 
-`actionId` must be a real key of `GAME_DATA.actions` and `missionId` a real key
-of `GAME_DATA.missions` (`src/game/data.ts`) or a registered mission id; the
+`actionId` must be a real key of the content graph's `actions` and `missionId`
+a real key of its `missions` (`buildGameData` in `src/game/data.ts`) or a
+registered mission id; the
 host emits `afterAction` with `{ actionId, success }`, `afterMission` with
 `{ missionId, label }` on acceptance, and `afterMissionComplete` with
 `{ missionId, label, rewardFlux, rewardRep }` when the mission pays

@@ -1,4 +1,4 @@
-import { GAME_DATA } from "../../src/game/data";
+import { TEST_CONTENT } from "./content";
 import { Registry } from "../../src/game/registry";
 
 /**
@@ -7,5 +7,5 @@ import { Registry } from "../../src/game/registry";
  * difficulty is never registered here.
  */
 export function contentRegistry(): Registry {
-  return Registry.from(GAME_DATA);
+  return Registry.from(TEST_CONTENT);
 }

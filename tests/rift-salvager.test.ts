@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { PluginHost } from "../src/game/host";
 import { isCompatible, parseManifest } from "../src/game/manifest";
 import { DifficultyModule } from "../src/game/difficulty";
@@ -61,13 +61,13 @@ async function loadPluginDefs() {
 
 function makeVoyage() {
   const registry = contentRegistry();
-  const config = GAME_DATA.config;
+  const config = TEST_CONTENT.config;
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
     waypointHubInterval: config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
@@ -75,7 +75,7 @@ function makeVoyage() {
     registry,
     config,
     conduit,
-    new DifficultyModule({ presets: GAME_DATA.difficulties, config }),
+    new DifficultyModule({ presets: TEST_CONTENT.difficulties, config }),
     undefined,
     { random: () => 0.5 },
   );
@@ -216,9 +216,9 @@ describe("rift-salvager actual effect", () => {
     const meltFlux = mock.getAction()?.produces?.find((r) => r.res === "flux")?.amount ?? 0;
     const voyage = makeVoyage().voyage;
     const state = voyage.state;
-    const config = GAME_DATA.config;
+    const config = TEST_CONTENT.config;
     const harvestFlux =
-      GAME_DATA.actions.res_harvest?.produces
+      TEST_CONTENT.actions.res_harvest?.produces
         ?.find((r) => r.res === "flux")
         ?.amount(state, config, voyage.getDifficultyRules()) ?? 0;
     expect(meltFlux).toBe(4);

@@ -1,5 +1,5 @@
 // Difficulty module: turns a preset id into the complete rules a Voyage applies.
-// Presets, config and the sector baseline are injected; this module never reads GAME_DATA.
+// Presets, config and the sector baseline are injected; this module never reads global content.
 
 import { DEFAULT_DIFFICULTY_ID, DIFFICULTY_IDS } from "./types";
 import type { DifficultyId, DifficultyPreset, DifficultyRules, DimId, GameConfig } from "./types";

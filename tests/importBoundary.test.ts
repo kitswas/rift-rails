@@ -7,17 +7,19 @@ const SOURCES = import.meta.glob("../src/**/*.ts", {
   eager: true,
 });
 
-/** A named import of GAME_DATA, however the import is wrapped across lines. */
-const GAME_DATA_IMPORT = /import\s+(?:type\s+)?\{[^}]*\bGAME_DATA\b[^}]*\}\s*from/;
+/** Any way a src module could still name the retired GAME_DATA singleton. */
+const GAME_DATA_BOUNDARY = [
+  /import\s+(?:type\s+)?\{[^}]*\bGAME_DATA\b[^}]*\}\s*from/,
+  /export\s+(?:type\s+)?\{[^}]*\bGAME_DATA\b[^}]*\}/,
+  /export\s+(?:const|let|var|function|class|interface|type|enum)\s+GAME_DATA\b/,
+];
 
-describe("GAME_DATA import boundary", () => {
-  it("is imported only by main.ts and data.ts in src", () => {
-    const allowed = new Set(["main.ts", "game/data.ts"]);
-    const importers = Object.entries(SOURCES)
-      .filter(([, source]) => GAME_DATA_IMPORT.test(source))
+describe("GAME_DATA boundary", () => {
+  it("is neither imported nor exported in src", () => {
+    const offenders = Object.entries(SOURCES)
+      .filter(([, source]) => GAME_DATA_BOUNDARY.some((pattern) => pattern.test(source)))
       .map(([file]) => file.replace(/^\.\.\/src\//, ""));
 
-    expect(importers).toContain("main.ts");
-    expect(importers.filter((file) => !allowed.has(file))).toEqual([]);
+    expect(offenders).toEqual([]);
   });
 });

@@ -11,8 +11,8 @@ live in `AGENTS.md` and `Design.md`.
 - **Bounded I/O.** Every fetch has a timeout and an injectable adapter, so
   offline tests never touch the network. See `AGENTS.md:16` for the resource
   rule.
-- **One home for a value.** Labels, IDs and colors come from `GAME_DATA` and
-  shared tokens. A second literal is drift, even when it matches today.
+- **One home for a value.** Labels, IDs and colors come from the content graph
+  (`buildGameData`) and shared tokens. A second literal is drift, even when it matches today.
 - **Docs describe the present.** Removed APIs, paths and install flows do not
   appear in docs except as explicit migration notes. `pnpm check:docs`
   enforces the mechanical part.

@@ -8,7 +8,7 @@ import {
   resolveTravelQuote,
   resolveYardQuote,
 } from "../src/game/actionQuote";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
@@ -35,14 +35,14 @@ function makeRegistry(): Registry {
 
 const rules = (id: string = "normal") =>
   new DifficultyModule({
-    presets: GAME_DATA.difficulties,
-    config: GAME_DATA.config,
-    baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+    presets: TEST_CONTENT.difficulties,
+    config: TEST_CONTENT.config,
+    baselineSectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
   }).rules(id);
 
 function makeState(overrides: Partial<SaveState> = {}): SaveState {
   return {
-    ...createInitialState(GAME_DATA.config),
+    ...createInitialState(TEST_CONTENT.config),
     phase: "ENCOUNTER",
     ...overrides,
   };
@@ -52,7 +52,7 @@ function quote(actionId: string, overrides: Partial<SaveState> = {}, difficulty 
   return resolveActionQuote({
     actionId,
     state: makeState(overrides),
-    config: GAME_DATA.config,
+    config: TEST_CONTENT.config,
     rules: rules(difficulty),
     registry: makeRegistry(),
   });
@@ -64,10 +64,10 @@ describe("resolveActionQuote", () => {
       source: "encounter",
       id: "res_harvest",
       label: "Safe Harvest",
-      uiClass: GAME_DATA.dom.classes.btnEnergy,
+      uiClass: TEST_CONTENT.dom.classes.btnEnergy,
       requirements: [],
-      costs: [{ res: "energy", amount: GAME_DATA.config.RES_HARVEST_ENERGY }],
-      gains: [{ res: "flux", amount: GAME_DATA.config.RES_HARVEST_FLUX }],
+      costs: [{ res: "energy", amount: TEST_CONTENT.config.RES_HARVEST_ENERGY }],
+      gains: [{ res: "flux", amount: TEST_CONTENT.config.RES_HARVEST_FLUX }],
       failCosts: [],
       odds: null,
       available: true,
@@ -79,18 +79,18 @@ describe("resolveActionQuote", () => {
     const exo = quote("res_drill", { hull: 10, energy: 2, module: "Exoplating" });
 
     expect(bare.costs).toEqual([
-      { res: "energy", amount: GAME_DATA.config.RES_DRILL_ENERGY },
-      { res: "hull", amount: GAME_DATA.config.RES_DRILL_HULL_DMG },
+      { res: "energy", amount: TEST_CONTENT.config.RES_DRILL_ENERGY },
+      { res: "hull", amount: TEST_CONTENT.config.RES_DRILL_HULL_DMG },
     ]);
     expect(exo.costs[1]?.amount).toBe(
-      Math.round(GAME_DATA.config.RES_DRILL_HULL_DMG * GAME_DATA.config.EXO_DMG_MULT),
+      Math.round(TEST_CONTENT.config.RES_DRILL_HULL_DMG * TEST_CONTENT.config.EXO_DMG_MULT),
     );
     expect(exo.gains).toEqual(bare.gains);
 
     const hunt = quote("hunt_solitary", { energy: 1 });
     const huntExo = quote("hunt_solitary", { energy: 1, module: "Exoplating" });
     expect(huntExo.failCosts[0]?.amount).toBe(
-      Math.round((hunt.failCosts[0]?.amount ?? 0) * GAME_DATA.config.EXO_DMG_MULT),
+      Math.round((hunt.failCosts[0]?.amount ?? 0) * TEST_CONTENT.config.EXO_DMG_MULT),
     );
   });
 
@@ -99,9 +99,9 @@ describe("resolveActionQuote", () => {
     const easy = quote("hub_rest", { flux: 10 }, "easy");
     const hard = quote("hub_rest", { flux: 10 }, "hard");
 
-    expect(normal.costs[0]?.amount).toBe(GAME_DATA.config.HUB_REST_FLUX_COST);
-    expect(easy.costs[0]?.amount).toBe(GAME_DATA.config.HUB_REST_FLUX_COST - 1);
-    expect(hard.costs[0]?.amount).toBe(GAME_DATA.config.HUB_REST_FLUX_COST + 2);
+    expect(normal.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST);
+    expect(easy.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST - 1);
+    expect(hard.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 2);
     expect(quote("hunt_solitary", { energy: 1 }, "easy").odds).toBe(
       Math.min(1, (quote("hunt_solitary", { energy: 1 }).odds ?? 0) + 0.19),
     );
@@ -115,17 +115,17 @@ describe("resolveActionQuote", () => {
     expect(result.requirements).toEqual([
       {
         key: "weaponTier",
-        required: GAME_DATA.config.HUNT_DEEP_WPN_REQ,
+        required: TEST_CONTENT.config.HUNT_DEEP_WPN_REQ,
         current: 0,
         met: false,
       },
     ]);
-    expect(result.costs).toEqual([{ res: "energy", amount: GAME_DATA.config.HUNT_DEEP_ENERGY }]);
+    expect(result.costs).toEqual([{ res: "energy", amount: TEST_CONTENT.config.HUNT_DEEP_ENERGY }]);
     expect(result.odds).not.toBeNull();
   });
 
   it("rejects unaffordable costs even when requirements pass", () => {
-    const result = quote("hunt_pack", { energy: GAME_DATA.config.HUNT_PACK_ENERGY - 1 });
+    const result = quote("hunt_pack", { energy: TEST_CONTENT.config.HUNT_PACK_ENERGY - 1 });
     expect(result.available).toBe(false);
     expect(result.reason).toBe("cannot afford energy");
   });
@@ -139,10 +139,10 @@ describe("resolveActionQuote", () => {
 
   it("resolves menu actions to their target phase", () => {
     const result = quote("hub_yard");
-    expect(result.menuTarget).toBe(GAME_DATA.phases.yard_root);
+    expect(result.menuTarget).toBe(TEST_CONTENT.phases.yard_root);
     expect(result.costs).toEqual([]);
     expect(result.odds).toBeNull();
-    expect(quote("hub_mission").menuTarget).toBe(GAME_DATA.phases.mission_board);
+    expect(quote("hub_mission").menuTarget).toBe(TEST_CONTENT.phases.mission_board);
   });
 
   it("resolves a normalized plugin action through the same rules", () => {
@@ -180,7 +180,7 @@ describe("resolveActionQuote", () => {
     const result = resolveActionQuote({
       actionId: "bad",
       state: makeState(),
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       rules: rules(),
       registry,
     });
@@ -197,7 +197,7 @@ describe("resolveActionQuote", () => {
       resolveActionQuote({
         actionId: id,
         state,
-        config: GAME_DATA.config,
+        config: TEST_CONTENT.config,
         rules: rules(),
         registry,
       });
@@ -222,7 +222,7 @@ describe("parseActionDef", () => {
 });
 
 describe("resolveYardQuote", () => {
-  const item = GAME_DATA.yard.exo!;
+  const item = TEST_CONTENT.yard.exo!;
 
   it("offers an unowned, affordable item", () => {
     const quote = resolveYardQuote({ itemKey: "exo", item, state: makeState({ flux: item.cost }) });
@@ -266,9 +266,9 @@ describe("resolveYardQuote", () => {
 });
 
 describe("resolveMissionQuote", () => {
-  const contract = GAME_DATA.missions.supply_delivery!;
-  const locked = GAME_DATA.missions.vip_escort!;
-  const route = GAME_DATA.missions.supply_run!;
+  const contract = TEST_CONTENT.missions.supply_delivery!;
+  const locked = TEST_CONTENT.missions.vip_escort!;
+  const route = TEST_CONTENT.missions.supply_run!;
 
   it("offers an affordable contract and shows its price and pay", () => {
     const quote = resolveMissionQuote({ mission: contract, state: makeState({ fuel: 10 }) });
@@ -328,7 +328,7 @@ describe("control quote producers", () => {
   it("prices travel from engine tier and gates it on Fuel and permission", () => {
     const rich = resolveTravelQuote({
       state: makeState({ engineTier: 2, fuel: 7 }),
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       allowed: true,
     });
     expect(rich).toMatchObject({
@@ -340,14 +340,14 @@ describe("control quote producers", () => {
     expect(
       resolveTravelQuote({
         state: makeState({ fuel: 0 }),
-        config: GAME_DATA.config,
+        config: TEST_CONTENT.config,
         allowed: true,
       }),
     ).toMatchObject({ available: false, reason: "cannot afford fuel" });
     expect(
       resolveTravelQuote({
         state: makeState({ fuel: 99 }),
-        config: GAME_DATA.config,
+        config: TEST_CONTENT.config,
         allowed: false,
       }),
     ).toMatchObject({ available: false, reason: "not allowed" });
@@ -374,27 +374,27 @@ describe("control quote producers", () => {
     const preset = rules("normal");
     const base = resolveDesperateQuote({
       state: makeState({ hull: 10 }),
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       rules: preset,
       allowed: true,
     });
     expect(base).toMatchObject({
       source: "desperate",
-      costs: [{ res: "hull", amount: GAME_DATA.config.DESPERATE_HULL_COST }],
-      gains: [{ res: "fuel", amount: GAME_DATA.config.DESPERATE_FUEL_YIELD }],
+      costs: [{ res: "hull", amount: TEST_CONTENT.config.DESPERATE_HULL_COST }],
+      gains: [{ res: "fuel", amount: TEST_CONTENT.config.DESPERATE_FUEL_YIELD }],
       available: true,
     });
     const raised = resolveDesperateQuote({
       state: makeState({ hull: 10 }),
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       rules: { ...preset, desperateHullCostDelta: 3 },
       allowed: true,
     });
-    expect(raised.costs[0]?.amount).toBe(GAME_DATA.config.DESPERATE_HULL_COST + 3);
+    expect(raised.costs[0]?.amount).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST + 3);
     expect(
       resolveDesperateQuote({
-        state: makeState({ hull: GAME_DATA.config.DESPERATE_HULL_COST }),
-        config: GAME_DATA.config,
+        state: makeState({ hull: TEST_CONTENT.config.DESPERATE_HULL_COST }),
+        config: TEST_CONTENT.config,
         rules: preset,
         allowed: true,
       }).available,
@@ -405,19 +405,19 @@ describe("control quote producers", () => {
     const engine = resolveForgeQuote({
       tierKey: "engineTier",
       state: makeState({ flux: 15, fuel: 5 }),
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       allowed: true,
     });
     expect(engine).toMatchObject({
       source: "forge",
       id: "forge_engine",
-      costs: [{ res: "flux", amount: GAME_DATA.config.FORGE_BASE_FLUX_COST }],
+      costs: [{ res: "flux", amount: TEST_CONTENT.config.FORGE_BASE_FLUX_COST }],
       available: true,
     });
     expect(engine.requirements).toEqual([
       {
         key: "fuel",
-        required: GAME_DATA.config.TRAVEL_BASE_FUEL_COST + GAME_DATA.config.TRAVEL_TIER_MULT,
+        required: TEST_CONTENT.config.TRAVEL_BASE_FUEL_COST + TEST_CONTENT.config.TRAVEL_TIER_MULT,
         current: 5,
         met: true,
       },
@@ -426,17 +426,17 @@ describe("control quote producers", () => {
     const weapon = resolveForgeQuote({
       tierKey: "weaponTier",
       state: makeState({ flux: 15, weaponTier: 1 }),
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       allowed: true,
     });
-    expect(weapon.costs[0]?.amount).toBe(2 * GAME_DATA.config.FORGE_BASE_FLUX_COST);
+    expect(weapon.costs[0]?.amount).toBe(2 * TEST_CONTENT.config.FORGE_BASE_FLUX_COST);
     expect(weapon.requirements).toEqual([]);
 
     expect(
       resolveForgeQuote({
         tierKey: "weaponTier",
-        state: makeState({ flux: 999, weaponTier: GAME_DATA.config.MAX_TIER }),
-        config: GAME_DATA.config,
+        state: makeState({ flux: 999, weaponTier: TEST_CONTENT.config.MAX_TIER }),
+        config: TEST_CONTENT.config,
         allowed: true,
       }),
     ).toMatchObject({ available: false, reason: "maxed", costs: [] });

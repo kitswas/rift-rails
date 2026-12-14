@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { Registry } from "../src/game/registry";
 import { MAX_ARRAY_LEN, MAX_IMPORT_CHARS, PLUGIN_STORAGE_BUDGET } from "../src/game/policy";
@@ -12,19 +12,19 @@ import { Voyage } from "../src/game/voyage";
 
 function makeVoyage() {
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
   return new Voyage(
     new Registry(),
-    GAME_DATA.config,
+    TEST_CONTENT.config,
     conduit,
-    new DifficultyModule({ presets: GAME_DATA.difficulties, config: GAME_DATA.config }),
+    new DifficultyModule({ presets: TEST_CONTENT.difficulties, config: TEST_CONTENT.config }),
   );
 }
 
@@ -271,7 +271,7 @@ describe("legacy voyage payload", () => {
 
     voyage.loadState(migrated);
     expect(voyage.state.difficulty).toBe("normal");
-    expect(voyage.state.hull).toBeLessThanOrEqual(GAME_DATA.config.MAX_HULL);
+    expect(voyage.state.hull).toBeLessThanOrEqual(TEST_CONTENT.config.MAX_HULL);
     // The empty test registry cannot resolve the saved Realm or sector ids.
     expect(voyage.state.dimId).toBe("hub");
     expect(voyage.state.dimName).toBe("Scrapyard Outpost");

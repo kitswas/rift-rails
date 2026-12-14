@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import type { TransitionFXService } from "../src/game/fx";
 import { PhaseMachine, type PhaseMachineDeps, type PhaseNames } from "../src/game/phaseMachine";
 import type { Registry } from "../src/game/registry";
@@ -71,7 +71,7 @@ function makeMachine(options: MachineOptions = {}) {
       missionComplete: null,
       missionAbandoned: { id: "m1", label: "Supply Run" },
     })),
-    getMaxHull: vi.fn(() => GAME_DATA.config.MAX_HULL),
+    getMaxHull: vi.fn(() => TEST_CONTENT.config.MAX_HULL),
     evaluateSurvival: vi.fn(() => options.survival ?? null),
   };
   const fxCallbacks = options.fxCallbacks ?? "both";

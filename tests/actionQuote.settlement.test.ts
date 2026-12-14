@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { parseActionDef } from "../src/game/pluginDefs";
 import { Registry } from "../src/game/registry";
@@ -48,11 +48,11 @@ function makeRegistry(): Registry {
 const REGISTRY = makeRegistry();
 const CONDUIT = (() => {
   const conduit = new ConduitDeck({
-    runway: GAME_DATA.runway,
-    sectorPoolCounts: GAME_DATA.sectorPoolCounts,
-    waypointHubInterval: GAME_DATA.config.WAYPOINT_HUB_INTERVAL,
-    adjectives: GAME_DATA.procedural.adjectives,
-    nouns: GAME_DATA.procedural.nouns,
+    runway: TEST_CONTENT.runway,
+    sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    waypointHubInterval: TEST_CONTENT.config.WAYPOINT_HUB_INTERVAL,
+    adjectives: TEST_CONTENT.procedural.adjectives,
+    nouns: TEST_CONTENT.procedural.nouns,
     random: () => 0.5,
   });
   conduit.init();
@@ -60,21 +60,21 @@ const CONDUIT = (() => {
 })();
 
 const DIFFICULTY = new DifficultyModule({
-  presets: GAME_DATA.difficulties,
-  config: GAME_DATA.config,
-  baselineSectorPoolCounts: GAME_DATA.sectorPoolCounts,
+  presets: TEST_CONTENT.difficulties,
+  config: TEST_CONTENT.config,
+  baselineSectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
 });
 
-const ACTION_IDS: ActionId[] = [...Object.keys(GAME_DATA.actions), PLUGIN_ACTION.id];
+const ACTION_IDS: ActionId[] = [...Object.keys(TEST_CONTENT.actions), PLUGIN_ACTION.id];
 
 function makeVoyage(overrides: Partial<SaveState>, seed: number): Voyage {
   const initial: SaveState = {
-    ...createInitialState(GAME_DATA.config),
+    ...createInitialState(TEST_CONTENT.config),
     phase: "ENCOUNTER",
     dimId: "hub",
     ...overrides,
   };
-  return new Voyage(REGISTRY, GAME_DATA.config, CONDUIT, DIFFICULTY, initial, {
+  return new Voyage(REGISTRY, TEST_CONTENT.config, CONDUIT, DIFFICULTY, initial, {
     random: mulberry32(seed),
   });
 }
@@ -96,10 +96,10 @@ type LegacyResult =
  * the quote path - kept only for this proof.
  */
 function legacyActualCost(voyage: Voyage, rule: ActionRule): number {
-  const raw = rule.amount(voyage.state, GAME_DATA.config, voyage.getDifficultyRules());
+  const raw = rule.amount(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
   const exoName = REGISTRY.getYardItem("exo")?.name;
   if (rule.res === "hull" && voyage.state.module === exoName) {
-    return Math.round(raw * GAME_DATA.config.EXO_DMG_MULT);
+    return Math.round(raw * TEST_CONTENT.config.EXO_DMG_MULT);
   }
   return raw;
 }
@@ -224,13 +224,13 @@ describe("quote settlement differential proof", () => {
       const actionId = pick(ACTION_IDS);
       const overrides: Partial<SaveState> = {
         dimId: pick(DIMS),
-        hull: Math.floor(rng() * (GAME_DATA.config.MAX_HULL + 1)),
+        hull: Math.floor(rng() * (TEST_CONTENT.config.MAX_HULL + 1)),
         fuel: Math.floor(rng() * 41),
         flux: Math.floor(rng() * 41),
         rep: Math.floor(rng() * 6),
         energy: Math.floor(rng() * 6),
-        engineTier: Math.floor(rng() * (GAME_DATA.config.MAX_TIER + 1)),
-        weaponTier: Math.floor(rng() * (GAME_DATA.config.MAX_TIER + 1)),
+        engineTier: Math.floor(rng() * (TEST_CONTENT.config.MAX_TIER + 1)),
+        weaponTier: Math.floor(rng() * (TEST_CONTENT.config.MAX_TIER + 1)),
         module: pick(MODULES),
         crew: pick(CREWS),
         difficulty: pick(DIFFICULTIES),
@@ -238,7 +238,7 @@ describe("quote settlement differential proof", () => {
       const seed = Math.floor(rng() * 2 ** 31);
 
       const legacyVoyage = makeVoyage(overrides, seed);
-      const legacy = legacyExecuteAction(actionId, legacyVoyage, GAME_DATA.config);
+      const legacy = legacyExecuteAction(actionId, legacyVoyage, TEST_CONTENT.config);
 
       const quoteVoyage = makeVoyage(overrides, seed);
       const quote: ActionQuote = quoteVoyage.getQuote(actionId);

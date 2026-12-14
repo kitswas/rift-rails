@@ -36,7 +36,7 @@ export function isDifficultyId(value: unknown): value is DifficultyId {
 }
 
 /**
- * Overrides applied to a Voyage. Omitted fields keep the GAME_DATA.config
+ * Overrides applied to a Voyage. Omitted fields keep the content config
  * defaults, so Standard is the untouched game.
  */
 export interface DifficultyPreset {

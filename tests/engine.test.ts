@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SoundFXService } from "../src/game/audio";
 import { ConduitDeck } from "../src/game/conduit";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { DifficultyModule } from "../src/game/difficulty";
 import { EngineService } from "../src/game/engine";
 import type { EngineDeps } from "../src/game/engine";
@@ -11,6 +11,8 @@ import { contentRegistry } from "./helpers/contentRegistry";
 import { SaveSystem } from "../src/game/save";
 import type { Phase } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
+
+const GAME_DATA = TEST_CONTENT;
 
 interface LogEntry {
   msg: string;

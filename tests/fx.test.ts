@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { GAME_DATA } from "../src/game/data";
+import { TEST_CONTENT } from "./helpers/content";
 import { TransitionFXService } from "../src/game/fx";
 
 describe("TransitionFXService reduced motion", () => {
@@ -19,10 +19,10 @@ describe("TransitionFXService reduced motion", () => {
       updateAmbientTheme: vi.fn(),
     };
     const fx = new TransitionFXService({
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       themes: {
         getTheme: () => undefined,
-        getDefaultTheme: () => GAME_DATA.procedural.defaultTheme,
+        getDefaultTheme: () => TEST_CONTENT.procedural.defaultTheme,
       },
       sound,
       vibrate,
@@ -44,8 +44,8 @@ describe("TransitionFXService reduced motion", () => {
     expect(bridge.className).toBe("");
     expect(canvas.className).toBe("");
     expect(timers.map(({ delay }) => delay)).toEqual([
-      GAME_DATA.config.JUMP_CHARGE_MS,
-      GAME_DATA.config.JUMP_TOTAL_MS,
+      TEST_CONTENT.config.JUMP_CHARGE_MS,
+      TEST_CONTENT.config.JUMP_TOTAL_MS,
     ]);
 
     timers[0]?.callback();
@@ -67,10 +67,10 @@ describe("TransitionFXService reduced motion", () => {
     const canvas = document.createElement("canvas");
     const cancelFrame = vi.fn();
     const fx = new TransitionFXService({
-      config: GAME_DATA.config,
+      config: TEST_CONTENT.config,
       themes: {
         getTheme: () => undefined,
-        getDefaultTheme: () => GAME_DATA.procedural.defaultTheme,
+        getDefaultTheme: () => TEST_CONTENT.procedural.defaultTheme,
       },
       sound: {
         init: vi.fn(),

@@ -1,6 +1,6 @@
 // Action quotes: the single, pure resolution of what an action offers before
 // it is taken. Every number comes from the pre-action state snapshot; nothing
-// here mutates state, draws randomness, touches the DOM or reads GAME_DATA.
+// here mutates state, draws randomness, touches the DOM or reads global content.
 import type { DifficultyRules } from "./difficulty";
 import type { Registry } from "./registry";
 import type {
