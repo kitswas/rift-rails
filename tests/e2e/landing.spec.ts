@@ -52,6 +52,22 @@ test.describe("redesigned landing page", () => {
     expect(await animation()).toBe("none");
   });
 
+  test("returns to a full-width title board from the departure manifest", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto("/");
+    await page.locator("#btn-new-game").click();
+    await expect(page.locator("#departure-screen")).toBeVisible();
+    await page.locator("#btn-back-to-title").click();
+    await expect(page.locator("#start-screen")).toBeVisible();
+    // The title board fills the viewport: an inline display:flex used to turn it
+    // into a narrow row of squeezed text.
+    const box = await page.locator("#start-screen .title-bulkhead").boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(1100);
+    expect(await page.locator("#start-screen").evaluate((n) => getComputedStyle(n).display)).toBe(
+      "block",
+    );
+  });
+
   test("reflows bulkhead documents at small and large widths", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.goto("/");

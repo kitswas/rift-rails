@@ -82,7 +82,7 @@ function showDeparture(visible: boolean): void {
   const departure = el("departure-screen");
   const start = el("start-screen");
   if (departure) departure.hidden = !visible;
-  if (start) start.style.display = visible ? "none" : "flex";
+  if (start) start.style.display = visible ? "none" : "";
   if (!visible) {
     btn("btn-new-game")?.focus();
     return;
@@ -916,7 +916,7 @@ const deps: EngineDeps = {
   lockUI: () => el("right-panel")?.classList.add(content.dom.classes.lockedUI),
   showStarted: (started) => {
     const start = el("start-screen");
-    if (start) start.style.display = started ? "none" : "flex";
+    if (start) start.style.display = started ? "none" : "";
     const game = el("game-container");
     if (game) game.style.display = started ? "flex" : "none";
   },
