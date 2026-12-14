@@ -6,7 +6,7 @@ import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
 import { renderShopEntry } from "./shopEntry";
 
-/** Content slices the renderer reads; main.ts passes them from GAME_DATA. */
+/** Content slices the renderer reads; main.ts passes them from the content graph. */
 export type RenderContent = Pick<GameData, "dom" | "text" | "config">;
 
 export interface RenderDeps {

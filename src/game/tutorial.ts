@@ -65,7 +65,7 @@ export function createTutorial(deps: TutorialDeps): TutorialModule {
 export const MENTOR_SEEN_KEY = "rift.tutorial.mentor.seen";
 const ESCORT_MISSION_ID = "corvus-tutorial:escort-corvus";
 
-/** Content slices the mentor steps read; supplied by main.ts from GAME_DATA. */
+/** Content slices the mentor steps read; supplied by main.ts from the content graph. */
 interface MentorContent {
   astro: YardItem;
   phases: GamePhaseNames;
@@ -197,7 +197,7 @@ export interface MentorDeps {
   bus: { on(event: string, cb: (payload: unknown) => void): void };
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   highlightClass: string;
-  /** Yard and phase content the steps reference; main.ts passes them from GAME_DATA. */
+  /** Yard and phase content the steps reference; main.ts passes them from the content graph. */
   content: Pick<GameData, "yard" | "phases">;
   /** Fires once when the tutorial session completes. */
   onFinish?: () => void;

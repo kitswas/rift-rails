@@ -11,7 +11,7 @@ export interface MenuDeps {
   voyage: Pick<Voyage, "getSnapshot">;
   registry: Pick<Registry, "getMission" | "getYardItem">;
   getQuote: (actionId: ActionId) => ActionQuote;
-  /** Content slices the menu renders with; main.ts passes them from GAME_DATA. */
+  /** Content slices the menu renders with; main.ts passes them from the content graph. */
   content: Pick<GameData, "text" | "resources" | "phases">;
 }
 
