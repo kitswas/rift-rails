@@ -94,6 +94,15 @@ describe("validatePluginRegistry", () => {
       validatePluginRegistry({ version: 1, plugins: [{ ...makeEntry(), hidden: "yes" }] }),
     ).toBeNull();
   });
+
+  it("accepts the optional sessionOnly flag and rejects a non-boolean one", () => {
+    const raw = makeRegistry();
+    raw.plugins[0]!.sessionOnly = true;
+    expect(validatePluginRegistry(raw)?.plugins[0]?.sessionOnly).toBe(true);
+    expect(
+      validatePluginRegistry({ version: 1, plugins: [{ ...makeEntry(), sessionOnly: "yes" }] }),
+    ).toBeNull();
+  });
 });
 
 describe("cargoPlugins", () => {

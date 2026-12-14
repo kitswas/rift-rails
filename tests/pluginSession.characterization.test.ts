@@ -271,8 +271,8 @@ afterEach(() => {
 
 describe("boot membership", () => {
   it("mounts exactly the stored enabled ids", async () => {
-    // P4 removed the tutorial id filter: a stored id is a normal member at boot.
-    // Session-only exclusion applies to attach(..., { persist: false }), below.
+    // A stored id is a normal member at boot unless its registry entry is
+    // sessionOnly (registry data; covered in pluginSession.test.ts).
     localStorage.setItem(ENABLED_KEY, JSON.stringify(["boot-stored", TUTORIAL_PLUGIN_ID]));
     const zips = new Map<string, ArrayBuffer>([
       ["boot-stored", await makeZip("boot-stored")],

@@ -93,6 +93,7 @@ for (const id of ids) {
     description: meta.description,
     defaultEnabled: meta.defaultEnabled,
     ...(meta.hidden === true ? { hidden: true } : {}),
+    ...(meta.sessionOnly === true ? { sessionOnly: true } : {}),
     source: `./${id}.zip`,
     sha256: createHash("sha256").update(buffer).digest("hex"),
     bytes: buffer.length,

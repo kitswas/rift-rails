@@ -159,6 +159,53 @@ describe("PluginSession membership", () => {
     expect(session.view("session-only").running).toBe(false);
   });
 
+  it("keeps session-only registry ids out of durable membership", async () => {
+    const storage = fakeStorage({
+      [ENABLED_KEY]: JSON.stringify(["session-only", "durable"]),
+    });
+    const active = new Set<string>();
+    const loads: string[] = [];
+    let nextMount = "";
+    const registry = [{ ...entry("session-only"), sessionOnly: true }, entry("durable")];
+    const session = makeSession({
+      storage,
+      registry,
+      mounter: stubMounter({
+        isPluginActive: (id) => active.has(id),
+        loadZip: async () => {
+          loads.push(nextMount);
+          active.add(nextMount);
+          return { id: nextMount };
+        },
+        disable: (id) => active.delete(id),
+      }),
+    });
+
+    nextMount = "durable";
+    expect(await session.boot({ version: 1, plugins: registry })).toEqual(["durable"]);
+    expect(loads).toEqual(["durable"]);
+    expect(JSON.parse(storage.map.get(ENABLED_KEY) ?? "[]")).toEqual(["durable"]);
+    expect(session.enabledForSave()).toEqual(["durable"]);
+
+    // The tutorial still mounts it for the session, without writing the key.
+    nextMount = "session-only";
+    await session.attach("session-only", new ArrayBuffer(8), { persist: false });
+    expect(active.has("session-only")).toBe(true);
+    expect(JSON.parse(storage.map.get(ENABLED_KEY) ?? "[]")).toEqual(["durable"]);
+  });
+
+  it("filters session-only ids out of a saved enabled list on resume", async () => {
+    const storage = fakeStorage({ [ENABLED_KEY]: JSON.stringify(["session-only"]) });
+    const session = makeSession({
+      storage,
+      registry: [{ ...entry("session-only"), sessionOnly: true }, entry("durable")],
+    });
+
+    await session.resume({ enabledPlugins: ["session-only", "durable"] });
+
+    expect(session.enabled).toEqual(["durable"]);
+  });
+
   it("persists an attach unless told otherwise", async () => {
     const storage = fakeStorage();
     const session = makeSession({
