@@ -10,9 +10,7 @@ import { Registry } from "../../src/game/registry";
 import type {
   ActionId,
   DifficultyId,
-  GameAction,
   GameData,
-  NodeDefinition,
   Phase,
   SaveState,
   TierKey,
@@ -98,23 +96,6 @@ export interface BalanceOptions {
   difficulty?: DifficultyId;
 }
 
-function createRegistry(content: GameData): Registry {
-  const registry = new Registry();
-  for (const [id, def] of Object.entries(content.actions)) {
-    registry.registerAction(id, def as GameAction);
-  }
-  for (const node of Object.values(content.nodes)) {
-    registry.registerNode(node.id, node as NodeDefinition);
-  }
-  for (const [id, item] of Object.entries(content.yard)) {
-    registry.registerYardItem(id, item);
-  }
-  for (const [id, mission] of Object.entries(content.missions)) {
-    registry.registerMission(id, mission);
-  }
-  return registry;
-}
-
 type EngineFX = NonNullable<EngineServiceDeps["fx"]>;
 type EngineSound = NonNullable<EngineServiceDeps["sound"]>;
 
@@ -160,7 +141,7 @@ export class BalanceDriver {
 
   constructor(options: BalanceOptions) {
     this.content = options.content;
-    this.registry = createRegistry(options.content);
+    this.registry = Registry.from(options.content);
     this.difficulty = new DifficultyModule({
       presets: this.content.difficulties,
       config: this.content.config,

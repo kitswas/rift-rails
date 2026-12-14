@@ -139,15 +139,7 @@ function renderStoryJournal(): void {
   }
 }
 
-const registry = new Registry();
-for (const [id, node] of Object.entries(GAME_DATA.nodes)) registry.registerNode(id, node);
-for (const [id, act] of Object.entries(GAME_DATA.actions)) registry.registerAction(id, act);
-for (const [id, item] of Object.entries(GAME_DATA.yard)) registry.registerYardItem(id, item);
-for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
-  registry.registerMission(id, mission);
-}
-for (const [id, cut] of Object.entries(GAME_DATA.cutscenes)) registry.registerCutscene(id, cut);
-for (const [id, th] of Object.entries(GAME_DATA.procedural.themes)) registry.registerTheme(id, th);
+const registry = Registry.from(GAME_DATA);
 
 // One difficulty module for the whole app: the departure board, the Voyage and
 // the wreck screen all read the same resolved rules.

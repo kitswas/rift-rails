@@ -2,24 +2,15 @@ import { describe, expect, it } from "vitest";
 import { ConduitDeck } from "../src/game/conduit";
 import { GAME_DATA } from "../src/game/data";
 import { DifficultyModule } from "../src/game/difficulty";
-import { Registry } from "../src/game/registry";
+import { contentRegistry } from "./helpers/contentRegistry";
 import { Voyage } from "../src/game/voyage";
 import type { VoyageHooks } from "../src/game/voyage";
-import type { GameAction, MissionDefinition } from "../src/game/types";
+import type { MissionDefinition } from "../src/game/types";
 
 // Voyage core with an injected registry (cherry-picked from try/svelte
 // tests/game.test.ts, which used the VoyageSession singleton instead).
 function makeVoyage(hooks: VoyageHooks = {}) {
-  const registry = new Registry();
-  for (const [id, def] of Object.entries(GAME_DATA.actions)) {
-    registry.registerAction(id, def as GameAction);
-  }
-  for (const node of Object.values(GAME_DATA.nodes)) {
-    registry.registerNode(node.id, node);
-  }
-  for (const [id, mission] of Object.entries(GAME_DATA.missions)) {
-    registry.registerMission(id, mission);
-  }
+  const registry = contentRegistry();
   const config = GAME_DATA.config;
   const conduit = new ConduitDeck({
     runway: GAME_DATA.runway,
@@ -509,10 +500,7 @@ describe("voyage serialize", () => {
   });
 
   it("emits onYardPurchase on a successful buy", () => {
-    const { registry, voyage } = makeVoyage();
-    const astro = GAME_DATA.yard.astro;
-    if (!astro) throw new Error("astro missing from GAME_DATA");
-    registry.registerYardItem("astro", astro);
+    const { voyage } = makeVoyage();
     const seen: string[] = [];
     voyage.hooks.onYardPurchase = (itemKey) => seen.push(itemKey);
     voyage.state.flux = 10;
@@ -522,10 +510,7 @@ describe("voyage serialize", () => {
   });
 
   it("refuses an already-owned yard item without charging Flux again", () => {
-    const { registry, voyage } = makeVoyage();
-    const astro = GAME_DATA.yard.astro;
-    if (!astro) throw new Error("astro missing from GAME_DATA");
-    registry.registerYardItem("astro", astro);
+    const { voyage } = makeVoyage();
     voyage.state.flux = 50;
     expect(voyage.buyYardItem("astro")).toBe(true);
     const spent = voyage.state.flux;
