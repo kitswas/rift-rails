@@ -47,6 +47,24 @@ describe("tabs", () => {
     Object.defineProperty(window, "innerWidth", { value: original, configurable: true });
   });
 
+  it("keeps a clicked tab active on wide layouts", () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
+    const container = document.getElementById("snap-slider")!;
+    container.scrollTo = vi.fn() as unknown as HTMLElement["scrollTo"];
+    onScrollToPane(0);
+    const tabs = getTabs();
+    expect(tabs[0]!.classList.contains("active")).toBe(true);
+    expect(tabs[0]!.getAttribute("aria-current")).toBe("true");
+    onScrollToPane(4);
+    expect(tabs[4]!.classList.contains("active")).toBe(true);
+    expect(tabs[3]!.classList.contains("active")).toBe(false);
+    onSyncTabs();
+    expect(tabs[4]!.classList.contains("active")).toBe(true);
+    expect(tabs[0]!.classList.contains("active")).toBe(false);
+    Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+  });
+
   it("scrolls without animation when reduced motion is preferred", () => {
     const originalWidth = window.innerWidth;
     const originalMatchMedia = window.matchMedia;

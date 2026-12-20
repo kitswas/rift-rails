@@ -20,11 +20,20 @@ export function getTabs(): HTMLElement[] {
     .map((id) => document.getElementById(id))
     .filter((e): e is HTMLElement => e !== null);
 }
+const activateTab = (tabs: HTMLElement[], index: number): void => {
+  tabs.forEach((tab, i) => {
+    const active = i === index;
+    tab.classList.toggle("active", active);
+    if (active) tab.setAttribute("aria-current", "true");
+    else tab.removeAttribute("aria-current");
+  });
+};
 export const onScrollToPane = (index: number): void => {
   const container = el("snap-slider");
   const panes = getPanes();
   const target = panes[index];
   if (!container || !target) return;
+  activateTab(getTabs(), index);
   const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     ? "auto"
     : "smooth";
@@ -42,6 +51,9 @@ export const onSyncTabs = (): void => {
   const panes = getPanes();
   const tabs = getTabs();
   if (!container || panes.length === 0) return;
+  if (window.innerWidth >= 900 && tabs.some((tab) => tab.classList.contains("active"))) {
+    return;
+  }
   const containerCenter = container.scrollLeft + container.clientWidth / 2;
   let closestIdx = 0;
   let minDiff = Infinity;
@@ -53,10 +65,5 @@ export const onSyncTabs = (): void => {
       closestIdx = idx;
     }
   });
-  tabs.forEach((tab, i) => {
-    const active = i === closestIdx;
-    tab.classList.toggle("active", active);
-    if (active) tab.setAttribute("aria-current", "true");
-    else tab.removeAttribute("aria-current");
-  });
+  activateTab(tabs, closestIdx);
 };
