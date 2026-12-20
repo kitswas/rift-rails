@@ -2889,6 +2889,19 @@ button:disabled {
 }
 
 @media (max-width: 600px) {
+  #hud-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  #hud-bar .hud-cell {
+    grid-column: span 2;
+    min-width: 0;
+  }
+
+  #hud-bar .hud-cell:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
   .start-card {
     padding: 18px;
   }
