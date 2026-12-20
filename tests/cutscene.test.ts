@@ -156,6 +156,31 @@ describe("interactive story dialogue", () => {
     expect((document.getElementById("cutscene-btn-b") as HTMLButtonElement).hidden).toBe(true);
   });
 
+  it("chooses B from the keyboard", () => {
+    const engine = makeEngine(makeVoyage());
+    let selected = -1;
+    engine.playStory(makeScene(), (choiceIndex) => {
+      selected = choiceIndex;
+    });
+    engine.trapFocus(new KeyboardEvent("keydown", { key: "b" }));
+    expect(selected).toBe(1);
+    expect(document.getElementById("cutscene-overlay")?.hidden).toBe(true);
+  });
+
+  it("ignores B when only A is shown and chooses A from the keyboard", () => {
+    const engine = makeEngine(makeVoyage());
+    let selected = -1;
+    engine.playStory(makeScene(1), (choiceIndex) => {
+      selected = choiceIndex;
+    });
+    engine.trapFocus(new KeyboardEvent("keydown", { key: "b" }));
+    expect(selected).toBe(-1);
+    expect(document.getElementById("cutscene-overlay")?.hidden).toBe(false);
+    engine.trapFocus(new KeyboardEvent("keydown", { key: "a" }));
+    expect(selected).toBe(0);
+    expect(document.getElementById("cutscene-overlay")?.hidden).toBe(true);
+  });
+
   it("renders the actor-verb-target chain line and logs it as backlog", () => {
     const logs: { text: string; cls?: string }[] = [];
     const engine = makeEngine(makeVoyage(), new Registry(), undefined, logs);

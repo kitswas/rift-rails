@@ -94,6 +94,15 @@ export class CutsceneEngine {
   trapFocus(event: Event): void {
     if (!this.activeCutscene) return;
     const kb = event as KeyboardEvent;
+    if (typeof kb.key === "string") {
+      const key = kb.key.toLowerCase();
+      if ((key === "a" || key === "b") && !kb.altKey && !kb.ctrlKey && !kb.metaKey) {
+        if (key === "b" && this.el("cutsceneBtnB")?.hidden) return;
+        event.preventDefault();
+        this.advance(key === "a" ? 0 : 1);
+        return;
+      }
+    }
     if (kb.key === "Tab") {
       event.preventDefault();
       const focusables = ["cutsceneBtnA", "cutsceneBtnB"]
