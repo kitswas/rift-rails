@@ -938,7 +938,10 @@ const deps: EngineDeps = {
     return value || null;
   },
   scrollEncounterChoices: () => {
-    el("encounter-choices")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    el("encounter-choices")?.scrollIntoView({
+      behavior: reducedMotionQuery.matches ? "auto" : "smooth",
+      block: "nearest",
+    });
   },
   showNavScreen,
   schedule,

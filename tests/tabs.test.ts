@@ -46,4 +46,21 @@ describe("tabs", () => {
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
     Object.defineProperty(window, "innerWidth", { value: original, configurable: true });
   });
+
+  it("scrolls without animation when reduced motion is preferred", () => {
+    const originalWidth = window.innerWidth;
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "innerWidth", { value: 500, configurable: true });
+    window.matchMedia = ((query: string) => ({
+      ...originalMatchMedia(query),
+      matches: query === "(prefers-reduced-motion: reduce)",
+    })) as typeof window.matchMedia;
+    const pane = document.getElementById("pane-sensors")!;
+    const scrollIntoView = vi.fn();
+    pane.scrollIntoView = scrollIntoView as unknown as HTMLElement["scrollIntoView"];
+    onScrollToPane(1);
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ behavior: "auto" }));
+    Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+    window.matchMedia = originalMatchMedia;
+  });
 });

@@ -25,13 +25,16 @@ export const onScrollToPane = (index: number): void => {
   const panes = getPanes();
   const target = panes[index];
   if (!container || !target) return;
+  const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
   if (window.innerWidth >= 900) {
     const targetLeft = target.offsetLeft - container.offsetLeft;
     const targetCenter = targetLeft + target.offsetWidth / 2;
     const scrollPos = targetCenter - container.clientWidth / 2;
-    container.scrollTo({ left: scrollPos, behavior: "smooth" });
+    container.scrollTo({ left: scrollPos, behavior });
   } else {
-    target.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    target.scrollIntoView({ behavior, inline: "center", block: "nearest" });
   }
 };
 export const onSyncTabs = (): void => {
