@@ -14,6 +14,7 @@
 - [Design.md](Design.md) - core UI design rules.
 - [Developer notes](docs/DEVELOPER-NOTES.md) - the energy and sector economy design intent.
 - [Difficulty](docs/DIFFICULTY.md) - presets, tuning levers, and how to measure them.
+- [Measurement harness](docs/MEASUREMENT.md) - deterministic UI metric and screenshot snapshots for before/after comparison.
 - [Artwork-rules.md](Artwork-rules.md) - SVG and diorama art rules.
 - [Audio-rules.md](Audio-rules.md) - sound rules.
 - [Storyline plugins](docs/STORYLINE-PLUGINS.md) - author branching `actor verb target` stories as opt-in plugins.
@@ -34,6 +35,8 @@ pnpm check:glossary && pnpm check:worker
 pnpm test:e2e
 pnpm test:mutation # Stryker pilot over src/game/odds.ts and src/ui/cratePacking.ts
 pnpm balance      # headless player-model balance report; see docs/DIFFICULTY.md
+pnpm measure --label <name> # UI metric and screenshot snapshot; see docs/MEASUREMENT.md
+pnpm measure:compare <before> <after> # metric deltas and screenshot pairs
 pnpm build        # output in dist/
 ```
 
