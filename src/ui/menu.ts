@@ -4,6 +4,7 @@ import type { Voyage } from "../game/voyage";
 import type { ActionId, DeepReadonly, GameData } from "../game/types";
 import type { ActionQuote, QuoteAmount, QuoteRequirement, QuoteStatus } from "../game/actionQuote";
 import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
+import { actionTrait, traitGlyph, traitLabel } from "../game/requests";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
@@ -35,6 +36,8 @@ interface ActionTicket {
   odds: number | null;
   fail: string | null;
   req: string | null;
+  /** Visual trait mark, only on encounter tickets while a Realm Request is open. */
+  trait: { glyph: string; key: string; ariaLabel: string } | null;
 }
 
 function span(cls: string, ...children: (Node | string)[]): HTMLSpanElement {
@@ -56,7 +59,16 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
   if (parts.fail) chips.append(chip("fail", parts.fail));
   if (parts.req) chips.append(chip("req", parts.req));
 
-  const body = span("action-body", span("action-name", parts.name), chips);
+  const head = span("action-head");
+  if (parts.trait) {
+    const mark = span("action-trait", parts.trait.glyph);
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", parts.trait.ariaLabel);
+    mark.dataset.trait = parts.trait.key;
+    head.append(mark);
+  }
+  head.append(span("action-name", parts.name));
+  const body = span("action-body", head, chips);
   button.classList.add("action-ticket");
   if (parts.odds === null) {
     button.replaceChildren(body);
@@ -160,6 +172,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
         const prodStrs = quote.gains.map((gain) =>
           text.formatResVal(gain.amount, resources[gain.res] ?? gain.res),
         );
+        const traitKey = snap.realmRequest ? (actionTrait(actId) ?? quote.label) : null;
         renderActionTicket(b, {
           name: quote.label,
           costs: costStrs,
@@ -167,6 +180,14 @@ export function createMenu(deps: MenuDeps): MenuModule {
           odds,
           fail,
           req: reqStrs.length ? reqStrs.join(", ") : null,
+          trait:
+            traitKey === null
+              ? null
+              : {
+                  glyph: traitGlyph(traitKey),
+                  key: traitKey,
+                  ariaLabel: `${text.traitMarkLabel}: ${traitLabel(traitKey)}`,
+                },
         });
         b.disabled = !quote.available;
       }

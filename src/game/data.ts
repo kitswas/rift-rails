@@ -355,6 +355,15 @@ export function buildGameData(overrides?: {
     wreckKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED",
     briefTitle: "Realm Request",
     briefClueLabel: "Clue",
+    traitMarkLabel: "Trait",
+    formatBriefProblem: (problem) => {
+      const lines: Record<string, string> = {
+        supply: "The works here want a steady hand.",
+        beasts: "Something wild wants dealing with.",
+        ruins: "Old salvage wants pulling clear.",
+      };
+      return lines[problem] ?? "A local request waits for an answer.";
+    },
     briefStepLabel: "Step",
     briefResolvedLabel: "Resolved",
     chapterTitle: "Chapter Summary",

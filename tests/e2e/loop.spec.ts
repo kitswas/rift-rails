@@ -181,7 +181,15 @@ test.describe("Realm Request Brief", () => {
     await expect(slot.locator(".brief")).toBeVisible();
     await expect(slot.getByRole("heading", { name: "Realm Request" })).toBeVisible();
     await expect(slot.locator(".brief-kicker")).toContainText("Supply Site");
-    await expect(slot.locator(".trait-chip")).not.toBeEmpty();
+    const clue = slot.locator(".trait-glyph");
+    await expect(clue).toBeVisible();
+    await expect(clue).toHaveAttribute("aria-label", /^Clue: /);
+    await expect(slot.locator(".brief-problem")).not.toBeEmpty();
+    await expect(slot.locator(".trait-chip")).toHaveCount(0);
+    const clueTrait = await clue.getAttribute("data-trait");
+    expect(clueTrait).toBeTruthy();
+    // The clue is a glyph mark, not written hint text.
+    expect((await slot.innerText()).toLowerCase()).not.toContain((clueTrait ?? "").toLowerCase());
     const step = slot.locator(".brief-step");
     await expect(step).toBeVisible();
     await expect(step).toHaveText("1");
@@ -214,6 +222,20 @@ test.describe("Realm Request Brief", () => {
       return nodes.map((n) => getComputedStyle(n).opacity);
     });
     expect(briefOpacity.every((value) => value === "1")).toBe(true);
+
+    // Every ticket carries a visual trait mark; exactly one matches the Brief glyph.
+    const marks = await page.locator("#encounter-choices .action-trait").evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        trait: (node as HTMLElement).dataset.trait ?? "",
+        glyph: node.textContent ?? "",
+        label: node.getAttribute("aria-label") ?? "",
+      })),
+    );
+    expect(marks.length).toBeGreaterThan(0);
+    const matching = marks.filter((mark) => mark.trait === clueTrait);
+    expect(matching).toHaveLength(1);
+    expect(matching[0]?.glyph).toBe(await clue.textContent());
+    expect(matching[0]?.label).toMatch(/^Trait: /);
 
     // Wide pane: Brief stacks above the tickets (never squeezed side by side).
     const wide = await page.evaluate(() => {

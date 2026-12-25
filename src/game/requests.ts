@@ -88,6 +88,26 @@ const TRAIT_LABELS: ReadonlyMap<string, string> = new Map([
   ["deep", "deep"],
 ]);
 
+/** One visual mark per trait: players match the mark, not a written hint. */
+const TRAIT_GLYPHS: ReadonlyMap<string, string> = new Map([
+  ["vapor", "≈"],
+  ["surface", "▤"],
+  ["iron", "▣"],
+  ["force", "✸"],
+  ["core", "◉"],
+  ["artifact", "✦"],
+  ["solitude", "⊙"],
+  ["pack", "⁂"],
+  ["deep", "▼"],
+]);
+
+const TRAIT_GLYPH_FALLBACK = "◆";
+
+/** Visual glyph for a trait key; unknown/plugin traits share the fallback mark. */
+export function traitGlyph(trait: string): string {
+  return TRAIT_GLYPHS.get(trait) ?? TRAIT_GLYPH_FALLBACK;
+}
+
 const NODE_PROBLEM_TAGS: ReadonlyMap<string, string> = new Map([
   ["hunt", "beasts"],
   ["res", "supply"],

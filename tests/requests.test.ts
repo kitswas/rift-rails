@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RequestDeck, traitLabel } from "../src/game/requests";
+import { RequestDeck, traitGlyph, traitLabel } from "../src/game/requests";
 import type {
   ArriveResult,
   ChapterState,
@@ -218,6 +218,25 @@ describe("RequestDeck.arrive determinism and shape", () => {
     expect(request.targetKey).toBeNull();
     expect(traitLabel(request.trait)).toBe(request.trait);
     expect(traitLabel("x".repeat(200)).length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
+  });
+
+  it("gives every base trait a distinct glyph and unknown traits the fallback mark", () => {
+    const base = [
+      "vapor",
+      "surface",
+      "iron",
+      "force",
+      "core",
+      "artifact",
+      "solitude",
+      "pack",
+      "deep",
+    ];
+    const glyphs = base.map((trait) => traitGlyph(trait));
+    expect(new Set(glyphs).size).toBe(base.length);
+    expect(glyphs.every((glyph) => glyph.length > 0)).toBe(true);
+    expect(traitGlyph("Salvage Melt")).toBe("◆");
+    expect(traitGlyph("")).toBe("◆");
   });
 
   it("uses getActionLabel for plugin/unknown actions and keeps base traits", () => {

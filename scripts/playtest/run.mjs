@@ -27,7 +27,7 @@ const BURN_BUTTONS = {
   module: "#btn-burn-module",
   carriage: "#btn-burn-carriage",
 };
-// Base action per Brief clue (the trait chip text); plugin actions match by id.
+// Base action per Brief clue (the clue glyph's trait data); plugin actions match by id/label.
 const TRAIT_TO_ACTION = {
   vapor: "res_siphon",
   surface: "res_harvest",
@@ -300,7 +300,7 @@ async function readEncounter(page) {
           present: true,
           title: clean(briefRoot.querySelector(".brief-title")?.textContent),
           kicker: clean(briefRoot.querySelector(".brief-kicker")?.textContent),
-          clue: clean(briefRoot.querySelector(".trait-chip")?.textContent),
+          clue: clean(briefRoot.querySelector(".trait-glyph")?.dataset.trait ?? ""),
           step: clean(briefRoot.querySelector(".brief-step")?.textContent),
           resolved: !!briefRoot.querySelector(".brief-resolved"),
         }

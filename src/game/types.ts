@@ -413,6 +413,8 @@ export interface TextStrings {
   wreckKicker: string;
   briefTitle: string;
   briefClueLabel: string;
+  traitMarkLabel: string;
+  formatBriefProblem: (problem: string) => string;
   briefStepLabel: string;
   briefResolvedLabel: string;
   chapterTitle: string;

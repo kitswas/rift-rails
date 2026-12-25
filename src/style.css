@@ -3844,47 +3844,35 @@ select,
   text-transform: uppercase;
 }
 
-.clue-row {
+.brief-ask {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
+  gap: 8px;
+  margin-top: 4px;
+  min-width: 0;
 }
 
-.clue-row li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.clue-label {
-  color: var(--text-muted);
-  font:
-    700 0.6rem ui-monospace,
-    "SF Mono",
-    monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.trait-chip {
-  display: inline-block;
-  padding: 0 5px;
+.trait-glyph {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
   border: 1px solid var(--border-bright);
   border-radius: 2px;
-  background: var(--panel-sheen);
+  background: var(--panel-sub-bg);
   color: var(--text);
   font:
-    700 0.64rem/1.6 ui-monospace,
+    700 1rem/1 ui-monospace,
     "SF Mono",
     monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
+}
+
+.brief-problem {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .brief-resolved {
@@ -3998,11 +3986,35 @@ select,
   min-width: 0;
 }
 
+.action-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .action-name {
+  min-width: 0;
   font-weight: 800;
   font-size: 0.95em;
   letter-spacing: 1px;
   text-transform: uppercase;
+}
+
+.action-trait {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-bright);
+  border-radius: 2px;
+  background: var(--panel-sub-bg);
+  color: var(--text);
+  font:
+    700 0.84rem/1 ui-monospace,
+    "SF Mono",
+    monospace;
 }
 
 .action-chips {
