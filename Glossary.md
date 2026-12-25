@@ -68,8 +68,8 @@ _Avoid_: wagon, car.
 **Crew**: People who repair the Train or help in fights.
 _Avoid_: party, companion.
 
-**Desperate Measure**: Turning Hull into Fuel when you are stuck.
-_Avoid_: strip plating, emergency refuel.
+**Burner**: What the train feeds when Fuel is short: Hull plating, an installed Module, or a Carriage.
+_Avoid_: Desperate Measure, emergency refuel.
 
 **Survey**: Spending Energy to see what you can do here.
 _Avoid_: explore, scout.

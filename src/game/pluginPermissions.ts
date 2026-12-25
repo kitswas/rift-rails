@@ -19,7 +19,10 @@ export const PLUGIN_PERMISSIONS = {
     note: "can trigger a voyage action on your behalf",
   },
   "voyage:explore": { grant: "explore", note: "can survey the current Realm" },
-  "voyage:desperate": { grant: "desperateScavenge", note: "can turn Hull into Fuel" },
+  "voyage:desperate": {
+    grant: "desperateScavenge",
+    note: "can feed Hull plating to the Burner",
+  },
   "net:fetch": { note: "can reach the network" },
 } as const satisfies Record<string, PermissionSpec>;
 

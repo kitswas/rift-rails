@@ -5,12 +5,8 @@ import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
-import {
-  resolveDesperateQuote,
-  resolveForgeQuote,
-  resolveSurveyQuote,
-  resolveTravelQuote,
-} from "./game/actionQuote";
+import type { BurnerFeedKind } from "./game/burner";
+import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "./game/actionQuote";
 import { blockedGrantPhases, PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
 import { SaveSystem } from "./game/save";
@@ -553,12 +549,7 @@ const syncUI = (): void => {
         allowed: perms.explore,
       }),
       travel,
-      desperate: resolveDesperateQuote({
-        state: s,
-        config: content.config,
-        rules: voyage.getDifficultyRules(),
-        allowed: perms.travel,
-      }),
+      burner: voyage.getBurnerOffers(),
     },
     nodeDeps,
   );
@@ -1116,7 +1107,7 @@ const phaseMachine = new PhaseMachine({
     crew: content.resources.crew ?? "crew",
   },
   classes: {
-    btnDesperate: content.dom.classes.btnDesperate,
+    btnBurner: content.dom.classes.btnBurner,
     btnTravel: content.dom.classes.btnTravel,
     btnAction: content.dom.classes.btnAction,
     logSuccess: content.dom.classes.logSuccess,
@@ -1195,7 +1186,35 @@ function bind(): void {
     });
   });
   btn("btn-travel")?.addEventListener("click", () => engine.initiateTravel());
-  btn("btn-desperate")?.addEventListener("click", () => engine.desperateScavenge());
+  const focusAfterBurner = (): void => {
+    const offers = el("burner-offers");
+    if (offers && !offers.hidden) {
+      const next = Array.from(offers.querySelectorAll<HTMLButtonElement>("button")).find(
+        (button) => !button.hidden && !button.disabled,
+      );
+      if (next) {
+        next.focus();
+        return;
+      }
+    }
+    const travel = btn("btn-travel") as HTMLButtonElement | null;
+    if (travel && !travel.disabled) {
+      travel.focus();
+      return;
+    }
+    const explore = btn("btn-explore") as HTMLButtonElement | null;
+    if (explore && !explore.disabled) explore.focus();
+  };
+  const burnButtons: Array<[string, BurnerFeedKind]> = [
+    ["btn-burn-plating", "plating"],
+    ["btn-burn-module", "module"],
+    ["btn-burn-carriage", "carriage"],
+  ];
+  for (const [id, kind] of burnButtons) {
+    btn(id)?.addEventListener("click", () => {
+      if (engine.feedBurner(kind)) focusAfterBurner();
+    });
+  }
   btn("btn-forge-engine")?.addEventListener("click", () => engine.forgeUpgrade("engineTier"));
   btn("btn-forge-weapon")?.addEventListener("click", () => engine.forgeUpgrade("weaponTier"));
   btn("btn-reset-save")?.addEventListener("click", () => {

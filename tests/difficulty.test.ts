@@ -5,7 +5,6 @@ import { DifficultyModule } from "../src/game/difficulty";
 import { contentRegistry } from "./helpers/contentRegistry";
 import type { DifficultyPreset, GameAction } from "../src/game/types";
 import { Voyage } from "../src/game/voyage";
-import { resolveDesperateQuote } from "../src/game/actionQuote";
 
 function makeModule(
   presets: Record<string, DifficultyPreset> = TEST_CONTENT.difficulties,
@@ -47,7 +46,7 @@ describe("difficulty presets", () => {
     expect(preset.huntWinRateDelta ?? 0).toBe(0);
     expect(preset.hullDamageDelta ?? 0).toBe(0);
     expect(preset.hubCostDelta ?? 0).toBe(0);
-    expect(preset.desperateHullCostDelta ?? 0).toBe(0);
+    expect(preset.burnerHullCostDelta ?? 0).toBe(0);
     expect(preset.sectorPoolCounts).toBeUndefined();
   });
 
@@ -103,23 +102,18 @@ describe("difficulty presets", () => {
     ).toBeCloseTo(base + (TEST_CONTENT.difficulties.hard.huntWinRateDelta ?? 0));
   });
 
-  it("hazard Hull damage, Hub service costs, and Desperate cost follow difficulty levers", () => {
+  it("hazard Hull damage, Hub service costs, and Burner plating cost follow difficulty levers", () => {
     const { voyage } = makeVoyage();
     const blastHull = () =>
       voyage.getQuote("maze_blast").costs.find((c) => c.res === "hull")?.amount;
     const restFlux = () => voyage.getQuote("hub_rest").costs.find((c) => c.res === "flux")?.amount;
-    const desperateHull = () =>
-      resolveDesperateQuote({
-        state: voyage.state,
-        config: TEST_CONTENT.config,
-        rules: voyage.getDifficultyRules(),
-        allowed: true,
-      }).costs.find((c) => c.res === "hull")?.amount;
+    const burnerHull = () =>
+      voyage.getBurnerOffers().find((offer) => offer.kind === "plating")?.hullCost;
 
     voyage.resetState("normal");
     expect(blastHull()).toBe(TEST_CONTENT.config.MAZE_BLAST_BASE_DMG);
     expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST);
-    expect(desperateHull()).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST);
+    expect(burnerHull()).toBe(TEST_CONTENT.config.BURNER_PLATING_HULL_COST);
 
     voyage.resetState("easy");
     expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST - 1);
@@ -127,24 +121,19 @@ describe("difficulty presets", () => {
     voyage.resetState("hard");
     expect(blastHull()).toBe(TEST_CONTENT.config.MAZE_BLAST_BASE_DMG + 2);
     expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 2);
-    expect(desperateHull()).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST);
+    expect(burnerHull()).toBe(TEST_CONTENT.config.BURNER_PLATING_HULL_COST);
   });
 
-  it("applies a Desperate Measure Hull cost delta", () => {
+  it("applies a Burner plating Hull cost delta", () => {
     const presets: Record<string, DifficultyPreset> = {
       ...TEST_CONTENT.difficulties,
-      normal: { ...TEST_CONTENT.difficulties.normal, desperateHullCostDelta: 2 },
+      normal: { ...TEST_CONTENT.difficulties.normal, burnerHullCostDelta: 2 },
     };
     const { voyage } = makeVoyage(makeModule(presets));
     voyage.resetState("normal");
-    expect(
-      resolveDesperateQuote({
-        state: voyage.state,
-        config: TEST_CONTENT.config,
-        rules: voyage.getDifficultyRules(),
-        allowed: true,
-      }).costs.find((c) => c.res === "hull")?.amount,
-    ).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST + 2);
+    expect(voyage.getBurnerOffers().find((offer) => offer.kind === "plating")?.hullCost).toBe(
+      TEST_CONTENT.config.BURNER_PLATING_HULL_COST + 2,
+    );
   });
 
   it("sector pool counts apply per difficulty on reset and restore on load", () => {

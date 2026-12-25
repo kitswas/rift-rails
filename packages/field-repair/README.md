@@ -23,8 +23,8 @@ costs nothing, and then it is gone.
 Placement matters: `afterAction` fires after an action's costs and yields
 have been applied, so this snaps back exactly the hull lost to failed hunts,
 drilling, or maze blasts. `afterJump` also covers arriving at a new realm
-already critical. A desperate scavenge is player-chosen hull sacrifice that
-fires no plugin event, so it does not fire the stabilizer on its own — the
+already critical. A Burner feed is player-chosen hull or part sacrifice that
+fires no plugin event, so it does not fire the stabilizer on its own - the
 next action or jump does.
 
 ## Balance

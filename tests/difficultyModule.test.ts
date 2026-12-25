@@ -57,7 +57,7 @@ describe("DifficultyModule", () => {
       huntWinRateDelta: 0,
       hullDamageDelta: 0,
       hubCostDelta: 0,
-      desperateHullCostDelta: 0,
+      burnerHullCostDelta: 0,
       sectorPoolCounts: BASELINE,
     });
   });
@@ -75,7 +75,7 @@ describe("DifficultyModule", () => {
       huntWinRateDelta: 0.19,
       hullDamageDelta: 0,
       hubCostDelta: -1,
-      desperateHullCostDelta: 0,
+      burnerHullCostDelta: 0,
       sectorPoolCounts: { res: 4, hunt: 3, maze: 2 },
     });
     expect(module.rules("hard")).toMatchObject({
@@ -240,7 +240,7 @@ describe("DifficultyModule properties", () => {
           huntWinRateDelta: finiteDouble,
           hullDamageDelta: finiteDouble,
           hubCostDelta: finiteDouble,
-          desperateHullCostDelta: finiteDouble,
+          burnerHullCostDelta: finiteDouble,
         }),
         (fields) => {
           const presets: Record<string, DifficultyPreset> = {
@@ -259,7 +259,7 @@ describe("DifficultyModule properties", () => {
             rules.huntWinRateDelta,
             rules.hullDamageDelta,
             rules.hubCostDelta,
-            rules.desperateHullCostDelta,
+            rules.burnerHullCostDelta,
             ...Object.values(rules.sectorPoolCounts),
           ]) {
             expect(Number.isFinite(value)).toBe(true);

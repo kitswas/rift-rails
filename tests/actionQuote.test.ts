@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   resolveActionQuote,
-  resolveDesperateQuote,
   resolveForgeQuote,
   resolveMissionQuote,
   resolveSurveyQuote,
@@ -368,37 +367,6 @@ describe("control quote producers", () => {
     expect(
       resolveSurveyQuote({ state: makeState({ energy: 0 }), exploreCost: 1, allowed: true }),
     ).toMatchObject({ available: false, reason: "cannot afford energy" });
-  });
-
-  it("prices the Desperate Measure with the difficulty delta and strict Hull gate", () => {
-    const preset = rules("normal");
-    const base = resolveDesperateQuote({
-      state: makeState({ hull: 10 }),
-      config: TEST_CONTENT.config,
-      rules: preset,
-      allowed: true,
-    });
-    expect(base).toMatchObject({
-      source: "desperate",
-      costs: [{ res: "hull", amount: TEST_CONTENT.config.DESPERATE_HULL_COST }],
-      gains: [{ res: "fuel", amount: TEST_CONTENT.config.DESPERATE_FUEL_YIELD }],
-      available: true,
-    });
-    const raised = resolveDesperateQuote({
-      state: makeState({ hull: 10 }),
-      config: TEST_CONTENT.config,
-      rules: { ...preset, desperateHullCostDelta: 3 },
-      allowed: true,
-    });
-    expect(raised.costs[0]?.amount).toBe(TEST_CONTENT.config.DESPERATE_HULL_COST + 3);
-    expect(
-      resolveDesperateQuote({
-        state: makeState({ hull: TEST_CONTENT.config.DESPERATE_HULL_COST }),
-        config: TEST_CONTENT.config,
-        rules: preset,
-        allowed: true,
-      }).available,
-    ).toBe(false);
   });
 
   it("prices forge tiers from the current tier and reports maxed", () => {

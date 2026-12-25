@@ -66,7 +66,7 @@ const PRESET_FIELDS = [
   "huntWinRateDelta",
   "hullDamageDelta",
   "hubCostDelta",
-  "desperateHullCostDelta",
+  "burnerHullCostDelta",
 ] as const;
 
 type PresetField = (typeof PRESET_FIELDS)[number];

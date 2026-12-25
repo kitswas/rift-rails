@@ -72,8 +72,8 @@ export interface DifficultyPreset {
   hullDamageDelta?: number;
   /** Added to Mission Hub service Flux costs (repairs and fuel canisters). */
   hubCostDelta?: number;
-  /** Added to Desperate Measure Hull cost. */
-  desperateHullCostDelta?: number;
+  /** Added to the Burner's Hull plating cost. */
+  burnerHullCostDelta?: number;
   /** Overrides the non-hub sector bag counts between Mission Hubs. */
   sectorPoolCounts?: Partial<Record<DimId, number>>;
 }
@@ -86,7 +86,7 @@ export interface DifficultyRules {
   readonly huntWinRateDelta: number;
   readonly hullDamageDelta: number;
   readonly hubCostDelta: number;
-  readonly desperateHullCostDelta: number;
+  readonly burnerHullCostDelta: number;
   readonly sectorPoolCounts: Partial<Record<DimId, number>>;
 }
 
@@ -231,8 +231,9 @@ export type GameConfig = {
   TRAVEL_BASE_FUEL_COST: number;
   TRAVEL_TIER_MULT: number;
   FORGE_BASE_FLUX_COST: number;
-  DESPERATE_HULL_COST: number;
-  DESPERATE_FUEL_YIELD: number;
+  BURNER_PLATING_HULL_COST: number;
+  BURNER_PLATING_FUEL: number;
+  BURNER_PART_FUEL_DIVISOR: number;
   EXO_DMG_MULT: number;
   GREENHOUSE_FUEL_YIELD: number;
   GOBLIN_HULL_YIELD: number;
@@ -361,7 +362,10 @@ export interface TextStrings {
   formatCutsceneProgress: (beat: number, total: number) => string;
   formatChainLine: (actor: string, verb: string, target: string, outcome: string) => string;
   btnJump: (cost: number) => string;
-  btnDesperate: (cost: number, yieldAmount: number) => string;
+  burnerTitle: string;
+  btnBurnPlating: (costPct: number, fuel: number) => string;
+  btnBurnModule: (itemName: string, fuel: number) => string;
+  btnBurnCarriage: (itemName: string, fuel: number) => string;
   forgeEngineName: string;
   forgeWeaponName: string;
   forgeEngineDesc: (jumpCost: number) => string;
@@ -388,7 +392,8 @@ export interface TextStrings {
   logMissionComplete?: (label: string, flux: number, rep: number) => string;
   logMissionAbandoned?: (label: string) => string;
   logMissionStep?: (label: string, done: number, total: number) => string;
-  logDesperate: string;
+  logBurnPlating: (fuel: number) => string;
+  logBurnPart: (itemName: string, fuel: number) => string;
   logDead: string;
   logStranded: string;
   formatActionBtn: (
@@ -447,7 +452,7 @@ export interface DomClasses {
   btnSuccess: string;
   btnAction: string;
   btnTravel: string;
-  btnDesperate: string;
+  btnBurner: string;
   btnNewGame: string;
   screenShake: string;
   chromaticFlash: string;

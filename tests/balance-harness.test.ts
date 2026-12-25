@@ -158,11 +158,11 @@ describe("balance harness", () => {
   it("totals applied actions across runs, tolerating missing maps", () => {
     expect(
       actionCounts([
-        { waypoint: 1, cause: "wreck", actions: { jump: 2, desperate: 1 } },
+        { waypoint: 1, cause: "wreck", actions: { jump: 2, "burn:plating": 1 } },
         { waypoint: 1, cause: "wreck", actions: { jump: 1 } },
         { waypoint: 1, cause: "wreck" },
       ]),
-    ).toEqual({ jump: 3, desperate: 1 });
+    ).toEqual({ jump: 3, "burn:plating": 1 });
   });
 
   it("flags drift that diverges from analytic beyond tolerance", () => {
@@ -199,11 +199,11 @@ describe("balance harness", () => {
   });
 
   it("parses config overrides", () => {
-    expect(parseConfigOverrides("DESPERATE_HULL_COST=4,START_FUEL=7")).toEqual({
-      DESPERATE_HULL_COST: 4,
+    expect(parseConfigOverrides("BURNER_PLATING_HULL_COST=4,START_FUEL=7")).toEqual({
+      BURNER_PLATING_HULL_COST: 4,
       START_FUEL: 7,
     });
-    expect(() => parseConfigOverrides("DESPERATE_HULL_COST=abc")).toThrow();
+    expect(() => parseConfigOverrides("BURNER_PLATING_HULL_COST=abc")).toThrow();
     expect(() => parseConfigOverrides("=4")).toThrow();
   });
 
@@ -229,6 +229,34 @@ describe("balance harness", () => {
     const scripted = run(new ScriptedPolicy({ hubServices: true }));
     const normal = run(new LookaheadPolicy({ depth: 1 }));
     expect(normal).toBeGreaterThanOrEqual(scripted);
+  });
+
+  it("offers Burner feeds when travel Fuel is out of reach and applies them", () => {
+    const driver = new BalanceDriver({
+      content: CONTENT,
+      seed: 1,
+      initialFuel: 0,
+      initialYard: "exo",
+    });
+    const burns = driver.legalActions().filter((action) => action.kind === "burn");
+    expect(burns).toEqual([
+      { kind: "burn", feed: "plating" },
+      { kind: "burn", feed: "module" },
+    ]);
+
+    const moduleOffer = burns.find((action) => action.kind === "burn" && action.feed === "module");
+    expect(moduleOffer).toEqual({ kind: "burn", feed: "module" });
+
+    const before = driver.snapshot();
+    driver.apply({ kind: "burn", feed: "plating" });
+    expect(driver.snapshot().hull).toBe(before.hull - CONTENT.config.BURNER_PLATING_HULL_COST);
+    expect(driver.snapshot().fuel).toBe(before.fuel + CONTENT.config.BURNER_PLATING_FUEL);
+
+    if (moduleOffer) driver.apply(moduleOffer);
+    expect(driver.snapshot().module).toBe("None");
+    expect(driver.snapshot().fuel).toBeGreaterThan(
+      before.fuel + CONTENT.config.BURNER_PLATING_FUEL,
+    );
   });
 
   it("request-aware policy skips a match that threatens the critical Hull band", () => {

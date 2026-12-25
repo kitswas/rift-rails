@@ -18,8 +18,8 @@ import type {
   YardKey,
 } from "../../src/game/types";
 import { isNumericResource } from "../../src/game/types";
+import type { BurnerFeedKind } from "../../src/game/burner";
 import {
-  resolveDesperateQuote,
   resolveForgeQuote,
   resolveMissionQuote,
   resolveSurveyQuote,
@@ -82,7 +82,7 @@ export interface MenuEntry {
 export type LegalAction =
   | { kind: "explore" }
   | { kind: "jump" }
-  | { kind: "desperate" }
+  | { kind: "burn"; feed: BurnerFeedKind }
   | { kind: "forge"; tier: TierKey }
   | { kind: "menu"; index: number }
   | { kind: "vector"; index: number };
@@ -291,7 +291,7 @@ export class BalanceDriver {
         crew: this.content.resources.crew ?? "crew",
       },
       classes: {
-        btnDesperate: this.content.dom.classes.btnDesperate ?? "btn-desperate",
+        btnBurner: this.content.dom.classes.btnBurner ?? "btn-burner",
         btnTravel: this.content.dom.classes.btnTravel ?? "btn-travel",
         btnAction: this.content.dom.classes.btnAction ?? "btn-action",
         logSuccess: this.content.dom.classes.logSuccess ?? "log-success",
@@ -434,13 +434,9 @@ export class BalanceDriver {
     });
     if (permissions?.travel && travel.available) actions.push({ kind: "jump" });
     if (permissions?.travel && !travel.available) {
-      const desperate = resolveDesperateQuote({
-        state: snap,
-        config: this.content.config,
-        rules: this.voyage.getDifficultyRules(),
-        allowed: true,
-      });
-      if (desperate.available) actions.push({ kind: "desperate" });
+      for (const offer of this.voyage.getBurnerOffers()) {
+        actions.push({ kind: "burn", feed: offer.kind });
+      }
     }
     if (permissions?.forge) {
       for (const tier of ["engineTier", "weaponTier"] as const) {
@@ -475,8 +471,8 @@ export class BalanceDriver {
         this.engine.initiateTravel();
         this.servicesThisHub = 0;
         break;
-      case "desperate":
-        this.engine.desperateScavenge();
+      case "burn":
+        this.engine.feedBurner(action.feed);
         break;
       case "forge":
         this.engine.forgeUpgrade(action.tier);

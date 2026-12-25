@@ -2,19 +2,17 @@ import fc from "fast-check";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DifficultyModule } from "../src/game/difficulty";
 import { TEST_CONTENT } from "./helpers/content";
-import {
-  resolveDesperateQuote,
-  resolveForgeQuote,
-  resolveSurveyQuote,
-  resolveTravelQuote,
-} from "../src/game/actionQuote";
+import { resolveBurnerOffers } from "../src/game/burner";
+import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "../src/game/actionQuote";
 import type { ActionQuote } from "../src/game/actionQuote";
 import type { SaveState } from "../src/game/types";
 import { createRender } from "../src/ui/render";
 import type { ForgeQuotes } from "../src/ui/render";
+import { contentRegistry } from "./helpers/contentRegistry";
 
 const difficulty = { label: (id: string | undefined): string => `label:${id}` };
 const GAME_CONFIG = TEST_CONTENT.config;
+const YARD = contentRegistry().listYardItems();
 const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
   createRender(TEST_CONTENT);
 
@@ -35,7 +33,7 @@ const FIXTURE = `
   <span id="eq-crew"></span>
   <button id="btn-explore"></button>
   <button id="btn-travel"></button>
-  <button id="btn-desperate"></button>
+  <div id="burner-offers" class="burner-offers" hidden><p id="burner-title" class="burner-title"></p><div class="burner-buttons"><button id="btn-burn-plating" class="btn-burner" type="button"></button><button id="btn-burn-module" class="btn-burner" type="button"></button><button id="btn-burn-carriage" class="btn-burner" type="button"></button></div></div>
   <button id="btn-forge-engine"></button>
   <button id="btn-forge-weapon"></button>
   <span id="lbl-forge"></span>
@@ -73,7 +71,7 @@ function rulesFor(id: string | undefined) {
 interface Quotes {
   travel: ActionQuote;
   survey: ActionQuote;
-  desperate: ActionQuote;
+  burner: ReturnType<typeof resolveBurnerOffers>;
   forge: ForgeQuotes;
 }
 
@@ -93,11 +91,11 @@ function quotesFor(
       exploreCost: TEST_CONTENT.nodes[s.dimId]?.exploreCost ?? 1,
       allowed: allowed.explore,
     }),
-    desperate: resolveDesperateQuote({
+    burner: resolveBurnerOffers({
       state: s,
       config: GAME_CONFIG,
       rules,
-      allowed: allowed.travel,
+      yard: YARD,
     }),
     forge: {
       engine: resolveForgeQuote({
@@ -121,7 +119,7 @@ function renderControls(s: SaveState, quotes: Quotes): void {
   renderActionButtons(s, {
     survey: quotes.survey,
     travel: quotes.travel,
-    desperate: quotes.desperate,
+    burner: quotes.burner,
   });
   renderForge(quotes.forge);
 }
@@ -130,7 +128,11 @@ function buttons() {
   return {
     explore: document.getElementById("btn-explore")?.outerHTML,
     travel: document.getElementById("btn-travel")?.outerHTML,
-    desperate: document.getElementById("btn-desperate")?.outerHTML,
+    burnerOffers: document.getElementById("burner-offers")?.outerHTML,
+    burnerTitle: document.getElementById("burner-title")?.outerHTML,
+    burnPlating: document.getElementById("btn-burn-plating")?.outerHTML,
+    burnModule: document.getElementById("btn-burn-module")?.outerHTML,
+    burnCarriage: document.getElementById("btn-burn-carriage")?.outerHTML,
     forgeEngine: document.getElementById("btn-forge-engine")?.outerHTML,
     forgeWeapon: document.getElementById("btn-forge-weapon")?.outerHTML,
     forgeLabel: document.getElementById("lbl-forge")?.outerHTML,
@@ -172,12 +174,29 @@ describe("renderVitals", () => {
  * Golden DOM captured from the pre-quote renderer: the quote-driven controls
  * must produce byte-identical buttons, including text, disabled and display.
  */
+const HIDDEN_PLATING =
+  '<button id="btn-burn-plating" class="btn-burner" type="button" hidden=""></button>';
+const HIDDEN_MODULE =
+  '<button id="btn-burn-module" class="btn-burner" type="button" hidden=""></button>';
+const HIDDEN_CARRIAGE =
+  '<button id="btn-burn-carriage" class="btn-burner" type="button" hidden=""></button>';
+const PLATING_TEXT = "Scrap Hull Plating (-10% Hull, +4 Fuel)";
+const VISIBLE_PLATING = `<button id="btn-burn-plating" class="btn-burner" type="button">${PLATING_TEXT}</button>`;
+const TITLE = "Out of fuel? Worry not: chop up your train and feed it to the Burner.";
+const BURNER_HIDDEN = `<div id="burner-offers" class="burner-offers" hidden=""><p id="burner-title" class="burner-title">${TITLE}</p><div class="burner-buttons">${VISIBLE_PLATING}${HIDDEN_MODULE}${HIDDEN_CARRIAGE}</div></div>`;
+const BURNER_SHOWN = `<div id="burner-offers" class="burner-offers"><p id="burner-title" class="burner-title">${TITLE}</p><div class="burner-buttons">${VISIBLE_PLATING}${HIDDEN_MODULE}${HIDDEN_CARRIAGE}</div></div>`;
+const BURNER_EMPTY = `<div id="burner-offers" class="burner-offers" hidden=""><p id="burner-title" class="burner-title">${TITLE}</p><div class="burner-buttons">${HIDDEN_PLATING}${HIDDEN_MODULE}${HIDDEN_CARRIAGE}</div></div>`;
+const BURNER_TITLE_HTML = `<p id="burner-title" class="burner-title">${TITLE}</p>`;
+
 const GOLDEN = {
   "hub-rich": {
     explore: '<button id="btn-explore">Look around (-1 EN)</button>',
     travel: '<button id="btn-travel">Rift Jump (-3 Fuel)</button>',
-    desperate:
-      '<button id="btn-desperate" style="display: none;">Desperate Measure (-10% Hull, +4 Fuel)</button>',
+    burnerOffers: BURNER_HIDDEN,
+    burnerTitle: BURNER_TITLE_HTML,
+    burnPlating: VISIBLE_PLATING,
+    burnModule: HIDDEN_MODULE,
+    burnCarriage: HIDDEN_CARRIAGE,
     forgeEngine:
       '<button id="btn-forge-engine" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">15 Flux</span></span><span class="shop-field"><span class="shop-field-label">Gain</span><span class="shop-field-value">+1 Max Energy</span></span></span><span class="shop-desc">More Energy per Realm. Every jump costs 2 more Fuel.</span></button>',
     forgeWeapon:
@@ -187,8 +206,11 @@ const GOLDEN = {
   "res-short": {
     explore: '<button id="btn-explore" disabled="">Survey Realm (-1 EN)</button>',
     travel: '<button id="btn-travel" disabled="">Rift Jump (-3 Fuel)</button>',
-    desperate:
-      '<button id="btn-desperate" style="display: block;">Desperate Measure (-10% Hull, +4 Fuel)</button>',
+    burnerOffers: BURNER_SHOWN,
+    burnerTitle: BURNER_TITLE_HTML,
+    burnPlating: VISIBLE_PLATING,
+    burnModule: HIDDEN_MODULE,
+    burnCarriage: HIDDEN_CARRIAGE,
     forgeEngine:
       '<button id="btn-forge-engine" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">15 Flux</span></span><span class="shop-field"><span class="shop-field-label">Gain</span><span class="shop-field-value">+1 Max Energy</span></span></span><span class="shop-desc">More Energy per Realm. Every jump costs 2 more Fuel. Low Fuel: the next jump costs 5.</span></button>',
     forgeWeapon:
@@ -198,8 +220,11 @@ const GOLDEN = {
   "maze-blocked": {
     explore: '<button id="btn-explore" disabled="">Survey Realm (-1 EN)</button>',
     travel: '<button id="btn-travel" disabled="">Rift Jump (-9 Fuel)</button>',
-    desperate:
-      '<button id="btn-desperate" style="display: none;">Desperate Measure (-10% Hull, +4 Fuel)</button>',
+    burnerOffers: BURNER_EMPTY,
+    burnerTitle: BURNER_TITLE_HTML,
+    burnPlating: HIDDEN_PLATING,
+    burnModule: HIDDEN_MODULE,
+    burnCarriage: HIDDEN_CARRIAGE,
     forgeEngine:
       '<button id="btn-forge-engine" disabled="" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Maxed</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-desc">At the apex.</span></button>',
     forgeWeapon:
@@ -209,8 +234,11 @@ const GOLDEN = {
   "hunt-lowfuel": {
     explore: '<button id="btn-explore">Survey Realm (-1 EN)</button>',
     travel: '<button id="btn-travel">Rift Jump (-5 Fuel)</button>',
-    desperate:
-      '<button id="btn-desperate" style="display: none;">Desperate Measure (-10% Hull, +4 Fuel)</button>',
+    burnerOffers: BURNER_HIDDEN,
+    burnerTitle: BURNER_TITLE_HTML,
+    burnPlating: VISIBLE_PLATING,
+    burnModule: HIDDEN_MODULE,
+    burnCarriage: HIDDEN_CARRIAGE,
     forgeEngine:
       '<button id="btn-forge-engine" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">30 Flux</span></span><span class="shop-field"><span class="shop-field-label">Gain</span><span class="shop-field-value">+1 Max Energy</span></span></span><span class="shop-desc">More Energy per Realm. Every jump costs 2 more Fuel. Low Fuel: the next jump costs 7.</span></button>',
     forgeWeapon:
@@ -310,16 +338,54 @@ describe("quote-driven controls", () => {
           expect(button.disabled, id).toBe(!quote.available);
         }
 
-        // Desperate has no disabled state: it is shown exactly when it is
-        // available and travel is out of reach.
-        const desperate = document.getElementById("btn-desperate") as HTMLButtonElement;
+        // Burner controls have no disabled state: each button shows exactly
+        // when its offer exists, and the group only when Fuel is short.
+        const burner = document.getElementById("burner-offers") as HTMLDivElement;
         const travelCost = quotes.travel.costs.find((cost) => cost.res === "fuel")?.amount ?? 0;
-        expect(desperate.style.display !== "none").toBe(
-          quotes.desperate.available && s.fuel < travelCost,
-        );
+        expect(burner.hidden).toBe(!(quotes.burner.length > 0 && s.fuel < travelCost));
+        for (const [id, kind] of [
+          ["btn-burn-plating", "plating"],
+          ["btn-burn-module", "module"],
+          ["btn-burn-carriage", "carriage"],
+        ] as const) {
+          const button = document.getElementById(id) as HTMLButtonElement;
+          expect(button.hidden, id).toBe(!quotes.burner.some((offer) => offer.kind === kind));
+        }
       }),
       { seed: 20261214, numRuns: 150 },
     );
+  });
+
+  it("renders Burner part offers and hides plating when Hull is too low", () => {
+    document.body.innerHTML = FIXTURE;
+    const s = makeState({
+      dimId: "res",
+      dimName: "Supply Site",
+      fuel: 1,
+      energy: 0,
+      hull: 10,
+      module: "Exoplating",
+      carriage: "Greenhouse",
+    });
+    renderControls(s, quotesFor(s));
+    expect((document.getElementById("burner-offers") as HTMLDivElement).hidden).toBe(false);
+    expect(document.getElementById("btn-burn-plating")?.outerHTML).toBe(VISIBLE_PLATING);
+    expect(document.getElementById("btn-burn-module")?.outerHTML).toBe(
+      '<button id="btn-burn-module" class="btn-burner" type="button">Burn Module: Exoplating (+8 Fuel)</button>',
+    );
+    expect(document.getElementById("btn-burn-carriage")?.outerHTML).toBe(
+      '<button id="btn-burn-carriage" class="btn-burner" type="button">Burn Carriage: Greenhouse (+12 Fuel)</button>',
+    );
+
+    document.body.innerHTML = FIXTURE;
+    const partOnly = makeState({ fuel: 0, energy: 0, hull: 1, module: "Exoplating" });
+    renderControls(partOnly, quotesFor(partOnly));
+    expect((document.getElementById("burner-offers") as HTMLDivElement).hidden).toBe(false);
+    expect(document.getElementById("btn-burn-plating")?.outerHTML).toBe(HIDDEN_PLATING);
+    expect(document.getElementById("btn-burn-module")?.outerHTML).toBe(
+      '<button id="btn-burn-module" class="btn-burner" type="button">Burn Module: Exoplating (+8 Fuel)</button>',
+    );
+    expect(document.getElementById("btn-burn-carriage")?.outerHTML).toBe(HIDDEN_CARRIAGE);
   });
 });
 

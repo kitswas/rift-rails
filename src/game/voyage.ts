@@ -18,12 +18,9 @@ import { DEFAULT_DIFFICULTY_ID } from "./types";
 import type { DifficultyModule, DifficultyRules } from "./difficulty";
 import { resolveActionQuote } from "./actionQuote";
 import type { ActionQuote, QuoteSettlement } from "./actionQuote";
-import {
-  resolveDesperateQuote,
-  resolveForgeQuote,
-  resolveSurveyQuote,
-  resolveTravelQuote,
-} from "./actionQuote";
+import { applyBurnerOffer, resolveBurnerOffers } from "./burner";
+import type { BurnerFeedKind, BurnerOffer } from "./burner";
+import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
 import { RequestDeck, traitLabel } from "./requests";
 import type { ChapterSummary } from "./requests";
@@ -367,18 +364,21 @@ export class Voyage {
     return this.survivalOutcome(landingPhase) !== null;
   }
 
+  getBurnerOffers(): BurnerOffer[] {
+    return resolveBurnerOffers({
+      state: this.state,
+      config: this.config,
+      rules: this.getDifficultyRules(),
+      yard: this.registry.listYardItems(),
+    });
+  }
+
   canSurvive(phase: Phase = this.state.phase): boolean {
     if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) return false;
-    const rules = this.getDifficultyRules();
     if (resolveTravelQuote({ state: this.state, config: this.config, allowed: true }).available) {
       return true;
     }
-    if (
-      resolveDesperateQuote({ state: this.state, config: this.config, rules, allowed: true })
-        .available
-    ) {
-      return true;
-    }
+    if (this.getBurnerOffers().length > 0) return true;
     if (phase === "IDLE") {
       const survey = resolveSurveyQuote({
         state: this.state,
@@ -542,19 +542,19 @@ export class Voyage {
     };
   }
 
-  desperateScavenge(): boolean {
-    const quote = resolveDesperateQuote({
-      state: this.state,
-      config: this.config,
-      rules: this.getDifficultyRules(),
-      allowed: true,
-    });
-    if (!quote.available) return false;
-    this.payCosts(quote);
-    this.payGains(quote);
+  /** Feed one available Burner offer; returns the applied offer or null. */
+  feedBurner(kind: BurnerFeedKind): BurnerOffer | null {
+    const offer = this.getBurnerOffers().find((candidate) => candidate.kind === kind);
+    if (!offer) return null;
+    applyBurnerOffer(this.state, offer);
     this.enforceStateBounds();
     this.hooks.onSound?.("damage");
-    return true;
+    return offer;
+  }
+
+  /** Legacy plugin grant op: feed Hull plating to the Burner. */
+  desperateScavenge(): boolean {
+    return this.feedBurner("plating") !== null;
   }
 
   forgeUpgrade(tierKey: TierKey, onUpgrade?: () => void): boolean {

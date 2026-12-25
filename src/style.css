@@ -2104,12 +2104,38 @@ button:disabled {
   background: rgb(var(--action-rgb) / 0.08);
 }
 
-.btn-desperate {
+.btn-burner {
   border-color: var(--danger);
   color: var(--danger);
   background: rgba(239, 68, 68, 0.12);
   font-weight: 800;
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.15);
+}
+
+.burner-offers {
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: rgb(160 44 40 / 6%);
+}
+
+.burner-title {
+  margin: 0 0 6px;
+  color: var(--danger);
+  font-size: 0.86em;
+  line-height: 1.4;
+}
+
+.burner-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 6px;
+}
+
+.burner-buttons .btn-burner {
+  margin-bottom: 0;
+  min-inline-size: 0;
 }
 
 .btn-success {
@@ -3118,7 +3144,8 @@ button:disabled {
 
   .mute-switch .mute-knob,
   .mute-switch .mute-icon,
-  .departure__switch::before {
+  .departure__switch::before,
+  .btn-burner {
     transition: none !important;
   }
 
@@ -3444,7 +3471,7 @@ button:disabled {
   left: calc(100% - 37px);
 }
 
-.btn-desperate {
+.btn-burner {
   color: var(--danger);
   border-color: var(--danger);
   background: rgb(160 44 40 / 8%);
@@ -3653,7 +3680,7 @@ button:disabled {
 .settings-section,
 #action-buttons button,
 #encounter-choices button:not(.shop-entry),
-#btn-desperate,
+.btn-burner,
 #btn-forge-engine:not(.shop-entry),
 #btn-forge-weapon:not(.shop-entry),
 .cutscene-frame {

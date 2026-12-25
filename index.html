@@ -424,7 +424,14 @@
                 <button id="btn-explore" class="btn-energy"></button>
                 <button id="btn-travel" class="btn-travel"></button>
               </div>
-              <button id="btn-desperate" class="btn-desperate" style="display: none"></button>
+              <div id="burner-offers" class="burner-offers" hidden>
+                <p id="burner-title" class="burner-title"></p>
+                <div class="burner-buttons">
+                  <button id="btn-burn-plating" class="btn-burner" type="button"></button>
+                  <button id="btn-burn-module" class="btn-burner" type="button"></button>
+                  <button id="btn-burn-carriage" class="btn-burner" type="button"></button>
+                </div>
+              </div>
               <div class="decision-deck">
                 <div class="brief-slot" id="brief-slot" aria-live="polite" aria-atomic="true"></div>
                 <div id="encounter-choices"></div>
@@ -518,8 +525,9 @@
                 <div class="manual-section">
                   <h3>[4] When You Are Stuck</h3>
                   <p>
-                    • If you cannot pay for a Rift Jump, use a
-                    <b>Desperate Measure</b> to turn Hull into Fuel.
+                    • If you cannot pay for a Rift Jump, chop up the train and feed it to the
+                    <b>Burner</b>: scrap <b>Hull plating</b>, or burn an installed <b>Module</b> or
+                    <b>Carriage</b>.
                   </p>
                 </div>
 

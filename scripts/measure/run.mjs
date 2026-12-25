@@ -190,7 +190,7 @@ function collectSnapshot() {
     "btn-depart",
     "btn-explore",
     "btn-travel",
-    "btn-desperate",
+    "btn-burn-plating",
     "btn-new-voyage",
   ];
   const primaryControls = {};
