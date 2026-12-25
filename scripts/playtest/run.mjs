@@ -13,7 +13,10 @@ import { chromium } from "@playwright/test";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = join(ROOT, "artifacts", "playtest");
 const USAGE =
-  "Usage: pnpm playtest [--runs N] [--seed S] [--difficulty normal|easy|hard] [--burn-order plating|parts] [--concurrency N] [--max-jumps N]";
+  "Usage: pnpm playtest [--runs N] [--seed S] [--difficulty normal|easy|hard] [--burn-order plating|parts] [--concurrency N] [--max-jumps N] [--shop]";
+const STEP_TIMEOUT_MS = 900;
+const STEP_ATTEMPTS = 4;
+const SHOP_MIN_COST = 10; // Astrolabe is the cheapest Module/Carriage.
 const DIFFICULTY_LABELS = { easy: "Casual", normal: "Standard", hard: "Survival" };
 const BURN_ORDERS = {
   plating: ["plating", "module", "carriage"],
@@ -46,6 +49,32 @@ function sleep(ms) {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 }
 
+/** Click a control, retrying briefly if it detaches or rerenders mid-step. */
+async function clickStep(locator, timeout = STEP_TIMEOUT_MS) {
+  for (let attempt = 0; attempt < STEP_ATTEMPTS; attempt++) {
+    try {
+      if ((await locator.isVisible()) && (await locator.isEnabled())) {
+        await locator.click({ timeout });
+        return true;
+      }
+    } catch {
+      // transient disconnect/rerender: retry
+    }
+    if (attempt + 1 < STEP_ATTEMPTS) await sleep(60 * (attempt + 1));
+  }
+  return false;
+}
+
+/** Poll a page predicate with a short timeout instead of a long sleep. */
+async function waitUntil(page, predicate, arg, timeout = 1500) {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout, polling: 50 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function parseArgs(argv) {
   const opts = {
     runs: 3,
@@ -54,6 +83,7 @@ function parseArgs(argv) {
     burnOrder: "plating",
     concurrency: 3,
     maxJumps: 120,
+    shop: false,
   };
   const int = (name, value) => {
     const parsed = Number(value);
@@ -62,6 +92,10 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
+    if (flag === "--shop") {
+      opts.shop = true;
+      continue;
+    }
     const value = argv[i + 1];
     if (value === undefined) throw new Error(`missing value for ${flag}\n${USAGE}`);
     i++;
@@ -308,43 +342,142 @@ async function handleOverlays(page, stats, friction) {
     if (screen.cutsceneVisible) {
       const primary = page.locator("#cutscene-btn-a");
       const secondary = page.locator("#cutscene-btn-b");
-      if (await primary.isVisible()) {
-        await primary.click({ timeout: 5000 });
-      } else if (await secondary.isVisible()) {
-        await secondary.click({ timeout: 5000 });
-      } else {
+      const advanced = (await clickStep(primary)) || (await clickStep(secondary));
+      if (!advanced) {
         friction.push("cutscene overlay visible with no clickable advance button");
         return;
       }
       stats.cutscenesAdvanced++;
-      await page.waitForTimeout(60);
+      await page.waitForTimeout(40);
       continue;
     }
     if (screen.wreckVisible && screen.wreckMode === "chapter") {
       const continueButton = page.locator("#btn-new-voyage");
-      await continueButton.click({ timeout: 5000 });
+      if (!(await clickStep(continueButton))) {
+        friction.push("chapter summary Continue Voyage click failed");
+        return screen;
+      }
       stats.chaptersClosed++;
-      await page
-        .locator("#wreck-screen")
-        .waitFor({ state: "hidden", timeout: 4000 })
-        .catch(() => friction.push("chapter summary did not close after Continue Voyage"));
+      const closed = await waitUntil(
+        page,
+        () => document.getElementById("wreck-screen")?.hidden === true,
+        null,
+        1200,
+      );
+      if (!closed) friction.push("chapter summary did not close after Continue Voyage");
       continue;
     }
     if (screen.navVisible) {
       const node = page.locator("#nav-vector .compass-node").first();
-      if (await node.isVisible()) {
-        await node
-          .click({ timeout: 5000 })
-          .catch(() => friction.push("nav compass node click failed"));
-        stats.navChoicesPicked++;
-        await page.waitForTimeout(150);
-        continue;
+      if (!(await clickStep(node))) {
+        friction.push("nav compass node click failed");
+        return screen;
       }
+      stats.navChoicesPicked++;
+      await page.waitForTimeout(60);
+      continue;
     }
     return screen;
   }
   friction.push("overlay handler hit guard limit");
   return readScreen(page);
+}
+
+/** Dockets in the open depot category: id, name, cost, status, availability. */
+async function readYardItems(page) {
+  const items = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("#encounter-choices button[data-yard-id]")).map((b) => {
+      const field = (label) =>
+        Array.from(b.querySelectorAll(".shop-field"))
+          .find((row) => row.querySelector(".shop-field-label")?.textContent?.trim() === label)
+          ?.querySelector(".shop-field-value")
+          ?.textContent?.trim() ?? "";
+      return {
+        yardId: b.dataset.yardId ?? "",
+        name: b.querySelector(".shop-name")?.textContent?.trim() ?? "",
+        costText: field("Cost"),
+        status: b.querySelector(".shop-status")?.textContent?.trim() ?? "",
+        disabled: b.disabled,
+      };
+    }),
+  );
+  return items.map((item) => ({ ...item, cost: numberFrom(item.costText) }));
+}
+
+/** Drive the depot UI: Visit the depot -> category -> cheapest affordable item -> leave. */
+async function runDepotShop(page, stats, friction) {
+  const fail = (message) => friction.push(`depot: ${message}`);
+  const click = (selector) => clickStep(page.locator(selector));
+  const rootOpen = () =>
+    waitUntil(page, () =>
+      Boolean(document.querySelector('#encounter-choices button[data-act-id="hub_yard_module"]')),
+    );
+  const listed = () =>
+    waitUntil(
+      page,
+      () => document.querySelectorAll("#encounter-choices button[data-yard-id]").length > 0,
+    );
+  if (!(await click('#encounter-choices button.action-ticket[data-act-id="hub_yard"]'))) {
+    return fail("Visit the depot click failed");
+  }
+  if (!(await rootOpen())) return fail("category root did not open");
+  let bought = null;
+  for (const [label, actId] of [
+    ["Browse Modules", "hub_yard_module"],
+    ["Browse Carriages", "hub_yard_carriage"],
+  ]) {
+    if (!(await click(`#encounter-choices button[data-act-id="${actId}"]`))) {
+      fail(`"${label}" click failed`);
+      continue;
+    }
+    if (!(await listed())) {
+      fail(`"${label}" list did not open`);
+      continue;
+    }
+    const pick = (await readYardItems(page))
+      .filter((item) => !item.disabled && item.cost !== null)
+      .sort((a, b) => a.cost - b.cost)[0];
+    if (!pick) {
+      if (!(await click("#encounter-choices button.btn-travel")) || !(await rootOpen())) {
+        return fail(`back from "${label}" failed`);
+      }
+      continue;
+    }
+    if (!(await click(`#encounter-choices button[data-yard-id="${escapeAttr(pick.yardId)}"]`))) {
+      fail(`buy click failed for ${pick.name}`);
+      break;
+    }
+    const confirmed = await page
+      .locator(`#encounter-choices button[data-yard-id="${escapeAttr(pick.yardId)}"] .shop-status`)
+      .filter({ hasText: "Aboard" })
+      .waitFor({ state: "visible", timeout: 1200 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (confirmed) {
+      bought = pick;
+      stats.purchased.push(pick.name);
+    } else fail(`purchase of ${pick.name} not reflected in docket`);
+    break;
+  }
+  if (!bought) fail("visited with enough Flux but bought nothing");
+  if (
+    (await page.locator("#encounter-choices button[data-yard-id]").count()) > 0 &&
+    !(await click("#encounter-choices button.btn-travel"))
+  ) {
+    return fail("Back to Categories click failed");
+  }
+  if (!(await rootOpen())) return fail("not at category root before leaving");
+  if (!(await click("#encounter-choices button.btn-burner"))) {
+    return fail("Leave the depot click failed");
+  }
+  const leftHub = await waitUntil(page, () =>
+    Boolean(
+      document.querySelector('#encounter-choices button.action-ticket[data-act-id="hub_yard"]'),
+    ),
+  );
+  if (!leftHub) fail("leaving did not return to the Hub menu");
 }
 
 /** Pick the Brief's target ticket if it is offered; otherwise an enabled ticket. */
@@ -422,6 +555,8 @@ async function runOnce(browser, baseUrl, opts, index) {
     actionLabels: {},
     verbs: new Set(),
     burnerFeeds: { plating: 0, module: 0, carriage: 0 },
+    purchased: [],
+    shopDone: false,
   };
   const friction = [];
   const errors = { console: [], page: [] };
@@ -443,14 +578,19 @@ async function runOnce(browser, baseUrl, opts, index) {
   try {
     await page.goto(baseUrl, { waitUntil: "load" });
     await page.locator("#btn-new-game").waitFor({ state: "visible", timeout: 25000 });
-    await page.locator("#btn-new-game").click();
+    if (!(await clickStep(page.locator("#btn-new-game"), 3000))) {
+      throw new Error("New Game click failed");
+    }
     await page.locator("#departure-screen").waitFor({ state: "visible", timeout: 10000 });
-    await page
-      .locator(`#difficulty-grid .difficulty-card[data-preset="${opts.difficulty}"]`)
-      .click();
+    const difficultyCard = page.locator(
+      `#difficulty-grid .difficulty-card[data-preset="${opts.difficulty}"]`,
+    );
+    if (!(await clickStep(difficultyCard, 3000))) throw new Error("difficulty card click failed");
     const radio = page.locator(`input[name="difficulty"][value="${opts.difficulty}"]`);
     if (!(await radio.isChecked())) throw new Error("difficulty radio did not check");
-    await page.locator("#btn-depart").click();
+    if (!(await clickStep(page.locator("#btn-depart"), 3000))) {
+      throw new Error("Depart click failed");
+    }
     await page.locator("#game-container").waitFor({ state: "visible", timeout: 30000 });
     await page.locator("#btn-explore").waitFor({ state: "visible", timeout: 15000 });
 
@@ -469,8 +609,18 @@ async function runOnce(browser, baseUrl, opts, index) {
 
       const explore = page.locator("#btn-explore");
       if ((await explore.isVisible()) && (await explore.isEnabled())) {
-        await explore.click({ timeout: 5000 });
-        await page.waitForTimeout(40);
+        if (!(await clickStep(explore))) {
+          friction.push(`explore click failed at ${screen.sector}`);
+          break;
+        }
+        await waitUntil(
+          page,
+          () =>
+            !document.getElementById("wreck-screen")?.hidden ||
+            document.querySelectorAll("#encounter-choices button").length > 0,
+          null,
+          1200,
+        );
         screen = await handleOverlays(page, stats, friction);
         if (screen.wreckVisible && screen.wreckMode === "wreck") {
           ending = "wreck";
@@ -481,6 +631,20 @@ async function runOnce(browser, baseUrl, opts, index) {
         if (encounter.tickets.length === 0 && !screen.wreckVisible) {
           friction.push(`explore at ${screen.sector} produced no encounter tickets`);
         } else if (encounter.tickets.length > 0) {
+          const flux = numberFrom(screen.flux);
+          const hubTicket = encounter.tickets.find((ticket) => ticket.actId === "hub_yard");
+          if (
+            opts.shop &&
+            !stats.shopDone &&
+            flux !== null &&
+            flux >= SHOP_MIN_COST &&
+            hubTicket &&
+            !hubTicket.disabled
+          ) {
+            stats.shopDone = true;
+            await runDepotShop(page, stats, friction);
+            continue;
+          }
           const choice = chooseTicket(encounter.brief, encounter.tickets, screen);
           if (!choice && encounter.brief.present) {
             stats.skippedBriefs.push({
@@ -499,16 +663,10 @@ async function runOnce(browser, baseUrl, opts, index) {
             const ticketLocator = page.locator(
               `#encounter-choices button.action-ticket[data-act-id="${escapeAttr(ticket.actId)}"]`,
             );
-            const clicked = await ticketLocator
-              .click({ timeout: 5000 })
-              .then(() => true)
-              .catch((error) => {
-                friction.push(
-                  `ticket click failed (${ticket.label}): ${String(error).split("\n")[0]}`,
-                );
-                return false;
-              });
-            if (clicked) {
+            const clicked = await clickStep(ticketLocator);
+            if (!clicked) {
+              friction.push(`ticket click failed (${ticket.label})`);
+            } else {
               stats.actionClicks.total++;
               stats.actionLabels[ticket.label] = (stats.actionLabels[ticket.label] ?? 0) + 1;
               stats.verbs.add(verbOf(ticket.actId));
@@ -552,13 +710,11 @@ async function runOnce(browser, baseUrl, opts, index) {
         const choice = chooseTicket(pending.brief, pending.tickets, screen);
         if (choice) {
           const ticket = choice.ticket;
-          const clicked = await page
-            .locator(
+          const clicked = await clickStep(
+            page.locator(
               `#encounter-choices button.action-ticket[data-act-id="${escapeAttr(ticket.actId)}"]`,
-            )
-            .click({ timeout: 5000 })
-            .then(() => true)
-            .catch(() => false);
+            ),
+          );
           if (clicked) {
             stats.actionClicks.total++;
             stats.actionLabels[ticket.label] = (stats.actionLabels[ticket.label] ?? 0) + 1;
@@ -579,11 +735,20 @@ async function runOnce(browser, baseUrl, opts, index) {
       const travel = page.locator("#btn-travel");
       if ((await travel.isVisible()) && (await travel.isEnabled())) {
         const previousSector = screen.sector;
-        await travel.click({ timeout: 5000 });
+        if (!(await clickStep(travel))) {
+          friction.push(`travel click failed at ${previousSector}`);
+          break;
+        }
         stats.jumps++;
-        const landed = await waitForJump(page, previousSector, 20000);
+        let landed = false;
+        const jumpDeadline = Date.now() + 12000;
+        while (!landed && Date.now() < jumpDeadline) {
+          landed = await waitForJump(page, previousSector, 400);
+          // Astrolabe routes open the compass overlay mid-jump; clear it too.
+          if (!landed) await handleOverlays(page, stats, friction);
+        }
         if (!landed) {
-          friction.push(`jump from ${previousSector} did not land within 20s`);
+          friction.push(`jump from ${previousSector} did not land within 12s`);
           const after = await readScreen(page);
           if (!after.wreckVisible) break;
         }
@@ -596,10 +761,11 @@ async function runOnce(browser, baseUrl, opts, index) {
         for (const kind of BURN_ORDERS[opts.burnOrder]) {
           const button = page.locator(BURN_BUTTONS[kind]);
           if ((await button.isVisible()) && (await button.isEnabled())) {
-            await button.click({ timeout: 5000 });
-            stats.burnerFeeds[kind]++;
-            fed = true;
-            break;
+            if (await clickStep(button)) {
+              stats.burnerFeeds[kind]++;
+              fed = true;
+              break;
+            }
           }
         }
         if (!fed) friction.push(`burner offers visible at ${screen.sector} with no enabled feed`);
@@ -679,6 +845,7 @@ async function runOnce(browser, baseUrl, opts, index) {
     actionLabels: stats.actionLabels,
     verbs,
     burnerFeeds: stats.burnerFeeds,
+    purchased: stats.purchased,
     final: { hull: finalHud.hull, fuel: finalHud.fuel, flux: finalHud.flux },
     wreck,
     friction,
@@ -721,6 +888,7 @@ function summarize(runs) {
   const jumps = runs.map((run) => run.jumps);
   const endings = { wreck: 0, stranded: 0, timeout: 0 };
   const burnerFeeds = { plating: 0, module: 0, carriage: 0 };
+  const purchasedItems = {};
   const actionLabels = {};
   const matched = runs.reduce((sum, run) => sum + run.actionClicks.matched, 0);
   const other = runs.reduce((sum, run) => sum + run.actionClicks.other, 0);
@@ -729,6 +897,7 @@ function summarize(runs) {
   for (const run of runs) {
     endings[run.ending] = (endings[run.ending] ?? 0) + 1;
     for (const kind of Object.keys(burnerFeeds)) burnerFeeds[kind] += run.burnerFeeds[kind];
+    for (const name of run.purchased) purchasedItems[name] = (purchasedItems[name] ?? 0) + 1;
     for (const [label, count] of Object.entries(run.actionLabels)) {
       actionLabels[label] = (actionLabels[label] ?? 0) + count;
     }
@@ -767,6 +936,12 @@ function summarize(runs) {
       ...burnerFeeds,
       total: burnerFeeds.plating + burnerFeeds.module + burnerFeeds.carriage,
     },
+    shop: {
+      purchased: runs.reduce((sum, run) => sum + run.purchased.length, 0),
+      items: purchasedItems,
+      burnerModuleFeeds: burnerFeeds.module,
+      burnerCarriageFeeds: burnerFeeds.carriage,
+    },
     frictionRuns: runs.filter((run) => run.friction.length > 0).length,
   };
 }
@@ -777,7 +952,7 @@ function printSummary(report, outPath) {
   const { meta, summary, runs } = report;
   const lines = [];
   lines.push(
-    `playtest: ${meta.difficulty} (${meta.difficultyLabel}) | burn-order=${meta.burnOrder} | runs=${meta.runs} | seed=${meta.seed} | concurrency=${meta.concurrency}`,
+    `playtest: ${meta.difficulty} (${meta.difficultyLabel}) | burn-order=${meta.burnOrder} | shop=${meta.shop ? "on" : "off"} | runs=${meta.runs} | seed=${meta.seed} | concurrency=${meta.concurrency}`,
   );
   lines.push(
     `waypoints: median=${fmt(summary.waypoints.median)} mean=${fmt(summary.waypoints.mean)} min=${fmt(summary.waypoints.min)} max=${fmt(summary.waypoints.max)}`,
@@ -801,6 +976,15 @@ function printSummary(report, outPath) {
     `burner feeds: plating=${summary.burnerFeeds.plating} module=${summary.burnerFeeds.module} carriage=${summary.burnerFeeds.carriage} total=${summary.burnerFeeds.total}`,
   );
   lines.push(
+    `shop: purchased=${summary.shop.purchased} items=${
+      Object.keys(summary.shop.items).length === 0
+        ? "none"
+        : Object.entries(summary.shop.items)
+            .map(([name, count]) => `${name} x${count}`)
+            .join("; ")
+    } | burner module/carriage feeds=${summary.shop.burnerModuleFeeds}/${summary.shop.burnerCarriageFeeds}`,
+  );
+  lines.push(
     `action labels: ${
       Object.keys(summary.actionClicks.labels).length === 0
         ? "none"
@@ -813,11 +997,11 @@ function printSummary(report, outPath) {
   lines.push("");
   lines.push("per run:");
   lines.push(
-    "  # | ending   | wp | jumps | ch | briefs | matched | other | hub | verbs | feeds(p/m/c) | hull/fuel",
+    "  # | ending   | wp | jumps | ch | briefs | matched | other | hub | verbs | feeds(p/m/c) | bought | hull/fuel",
   );
   for (const run of runs) {
     lines.push(
-      `  ${String(run.index + 1).padStart(2)} | ${run.ending.padEnd(8)} | ${String(fmt(run.waypoint)).padStart(2)} | ${String(run.jumps).padStart(5)} | ${String(run.chaptersClosed).padStart(2)} | ${String(run.briefsShown).padStart(6)} | ${String(run.actionClicks.matched).padStart(7)} | ${String(run.actionClicks.other).padStart(5)} | ${String(run.actionClicks.noBrief).padStart(3)} | ${String(run.verbs.length).padStart(5)} | ${run.burnerFeeds.plating}/${run.burnerFeeds.module}/${run.burnerFeeds.carriage}         | ${fmt(run.final.hull)} / ${fmt(run.final.fuel)}`,
+      `  ${String(run.index + 1).padStart(2)} | ${run.ending.padEnd(8)} | ${String(fmt(run.waypoint)).padStart(2)} | ${String(run.jumps).padStart(5)} | ${String(run.chaptersClosed).padStart(2)} | ${String(run.briefsShown).padStart(6)} | ${String(run.actionClicks.matched).padStart(7)} | ${String(run.actionClicks.other).padStart(5)} | ${String(run.actionClicks.noBrief).padStart(3)} | ${String(run.verbs.length).padStart(5)} | ${run.burnerFeeds.plating}/${run.burnerFeeds.module}/${run.burnerFeeds.carriage}         | ${run.purchased.length ? run.purchased.join(",") : "-"} | ${fmt(run.final.hull)} / ${fmt(run.final.fuel)}`,
     );
   }
   const issues = runs.filter(
@@ -868,7 +1052,7 @@ async function main() {
     await Promise.all(Array.from({ length: opts.concurrency }, () => worker()));
     const report = {
       meta: {
-        command: `pnpm playtest --runs ${opts.runs} --seed ${opts.seed} --difficulty ${opts.difficulty} --burn-order ${opts.burnOrder} --concurrency ${opts.concurrency} --max-jumps ${opts.maxJumps}`,
+        command: `pnpm playtest --runs ${opts.runs} --seed ${opts.seed} --difficulty ${opts.difficulty} --burn-order ${opts.burnOrder} --concurrency ${opts.concurrency} --max-jumps ${opts.maxJumps}${opts.shop ? " --shop" : ""}`,
         commit: git(["rev-parse", "HEAD"]),
         dirty: git(["status", "--porcelain"]).length > 0,
         node: process.version,
@@ -884,11 +1068,15 @@ async function main() {
         seed: opts.seed,
         concurrency: opts.concurrency,
         maxJumps: opts.maxJumps,
+        shop: opts.shop,
       },
       summary: summarize(runs),
       runs,
     };
-    const outPath = join(OUT_DIR, `playtest-${opts.difficulty}-${opts.burnOrder}.json`);
+    const outPath = join(
+      OUT_DIR,
+      `playtest-${opts.difficulty}-${opts.burnOrder}${opts.shop ? "-shop" : ""}.json`,
+    );
     await writeFile(outPath, `${JSON.stringify(report, null, 2)}\n`);
     printSummary(report, outPath);
   } finally {
