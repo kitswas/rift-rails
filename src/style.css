@@ -2122,7 +2122,8 @@ button:disabled {
 
 .burner-title {
   margin: 0 0 6px;
-  color: var(--danger);
+  /* Paper-light ink on the mahogany board panel; danger ink has no contrast here. */
+  color: var(--wood-text);
   font-size: 0.86em;
   line-height: 1.4;
 }
