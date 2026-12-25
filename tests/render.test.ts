@@ -14,7 +14,7 @@ import { contentRegistry } from "./helpers/contentRegistry";
 const difficulty = { label: (id: string | undefined): string => `label:${id}` };
 const GAME_CONFIG = TEST_CONTENT.config;
 const YARD = contentRegistry().listYardItems();
-const { appendLog, renderActionButtons, renderBrief, renderForge, renderVitals, renderWreck } =
+const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
   createRender(TEST_CONTENT);
 
 const FIXTURE = `
@@ -397,57 +397,6 @@ describe("quote-driven controls", () => {
         className: "btn-burner",
       },
     ]);
-  });
-});
-
-describe("renderBrief", () => {
-  function briefState(trait: string): SaveState {
-    return makeState({
-      dimId: "maze",
-      dimName: "Ruins",
-      isSurveyed: true,
-      tutorialInProgress: false,
-      realmRequest: {
-        nodeId: "maze",
-        problemTag: "ruins",
-        constraintTag: trait,
-        trait,
-        targetActionId: "plugin:salvage",
-        direct: true,
-        status: "open",
-        step: 1,
-        actorKey: null,
-        targetKey: null,
-        templateKey: null,
-      },
-    });
-  }
-
-  it("keeps base traits glyph-only and labels unknown plugin traits visibly", () => {
-    document.body.innerHTML = '<div id="brief-slot"></div>';
-    renderBrief(briefState("iron"));
-    expect(document.querySelector("#brief-slot .trait-glyph")?.textContent).toBe("▣");
-    expect(document.querySelector("#brief-slot .trait-glyph")?.getAttribute("aria-label")).toBe(
-      "Clue: iron",
-    );
-    expect(document.querySelector("#brief-slot .trait-name")).toBeNull();
-
-    renderBrief(briefState("Salvage Melt"));
-    const firstGlyph = document.querySelector("#brief-slot .trait-glyph")?.textContent;
-    expect(firstGlyph).toBe("◆");
-    expect(document.querySelector("#brief-slot .trait-name")?.textContent).toBe("Salvage Melt");
-    expect(document.querySelector("#brief-slot .trait-glyph")?.getAttribute("aria-hidden")).toBe(
-      "true",
-    );
-    expect(
-      document.querySelector("#brief-slot .trait-glyph")?.getAttribute("aria-label"),
-    ).toBeNull();
-
-    renderBrief(briefState("Glass Weave"));
-    expect(document.querySelector("#brief-slot .trait-glyph")?.textContent).toBe("◆");
-    const secondLabel = document.querySelector("#brief-slot .trait-name")?.textContent;
-    expect(secondLabel).toBe("Glass Weave");
-    expect(secondLabel).not.toBe("Salvage Melt");
   });
 });
 

@@ -17,7 +17,7 @@ import { ART_RESIZE_DEBOUNCE_MS } from "./game/policy";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
 import { DifficultyModule } from "./game/difficulty";
-import type { AmbientMode, DifficultyId, DifficultyPreset, SaveState } from "./game/types";
+import type { AmbientMode, DifficultyId, DifficultyPreset, JournalPage } from "./game/types";
 import { isDifficultyId } from "./game/types";
 import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
@@ -36,7 +36,6 @@ import { StorylineService } from "./game/storyline";
 import type { StoryEvent } from "./game/storyline";
 import { RiftMotionService } from "./game/motion";
 import { createRender } from "./ui/render";
-import type { ChapterSummary, JournalPage } from "./game/requests";
 import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
@@ -46,18 +45,11 @@ import { PluginSession } from "./game/pluginSession";
 const content = buildGameData();
 
 // Renderers bound to the shipped content; call sites stay unchanged.
-const {
-  appendLog,
-  renderActionButtons,
-  renderBrief,
-  renderJournal,
-  renderForge,
-  renderVitals,
-  renderWreck,
-} = createRender(content, {
-  // Lazy closure: vectorArt is constructed below with the rest of the boot services.
-  art: { render: (dimName, callback) => vectorArt.render(dimName, callback) },
-});
+const { appendLog, renderActionButtons, renderJournal, renderForge, renderVitals, renderWreck } =
+  createRender(content, {
+    // Lazy closure: vectorArt is constructed below with the rest of the boot services.
+    art: { render: (dimName, callback) => vectorArt.render(dimName, callback) },
+  });
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -393,12 +385,12 @@ const motion = new RiftMotionService({
 });
 let engine!: EngineService;
 
-// Voyage Journal opens on Hub arrival through VoyageHooks.onChapterClose. It
+// Voyage Journal opens on Hub arrival through VoyageHooks.onJournalPage. It
 // is a native modal dialog: no records, no archive clear, no death/lockdown,
 // and storyline events wait until it is dismissed.
-let chapterSummaryOpen = false;
-let chapterReturnFocus: HTMLElement | null = null;
-let pendingChapterSummary: { summary: ChapterSummary; page: JournalPage | undefined } | null = null;
+let journalDialogOpen = false;
+let journalReturnFocus: HTMLElement | null = null;
+let pendingJournalPage: JournalPage | null = null;
 let journalPages: JournalPage[] = [];
 let journalIndex = 0;
 let ignoredJournalCloseEvents = 0;
@@ -408,9 +400,9 @@ function journalDialog(): HTMLDialogElement | null {
   return document.getElementById("journal-dialog") as HTMLDialogElement | null;
 }
 
-function chapterFocusTarget(): HTMLElement | null {
-  const previous = chapterReturnFocus;
-  chapterReturnFocus = null;
+function journalFocusTarget(): HTMLElement | null {
+  const previous = journalReturnFocus;
+  journalReturnFocus = null;
   if (
     previous &&
     previous !== document.body &&
@@ -426,32 +418,12 @@ function chapterFocusTarget(): HTMLElement | null {
   return el("location-name");
 }
 
-function journalPageFromSummary(summary: ChapterSummary, snap: SaveState): JournalPage {
-  const journal = snap.journal ?? [];
-  return {
-    chapter: (journal[journal.length - 1]?.chapter ?? 0) + 1,
-    waypoint: snap.jumpCount,
-    realm: snap.dimName,
-    difficulty: snap.difficulty,
-    problemTag: summary.problemTag,
-    stepsTotal: summary.stepsTotal,
-    stepsResolved: summary.stepsResolved,
-    lastTrait: summary.lastTrait,
-    resolved: summary.stepsResolved >= summary.stepsTotal,
-  };
-}
-
 function sameJournalPage(a: JournalPage, b: JournalPage): boolean {
   return (
     a.chapter === b.chapter &&
     a.waypoint === b.waypoint &&
     a.realm === b.realm &&
-    a.difficulty === b.difficulty &&
-    a.problemTag === b.problemTag &&
-    a.stepsTotal === b.stepsTotal &&
-    a.stepsResolved === b.stepsResolved &&
-    a.lastTrait === b.lastTrait &&
-    a.resolved === b.resolved
+    a.difficulty === b.difficulty
   );
 }
 
@@ -464,11 +436,11 @@ function renderJournalPage(direction: "enter" | "next" | "prev"): void {
 function openJournal(pages: JournalPage[], index: number): void {
   const dialog = journalDialog();
   if (!dialog) return;
-  chapterReturnFocus =
+  journalReturnFocus =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
   journalPages = pages;
   journalIndex = pages.length === 0 ? -1 : Math.max(0, Math.min(pages.length - 1, index));
-  chapterSummaryOpen = true;
+  journalDialogOpen = true;
   renderJournalPage("enter");
   if (!dialog.open) dialog.showModal();
   // Keep the opening view on the chapter page even when the mobile footer sits
@@ -478,41 +450,41 @@ function openJournal(pages: JournalPage[], index: number): void {
 }
 
 function flushPendingStoryEvents(): void {
-  // Storyline events wait until every queued chapter summary is dismissed so
+  // Storyline events wait until every queued journal page is dismissed so
   // they observe the final journal state in order.
-  if (chapterSummaryOpen || pendingChapterSummary) return;
+  if (journalDialogOpen || pendingJournalPage) return;
   for (const { event, payload } of pendingStoryEvents.splice(0)) {
     storylineService?.handleEvent(event, payload);
   }
 }
 
-function openPendingChapterSummary(): void {
-  const pending = pendingChapterSummary;
+function openPendingJournalPage(): void {
+  const pending = pendingJournalPage;
   if (!pending) return;
   const phase = voyage.getPhase();
   if (phase !== content.phases.idle && phase !== content.phases.encounter) return;
-  openChapterSummary(pending.summary, pending.page);
+  openJournalPage(pending);
 }
 
 /** Finish closing the journal after the native dialog is already closed. */
 function finishJournalClose(): void {
-  chapterSummaryOpen = false;
+  journalDialogOpen = false;
   journalPages = [];
   journalIndex = 0;
   syncJournalButton();
-  // A summary that arrived while this journal was open (e.g. manually opened
+  // A page that arrived while this journal was open (e.g. manually opened
   // during a jump to the Hub) reopens now that the previous dialog closed.
-  openPendingChapterSummary();
-  if (!chapterSummaryOpen) chapterFocusTarget()?.focus();
+  openPendingJournalPage();
+  if (!journalDialogOpen) journalFocusTarget()?.focus();
   flushPendingStoryEvents();
 }
 
-function closeChapterSummary(): void {
-  if (!chapterSummaryOpen) return;
+function closeJournal(): void {
+  if (!journalDialogOpen) return;
   const dialog = journalDialog();
   if (dialog?.open) {
     // Our own close() queues a close event; the close listener must not close
-    // a journal that pendingChapterSummary reopens in the same turn.
+    // a journal that pendingJournalPage reopens in the same turn.
     ignoredJournalCloseEvents++;
     dialog.close();
   }
@@ -527,7 +499,7 @@ function dismissJournalDialog(): void {
 }
 
 function navigateJournal(delta: -1 | 1): void {
-  if (!chapterSummaryOpen || journalPages.length === 0) return;
+  if (!journalDialogOpen || journalPages.length === 0) return;
   const next = Math.max(0, Math.min(journalPages.length - 1, journalIndex + delta));
   if (next === journalIndex) return;
   const direction = next > journalIndex ? "next" : "prev";
@@ -542,44 +514,39 @@ function navigateJournal(delta: -1 | 1): void {
   }
 }
 
-function openChapterSummary(summary: ChapterSummary, page?: JournalPage): void {
+function openJournalPage(page: JournalPage): void {
   const phase = voyage.getPhase();
   if (phase === content.phases.dead || phase === content.phases.stranded) {
-    pendingChapterSummary = null;
+    pendingJournalPage = null;
     return;
   }
   const snap = voyage.getSnapshot();
   if (snap.tutorialInProgress) {
-    pendingChapterSummary = null;
+    pendingJournalPage = null;
     return;
   }
   if (phase !== content.phases.idle && phase !== content.phases.encounter) {
     // Arrival fires inside JUMPING (the jump animation's breach callback):
-    // hold the summary until the jump finishes and play resumes in IDLE.
-    pendingChapterSummary = { summary, page };
+    // hold the page until the jump finishes and play resumes in IDLE.
+    pendingJournalPage = page;
     return;
   }
-  if (chapterSummaryOpen) {
-    // Keep the newest arrival queued instead of dropping it; closeChapterSummary
+  if (journalDialogOpen) {
+    // Keep the newest arrival queued instead of dropping it; closeJournal
     // reopens it once the current journal dialog closes.
-    pendingChapterSummary = { summary, page };
+    pendingJournalPage = page;
     return;
   }
-  pendingChapterSummary = null;
+  pendingJournalPage = null;
   const stored = snap.journal ?? [];
   let pages = stored;
-  if (page) {
-    const last = stored[stored.length - 1];
-    if (!last || !sameJournalPage(last, page)) pages = [...stored, page];
-  } else {
-    // Synthetic one-argument close (tests/plugins): show an ephemeral page only.
-    pages = [...stored, journalPageFromSummary(summary, snap)];
-  }
+  const last = stored[stored.length - 1];
+  if (!last || !sameJournalPage(last, page)) pages = [...stored, page];
   openJournal(pages, pages.length - 1);
 }
 
 function openJournalFromButton(): void {
-  if (chapterSummaryOpen) return;
+  if (journalDialogOpen) return;
   const phase = voyage.getPhase();
   if (phase === content.phases.dead || phase === content.phases.stranded) return;
   const snap = voyage.getSnapshot();
@@ -587,7 +554,7 @@ function openJournalFromButton(): void {
   // Open even when empty so the control never silently does nothing.
   openJournal(pages, pages.length - 1);
   // The opener is the return point even when the click did not focus it.
-  chapterReturnFocus = btn("btn-open-journal");
+  journalReturnFocus = btn("btn-open-journal");
 }
 
 function syncJournalButton(): void {
@@ -635,7 +602,7 @@ for (const event of [
 ] as StoryEvent[]) {
   bus.on(event, (payload) => {
     const handle = (): void => {
-      if (chapterSummaryOpen || pendingChapterSummary) {
+      if (journalDialogOpen || pendingJournalPage) {
         pendingStoryEvents.push({ event, payload });
         return;
       }
@@ -662,7 +629,6 @@ const syncUI = (): void => {
   const perms = content.permissions[s.phase] ?? { explore: false, travel: false, forge: false };
   const travel = resolveTravelQuote({ state: s, config: content.config, allowed: perms.travel });
   renderVitals(s, travel, voyage.getMaxEnergy(), nodeDeps);
-  renderBrief(s, nodeDeps);
   renderActionButtons(
     s,
     {
@@ -839,7 +805,7 @@ let pendingFocus: HTMLElement | null = null;
 const restorePendingFocus = (): void => {
   const target = pendingFocus;
   pendingFocus = null;
-  if (chapterSummaryOpen) {
+  if (journalDialogOpen) {
     btn("journal-continue")?.focus();
     return;
   }
@@ -1101,12 +1067,12 @@ const deps: EngineDeps = {
   syncSettings,
   disableAllButtons,
   showWreck: (message) => {
-    // A terminal wreck always wins over an open or pending chapter summary:
+    // A terminal wreck always wins over an open or pending journal page:
     // drop the journal state and close its native dialog so it cannot sit over
     // the wreck or swallow Escape.
-    chapterSummaryOpen = false;
-    chapterReturnFocus = null;
-    pendingChapterSummary = null;
+    journalDialogOpen = false;
+    journalReturnFocus = null;
+    pendingJournalPage = null;
     journalPages = [];
     journalIndex = 0;
     pendingStoryEvents.length = 0;
@@ -1265,15 +1231,15 @@ engine.attachHooks(phaseMachine.hooks);
       bus.emit("onEnter", { phase });
       bus.emit(`onEnter:${phase}`, { phase });
       if (phase === content.phases.dead || phase === content.phases.stranded) {
-        pendingChapterSummary = null;
+        pendingJournalPage = null;
         bus.emit("onDeath", { phase });
       }
     } else {
       bus.emit("onEnter", { phase });
       bus.emit(`onEnter:${phase}`, { phase });
     }
-    if (phase === content.phases.idle && pendingChapterSummary) {
-      openPendingChapterSummary();
+    if (phase === content.phases.idle && pendingJournalPage) {
+      openPendingJournalPage();
     }
   };
   voyage.hooks.onSound = (kind) => {
@@ -1290,7 +1256,7 @@ engine.attachHooks(phaseMachine.hooks);
   voyage.hooks.onYardPurchase = (itemKey) => {
     bus.emit("afterAction", { actionId: `yard:${itemKey}`, success: true });
   };
-  voyage.hooks.onChapterClose = (summary, page) => openChapterSummary(summary, page);
+  voyage.hooks.onJournalPage = (page) => openJournalPage(page);
 }
 
 fx.bindCanvas(document.getElementById("fx-canvas") as HTMLCanvasElement | null);
@@ -1538,13 +1504,13 @@ function bind(): void {
   btn("btn-new-voyage")?.addEventListener("click", () => {
     engine.resetGame(false);
   });
-  btn("journal-continue")?.addEventListener("click", () => closeChapterSummary());
+  btn("journal-continue")?.addEventListener("click", () => closeJournal());
   journalDialog()?.addEventListener("close", () => {
     if (ignoredJournalCloseEvents > 0) {
       ignoredJournalCloseEvents--;
       return;
     }
-    if (chapterSummaryOpen) finishJournalClose();
+    if (journalDialogOpen) finishJournalClose();
   });
   btn("btn-open-journal")?.addEventListener("click", () => openJournalFromButton());
   btn("journal-prev")?.addEventListener("click", () => navigateJournal(-1));
@@ -1554,7 +1520,7 @@ function bind(): void {
   document.addEventListener("keydown", (e) => cutscene.trapFocus(e));
   document.addEventListener("keydown", trapNavTab);
   document.addEventListener("keydown", (e) => {
-    if (!chapterSummaryOpen) return;
+    if (!journalDialogOpen) return;
     if (!e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === "ArrowLeft") {
         e.preventDefault();

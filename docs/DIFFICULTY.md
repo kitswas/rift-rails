@@ -25,8 +25,7 @@ Presets may override any of these fields on `DifficultyPreset`:
 - `sectorPoolCounts` - sector bag mix for the Voyage.
 
 No preset starts wounded: `startHull` is never set. Opening-only levers do not
-hold pressure past the first chapters, which is why the whole-voyage levers
-exist.
+hold pressure past the opening, which is why the whole-voyage levers exist.
 
 ## Target
 

@@ -1,8 +1,7 @@
 // Scrapbook UI component: renders chapter journal spreads and owns the 3D
 // page-leaf turn. main.ts owns state/navigation; this module owns presentation.
 import type { DifficultyModule } from "../game/difficulty";
-import type { JournalPage } from "../game/requests";
-import type { DeepReadonly, GameData } from "../game/types";
+import type { DeepReadonly, GameData, JournalPage } from "../game/types";
 
 export type JournalDirection = "enter" | "next" | "prev";
 
@@ -257,16 +256,6 @@ export function createScrapbook(
       ledger.hidden = false;
       const rows: Array<{ row: string; label: string; value: string }> = [
         { row: "waypoint", label: text.journalRowWaypoint, value: waypoint },
-        {
-          row: "problem",
-          label: text.journalRowProblem,
-          value: text.formatProblemTag(page.problemTag),
-        },
-        {
-          row: "steps",
-          label: text.journalRowSteps,
-          value: text.formatJournalSteps(page.stepsResolved, page.stepsTotal),
-        },
         { row: "realm", label: text.journalRowRealm, value: page.realm || text.noneState },
         {
           row: "difficulty",
@@ -286,12 +275,9 @@ export function createScrapbook(
       }
     }
 
-    setText(
-      "chapterClose",
-      page.resolved ? text.chapterCloseResolved : text.chapterCloseUnresolved,
-    );
+    setText("chapterClose", "");
     const close = byId("chapterClose");
-    if (close) close.hidden = false;
+    if (close) close.hidden = true;
     setText("journalContinue", text.btnChapterContinue);
 
     const prev = byId<HTMLButtonElement>("journalPrev");

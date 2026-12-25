@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildGameData } from "../src/game/data";
 import { BalanceDriver } from "../scripts/balance/harness";
-import type { LegalAction } from "../scripts/balance/harness";
 import type { Policy } from "../scripts/balance/policies";
 import {
   CompetentPolicy,
   LookaheadPolicy,
-  RequestAwarePolicy,
   ScriptedPolicy,
   pickBurn,
   scoreResources,
@@ -262,7 +260,7 @@ describe("balance harness", () => {
     );
   });
 
-  it("orders Burner feeds plating-first by default and parts-first on request", () => {
+  it("orders Burner feeds plating-first by default and parts-first when requested", () => {
     const driver = new BalanceDriver({
       content: CONTENT,
       seed: 1,
@@ -302,8 +300,6 @@ describe("balance harness", () => {
       (burnOrder: "plating" | "parts" = "plating") => new ScriptedPolicy({ burnOrder }),
       (burnOrder: "plating" | "parts" = "plating") => new CompetentPolicy({ burnOrder }),
       (burnOrder: "plating" | "parts" = "plating") => new LookaheadPolicy({ depth: 0, burnOrder }),
-      (burnOrder: "plating" | "parts" = "plating") =>
-        new RequestAwarePolicy({ depth: 0, burnOrder }),
     ]) {
       expect(make().choose(burns, driver)).toEqual({
         kind: "burn",
@@ -316,87 +312,5 @@ describe("balance harness", () => {
         itemName: "Astrolabe",
       });
     }
-  });
-
-  it("request-aware policy skips a match that threatens the critical Hull band", () => {
-    const driver = new BalanceDriver({ content: CONTENT, seed: 1, initialEngineTier: 1 });
-    driver.apply({ kind: "jump" });
-    driver.apply({ kind: "explore" });
-    expect(driver.phase()).toBe("ENCOUNTER");
-    driver.voyage.state.realmRequest = {
-      nodeId: "res",
-      problemTag: "supply",
-      constraintTag: "iron",
-      trait: "iron",
-      targetActionId: "res_drill",
-      direct: false,
-      status: "open",
-      step: 1,
-      actorKey: null,
-      targetKey: null,
-      templateKey: null,
-    };
-    const policy = new RequestAwarePolicy({ depth: 1 });
-    const fallback = new LookaheadPolicy({ depth: 1 });
-
-    // Hull 20 - 3 Drill cost = 17 > CRITICAL_HULL_THRESHOLD (6): take the match.
-    driver.voyage.state.hull = 20;
-    const taken = policy.choose(driver.legalActions(), driver);
-    expect(taken.kind === "menu" ? driver.menu[taken.index]?.actId : undefined).toBe("res_drill");
-
-    // Hull 9 - 3 = 6, not above the critical band: fall back to the band's choice.
-    driver.voyage.state.hull = 9;
-    const expected = fallback.choose(driver.legalActions(), driver);
-    const actual = policy.choose(driver.legalActions(), driver);
-    expect(actual).toEqual(expected);
-  });
-
-  it("request-aware policy hides a hull-rejected match from the fallback policy", () => {
-    const driver = new BalanceDriver({ content: CONTENT, seed: 1, initialEngineTier: 1 });
-    driver.apply({ kind: "jump" });
-    driver.apply({ kind: "explore" });
-    expect(driver.phase()).toBe("ENCOUNTER");
-    driver.voyage.state.realmRequest = {
-      nodeId: "res",
-      problemTag: "supply",
-      constraintTag: "iron",
-      trait: "iron",
-      targetActionId: "res_drill",
-      direct: false,
-      status: "open",
-      step: 1,
-      actorKey: null,
-      targetKey: null,
-      templateKey: null,
-    };
-    driver.voyage.state.hull = 9;
-    const actions = driver.legalActions();
-    const policy = new RequestAwarePolicy({ depth: 1 });
-    const inner = (
-      policy as unknown as {
-        inner: { choose: (a: LegalAction[], d: BalanceDriver) => LegalAction };
-      }
-    ).inner;
-    const seen: LegalAction[][] = [];
-    const original = inner.choose.bind(inner);
-    inner.choose = (list, d) => {
-      seen.push(list);
-      return original(list, d);
-    };
-    const chosen = policy.choose(actions, driver);
-    const remaining = actions.filter(
-      (action) => !(action.kind === "menu" && driver.menu[action.index]?.actId === "res_drill"),
-    );
-    expect(remaining.length).toBeGreaterThan(0);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]).toEqual(remaining);
-    expect(
-      seen[0]?.some(
-        (action) => action.kind === "menu" && driver.menu[action.index]?.actId === "res_drill",
-      ),
-    ).toBe(false);
-    const chooseId = (action: LegalAction): string | undefined =>
-      action.kind === "menu" ? driver.menu[action.index]?.actId : undefined;
-    expect(chooseId(chosen)).not.toBe("res_drill");
   });
 });

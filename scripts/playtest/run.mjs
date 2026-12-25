@@ -27,18 +27,6 @@ const BURN_BUTTONS = {
   module: '#burner-offers [data-burn-kind="module"]',
   carriage: '#burner-offers [data-burn-kind="carriage"]',
 };
-// Base action per Brief clue (the clue glyph's trait data); plugin actions match by id/label.
-const TRAIT_TO_ACTION = {
-  vapor: "res_siphon",
-  surface: "res_harvest",
-  iron: "res_drill",
-  force: "maze_blast",
-  core: "maze_map_fuel",
-  artifact: "maze_map_flux",
-  solitude: "hunt_solitary",
-  pack: "hunt_pack",
-  deep: "hunt_deep",
-};
 // Menu hops, never clicked: they leave the encounter for depot/board sub-menus.
 const MENU_ACTIONS = new Set(["hub_mission", "hub_yard"]);
 const MENU_LABELS = /^visit the (depot|mission board)$/i;
@@ -276,12 +264,13 @@ async function readScreen(page) {
     const journalVisible = journal instanceof HTMLDialogElement && journal.open;
     return {
       wreckVisible: wreckVisible || journalVisible,
-      wreckMode: wreckVisible ? "wreck" : journalVisible ? "chapter" : null,
+      wreckMode: wreckVisible ? "wreck" : journalVisible ? "journal" : null,
       wreckTitle: wreckVisible ? text("wreck-title") : text("journal-title"),
       cutsceneVisible: visible(cutscene),
       navVisible: visible(nav),
       sector: text("stat-sector"),
       location: text("location-name"),
+      hub: text("location-type").includes("Mission Hub"),
       hull: text("stat-hull"),
       fuel: text("stat-fuel"),
       energy: text("stat-energy"),
@@ -290,35 +279,21 @@ async function readScreen(page) {
   });
 }
 
-/** Read the Brief panel and encounter tickets from the DOM. */
+/** Read encounter tickets from the DOM. */
 async function readEncounter(page) {
   return page.evaluate(() => {
     const clean = (value) =>
       String(value ?? "")
         .replace(/\s+/g, " ")
         .trim();
-    const briefRoot = document.querySelector("#brief-slot .brief");
-    const briefSlot = document.getElementById("brief-slot");
-    const brief = briefRoot
-      ? {
-          present: true,
-          key: briefSlot?.dataset.briefKey ?? "",
-          title: clean(briefRoot.querySelector(".brief-title")?.textContent),
-          kicker: clean(briefRoot.querySelector(".brief-kicker")?.textContent),
-          clue: clean(briefRoot.querySelector(".trait-glyph")?.dataset.trait ?? ""),
-          step: clean(briefRoot.querySelector(".brief-step")?.textContent),
-          resolved: !!briefRoot.querySelector(".brief-resolved"),
-        }
-      : { present: false, key: "", title: "", kicker: "", clue: "", step: "", resolved: false };
-    const tickets = Array.from(
-      document.querySelectorAll("#encounter-choices button.action-ticket"),
-    ).map((button) => ({
-      actId: button.dataset.actId ?? "",
-      label: clean(button.querySelector(".action-name")?.textContent ?? button.textContent),
-      disabled: button.disabled,
-      odds: clean(button.querySelector(".action-odds")?.textContent),
-    }));
-    return { brief, tickets };
+    return Array.from(document.querySelectorAll("#encounter-choices button.action-ticket")).map(
+      (button) => ({
+        actId: button.dataset.actId ?? "",
+        label: clean(button.querySelector(".action-name")?.textContent ?? button.textContent),
+        disabled: button.disabled,
+        odds: clean(button.querySelector(".action-odds")?.textContent),
+      }),
+    );
   });
 }
 
@@ -340,7 +315,7 @@ async function readWreck(page) {
   });
 }
 
-/** Close cutscenes and Chapter Summary modals until no blocking overlay remains. */
+/** Close cutscenes and Voyage Journal modals until no blocking overlay remains. */
 async function pickOutfitIfOpen(page) {
   for (let step = 0; step < 8; step += 1) {
     const dialog = page.locator("#outfit-dialog");
@@ -366,7 +341,7 @@ async function handleOverlays(page, stats, friction) {
       await page.waitForTimeout(40);
       continue;
     }
-    if (screen.wreckVisible && screen.wreckMode === "chapter") {
+    if (screen.wreckVisible && screen.wreckMode === "journal") {
       const continueButton = page.locator("#journal-continue");
       if (!(await clickStep(continueButton))) {
         friction.push("journal Continue Voyage click failed");
@@ -496,46 +471,23 @@ async function runDepotShop(page, stats, friction) {
   if (!leftHub) fail("leaving did not return to the Hub menu");
 }
 
-/** Pick the Brief's target ticket if it is offered; otherwise an enabled ticket. */
-function chooseTicket(brief, tickets, hud) {
+/** Pick an enabled ticket: Hub services on a Hub, otherwise the first enabled one. */
+function chooseTicket(tickets, hud) {
   const enabled = tickets.filter((ticket) => !ticket.disabled && !isMenuTicket(ticket));
   if (enabled.length === 0) return null;
-  if (brief.present && !brief.resolved) {
-    const clue = brief.clue.toLowerCase();
-    const targetAction = TRAIT_TO_ACTION[clue];
-    const clueKey = clue.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-    const byTarget = targetAction
-      ? enabled.find((ticket) => unqualify(ticket.actId) === targetAction)
-      : undefined;
-    if (byTarget) return { ticket: byTarget, matched: true };
-    const byId = enabled.find((ticket) => {
-      const id = unqualify(ticket.actId);
-      if (!id || !clueKey) return false;
-      return (
-        id === clueKey ||
-        id.endsWith(`_${clueKey}`) ||
-        clueKey.endsWith(`_${id}`) ||
-        id.split("_").includes(clueKey)
-      );
-    });
-    if (byId) return { ticket: byId, matched: true };
-    const byLabel = enabled.find((ticket) => ticket.label.toLowerCase().includes(clue));
-    if (byLabel) return { ticket: byLabel, matched: true };
-    return { ticket: enabled[0], matched: false };
-  }
-  if (brief.present) return { ticket: enabled[0], matched: false };
-  // No Brief means a Hub: service tickets only. Repair when Hull is actually
-  // missing, otherwise refuel; an unknown enabled ticket is taken as-is.
+  if (!hud.hub) return { ticket: enabled[0] };
+  // Hub: service tickets only. Repair when Hull is actually missing, otherwise
+  // refuel; an unknown enabled ticket is taken as-is.
   const byId = (id) => enabled.find((ticket) => unqualify(ticket.actId) === id);
   const hullPercent = numberFrom(hud.hull);
   if (hullPercent !== null && hullPercent < 100 && byId("hub_rest")) {
-    return { ticket: byId("hub_rest"), matched: false };
+    return { ticket: byId("hub_rest") };
   }
-  if (byId("hub_fuel")) return { ticket: byId("hub_fuel"), matched: false };
+  if (byId("hub_fuel")) return { ticket: byId("hub_fuel") };
   if (byId("hub_rest") && hullPercent !== null && hullPercent < 100) {
-    return { ticket: byId("hub_rest"), matched: false };
+    return { ticket: byId("hub_rest") };
   }
-  return { ticket: enabled[0], matched: false };
+  return { ticket: enabled[0] };
 }
 
 async function waitForJump(page, previousSector, timeout) {
@@ -563,11 +515,8 @@ async function runOnce(browser, baseUrl, opts, index) {
     chaptersClosed: 0,
     cutscenesAdvanced: 0,
     navChoicesPicked: 0,
-    briefsShown: 0,
-    briefsActed: 0,
-    skippedBriefs: [],
     jumps: 0,
-    actionClicks: { total: 0, matched: 0, other: 0, noBrief: 0 },
+    actionClicks: { total: 0 },
     actionLabels: {},
     verbs: new Set(),
     burnerFeeds: { plating: 0, module: 0, carriage: 0 },
@@ -576,25 +525,6 @@ async function runOnce(browser, baseUrl, opts, index) {
   };
   const friction = [];
   const errors = { console: [], page: [] };
-  // A Brief stays on screen across clicks until its request changes; count
-  // each distinct Brief once per run (dataset key, else its visible fields).
-  const seenBriefs = new Set();
-  const actedBriefs = new Set();
-  const briefKeyOf = (brief) => brief.key || `${brief.kicker}|${brief.clue}|${brief.step}`;
-  const countBriefShown = (brief) => {
-    if (!brief.present) return;
-    const key = briefKeyOf(brief);
-    if (seenBriefs.has(key)) return;
-    seenBriefs.add(key);
-    stats.briefsShown++;
-  };
-  const countBriefActed = (brief) => {
-    if (!brief.present) return;
-    const key = briefKeyOf(brief);
-    if (actedBriefs.has(key)) return;
-    actedBriefs.add(key);
-    stats.briefsActed++;
-  };
   const context = await browser.newContext({ viewport: VIEWPORT });
   await context.addInitScript(seedRandom, seed);
   const page = await context.newPage();
@@ -661,13 +591,12 @@ async function runOnce(browser, baseUrl, opts, index) {
           ending = "wreck";
           break;
         }
-        const encounter = await readEncounter(page);
-        countBriefShown(encounter.brief);
-        if (encounter.tickets.length === 0 && !screen.wreckVisible) {
+        const tickets = await readEncounter(page);
+        if (tickets.length === 0 && !screen.wreckVisible) {
           friction.push(`explore at ${screen.sector} produced no encounter tickets`);
-        } else if (encounter.tickets.length > 0) {
+        } else if (tickets.length > 0) {
           const flux = numberFrom(screen.flux);
-          const hubTicket = encounter.tickets.find((ticket) => ticket.actId === "hub_yard");
+          const hubTicket = tickets.find((ticket) => ticket.actId === "hub_yard");
           if (
             opts.shop &&
             !stats.shopDone &&
@@ -680,19 +609,7 @@ async function runOnce(browser, baseUrl, opts, index) {
             await runDepotShop(page, stats, friction);
             continue;
           }
-          const choice = chooseTicket(encounter.brief, encounter.tickets, screen);
-          if (!choice && encounter.brief.present) {
-            stats.skippedBriefs.push({
-              sector: screen.sector,
-              kicker: encounter.brief.kicker,
-              clue: encounter.brief.clue,
-              step: encounter.brief.step,
-              resolved: encounter.brief.resolved,
-              tickets: encounter.tickets.map(
-                (ticket) => `${ticket.label}${ticket.disabled ? " (disabled)" : ""}`,
-              ),
-            });
-          }
+          const choice = chooseTicket(tickets, screen);
           if (choice) {
             const { ticket } = choice;
             const ticketLocator = page.locator(
@@ -705,16 +622,6 @@ async function runOnce(browser, baseUrl, opts, index) {
               stats.actionClicks.total++;
               stats.actionLabels[ticket.label] = (stats.actionLabels[ticket.label] ?? 0) + 1;
               stats.verbs.add(verbOf(ticket.actId));
-              if (encounter.brief.present) {
-                countBriefActed(encounter.brief);
-                if (choice.matched) {
-                  stats.actionClicks.matched++;
-                } else {
-                  stats.actionClicks.other++;
-                }
-              } else {
-                stats.actionClicks.noBrief++;
-              }
               const settled = await page
                 .waitForFunction(
                   () => {
@@ -741,8 +648,8 @@ async function runOnce(browser, baseUrl, opts, index) {
 
       // Safety net: an encounter with enabled tickets but a disabled Survey.
       const pending = await readEncounter(page);
-      if (pending.tickets.some((ticket) => !ticket.disabled && !isMenuTicket(ticket))) {
-        const choice = chooseTicket(pending.brief, pending.tickets, screen);
+      if (pending.some((ticket) => !ticket.disabled && !isMenuTicket(ticket))) {
+        const choice = chooseTicket(pending, screen);
         if (choice) {
           const ticket = choice.ticket;
           const clicked = await clickStep(
@@ -754,14 +661,6 @@ async function runOnce(browser, baseUrl, opts, index) {
             stats.actionClicks.total++;
             stats.actionLabels[ticket.label] = (stats.actionLabels[ticket.label] ?? 0) + 1;
             stats.verbs.add(verbOf(ticket.actId));
-            if (pending.brief.present) {
-              countBriefShown(pending.brief);
-              countBriefActed(pending.brief);
-              if (choice.matched) stats.actionClicks.matched++;
-              else stats.actionClicks.other++;
-            } else {
-              stats.actionClicks.noBrief++;
-            }
             await page.waitForTimeout(120);
             continue;
           }
@@ -827,7 +726,7 @@ async function runOnce(browser, baseUrl, opts, index) {
         ending = "wreck";
         break;
       }
-      if (screen.wreckVisible && screen.wreckMode === "chapter") continue;
+      if (screen.wreckVisible && screen.wreckMode === "journal") continue;
       friction.push(
         `softlock: no enabled control at ${screen.sector} (energy ${screen.energy}, fuel ${screen.fuel})`,
       );
@@ -876,9 +775,6 @@ async function runOnce(browser, baseUrl, opts, index) {
     waypoint,
     jumps: stats.jumps,
     chaptersClosed: stats.chaptersClosed,
-    briefsShown: stats.briefsShown,
-    briefsActed: stats.briefsActed,
-    skippedBriefs: stats.skippedBriefs,
     actionClicks: stats.actionClicks,
     actionLabels: stats.actionLabels,
     verbs,
@@ -928,9 +824,6 @@ function summarize(runs) {
   const burnerFeeds = { plating: 0, module: 0, carriage: 0 };
   const purchasedItems = {};
   const actionLabels = {};
-  const matched = runs.reduce((sum, run) => sum + run.actionClicks.matched, 0);
-  const other = runs.reduce((sum, run) => sum + run.actionClicks.other, 0);
-  const noBrief = runs.reduce((sum, run) => sum + run.actionClicks.noBrief, 0);
   const totalClicks = runs.reduce((sum, run) => sum + run.actionClicks.total, 0);
   for (const run of runs) {
     endings[run.ending] = (endings[run.ending] ?? 0) + 1;
@@ -951,18 +844,8 @@ function summarize(runs) {
       total: runs.reduce((sum, run) => sum + run.chaptersClosed, 0),
       perRun: runs.map((run) => run.chaptersClosed),
     },
-    briefs: {
-      shown: runs.reduce((sum, run) => sum + run.briefsShown, 0),
-      acted: runs.reduce((sum, run) => sum + run.briefsActed, 0),
-      withNoEnabledTicket: runs.reduce((sum, run) => sum + run.skippedBriefs.length, 0),
-    },
     actionClicks: {
       total: totalClicks,
-      matched,
-      other,
-      noBrief,
-      matchedPctOfBriefContext:
-        matched + other > 0 ? round((matched / (matched + other)) * 100, 1) : null,
       labels: actionLabels,
     },
     distinctVerbs: {
@@ -1004,9 +887,7 @@ function printSummary(report, outPath) {
   lines.push(
     `chapters closed: total=${summary.chaptersClosed.total} per-run=[${summary.chaptersClosed.perRun.join(", ")}]`,
   );
-  lines.push(
-    `briefs: shown=${summary.briefs.shown} acted=${summary.briefs.acted} matched=${summary.actionClicks.matched} other=${summary.actionClicks.other} (${fmt(summary.actionClicks.matchedPctOfBriefContext)}% matched in brief context) hub/no-brief clicks=${summary.actionClicks.noBrief}`,
-  );
+  lines.push(`action clicks: total=${summary.actionClicks.total}`);
   lines.push(
     `distinct encounter verbs: mean=${fmt(summary.distinctVerbs.mean)} per-run=[${summary.distinctVerbs.perRun.join(", ")}] union=[${summary.distinctVerbs.union.join(", ")}]`,
   );
@@ -1035,11 +916,11 @@ function printSummary(report, outPath) {
   lines.push("");
   lines.push("per run:");
   lines.push(
-    "  # | ending   | wp | jumps | ch | briefs | matched | other | hub | verbs | feeds(p/m/c) | bought | hull/fuel",
+    "  # | ending   | wp | jumps | ch | clicks | verbs | feeds(p/m/c) | bought | hull/fuel",
   );
   for (const run of runs) {
     lines.push(
-      `  ${String(run.index + 1).padStart(2)} | ${run.ending.padEnd(8)} | ${String(fmt(run.waypoint)).padStart(2)} | ${String(run.jumps).padStart(5)} | ${String(run.chaptersClosed).padStart(2)} | ${String(run.briefsShown).padStart(6)} | ${String(run.actionClicks.matched).padStart(7)} | ${String(run.actionClicks.other).padStart(5)} | ${String(run.actionClicks.noBrief).padStart(3)} | ${String(run.verbs.length).padStart(5)} | ${run.burnerFeeds.plating}/${run.burnerFeeds.module}/${run.burnerFeeds.carriage}         | ${run.purchased.length ? run.purchased.join(",") : "-"} | ${fmt(run.final.hull)} / ${fmt(run.final.fuel)}`,
+      `  ${String(run.index + 1).padStart(2)} | ${run.ending.padEnd(8)} | ${String(fmt(run.waypoint)).padStart(2)} | ${String(run.jumps).padStart(5)} | ${String(run.chaptersClosed).padStart(2)} | ${String(run.actionClicks.total).padStart(6)} | ${String(run.verbs.length).padStart(5)} | ${run.burnerFeeds.plating}/${run.burnerFeeds.module}/${run.burnerFeeds.carriage}         | ${run.purchased.length ? run.purchased.join(",") : "-"} | ${fmt(run.final.hull)} / ${fmt(run.final.fuel)}`,
     );
   }
   const issues = runs.filter(
@@ -1058,17 +939,6 @@ function printSummary(report, outPath) {
       for (const item of run.errors.console) lines.push(`  run ${run.index + 1}: console: ${item}`);
       if (run.error) lines.push(`  run ${run.index + 1}: error: ${run.error}`);
     }
-  }
-  const skipped = runs.flatMap((run) =>
-    run.skippedBriefs.map(
-      (brief) =>
-        `run ${run.index + 1} @ ${brief.sector}: clue "${brief.clue}" (${brief.kicker}, step ${brief.step}) -> ${brief.tickets.join(", ")}`,
-    ),
-  );
-  if (skipped.length > 0) {
-    lines.push("");
-    lines.push(`briefs with no enabled ticket: ${skipped.length}`);
-    for (const item of skipped) lines.push(`  ${item}`);
   }
   lines.push("");
   lines.push(`json: ${outPath}`);

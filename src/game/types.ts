@@ -1,10 +1,15 @@
-import type { ChapterState, JournalPage, RealmRequest } from "./requests";
-
 // Open plugin ids: baseline strings remain usable, plugins can add more.
 export type DimId = string;
 export type NodeId = string;
 export type ActionId = string;
 export type YardKey = string;
+/** One closed Hub-to-Hub leg as an immutable scrapbook page in the Voyage Journal. */
+export interface JournalPage {
+  chapter: number;
+  waypoint: number;
+  realm: string;
+  difficulty: DifficultyId;
+}
 export type CutsceneId = string;
 export type ThemeId = string;
 export type MissionId = string;
@@ -153,10 +158,8 @@ export interface SaveState {
   difficulty: DifficultyId;
   /** Set while a standalone tutorial voyage is running; never resumed as a tutorial. */
   tutorialInProgress: boolean;
-  /** Open/resolved request for the current non-Hub Realm; null at Hubs and in tutorial. */
-  realmRequest: RealmRequest | null;
-  /** Open Hub-to-Hub chapter; null before the first draw and after Hub close. */
-  chapter: ChapterState | null;
+  /** True while the Voyage is away from the Hub on the current Hub-to-Hub leg. */
+  legOpen: boolean;
   /** Closed chapters turned into scrapbook pages; persists per Voyage. */
   journal: JournalPage[];
 }
@@ -183,10 +186,8 @@ export interface SerializedVoyage {
   pluginState: Record<string, unknown>;
   difficulty?: DifficultyId;
   tutorialInProgress?: boolean;
-  /** Optional: missing or malformed restores to null (see voyageSave). */
-  realmRequest?: RealmRequest | null;
-  /** Optional: missing or malformed restores to null (see voyageSave). */
-  chapter?: ChapterState | null;
+  /** Optional leg marker; missing restores to false (see voyageSave). */
+  legOpen?: boolean;
   /** Optional: missing restores to [] (see voyageSave). */
   journal?: JournalPage[];
 }
@@ -421,12 +422,6 @@ export interface TextStrings {
   btnNewVoyage: string;
   formatWreckBuild: (engineTier: number, weaponTier: number, gear: string[]) => string;
   wreckKicker: string;
-  briefTitle: string;
-  briefClueLabel: string;
-  traitMarkLabel: string;
-  formatBriefProblem: (problem: string) => string;
-  briefStepLabel: string;
-  briefResolvedLabel: string;
   journalTitle: string;
   journalKicker: string;
   formatJournalChapter: (n: number) => string;
@@ -437,17 +432,11 @@ export interface TextStrings {
   journalNavLabel: string;
   journalEmpty: string;
   journalEmptyHint: string;
-  formatProblemTag: (tag: string) => string;
   btnChapterContinue: string;
   formatChapterPremise: (realm: string, waypoint: string) => string;
-  chapterCloseResolved: string;
-  chapterCloseUnresolved: string;
   journalRowWaypoint: string;
-  journalRowProblem: string;
-  journalRowSteps: string;
   journalRowRealm: string;
   journalRowDifficulty: string;
-  formatJournalSteps: (resolved: number, total: number) => string;
 }
 
 /** Canonical phase names. Every consumer reads this record; none re-defaults it. */

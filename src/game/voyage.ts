@@ -4,8 +4,8 @@ import type {
   ActionId,
   DifficultyId,
   GameConfig,
+  JournalPage,
   MissionDefinition,
-  NodeId,
   NumericResource,
   Phase,
   DeepReadonly,
@@ -30,8 +30,6 @@ import {
 import type { BurnerFeedKind, BurnerOffer, OutfitSelection } from "./outfitting";
 import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
-import { RequestDeck, traitLabel } from "./requests";
-import type { ChapterSummary, JournalPage } from "./requests";
 import { MAX_JOURNAL_PAGES } from "./policy";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
@@ -41,26 +39,6 @@ import { devLog } from "./devLog";
 
 const HUB_ID = "hub";
 const HUB_NAME = "Scrapyard Outpost";
-
-/**
- * Deterministic arrival draw stream. Kept separate from Voyage.hooks.random
- * (settlement rolls) so request draws never shift combat/outcome randomness
- * and balance output stays byte-identical.
- */
-function arrivalRandom(state: SaveState, nodeId: string): () => number {
-  const key = `${nodeId}|${state.jumpCount}|${state.engineTier}|${state.weaponTier}|${state.energy}|${state.hull}|${state.fuel}|${state.modules.join(",")}`;
-  let word = 0x9e3779b9 >>> 0;
-  for (let i = 0; i < key.length; i += 1) {
-    word = Math.imul(word ^ key.charCodeAt(i), 0x85ebca6b) >>> 0;
-  }
-  return () => {
-    word = (word + 0x6d2b79f5) | 0;
-    let t = word;
-    t = Math.imul(t ^ (t >>> 15), 1 | t);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Hull is stored in points; player-facing readouts speak in percent of max hull. */
 export function hullPercent(hull: number, maxHull: number): number {
@@ -95,8 +73,7 @@ export function createInitialState(config: GameConfig): SaveState {
     pluginState: {},
     difficulty: DEFAULT_DIFFICULTY_ID,
     tutorialInProgress: false,
-    realmRequest: null,
-    chapter: null,
+    legOpen: false,
     journal: [],
   };
 }
@@ -113,8 +90,8 @@ export interface VoyageHooks {
     rewardRep: number;
   }) => void;
   onYardPurchase?: (itemKey: string) => void;
-  /** Chapter closed at Hub landing; summary is ephemeral, page is kept in the Journal. */
-  onChapterClose?: (summary: ChapterSummary, page: JournalPage) => void;
+  /** Leg recorded as a Journal page at Hub landing; page is kept in the Journal. */
+  onJournalPage?: (page: JournalPage) => void;
   random?: () => number;
 }
 
@@ -142,8 +119,7 @@ export class Voyage {
     this.state = structuredClone(initial ?? createInitialState(config));
     this.state.storyProgress ??= {};
     this.state.completedMissions ??= [];
-    this.state.realmRequest ??= null;
-    this.state.chapter ??= null;
+    this.state.legOpen ??= false;
     this.state.journal ??= [];
     this.hooks = hooks;
   }
@@ -154,14 +130,11 @@ export class Voyage {
   }
 
   getSnapshot(): SaveState {
-    // Deep-clone the nested request/chapter/journal so Engine/host snapshots
-    // never alias live state (audit seam 3).
+    // Deep-clone the nested journal so Engine/host snapshots never alias live state.
     return {
       ...this.state,
       modules: [...this.state.modules],
       carriages: [...this.state.carriages],
-      realmRequest: this.state.realmRequest ? structuredClone(this.state.realmRequest) : null,
-      chapter: this.state.chapter ? structuredClone(this.state.chapter) : null,
       journal: structuredClone(this.state.journal ?? []),
     };
   }
@@ -183,23 +156,10 @@ export class Voyage {
     if (this.state.mission?.steps.some((step) => isOwnedBy(step, pluginId))) {
       this.state.mission = null;
     }
-    if (!isOwnedBy(this.state.dimId, pluginId)) {
-      // A request can outlive the Hub landing when the arrival was lethal;
-      // evicting the plugin it names must still drop that stale reference.
-      const request = this.state.realmRequest;
-      if (
-        request &&
-        (isOwnedBy(request.nodeId, pluginId) || isOwnedBy(request.targetActionId, pluginId))
-      ) {
-        this.state.realmRequest = null;
-        this.state.chapter = null;
-      }
-      return false;
-    }
+    if (!isOwnedBy(this.state.dimId, pluginId)) return false;
     this.state.dimId = HUB_ID;
     this.state.dimName = HUB_NAME;
-    this.state.realmRequest = null;
-    this.state.chapter = null;
+    this.state.legOpen = false;
     this.state.isSurveyed = false;
     this.state.targetDimId = null;
     this.state.targetDimName = null;
@@ -239,140 +199,6 @@ export class Voyage {
   /** Explore cost of the current Realm, from the one node lookup. */
   getExploreCost(): number {
     return this.node().exploreCost;
-  }
-
-  /**
-   * Pre-Survey clone with exactly the Survey cost paid once (unless already
-   * surveyed). Returns null when Survey itself is unaffordable, so callers
-   * never fake a paid Survey on a node whose explore cost exceeds max Energy.
-   */
-  private postSurveyState(nodeId: NodeId, base: SaveState): SaveState | null {
-    const node = this.registry.getNode(nodeId);
-    const post = structuredClone(base);
-    if (!post.isSurveyed) {
-      const exploreCost = node?.exploreCost ?? 1;
-      const survey = resolveSurveyQuote({
-        state: post,
-        exploreCost,
-        allowed: true,
-      });
-      if (!survey.available) return null;
-      post.energy = Math.max(0, post.energy - exploreCost);
-    }
-    post.isSurveyed = true;
-    return post;
-  }
-
-  /**
-   * Post-Survey affordable, requirement-met, non-menu actions for one node.
-   * This is the single viability seam callers and tests exercise.
-   */
-  viableAfterSurvey(
-    nodeId: NodeId,
-    actions: readonly ActionId[],
-    base: SaveState = this.state,
-  ): ActionId[] {
-    const post = this.postSurveyState(nodeId, base);
-    if (!post) return [];
-    const rules = this.difficulty.rules(post.difficulty);
-    return actions.filter((actionId) => {
-      const quote = resolveActionQuote({
-        actionId,
-        state: post,
-        config: this.config,
-        rules,
-        registry: this.registry,
-      });
-      return quote.menuTarget === undefined && quote.available;
-    });
-  }
-
-  /**
-   * Viable actions whose target survives every other affordable action at the
-   * node: no other action's costs/fail costs can consume a resource the target
-   * needs. Base nodes have every action competing for Energy, so their safe
-   * subset is empty; RequestDeck then falls back to the full viable list and
-   * a mismatch can still starve the target (an open request counts as an
-   * unresolved step in the Hub Chapter Summary rather than as a success).
-   */
-  private robustAfterSurvey(
-    nodeId: NodeId,
-    actions: readonly ActionId[],
-    base: SaveState,
-  ): ActionId[] {
-    const post = this.postSurveyState(nodeId, base);
-    if (!post) return [];
-    const rules = this.difficulty.rules(post.difficulty);
-    const quotes = actions
-      .map((actionId) => ({
-        actionId,
-        quote: resolveActionQuote({
-          actionId,
-          state: post,
-          config: this.config,
-          rules,
-          registry: this.registry,
-        }),
-      }))
-      .filter(({ quote }) => quote.menuTarget === undefined && quote.available);
-    const consumed = (quote: ActionQuote): Set<string> => {
-      const keys = new Set<string>();
-      for (const cost of [...quote.costs, ...quote.failCosts]) {
-        if (cost.amount > 0) keys.add(cost.res);
-      }
-      return keys;
-    };
-    const needed = (quote: ActionQuote): Set<string> => {
-      const keys = new Set<string>();
-      for (const cost of quote.costs) if (cost.amount > 0) keys.add(cost.res);
-      for (const requirement of quote.requirements) {
-        if (requirement.met) keys.add(requirement.key);
-      }
-      return keys;
-    };
-    const consumedBy = new Map(
-      quotes.map(({ actionId, quote }) => [actionId, consumed(quote)] as const),
-    );
-    return quotes
-      .filter(({ actionId, quote }) => {
-        const needs = needed(quote);
-        return quotes.every(({ actionId: otherId }) => {
-          if (otherId === actionId) return true;
-          const eats = consumedBy.get(otherId);
-          if (!eats) return true;
-          for (const key of needs) if (eats.has(key)) return false;
-          return true;
-        });
-      })
-      .map(({ actionId }) => actionId);
-  }
-
-  /** One arrival request draw against the current pre-Survey state. */
-  private drawRequest(
-    nodeId: NodeId,
-    state: SaveState,
-    random: () => number,
-  ): {
-    request: NonNullable<SaveState["realmRequest"]>;
-    chapter: NonNullable<SaveState["chapter"]>;
-  } | null {
-    const node = this.registry.getNode(nodeId);
-    if (!node || node.isHub === true || node.actions.length === 0) return null;
-    const viable = this.viableAfterSurvey(nodeId, node.actions, state);
-    // Empty viable can mean Survey is unaffordable (no request) or affordable
-    // but no action is viable (cornered arrival) - RequestDeck returns null.
-    if (viable.length === 0 && !this.postSurveyState(nodeId, state)) return null;
-    const robust = viable.length > 0 ? this.robustAfterSurvey(nodeId, node.actions, state) : [];
-    return RequestDeck.arrive({
-      state,
-      nodeId,
-      actions: node.actions,
-      viableActions: robust.length > 0 ? robust : viable,
-      chapter: state.chapter,
-      templates: [],
-      random,
-      getActionLabel: (id) => this.registry.getAction(id)?.label,
-    });
   }
 
   /**
@@ -529,34 +355,13 @@ export class Voyage {
 
     this.payCosts(quote);
 
-    // Always judge against the current open request: quote.fit is a display
-    // annotation and may be stale if the state changed after the quote was
-    // taken. Judge before mutation so free resolutions never chain; only a
-    // successful match resolves, a successful mismatch names the unmet trait
-    // and a failure leaves the request open.
-    const openRequest = this.state.realmRequest?.status === "open" ? this.state.realmRequest : null;
-    const fit = openRequest ? RequestDeck.judge(openRequest, quote.id) : null;
-
     const roll = this.hooks.random?.() ?? 0.5;
     const success = quote.odds === null || roll <= quote.odds;
 
     let sound: "success" | "damage" | undefined;
-    let requestLog: string | undefined;
     if (success) {
       this.payGains(quote);
       sound = "success";
-      if (openRequest && fit?.kind === "match") {
-        openRequest.status = "resolved";
-        if (this.state.chapter) {
-          this.state.chapter.resolved = Math.min(
-            this.state.chapter.step,
-            this.state.chapter.resolved + 1,
-          );
-        }
-        requestLog = `Request met: ${traitLabel(openRequest.trait)}.`;
-      } else if (openRequest && fit?.kind === "mismatch") {
-        requestLog = `Request unmet: ${traitLabel(fit.trait)}.`;
-      }
     } else {
       for (const fail of quote.failCosts) this.addRes(fail.res, -fail.amount);
       sound = "damage";
@@ -567,8 +372,7 @@ export class Voyage {
     this.enforceStateBounds();
 
     const act = this.registry.getAction(quote.id);
-    const actionLog = success ? act?.logSuccess : act?.logFail;
-    const logText = [actionLog, requestLog].filter((line): line is string => !!line).join(" ");
+    const logText = success ? act?.logSuccess : act?.logFail;
     return {
       isMenu: false,
       success,
@@ -612,28 +416,8 @@ export class Voyage {
       };
     }
     this.enforceStateBounds();
-    this.revalidateRequestAfterFeed();
     this.hooks.onSound?.("damage");
     return { status: "ready", offer, removedModules: result.removedModules };
-  }
-
-  /**
-   * A pre-Survey feed can remove a module or carriage the open Request's target
-   * needed. Re-check the request's target against current viable actions
-   * without advancing the chapter step, replacing or clearing it as needed.
-   */
-  private revalidateRequestAfterFeed(): void {
-    const request = this.state.realmRequest;
-    if (!request || request.status !== "open" || this.state.isSurveyed) return;
-    const node = this.registry.getNode(this.state.dimId);
-    if (!node || node.isHub === true || node.actions.length === 0) return;
-    const viable = this.viableAfterSurvey(this.state.dimId, node.actions);
-    const robust =
-      viable.length > 0 ? this.robustAfterSurvey(this.state.dimId, node.actions, this.state) : [];
-    const pool = robust.length > 0 ? robust : viable;
-    this.state.realmRequest = RequestDeck.retarget(request, pool, (id) => {
-      return this.registry.getAction(id)?.label;
-    });
   }
 
   /** Legacy plugin grant op: feed Hull plating to the Burner. */
@@ -866,49 +650,25 @@ export class Voyage {
     const isHub = node?.isHub === true;
     if (this.state.tutorialInProgress) {
       // Standalone tutorial keeps mentor locks and escort flow unchanged.
-      this.state.realmRequest = null;
-      this.state.chapter = null;
+      this.state.legOpen = false;
     } else if (isHub) {
-      // DEAD/STRANDED takes precedence over the chapter close at the Hub.
-      if (
-        !this.arrivalIsLethal() &&
-        (this.state.chapter !== null || this.state.realmRequest !== null)
-      ) {
-        // The Summary is ephemeral; the Journal page persists with the Voyage.
-        // The chapter clears at Hub landing.
-        const summary = RequestDeck.closeChapter(this.state.chapter, this.state.realmRequest);
+      // DEAD/STRANDED takes precedence over recording the leg at the Hub.
+      if (!this.arrivalIsLethal() && this.state.legOpen) {
         const journal = this.state.journal ?? [];
         const page: JournalPage = {
           chapter: (journal[journal.length - 1]?.chapter ?? 0) + 1,
           waypoint: this.state.jumpCount,
           realm: this.state.dimName,
           difficulty: this.state.difficulty,
-          problemTag: summary.problemTag,
-          stepsTotal: summary.stepsTotal,
-          stepsResolved: summary.stepsResolved,
-          lastTrait: summary.lastTrait,
-          resolved: summary.stepsResolved >= summary.stepsTotal,
         };
-        this.state.chapter = null;
-        this.state.realmRequest = null;
+        this.state.legOpen = false;
         this.state.journal = [...journal, page].slice(-MAX_JOURNAL_PAGES);
-        this.hooks.onChapterClose?.(summary, page);
+        this.hooks.onJournalPage?.(page);
       }
     } else if (node) {
-      this.state.realmRequest = null;
-      // Draw against the post-refill, pre-Survey state; viability is computed
-      // on the clone after the existing Survey energy cost.
-      const drawn = this.drawRequest(
-        targetDimId,
-        this.state,
-        arrivalRandom(this.state, targetDimId),
-      );
-      if (drawn) {
-        this.state.realmRequest = drawn.request;
-        this.state.chapter = drawn.chapter;
-      }
+      this.state.legOpen = true;
     } else {
-      this.state.realmRequest = null;
+      this.state.legOpen = false;
     }
     this.hooks.onSave?.();
     return {
@@ -927,10 +687,8 @@ export class Voyage {
   setTutorialInProgress(value: boolean): void {
     this.state.tutorialInProgress = value;
     if (value) {
-      // Tutorial mode owns its own flow: drop any live request/chapter now,
-      // not only at the next jump.
-      this.state.realmRequest = null;
-      this.state.chapter = null;
+      // Tutorial mode owns its own flow: drop any open leg now, not only at the next jump.
+      this.state.legOpen = false;
     }
   }
 
@@ -940,18 +698,15 @@ export class Voyage {
       current: this.state,
       config: this.config,
       hasNode: (id) => this.registry.getNode(id) !== undefined,
-      hasAction: (id) => this.registry.getAction(id) !== undefined,
     });
     const node = this.registry.getNode(sanitized.dimId);
     if (!node) {
       sanitized.dimId = "hub";
       sanitized.dimName = HUB_NAME;
       sanitized.isSurveyed = false;
-      sanitized.realmRequest = null;
-      sanitized.chapter = null;
+      sanitized.legOpen = false;
     } else if (sanitized.tutorialInProgress) {
-      sanitized.realmRequest = null;
-      sanitized.chapter = null;
+      sanitized.legOpen = false;
     }
     Object.assign(this.state, sanitized);
     // A save archived mid-tutorial carries the escort route; ordinary voyages

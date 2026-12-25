@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { JournalPage } from "../src/game/requests";
+import type { JournalPage } from "../src/game/types";
 import { createScrapbook } from "../src/ui/scrapbook";
 import type { ScrapbookArt } from "../src/ui/scrapbook";
 import { TEST_CONTENT } from "./helpers/content";
@@ -54,11 +54,6 @@ function page(overrides: Partial<JournalPage> = {}): JournalPage {
     waypoint: 5,
     realm: "Overgrown Haven",
     difficulty: "normal",
-    problemTag: "beasts",
-    stepsTotal: 2,
-    stepsResolved: 1,
-    lastTrait: null,
-    resolved: false,
     ...overrides,
   };
 }
@@ -176,6 +171,31 @@ describe("Scrapbook component artwork", () => {
     expect(prevHold.classList.contains("scrapbook-hold--right")).toBe(true);
     expect(prevHold.textContent).toContain("Frozen Haven");
     expect(prevHold.textContent).not.toContain("Overgrown Haven");
+  });
+
+  it("shows waypoint, realm, and difficulty rows and hides close copy on a page", () => {
+    const root = makeRoot();
+    const scrapbook = createScrapbook(root, TEST_CONTENT);
+    scrapbook.render(page(), 0, 1, DIFFICULTY);
+    const rows = [...root.querySelectorAll<HTMLElement>("#chapter-ledger [data-row]")].map(
+      (row) => [
+        row.dataset.row,
+        row.querySelector("dt")?.textContent,
+        row.querySelector("dd")?.textContent,
+      ],
+    );
+    expect(rows).toEqual([
+      ["waypoint", "Waypoint", "Waypoint 5"],
+      ["realm", "Realm", "Overgrown Haven"],
+      ["difficulty", "Difficulty", "normal"],
+    ]);
+    const close = root.querySelector<HTMLElement>("#chapter-close")!;
+    expect(close.hidden).toBe(true);
+    expect(close.textContent).toBe("");
+
+    scrapbook.render(null, 0, 0, DIFFICULTY);
+    expect(close.hidden).toBe(false);
+    expect(close.textContent).toBe("Close a Hub-to-Hub leg to press the first page.");
   });
 
   it("paints pending art into the turning leaf's new page", () => {

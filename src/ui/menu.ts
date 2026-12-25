@@ -4,7 +4,6 @@ import type { Voyage } from "../game/voyage";
 import type { ActionId, DeepReadonly, GameData } from "../game/types";
 import type { ActionQuote, QuoteAmount, QuoteRequirement, QuoteStatus } from "../game/actionQuote";
 import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
-import { actionTrait, isKnownTrait, traitGlyph, traitLabel } from "../game/requests";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
 
@@ -36,8 +35,6 @@ interface ActionTicket {
   odds: number | null;
   fail: string | null;
   req: string | null;
-  /** Visual trait mark, only on encounter tickets while a Realm Request is open. */
-  trait: { glyph: string; key: string; ariaLabel: string; label: string | null } | null;
 }
 
 function span(cls: string, ...children: (Node | string)[]): HTMLSpanElement {
@@ -60,21 +57,6 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
   if (parts.req) chips.append(chip("req", parts.req));
 
   const head = span("action-head");
-  if (parts.trait) {
-    const mark = span("action-trait", parts.trait.glyph);
-    if (parts.trait.label === null) {
-      mark.setAttribute("role", "img");
-      mark.setAttribute("aria-label", parts.trait.ariaLabel);
-    } else {
-      // The visible label names the unknown trait; keep the fallback glyph visual only.
-      mark.setAttribute("aria-hidden", "true");
-    }
-    mark.dataset.trait = parts.trait.key;
-    head.append(mark);
-    if (parts.trait.label !== null) {
-      head.append(span("action-trait-label", parts.trait.label));
-    }
-  }
   head.append(span("action-name", parts.name));
   const body = span("action-body", head, chips);
   button.classList.add("action-ticket");
@@ -182,7 +164,6 @@ export function createMenu(deps: MenuDeps): MenuModule {
         const prodStrs = quote.gains.map((gain) =>
           text.formatResVal(gain.amount, resources[gain.res] ?? gain.res),
         );
-        const traitKey = snap.realmRequest ? (actionTrait(actId) ?? quote.label) : null;
         renderActionTicket(b, {
           name: quote.label,
           costs: costStrs,
@@ -190,15 +171,6 @@ export function createMenu(deps: MenuDeps): MenuModule {
           odds,
           fail,
           req: reqStrs.length ? reqStrs.join(", ") : null,
-          trait:
-            traitKey === null
-              ? null
-              : {
-                  glyph: traitGlyph(traitKey),
-                  key: traitKey,
-                  ariaLabel: `${text.traitMarkLabel}: ${traitLabel(traitKey)}`,
-                  label: isKnownTrait(traitKey) ? null : traitLabel(traitKey),
-                },
         });
         b.disabled = !quote.available;
       }

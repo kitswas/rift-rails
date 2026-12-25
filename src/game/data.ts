@@ -161,7 +161,6 @@ export function buildGameData(overrides?: {
       journalNext: "journal-next",
       journalPage: "journal-page",
       btnOpenJournal: "btn-open-journal",
-      briefSlot: "brief-slot",
       navScreen: "nav-screen",
       navChoices: "nav-choices",
       lblNavTitle: "lbl-nav-title",
@@ -373,23 +372,6 @@ export function buildGameData(overrides?: {
     formatWreckBuild: (engineTier, weaponTier, gear) =>
       `Engine Tier ${engineTier} · Weapon Tier ${weaponTier}${gear.length ? ` · ${gear.join(" · ")}` : ""}`,
     wreckKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED",
-    briefTitle: "Realm Request",
-    briefClueLabel: "Clue",
-    traitMarkLabel: "Trait",
-    formatBriefProblem: (problem) => {
-      switch (problem) {
-        case "supply":
-          return "The works here want a steady hand.";
-        case "beasts":
-          return "Something wild wants dealing with.";
-        case "ruins":
-          return "Old salvage wants pulling clear.";
-        default:
-          return "A local request waits for an answer.";
-      }
-    },
-    briefStepLabel: "Step",
-    briefResolvedLabel: "Resolved",
     journalTitle: "Voyage Journal",
     journalKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE JOURNAL",
     formatJournalChapter: (n) => `Chapter ${n}`,
@@ -400,28 +382,11 @@ export function buildGameData(overrides?: {
     journalNavLabel: "Journal pages",
     journalEmpty: "No chapters recorded yet.",
     journalEmptyHint: "Close a Hub-to-Hub leg to press the first page.",
-    formatProblemTag: (tag) => {
-      switch (tag) {
-        case "supply":
-          return "Supply";
-        case "beasts":
-          return "Beasts";
-        case "ruins":
-          return "Ruins";
-        default:
-          return "Request";
-      }
-    },
     btnChapterContinue: "Continue Voyage",
     formatChapterPremise: (realm, waypoint) => `The leg closes at ${realm} on ${waypoint}.`,
-    chapterCloseResolved: "Every Realm Request in this chapter was resolved.",
-    chapterCloseUnresolved: "This chapter closes with unresolved Realm Requests.",
     journalRowWaypoint: "Waypoint",
-    journalRowProblem: "Problem",
-    journalRowSteps: "Steps resolved",
     journalRowRealm: "Realm",
     journalRowDifficulty: "Difficulty",
-    formatJournalSteps: (resolved, total) => `${resolved} of ${total}`,
   };
 
   const difficulties: Record<DifficultyId, DifficultyPreset> = {

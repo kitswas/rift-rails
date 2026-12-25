@@ -3,11 +3,9 @@ import type { BurnerOffer } from "../game/outfitting";
 import { maxCarriages, moduleCapacity } from "../game/outfitting";
 import type { DifficultyModule } from "../game/difficulty";
 import type { ActionQuote } from "../game/actionQuote";
-import type { DeepReadonly, GameData, SaveState } from "../game/types";
+import type { DeepReadonly, GameData, JournalPage, SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
-import { isKnownTrait, traitGlyph, traitLabel } from "../game/requests";
-import type { JournalPage } from "../game/requests";
 import { createScrapbook } from "./scrapbook";
 import type { JournalDirection, ScrapbookArt, ScrapbookModule } from "./scrapbook";
 import { renderShopEntry } from "./shopEntry";
@@ -52,7 +50,6 @@ export interface RenderModule {
     difficulty: Pick<DifficultyModule, "label">,
     direction?: JournalDirection,
   ): void;
-  renderBrief(s: SaveState, deps?: RenderDeps): void;
   renderVitals(s: SaveState, travel: ActionQuote, maxEnergy: number, deps?: RenderDeps): void;
   renderActionButtons(s: SaveState, quotes: ActionButtonQuotes, deps?: RenderDeps): void;
   renderForge(quotes: ForgeQuotes): void;
@@ -142,94 +139,6 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     if (!root) return;
     scrapbook ??= createScrapbook(root, content, options.art);
     scrapbook.render(page, pageIndex, totalPages, difficulty, direction);
-  }
-
-  /**
-   * Mechanical Brief shown after Survey: realm request tags plus the clue
-   * trait from the same table that annotates actions. No plugin prose.
-   */
-  function renderBrief(s: SaveState, deps?: RenderDeps): void {
-    const slot = el("briefSlot");
-    if (!slot) return;
-    const request = s.realmRequest;
-    if (!request || !s.isSurveyed || s.tutorialInProgress) {
-      if (slot.childElementCount > 0) slot.replaceChildren();
-      delete slot.dataset.briefKey;
-      return;
-    }
-    const node = deps?.getNode?.(request.nodeId);
-    const realm = node?.label ?? s.dimName ?? request.nodeId;
-    const key = [
-      request.nodeId,
-      request.problemTag,
-      request.trait,
-      request.step,
-      request.status,
-      realm,
-    ].join("|");
-    if (slot.dataset.briefKey === key) return;
-    slot.dataset.briefKey = key;
-
-    const article = document.createElement("article");
-    article.className = "brief";
-    article.setAttribute("aria-labelledby", "brief-title");
-
-    const main = document.createElement("div");
-    main.className = "brief-main";
-    const title = document.createElement("h3");
-    title.className = "brief-title";
-    title.id = "brief-title";
-    title.textContent = text.briefTitle;
-    const kicker = document.createElement("p");
-    kicker.className = "brief-kicker";
-    kicker.textContent = `${realm} · ${text.formatProblemTag(request.problemTag)}`;
-    const ask = document.createElement("div");
-    ask.className = "brief-ask";
-    const clue = document.createElement("span");
-    clue.className = "trait-glyph";
-    clue.dataset.trait = request.trait;
-    clue.textContent = traitGlyph(request.trait);
-    const knownTrait = isKnownTrait(request.trait);
-    if (knownTrait) {
-      clue.setAttribute("role", "img");
-      clue.setAttribute("aria-label", `${text.briefClueLabel}: ${traitLabel(request.trait)}`);
-    } else {
-      // The readable name below carries the trait, so the fallback glyph is visual only.
-      clue.setAttribute("aria-hidden", "true");
-    }
-    const problemLine = document.createElement("p");
-    problemLine.className = "brief-problem";
-    problemLine.textContent = text.formatBriefProblem(request.problemTag);
-    ask.append(clue);
-    // Base traits stay glyph-only; unknown plugin traits carry a readable name
-    // so two fallback glyphs never look identical.
-    if (!knownTrait) {
-      const name = document.createElement("span");
-      name.className = "trait-name";
-      name.textContent = traitLabel(request.trait);
-      ask.append(name);
-    }
-    ask.append(problemLine);
-    main.append(title, kicker, ask);
-    if (request.status === "resolved") {
-      const resolved = document.createElement("p");
-      resolved.className = "brief-resolved";
-      resolved.textContent = text.briefResolvedLabel;
-      main.append(resolved);
-    }
-
-    const rail = document.createElement("div");
-    rail.className = "brief-rail";
-    const stepLabel = document.createElement("p");
-    stepLabel.className = "brief-step-label";
-    stepLabel.textContent = text.briefStepLabel;
-    const step = document.createElement("p");
-    step.className = "brief-step";
-    step.textContent = String(request.step);
-    rail.append(stepLabel, step);
-
-    article.append(main, rail);
-    slot.replaceChildren(article);
   }
 
   function renderVitals(
@@ -400,7 +309,6 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
   return {
     renderWreck,
     renderJournal,
-    renderBrief,
     renderVitals,
     renderActionButtons,
     renderForge,

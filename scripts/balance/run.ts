@@ -17,10 +17,8 @@ import {
   CompetentPolicy,
   LookaheadPolicy,
   RandomPolicy,
-  RequestAwarePolicy,
   ScriptedPolicy,
 } from "./policies";
-import { RequestDeck } from "../../src/game/requests";
 import type { PluginId } from "./plugins";
 import { PLUGIN_IDS } from "./plugins";
 import type { PresetOverride } from "./report";
@@ -55,8 +53,6 @@ interface Args {
   weaponTier?: number;
   yard?: string;
   shop: boolean;
-  /** Hull points kept in reserve after a matching action's worst case. */
-  requestHullReserve?: number;
   burnOrder: BurnOrder;
 }
 
@@ -107,7 +103,6 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--weapon-tier") args.weaponTier = num(value, key);
     else if (key === "--yard") args.yard = value;
     else if (key === "--shop") args.shop = value !== "off";
-    else if (key === "--request-hull-reserve") args.requestHullReserve = num(value, key);
     else if (key === "--burn-order") {
       if (value !== "plating" && value !== "parts") throw new Error(`unknown burn order: ${value}`);
       args.burnOrder = value;
@@ -160,14 +155,6 @@ function makePolicy(args: Args, seed: number): Policy {
     });
   }
   if (args.policy === "scripted") return new ScriptedPolicy({ burnOrder: args.burnOrder });
-  if (args.policy === "request") {
-    return new RequestAwarePolicy({
-      depth: BAND_DEPTHS.normal ?? 1,
-      samples: args.samples,
-      hullReserve: args.requestHullReserve,
-      burnOrder: args.burnOrder,
-    });
-  }
   const depth = BAND_DEPTHS[args.policy];
   if (depth !== undefined) {
     return new LookaheadPolicy({ depth, samples: args.samples, burnOrder: args.burnOrder });
@@ -183,20 +170,10 @@ interface DriftSample {
 }
 
 interface LoopStats {
-  /** Distinct Realm Request briefs shown (new arrival per step). */
-  briefs: number;
   /** Encounter decisions where at least two affordable actions were offered. */
   multiChoices: number;
-  /** Encounter choices matching the open request. */
-  matches: number;
-  /** Encounter choices taken while a request was open that did not match it. */
-  mismatches: number;
-  /** Hub landings that closed a Chapter. */
+  /** Hub landings that added a Voyage Journal page. */
   chaptersClosed: number;
-  /** Sum of Chapter steps resolved across closed Chapters. */
-  stepsResolved: number;
-  /** Sum of Chapter steps drawn across closed Chapters. */
-  stepsTotal: number;
 }
 
 interface RunResult {
@@ -234,54 +211,28 @@ async function runOnce(
   let stalled = false;
   const applied: Record<string, number> = {};
   const loop: LoopStats = {
-    briefs: 0,
     multiChoices: 0,
-    matches: 0,
-    mismatches: 0,
     chaptersClosed: 0,
-    stepsResolved: 0,
-    stepsTotal: 0,
   };
-  let lastBriefKey: string | null = null;
   while (!driver.isTerminal() && steps < maxSteps) {
     if (drift && collected >= DRIFT_JUMPS_PER_RUN) break;
     const actions = driver.legalActions();
     if (actions.length === 0) break;
     onDecision?.(driver, actions, policy);
     const before = driver.snapshot();
-    const request = before.realmRequest?.status === "open" ? before.realmRequest : null;
-    if (request) {
-      const key = `${request.step}|${request.nodeId}|${request.problemTag}|${request.trait}|${request.targetActionId}`;
-      if (key !== lastBriefKey) {
-        loop.briefs += 1;
-        lastBriefKey = key;
-      }
-    } else {
-      lastBriefKey = null;
-    }
-    const phaseBefore = driver.phase();
-    if (phaseBefore === "ENCOUNTER") {
+    if (driver.phase() === "ENCOUNTER") {
       // legalActions already filters to affordable, unlocked non-menu-node options.
       if (actions.filter((action) => action.kind === "menu").length >= 2) loop.multiChoices += 1;
     }
     const choice = policy.choose(actions, driver);
-    if (choice.kind === "menu" && phaseBefore === "ENCOUNTER" && request) {
-      const actId = driver.menu[choice.index]?.actId;
-      if (actId !== undefined) {
-        if (RequestDeck.judge(request, actId).kind === "match") loop.matches += 1;
-        else loop.mismatches += 1;
-      }
-    }
     const label = actionLabel(driver, choice);
     applied[label] = (applied[label] ?? 0) + 1;
     driver.apply(choice);
     if (driver.hasPlugins) await flushPlugins();
     steps += 1;
     const now = driver.snapshot();
-    if (before.chapter && !now.chapter && now.dimId === "hub" && !driver.isTerminal()) {
+    if (now.journal.length > before.journal.length && !driver.isTerminal()) {
       loop.chaptersClosed += 1;
-      loop.stepsResolved += before.chapter.resolved;
-      loop.stepsTotal += before.chapter.step;
     }
     if (now.jumpCount > lastJump) {
       lastJump = now.jumpCount;
@@ -407,24 +358,19 @@ function reportLoop(results: RunResult[]): void {
   const stats = results.map((result) => result.loop);
   const loop = (pick: (value: LoopStats) => number): number =>
     stats.reduce((sum, value) => sum + (value ? pick(value) : 0), 0) / n;
-  const briefs = loop((value) => value.briefs);
   const multi = loop((value) => value.multiChoices);
-  const matches = loop((value) => value.matches);
-  const mismatches = loop((value) => value.mismatches);
   const chapters = loop((value) => value.chaptersClosed);
-  const stepsResolved = loop((value) => value.stepsResolved);
-  const stepsTotal = loop((value) => value.stepsTotal);
   const totals = actionCounts(results);
   const verbs = Object.entries(totals)
     .filter(([label]) => ENCOUNTER_VERB.test(label))
     .sort((a, b) => b[1] - a[1]);
   const active = verbs.filter(([, count]) => count / n > 0.1);
-  console.log("\nrequest loop");
+  console.log("\nencounter loop");
   console.log(
-    `  briefs/run ${briefs.toFixed(2)} · multi-option encounter decisions/run ${multi.toFixed(2)} · chapters closed/run ${chapters.toFixed(2)} · steps resolved ${stepsTotal > 0 ? ((stepsResolved / stepsTotal) * 100).toFixed(1) : "0.0"}%`,
+    `  multi-option encounter decisions/run ${multi.toFixed(2)} · chapters closed/run ${chapters.toFixed(2)}`,
   );
   console.log(
-    `  matched encounter choices/run ${matches.toFixed(2)} · mismatched ${mismatches.toFixed(2)} · active encounter verbs (>0.1/run) ${active.length}: ${active.map(([label, count]) => `${label} ${(count / n).toFixed(2)}`).join(", ") || "none"}`,
+    `  active encounter verbs (>0.1/run) ${active.length}: ${active.map(([label, count]) => `${label} ${(count / n).toFixed(2)}`).join(", ") || "none"}`,
   );
   console.log(
     `  all encounter verbs: ${verbs.map(([label, count]) => `${label} ${count}`).join(", ") || "none"}`,

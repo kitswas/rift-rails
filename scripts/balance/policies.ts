@@ -8,7 +8,6 @@ import type { ActionId, GameConfig, YardItem } from "../../src/game/types";
 import type { BurnerFeedKind } from "../../src/game/outfitting";
 import { yardLookup, planYardInstall } from "../../src/game/outfitting";
 import { resolveForgeQuote, resolveTravelQuote } from "../../src/game/actionQuote";
-import { RequestDeck } from "../../src/game/requests";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -654,68 +653,5 @@ export class LookaheadPolicy implements Policy {
     // Progress dominates; resources break ties at equal waypoints.
     const tieBreak = (snap.fuel + snap.hull + snap.flux * 0.5) / 1000;
     return snap.jumpCount + tieBreak;
-  }
-}
-
-export interface RequestAwareOptions extends LookaheadOptions {
-  /**
-   * Survival guard: Hull points that must remain after the matching action's
-   * worst case (Hull cost + possible fail Hull cost) for the match to be
-   * taken. Defaults to the game's own CRITICAL_HULL_THRESHOLD.
-   */
-  hullReserve?: number;
-}
-
-/**
- * Survival-aware request-following player model: same lookahead as its band,
- * but at an open Realm Request it reads the Brief and takes the matching
- * affordable action only when that action's worst-case Hull outcome leaves
- * more than `hullReserve` Hull. A match that risks the critical Hull band (or
- * a request the band already prefers to leave) falls back to the band's own
- * choice, so following requests never trades away survival margin.
- */
-export class RequestAwarePolicy implements Policy {
-  readonly name = "request";
-  private readonly inner: LookaheadPolicy;
-  private readonly hullReserve: number | undefined;
-
-  constructor(options: RequestAwareOptions) {
-    this.inner = new LookaheadPolicy(options);
-    this.hullReserve = options.hullReserve;
-  }
-
-  /** Worst-case Hull swing of taking this action now (cost + possible fail). */
-  private worstHullLoss(driver: BalanceDriver, actId: ActionId): number {
-    const quote = driver.voyage.getQuote(actId);
-    const hullOf = (entries: typeof quote.costs): number =>
-      entries.filter((entry) => entry.res === "hull").reduce((sum, entry) => sum + entry.amount, 0);
-    const cost = hullOf(quote.costs);
-    const fail = quote.odds === null ? 0 : hullOf(quote.failCosts);
-    return cost + fail;
-  }
-
-  choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
-    const snap = driver.snapshot();
-    const request = snap.realmRequest?.status === "open" ? snap.realmRequest : null;
-    if (request && driver.phase() === "ENCOUNTER") {
-      const match = actions.find((action) => {
-        if (action.kind !== "menu") return false;
-        const actId = driver.menu[action.index]?.actId;
-        return actId !== undefined && RequestDeck.judge(request, actId).kind === "match";
-      });
-      if (match && match.kind === "menu") {
-        const actId = driver.menu[match.index]?.actId;
-        if (actId !== undefined) {
-          const reserve = this.hullReserve ?? driver.content.config.CRITICAL_HULL_THRESHOLD;
-          const worst = this.worstHullLoss(driver, actId);
-          if (snap.hull - worst > reserve) return match;
-          // A match rejected for survival must not be silently re-picked by
-          // the band's own choice; keep it out of the fallback pool.
-          const remaining = actions.filter((action) => action !== match);
-          return this.inner.choose(remaining.length > 0 ? remaining : actions, driver);
-        }
-      }
-    }
-    return this.inner.choose(actions, driver);
   }
 }

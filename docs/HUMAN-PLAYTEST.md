@@ -30,19 +30,16 @@ Record evidence (quote/action/timestamp), not just impressions.
 - Do they find New Game / difficulty / Depart without prompting?
 - Do they understand Hull, Fuel, Flux, and what a "run" is?
 
-### Brief deduction
-- Does glyph/trait matching click (player connects Brief clues to a ticket choice)?
+### Feedback
 - Do they read log/feedback after an action and adjust?
-- Do they notice match vs mismatch consequences?
 
 ### Burner panel
 - Is Burner purpose clear (emergency fuel from owned assets)?
 - Can they choose what to feed? Do they understand sacrifice/tradeoff?
 - Do they use a non-plating feed when appropriate, or avoid Burner entirely?
 
-### Journal / Chapter Summary
+### Journal
 - Does Journal page read as history/progress? Can they navigate/open it?
-- Does Chapter Summary meaning land (what closed, what changed, what to do next)?
 
 ### Pacing and desire
 - When does repetition/boredom start (timestamp + trigger)?
@@ -51,9 +48,9 @@ Record evidence (quote/action/timestamp), not just impressions.
 
 ## Collection table
 
-| Participant | Preset | Time to first correct action (mm:ss) | Runs played | Chapters closed | Distinct actions tried | Burner feeds used (kind/count) | Brief comprehension 1-5 | Fun 1-5 | Wanted another run (Y/N) | Quotes / notes |
-| --- | --- | --- | --- | ---: | ---: | --- | ---: | ---: | --- | --- |
-| P01 | Standard |  |  |  |  |  |  |  |  |  |
+| Participant | Preset | Time to first correct action (mm:ss) | Runs played | Journal pages | Distinct actions tried | Burner feeds used (kind/count) | Fun 1-5 | Wanted another run (Y/N) | Quotes / notes |
+| --- | --- | --- | --- | ---: | ---: | --- | ---: | ---: | --- |
+| P01 | Standard |  |  |  |  |  |  |  |  |
 
 **Field notes:** "First correct action" = first deliberate action that advances intended play (not random click). "Distinct actions tried" = unique ticket/verb choices. "Burner feeds used" = e.g. `plating:1, module:0, carriage:0`.
 
@@ -62,20 +59,18 @@ Record evidence (quote/action/timestamp), not just impressions.
 Use as discussion signals, not hard gates. No fabricated results.
 
 **Pass signals (healthy):**
-- Majority understand the Brief without facilitator explanation.
 - Majority can name the tradeoff behind at least one Burner decision; a meaningful share choose a non-plating feed at least once when Burner is used.
 - Players describe "one more run" desire or voluntarily start another run.
-- Chapter Summary is described as progress/closure, not confusion.
+- Journal pages are described as progress/history, not confusion.
 
 **Iterate signals (needs work):**
 - Players cannot explain goal/controls after the first minute.
-- Brief clues are ignored or read as flavor; repeated mismatches with no learning.
 - Burner feels invisible, pointless, or unfairly destructive.
 - Confusion points repeat across participants (list with timestamps and quotes).
-- Boredom reported before a chapter closes.
+- Boredom reported before a leg closes.
 
 ## Store and compare
 
 - Save each session as `artifacts/playtest/human-YYYY-MM-DD-<participant>.md` (or `.json`) with the table row and timestamped notes. `artifacts/` is gitignored; share summaries in issues/PRs.
-- Compare human notes against automated baselines in `artifacts/playtest/` (e.g. `playtest-normal-plating.json`, `playtest-normal-plating-shop.json`) for runs/chapters/actions/ending distribution. Automated metrics are proxies; human comprehension/fun override them.
+- Compare human notes against automated baselines in `artifacts/playtest/` (e.g. `playtest-normal-plating.json`, `playtest-normal-plating-shop.json`) for runs/journal pages/actions/ending distribution. Automated metrics are proxies; human comprehension/fun override them.
 - When iterating, keep before/after human notes paired with the matching automated baseline label/date.

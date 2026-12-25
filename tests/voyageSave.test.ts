@@ -2,14 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TEST_CONTENT } from "./helpers/content";
 import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
-import {
-  MAX_CHAPTER_STEPS,
-  MAX_JOURNAL_PAGES,
-  MAX_REQUEST_ID_CHARS,
-  MAX_REQUEST_TAG_CHARS,
-} from "../src/game/policy";
-import type { SaveState, SerializedVoyage } from "../src/game/types";
-import type { ChapterState, JournalPage, RealmRequest } from "../src/game/requests";
+import { MAX_JOURNAL_PAGES, MAX_JOURNAL_REALM_CHARS } from "../src/game/policy";
+import type { JournalPage, SaveState, SerializedVoyage } from "../src/game/types";
 import { DIFFICULTY_IDS } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 import {
@@ -22,14 +16,12 @@ import type { VoyageSaveContext } from "../src/game/voyageSave";
 
 const KNOWN_NODE_IDS = ["hub", "hunt", "res", "wilds"] as const;
 const KNOWN_NODES = new Set<string>(KNOWN_NODE_IDS);
-const KNOWN_ACTIONS = new Set<string>(Object.keys(TEST_CONTENT.actions));
 
 function makeContext(overrides: Partial<VoyageSaveContext> = {}): VoyageSaveContext {
   return {
     current: createInitialState(TEST_CONTENT.config),
     config: TEST_CONTENT.config,
     hasNode: (id) => KNOWN_NODES.has(id),
-    hasAction: (id) => KNOWN_ACTIONS.has(id),
     ...overrides,
   };
 }
@@ -72,6 +64,7 @@ function validPayload(): SerializedVoyage {
     pluginState: { fixture: { melts: 2 } },
     difficulty: "hard",
     tutorialInProgress: false,
+    legOpen: false,
   };
 }
 
@@ -95,6 +88,7 @@ describe("validateVoyageSave", () => {
     delete payload["difficulty"];
     delete payload["storyProgress"];
     delete payload["tutorialInProgress"];
+    delete payload["legOpen"];
     expect(validateVoyageSave(payload)).toBe(true);
   });
 
@@ -781,6 +775,7 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
       pluginState: fc.dictionary(shortString, fc.jsonValue({ maxDepth: 2 }), { maxKeys: 4 }),
       difficulty: fc.constantFrom(...DIFFICULTY_IDS),
       tutorialInProgress: fc.boolean(),
+      legOpen: fc.boolean(),
     })
     .map((overrides) => ({ ...createInitialState(TEST_CONTENT.config), ...overrides }));
 
@@ -862,235 +857,12 @@ describe("restoreVoyageSave hostile inputs", () => {
   });
 });
 
-describe("voyage save Realm Request and Chapter codecs", () => {
-  const validRequest: RealmRequest = {
-    nodeId: "res",
-    problemTag: "supply",
-    constraintTag: "iron",
-    trait: "iron",
-    targetActionId: "res_drill",
-    direct: false,
-    status: "open",
-    step: 2,
-    actorKey: "kora",
-    targetKey: null,
-    templateKey: "fixture:tpl",
-  };
-  const validChapter: ChapterState = {
-    problemTag: "supply",
-    step: 2,
-    resolved: 1,
-    lastActorKey: "kora",
-    lastTargetKey: null,
-  };
-
-  it("accepts valid request and chapter and restores them", () => {
-    expect(
-      validateVoyageSave(payloadWith({ realmRequest: validRequest, chapter: validChapter })),
-    ).toBe(true);
-    const restored = restoreVoyageSave(
-      { realmRequest: validRequest, chapter: validChapter } as SerializedVoyage,
-      makeContext(),
-    );
-    expect(restored.realmRequest).toEqual(validRequest);
-    expect(restored.chapter).toEqual(validChapter);
-  });
-
-  it("keeps long namespaced plugin ids while free-text tags stay capped at 64", () => {
-    const nodeId = `${"p".repeat(64)}:${"n".repeat(64)}`;
-    const actionId = `${"p".repeat(64)}:${"a".repeat(64)}`;
-    expect(nodeId.length).toBeGreaterThan(MAX_REQUEST_TAG_CHARS);
-    expect(actionId.length).toBeGreaterThan(MAX_REQUEST_TAG_CHARS);
-    const request: RealmRequest = {
-      ...validRequest,
-      nodeId,
-      targetActionId: actionId,
-      trait: "Long Salvage",
-      constraintTag: "Long Salvage",
-    };
-    expect(validateVoyageSave(payloadWith({ realmRequest: request }))).toBe(true);
-    const ctx = makeContext({
-      hasNode: (id) => id === nodeId,
-      hasAction: (id) => id === actionId,
-    });
-    const restored = restoreVoyageSave({ realmRequest: request } as SerializedVoyage, ctx);
-    expect(restored.realmRequest).toEqual(request);
-    // Free-text tags still obey the 64-char limit.
-    for (const field of ["problemTag", "constraintTag", "trait"] as const) {
-      const over = { ...request, [field]: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) };
-      expect(validateVoyageSave(payloadWith({ realmRequest: over }))).toBe(false);
-    }
-    const longNode = {
-      ...request,
-      nodeId: `${"p".repeat(64)}:${"n".repeat(MAX_REQUEST_ID_CHARS)}`,
-    };
-    expect(validateVoyageSave(payloadWith({ realmRequest: longNode }))).toBe(false);
-  });
-
-  it("restores missing or explicit null fields to null", () => {
-    const missing = restoreVoyageSave({} as SerializedVoyage, makeContext());
-    expect(missing.realmRequest).toBeNull();
-    expect(missing.chapter).toBeNull();
-    const explicit = restoreVoyageSave(
-      { realmRequest: null, chapter: null } as SerializedVoyage,
-      makeContext(),
-    );
-    expect(explicit.realmRequest).toBeNull();
-    expect(explicit.chapter).toBeNull();
-  });
-
-  it("restores malformed fields to null even when live state has valid ones", () => {
-    const current = {
-      ...createInitialState(TEST_CONTENT.config),
-      dimId: "res",
-      realmRequest: validRequest,
-      chapter: validChapter,
-    };
-    const ctx = makeContext({ current });
-    const malformed = restoreVoyageSave(
-      {
-        realmRequest: { ...validRequest, trait: "x".repeat(200) },
-        chapter: { ...validChapter, step: -1 },
-      } as unknown as SerializedVoyage,
-      ctx,
-    );
-    expect(malformed.realmRequest).toBeNull();
-    expect(malformed.chapter).toBeNull();
-  });
-
-  it("rejects malformed request shapes", () => {
-    const badRequests: unknown[] = [
-      [],
-      "request",
-      { ...validRequest, nodeId: "" },
-      { ...validRequest, nodeId: "x".repeat(MAX_REQUEST_ID_CHARS + 1) },
-      { ...validRequest, nodeId: "missing" },
-      { ...validRequest, nodeId: "__proto__" },
-      { ...validRequest, nodeId: "constructor" },
-      { ...validRequest, nodeId: "toString" },
-      { ...validRequest, problemTag: 7 },
-      { ...validRequest, constraintTag: undefined },
-      { ...validRequest, trait: null },
-      { ...validRequest, trait: "surface" },
-      { ...validRequest, trait: "toString" },
-      { ...validRequest, targetActionId: "" },
-      { ...validRequest, targetActionId: "toString", trait: "toString" },
-      { ...validRequest, targetActionId: "__proto__", trait: "__proto__" },
-      { ...validRequest, direct: "yes" },
-      { ...validRequest, status: "done" },
-      { ...validRequest, step: -1 },
-      { ...validRequest, step: MAX_CHAPTER_STEPS + 1 },
-      { ...validRequest, step: "2" },
-      { ...validRequest, actorKey: 5 },
-      { ...validRequest, targetKey: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
-      { ...validRequest, templateKey: 1 },
-    ];
-    for (const realmRequest of badRequests) {
-      expect(validateVoyageSave(payloadWith({ realmRequest })), JSON.stringify(realmRequest)).toBe(
-        false,
-      );
-      const restored = restoreVoyageSave({ realmRequest } as SerializedVoyage, makeContext());
-      expect(restored.realmRequest).toBeNull();
-    }
-  });
-
-  it("rejects malformed chapter shapes", () => {
-    const badChapters: unknown[] = [
-      [],
-      "chapter",
-      { ...validChapter, problemTag: null },
-      { ...validChapter, problemTag: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
-      { ...validChapter, step: Number.NaN },
-      { ...validChapter, step: MAX_CHAPTER_STEPS + 1 },
-      { ...validChapter, resolved: -1 },
-      { ...validChapter, resolved: 3 },
-      { ...validChapter, step: 0, resolved: 1 },
-      { ...validChapter, resolved: "1" },
-      { ...validChapter, lastActorKey: 1 },
-      { ...validChapter, lastTargetKey: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
-    ];
-    for (const chapter of badChapters) {
-      expect(validateVoyageSave(payloadWith({ chapter })), JSON.stringify(chapter)).toBe(false);
-      const restored = restoreVoyageSave({ chapter } as SerializedVoyage, makeContext());
-      expect(restored.chapter).toBeNull();
-    }
-  });
-
-  it("checks registry bounds for well-shaped plugin requests on restore", () => {
-    const unknownNode = { ...validRequest, nodeId: "other:sector" };
-    const unknownAction = {
-      ...validRequest,
-      targetActionId: "other:strike",
-      trait: "other:strike",
-    };
-    const labeledPluginAction = {
-      ...validRequest,
-      targetActionId: "other:strike",
-      trait: "Salvage Melt",
-    };
-    for (const realmRequest of [unknownNode, unknownAction, labeledPluginAction]) {
-      expect(validateVoyageSave(payloadWith({ realmRequest }))).toBe(true);
-      expect(
-        restoreVoyageSave({ realmRequest } as SerializedVoyage, makeContext()).realmRequest,
-      ).toBeNull();
-    }
-    const ctx = makeContext({
-      hasNode: (id) => id === "other:sector" || KNOWN_NODES.has(id),
-      hasAction: (id) => id === "other:strike" || KNOWN_ACTIONS.has(id),
-    });
-    expect(
-      restoreVoyageSave({ realmRequest: unknownNode } as SerializedVoyage, ctx).realmRequest,
-    ).toEqual(unknownNode);
-    expect(
-      restoreVoyageSave({ realmRequest: unknownAction } as SerializedVoyage, ctx).realmRequest,
-    ).toEqual(unknownAction);
-    expect(
-      restoreVoyageSave({ realmRequest: labeledPluginAction } as SerializedVoyage, ctx)
-        .realmRequest,
-    ).toEqual(labeledPluginAction);
-  });
-
-  it("structuredClones request and chapter on pick so serialization never aliases live state", () => {
-    const state = {
-      ...createInitialState(TEST_CONTENT.config),
-      realmRequest: structuredClone(validRequest),
-      chapter: structuredClone(validChapter),
-    };
-    const out = serializeVoyage(state, { sectorBag: [] });
-    expect(out.realmRequest).toEqual(validRequest);
-    expect(out.chapter).toEqual(validChapter);
-    if (state.realmRequest) state.realmRequest.status = "resolved";
-    if (state.chapter) state.chapter.step = 99;
-    expect(out.realmRequest?.status).toBe("open");
-    expect(out.chapter?.step).toBe(2);
-  });
-
-  it("floors fractional restored counters and keeps valid bounded values idempotent", () => {
-    const restored = restoreVoyageSave(
-      {
-        realmRequest: { ...validRequest, step: 1.9 },
-        chapter: { ...validChapter, step: 2.9, resolved: 1.2 },
-      } as SerializedVoyage,
-      makeContext(),
-    );
-    expect(restored.realmRequest?.step).toBe(1);
-    expect(restored.chapter?.step).toBe(2);
-    expect(restored.chapter?.resolved).toBe(1);
-    expect(restoreVoyageSave(restored, makeContext())).toEqual(restored);
-  });
-});
-
 describe("voyage save Journal codec", () => {
   const page = (overrides: Partial<JournalPage> = {}): JournalPage => ({
     chapter: 1,
     waypoint: 5,
     realm: "Scrapyard Outpost",
     difficulty: "normal",
-    problemTag: "beasts",
-    stepsTotal: 3,
-    stepsResolved: 1,
-    lastTrait: "iron",
-    resolved: false,
     ...overrides,
   });
 
@@ -1102,11 +874,6 @@ describe("voyage save Journal codec", () => {
         waypoint: 9,
         realm: "Supply Site",
         difficulty: "hard",
-        problemTag: "supply",
-        stepsTotal: 2,
-        stepsResolved: 2,
-        lastTrait: null,
-        resolved: true,
       }),
     ];
     expect(validateVoyageSave(payloadWith({ journal: pages }))).toBe(true);
@@ -1150,17 +917,8 @@ describe("voyage save Journal codec", () => {
       { ...good, waypoint: -2 },
       { ...good, waypoint: 2.5 },
       { ...good, realm: 7 },
-      { ...good, realm: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...good, realm: "x".repeat(MAX_JOURNAL_REALM_CHARS + 1) },
       { ...good, difficulty: "impossible" },
-      { ...good, problemTag: null },
-      { ...good, problemTag: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
-      { ...good, stepsTotal: -1 },
-      { ...good, stepsTotal: MAX_CHAPTER_STEPS + 1 },
-      { ...good, stepsTotal: 2, stepsResolved: 3 },
-      { ...good, stepsResolved: 1.2 },
-      { ...good, lastTrait: 4 },
-      { ...good, lastTrait: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
-      { ...good, resolved: "no" },
     ];
     for (const bad of badEntries) {
       expect(validateVoyageSave(payloadWith({ journal: [bad] })), JSON.stringify(bad)).toBe(false);
@@ -1192,5 +950,24 @@ describe("voyage save Journal codec", () => {
     expect(restored.journal).toHaveLength(MAX_JOURNAL_PAGES);
     expect(restored.journal?.[0]?.chapter).toBe(6);
     expect(restored.journal?.[MAX_JOURNAL_PAGES - 1]?.chapter).toBe(MAX_JOURNAL_PAGES + 5);
+  });
+});
+
+describe("voyage save legOpen codec", () => {
+  it("round-trips the leg flag and defaults missing or malformed values to false", () => {
+    const open = { ...createInitialState(TEST_CONTENT.config), legOpen: true };
+    const out = serializeVoyage(open, { sectorBag: [] });
+    expect(out.legOpen).toBe(true);
+    expect(restoreVoyageSave({ legOpen: true } as SerializedVoyage, makeContext()).legOpen).toBe(
+      true,
+    );
+    const current = { ...createInitialState(TEST_CONTENT.config), legOpen: true };
+    expect(restoreVoyageSave({} as SerializedVoyage, makeContext({ current })).legOpen).toBe(false);
+    expect(
+      restoreVoyageSave({ legOpen: "yes" } as unknown as SerializedVoyage, makeContext({ current }))
+        .legOpen,
+    ).toBe(false);
+    expect(validateVoyageSave(payloadWith({ legOpen: "yes" }))).toBe(true);
+    expect(validateVoyageSave(payloadWith({ legOpen: true }))).toBe(true);
   });
 });

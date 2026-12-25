@@ -5,9 +5,7 @@ import { DifficultyModule } from "../src/game/difficulty";
 import { contentRegistry } from "./helpers/contentRegistry";
 import { Voyage } from "../src/game/voyage";
 import type { VoyageHooks } from "../src/game/voyage";
-import type { MissionDefinition } from "../src/game/types";
-import { RequestDeck } from "../src/game/requests";
-import type { ChapterSummary, JournalPage } from "../src/game/requests";
+import type { JournalPage, MissionDefinition } from "../src/game/types";
 import { MAX_JOURNAL_PAGES } from "../src/game/policy";
 
 // Voyage core with an injected registry (cherry-picked from try/svelte
@@ -588,596 +586,25 @@ describe("voyage serialize", () => {
   });
 });
 
-describe("voyage Realm Request integration", () => {
-  it("draws a request and chapter on non-Hub arrival and persists the chapter across stops", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("hunt", "Wilds");
-
-    const first = voyage.getSnapshot();
-    expect(first.realmRequest).toMatchObject({
-      nodeId: "hunt",
-      problemTag: "beasts",
-      targetActionId: "hunt_solitary",
-      trait: "solitude",
-      direct: true,
-      status: "open",
-      step: 1,
-    });
-    expect(first.chapter).toEqual({
-      problemTag: "beasts",
-      step: 1,
-      resolved: 0,
-      lastActorKey: null,
-      lastTargetKey: null,
-    });
-
-    voyage.completeJump("res", "Supply Site");
-    const second = voyage.getSnapshot();
-    expect(second.realmRequest?.nodeId).toBe("res");
-    expect(second.realmRequest?.status).toBe("open");
-    expect(second.chapter).toEqual({
-      problemTag: "beasts",
-      step: 2,
-      resolved: 0,
-      lastActorKey: null,
-      lastTargetKey: null,
-    });
-  });
-
-  it("deep-clones nested request and chapter in getSnapshot", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("hunt", "Wilds");
-    const snap = voyage.getSnapshot();
-    if (!snap.realmRequest || !snap.chapter) throw new Error("expected request and chapter");
-    snap.realmRequest.status = "resolved";
-    snap.realmRequest.trait = "mutated";
-    snap.chapter.step = 99;
-    expect(voyage.state.realmRequest?.status).toBe("open");
-    expect(voyage.state.realmRequest?.trait).toBe("solitude");
-    expect(voyage.state.chapter?.step).toBe(1);
-  });
-
-  it("resolves a matching successful action, logs the trait and closes the chapter at the Hub", () => {
-    const closed: Array<{ problemTag: string; stepsTotal: number; stepsResolved: number }> = [];
-    const { voyage } = makeVoyage({
-      random: () => 0,
-      onChapterClose: (summary) => closed.push(summary),
-    });
-    voyage.completeJump("hunt", "Wilds");
-
-    const quote = voyage.getQuote("hunt_solitary");
-    expect(quote.fit).toEqual({ kind: "match" });
-    const settled = voyage.settleQuote(quote);
-    if (settled.isMenu) throw new Error("expected action settlement");
-    expect(settled.success).toBe(true);
-    expect(settled.logText).toContain("Request met: solitude.");
-    expect(voyage.state.realmRequest?.status).toBe("resolved");
-    expect(voyage.state.chapter?.resolved).toBe(1);
-
-    voyage.state.fuel = 10;
-    voyage.completeJump("hub", "Scrapyard Outpost");
-    expect(closed).toEqual([
-      {
-        problemTag: "beasts",
-        stepsTotal: 1,
-        stepsResolved: 1,
-        lastNodeId: "hunt",
-        lastTrait: "solitude",
-      },
-    ]);
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-    expect(voyage.serialize().realmRequest).toBeNull();
-    expect(voyage.serialize().chapter).toBeNull();
-  });
-
-  it("leaves the request open on a successful mismatch and logs the unmet trait", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("res", "Supply Site");
-    const request = voyage.state.realmRequest;
-    if (!request) throw new Error("expected request");
-    const otherAction = request.targetActionId === "res_siphon" ? "res_harvest" : "res_siphon";
-
-    const quote = voyage.getQuote(otherAction);
-    expect(quote.fit).toEqual({ kind: "mismatch", trait: request.trait });
-    const settled = voyage.settleQuote(quote);
-    if (settled.isMenu) throw new Error("expected action settlement");
-    expect(settled.success).toBe(true);
-    expect(settled.logText).toContain(`Request unmet: ${request.trait}.`);
-    expect(voyage.state.realmRequest?.status).toBe("open");
-    expect(voyage.state.chapter?.resolved).toBe(0);
-  });
-
-  it("never resolves on a failed action and omits request lines from the fail log", () => {
-    const { voyage } = makeVoyage({ random: () => 0.999 });
-    voyage.completeJump("hunt", "Wilds");
-    const quote = voyage.getQuote("hunt_solitary");
-    expect(quote.fit).toEqual({ kind: "match" });
-    const settled = voyage.settleQuote(quote);
-    if (settled.isMenu) throw new Error("expected action settlement");
-    expect(settled.success).toBe(false);
-    expect(settled.logText ?? "").not.toContain("Request met");
-    expect(settled.logText ?? "").not.toContain("Request unmet");
-    expect(voyage.state.realmRequest?.status).toBe("open");
-    expect(voyage.state.chapter?.resolved).toBe(0);
-  });
-
-  it("omits the fit annotation when no request is open", () => {
-    const { voyage } = makeVoyage();
-    expect(voyage.getQuote("hunt_solitary").fit).toBeUndefined();
-  });
-
-  it("suppresses draws and Hub close during the standalone tutorial voyage", () => {
-    const closed: unknown[] = [];
-    const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
-    voyage.setTutorialInProgress(true);
-    voyage.completeJump("hunt", "Wilds");
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-
-    voyage.state.fuel = 10;
-    voyage.completeJump("hub", "Sanctuary");
-    expect(closed).toEqual([]);
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("drops a pre-existing chapter without closing when tutorial mode is active", () => {
-    const closed: unknown[] = [];
-    const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
-    voyage.completeJump("hunt", "Wilds");
-    expect(voyage.state.chapter).not.toBeNull();
-    voyage.setTutorialInProgress(true);
-    voyage.state.fuel = 10;
-    voyage.completeJump("hub", "Sanctuary");
-    expect(closed).toEqual([]);
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("gives DEAD precedence over the Hub chapter close", () => {
-    const closed: unknown[] = [];
-    const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
-    voyage.completeJump("hunt", "Wilds");
-    const requestBefore = structuredClone(voyage.state.realmRequest);
-    voyage.state.hull = 0;
-    voyage.state.fuel = 10;
-    voyage.completeJump("hub", "Scrapyard Outpost");
-    expect(closed).toEqual([]);
-    expect(voyage.state.realmRequest).toEqual(requestBefore);
-    expect(voyage.state.chapter).not.toBeNull();
-  });
-
-  it("gives STRANDED precedence over the Hub chapter close", () => {
-    const closed: unknown[] = [];
-    const { registry, voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
-    registry.registerNode("test-hub", {
-      id: "test-hub",
-      label: "Test Hub",
-      desc: "",
-      exploreCost: 5,
-      isHub: true,
-      actions: [],
-    });
-    voyage.completeJump("hunt", "Wilds");
-    voyage.state.hull = 1;
-    voyage.state.fuel = 0;
-    voyage.completeJump("test-hub", "Test Hub");
-    expect(closed).toEqual([]);
-    expect(voyage.state.chapter).not.toBeNull();
-  });
-
-  it("clears request and chapter when a plugin owning the current Realm is evicted", () => {
-    const { registry, voyage } = makeVoyage();
-    registry.registerNode("enabled:sector", {
-      id: "enabled:sector",
-      label: "Enabled Sector",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: ["hunt_solitary"],
-    });
-    voyage.completeJump("enabled:sector", "Enabled Sector");
-    expect(voyage.state.realmRequest).not.toBeNull();
-    expect(voyage.state.chapter).not.toBeNull();
-    expect(voyage.evictPlugin("enabled")).toBe(true);
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("clears request and chapter on unknown-node load fallback", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("hunt", "Wilds");
-    const saved = voyage.serialize();
-    saved.dimId = "missing-plugin:sector";
-    saved.dimName = "Lost Sector";
-    saved.isSurveyed = true;
-    voyage.loadState(saved);
-    expect(voyage.state.dimId).toBe("hub");
-    expect(voyage.state.isSurveyed).toBe(false);
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("clears request and chapter in resetState", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("hunt", "Wilds");
-    expect(voyage.state.realmRequest).not.toBeNull();
-    voyage.resetState();
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("round-trips request and chapter through serialize and loadState", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("res", "Supply Site");
-    const saved = voyage.serialize();
-    expect(saved.realmRequest).not.toBeNull();
-    expect(saved.chapter).not.toBeNull();
-
-    voyage.resetState();
-    voyage.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
-    expect(voyage.serialize()).toEqual(saved);
-    expect(voyage.state.realmRequest).toEqual(saved.realmRequest);
-    expect(voyage.state.chapter).toEqual(saved.chapter);
-  });
-
-  it("draws no request when Survey on a plugin node costs more than max Energy", () => {
-    const { registry, voyage } = makeVoyage();
-    registry.registerNode("enabled:expensive", {
-      id: "enabled:expensive",
-      label: "Expensive Sector",
-      desc: "",
-      exploreCost: 99,
-      isHub: false,
-      actions: ["hunt_solitary"],
-    });
-    voyage.completeJump("enabled:expensive", "Expensive Sector");
-    expect(voyage.state.dimId).toBe("enabled:expensive");
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("draws no Brief on a cornered arrival but draws normally when viable", () => {
-    const { voyage } = makeVoyage();
-    // Ruins (maze): blast costs 6 hull at tier 0, no Map => no viable actions.
-    voyage.state.hull = 1;
-    voyage.state.modules = [];
-    voyage.completeJump("maze", "Ruins");
-    expect(voyage.state.dimId).toBe("maze");
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-
-    // Normal arrival still draws a request.
-    const normal = makeVoyage().voyage;
-    normal.completeJump("maze", "Ruins");
-    expect(normal.state.realmRequest).not.toBeNull();
-    expect(normal.state.realmRequest?.nodeId).toBe("maze");
-    expect(normal.state.chapter?.step).toBe(1);
-  });
-
-  it("judges settlement against the current request rather than a stale quote.fit", () => {
-    const { voyage } = makeVoyage({ random: () => 0 });
-    voyage.completeJump("hunt", "Wilds");
-    const targetBefore = voyage.state.realmRequest?.targetActionId;
-    if (!targetBefore) throw new Error("expected request");
-    const matchingQuote = voyage.getQuote(targetBefore);
-    expect(matchingQuote.fit).toEqual({ kind: "match" });
-    // The state moves to a different open request after the quote was taken.
-    voyage.state.realmRequest = {
-      ...voyage.state.realmRequest!,
-      targetActionId: "hunt_deep",
-      trait: "deep",
-    };
-    const settled = voyage.settleQuote(matchingQuote);
-    if (settled.isMenu) throw new Error("expected action settlement");
-    expect(settled.success).toBe(true);
-    expect(settled.logText).toContain("Request unmet: deep.");
-    expect(voyage.state.realmRequest?.status).toBe("open");
-
-    const mismatchQuote = voyage.getQuote("hunt_solitary");
-    expect(mismatchQuote.fit).toEqual({ kind: "mismatch", trait: "deep" });
-    voyage.state.realmRequest = {
-      ...voyage.state.realmRequest!,
-      targetActionId: "hunt_solitary",
-      trait: "solitude",
-    };
-    const matched = voyage.settleQuote(mismatchQuote);
-    if (matched.isMenu) throw new Error("expected action settlement");
-    expect(matched.success).toBe(true);
-    expect(matched.logText).toContain("Request met: solitude.");
-    expect(voyage.state.realmRequest?.status).toBe("resolved");
-  });
-
-  it.each(["START", "ENCOUNTER"])(
-    "uses the current %s-phase survival predicate for a direct hub jump",
-    (phase) => {
-      const closed: unknown[] = [];
-      const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
-      voyage.completeJump("hunt", "Wilds");
-      voyage.setPhase(phase);
-      voyage.state.hull = 1; // survives DEAD, cannot feed the Burner
-      voyage.state.fuel = 0;
-      voyage.state.flux = 0;
-      voyage.completeJump("hub", "Scrapyard Outpost");
-      expect(closed).toEqual([]);
-      expect(voyage.evaluateSurvival()).toBe("STRANDED");
-      expect(voyage.state.realmRequest).not.toBeNull();
-      expect(voyage.state.chapter).not.toBeNull();
-    },
-  );
-
-  it("clears request and chapter immediately when tutorial mode starts", () => {
-    const { voyage } = makeVoyage();
-    voyage.completeJump("hunt", "Wilds");
-    expect(voyage.state.realmRequest).not.toBeNull();
-    expect(voyage.state.chapter).not.toBeNull();
-    voyage.setTutorialInProgress(true);
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("clears a surviving Hub request that names an evicted plugin", () => {
-    const { registry, voyage } = makeVoyage();
-    registry.registerNode("enabled:sector", {
-      id: "enabled:sector",
-      label: "Enabled Sector",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: ["hunt_solitary"],
-    });
-    voyage.completeJump("enabled:sector", "Enabled Sector");
-    expect(voyage.state.realmRequest?.nodeId).toBe("enabled:sector");
-    voyage.state.hull = 0;
-    voyage.state.fuel = 10;
-    voyage.completeJump("hub", "Scrapyard Outpost");
-    expect(voyage.state.dimId).toBe("hub");
-    expect(voyage.state.realmRequest).not.toBeNull();
-    expect(voyage.state.chapter).not.toBeNull();
-    expect(voyage.evictPlugin("enabled")).toBe(false);
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toBeNull();
-  });
-
-  it("labels plugin action requests with the action label and round-trips saves", () => {
-    const { registry, voyage } = makeVoyage();
-    registry.registerAction("test-plugin:salvage", {
-      label: "Salvage Melt",
-      requires: {},
-      consumes: [{ res: "energy", amount: () => 1 }],
-      produces: [{ res: "flux", amount: () => 4 }],
-      logSuccess: "ok",
-    });
-    registry.registerNode("test-plugin:yard", {
-      id: "test-plugin:yard",
-      label: "Yard",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: ["test-plugin:salvage"],
-    });
-    voyage.completeJump("test-plugin:yard", "Yard");
-    expect(voyage.state.realmRequest).toMatchObject({
-      nodeId: "test-plugin:yard",
-      targetActionId: "test-plugin:salvage",
-      trait: "Salvage Melt",
-      direct: true,
-    });
-
-    const saved = voyage.serialize();
-    const { registry: reg2, voyage: v2 } = makeVoyage();
-    reg2.registerAction("test-plugin:salvage", {
-      label: "Salvage Melt",
-      requires: {},
-      consumes: [{ res: "energy", amount: () => 1 }],
-      produces: [{ res: "flux", amount: () => 4 }],
-      logSuccess: "ok",
-    });
-    reg2.registerNode("test-plugin:yard", {
-      id: "test-plugin:yard",
-      label: "Yard",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: ["test-plugin:salvage"],
-    });
-    v2.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
-    expect(v2.state.realmRequest?.trait).toBe("Salvage Melt");
-    expect(v2.state.realmRequest?.targetActionId).toBe("test-plugin:salvage");
-  });
-
-  it("keeps long namespaced plugin node/action ids through arrival, judge and save roundtrip", () => {
-    const pluginId = "long-plugin-".repeat(6).slice(0, 64);
-    const nodeId = `${pluginId}:${"n".repeat(64)}`;
-    const actionId = `${pluginId}:${"a".repeat(64)}`;
-    expect(nodeId.length).toBeGreaterThan(128);
-    expect(actionId.length).toBeGreaterThan(128);
-    const { registry, voyage } = makeVoyage();
-    const action = {
-      label: "Long Salvage",
-      requires: {},
-      consumes: [{ res: "energy" as const, amount: () => 1 }],
-      produces: [{ res: "flux" as const, amount: () => 2 }],
-      logSuccess: "ok",
-    };
-    registry.registerAction(actionId, action);
-    registry.registerNode(nodeId, {
-      id: nodeId,
-      label: "Long Yard",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: [actionId],
-    });
-    voyage.completeJump(nodeId, "Long Yard");
-    expect(voyage.state.realmRequest).toMatchObject({
-      nodeId,
-      targetActionId: actionId,
-      trait: "Long Salvage",
-    });
-    expect(voyage.getQuote(actionId).fit).toEqual({ kind: "match" });
-
-    const saved = voyage.serialize();
-    const { registry: reg2, voyage: v2 } = makeVoyage();
-    reg2.registerAction(actionId, action);
-    reg2.registerNode(nodeId, {
-      id: nodeId,
-      label: "Long Yard",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: [actionId],
-    });
-    v2.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
-    expect(v2.state.realmRequest).toMatchObject({
-      nodeId,
-      targetActionId: actionId,
-      trait: "Long Salvage",
-    });
-  });
-
-  it("replaces a pre-Survey request target when a Burner feed removes its Map", () => {
-    const { voyage } = makeVoyage();
-    voyage.state.hull = 10;
-    voyage.state.energy = 5;
-    voyage.state.fuel = 0;
-    voyage.state.modules = ["Dimensional Map"];
-    voyage.completeJump("maze", "Ruins");
-    voyage.setPhase("IDLE");
-    const request = voyage.state.realmRequest;
-    if (!request) throw new Error("expected arrival request");
-    voyage.state.realmRequest = {
-      ...request,
-      targetActionId: "maze_map_fuel",
-      trait: "core",
-      constraintTag: "core",
-      direct: false,
-    };
-    const stepBefore = voyage.state.chapter?.step;
-    const fed = voyage.feedBurner("module", "Dimensional Map");
-    expect(fed?.status).toBe("ready");
-    expect(voyage.state.realmRequest).toMatchObject({
-      nodeId: "maze",
-      targetActionId: "maze_blast",
-      trait: "force",
-      constraintTag: "force",
-      direct: true,
-      step: request.step,
-    });
-    expect(voyage.state.chapter?.step).toBe(stepBefore);
-    expect(RequestDeck.judge(voyage.state.realmRequest, "maze_blast")).toEqual({ kind: "match" });
-  });
-
-  it("clears a Map-only pre-Survey request when the Burner removes its last viable action", () => {
-    const { voyage } = makeVoyage();
-    voyage.state.hull = 1;
-    voyage.state.energy = 5;
-    voyage.state.fuel = 0;
-    voyage.state.modules = ["Dimensional Map"];
-    voyage.completeJump("maze", "Ruins");
-    voyage.setPhase("IDLE");
-    const request = voyage.state.realmRequest;
-    if (!request) throw new Error("expected arrival request");
-    voyage.state.realmRequest = {
-      ...request,
-      targetActionId: "maze_map_flux",
-      trait: "artifact",
-      constraintTag: "artifact",
-    };
-    const chapterBefore = structuredClone(voyage.state.chapter);
-    const fed = voyage.feedBurner("module", "Dimensional Map");
-    expect(fed?.status).toBe("ready");
-    expect(voyage.state.realmRequest).toBeNull();
-    expect(voyage.state.chapter).toEqual(chapterBefore);
-  });
-
-  it("keeps the arrival request target viable after the node's other actions", () => {
-    const { registry, voyage } = makeVoyage();
-    registry.registerAction("enabled:spend_fuel", {
-      label: "Spend Fuel",
-      requires: {},
-      consumes: [{ res: "fuel", amount: () => 1 }],
-      produces: [{ res: "flux", amount: () => 1 }],
-    });
-    registry.registerAction("enabled:fuel_work", {
-      label: "Fuel Work",
-      requires: { fuel: 2 },
-      consumes: [{ res: "energy", amount: () => 1 }],
-      produces: [{ res: "flux", amount: () => 2 }],
-    });
-    registry.registerNode("enabled:works", {
-      id: "enabled:works",
-      label: "Works",
-      desc: "",
-      exploreCost: 1,
-      isHub: false,
-      actions: ["enabled:spend_fuel", "enabled:fuel_work"],
-    });
-    voyage.state.fuel = 2;
-    voyage.completeJump("enabled:works", "Works");
-    expect(voyage.state.realmRequest).toMatchObject({
-      nodeId: "enabled:works",
-      targetActionId: "enabled:spend_fuel",
-      trait: "Spend Fuel",
-      direct: true,
-    });
-  });
-
-  it("keeps arrival request draws off the settlement hooks.random stream", () => {
-    let callsA = 0;
-    const a = makeVoyage({
-      random: () => {
-        callsA += 1;
-        return 0;
-      },
-    }).voyage;
-    a.completeJump("res", "Supply Site");
-    expect(callsA).toBe(0);
-    expect(a.state.realmRequest).not.toBeNull();
-
-    let callsB = 0;
-    const b = makeVoyage({
-      random: () => {
-        callsB += 1;
-        return 0.999;
-      },
-    }).voyage;
-    b.completeJump("res", "Supply Site");
-    expect(callsB).toBe(0);
-    expect(b.state.realmRequest).toEqual(a.state.realmRequest);
-    expect(b.state.chapter).toEqual(a.state.chapter);
-
-    const quote = a.getQuote(a.state.realmRequest!.targetActionId);
-    a.settleQuote(quote);
-    expect(callsA).toBe(1);
-  });
-});
-
 describe("voyage Journal", () => {
   const samplePage = (chapter: number): JournalPage => ({
     chapter,
     waypoint: chapter,
     realm: "Scrapyard Outpost",
     difficulty: "normal",
-    problemTag: "beasts",
-    stepsTotal: 1,
-    stepsResolved: 0,
-    lastTrait: "solitude",
-    resolved: false,
   });
 
-  it("starts empty and appends a page only when a Hub chapter closes", () => {
-    const summaries: ChapterSummary[] = [];
+  it("starts empty and records one page on non-lethal non-tutorial Hub return", () => {
     const pages: JournalPage[] = [];
-    const { voyage } = makeVoyage({
-      onChapterClose: (summary, page) => {
-        summaries.push(summary);
-        pages.push(page);
-      },
-    });
+    const { voyage } = makeVoyage({ onJournalPage: (page) => pages.push(page) });
     expect(voyage.state.journal).toEqual([]);
+    expect(voyage.state.legOpen).toBe(false);
+
     voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.legOpen).toBe(true);
     expect(voyage.state.journal).toEqual([]);
+    expect(pages).toEqual([]);
+
     voyage.state.fuel = 10;
     voyage.completeJump("hub", "Scrapyard Outpost");
     const expected: JournalPage = {
@@ -1185,97 +612,128 @@ describe("voyage Journal", () => {
       waypoint: 3,
       realm: "Scrapyard Outpost",
       difficulty: "normal",
-      problemTag: "beasts",
-      stepsTotal: 1,
-      stepsResolved: 0,
-      lastTrait: "solitude",
-      resolved: false,
     };
+    expect(voyage.state.legOpen).toBe(false);
     expect(voyage.getJournal()).toEqual([expected]);
     expect(voyage.getSnapshot().journal).toEqual([expected]);
     expect(voyage.serialize().journal).toEqual([expected]);
-    expect(summaries).toEqual([
-      {
-        problemTag: "beasts",
-        stepsTotal: 1,
-        stepsResolved: 0,
-        lastNodeId: "hunt",
-        lastTrait: "solitude",
-      },
-    ]);
     expect(pages).toEqual([expected]);
   });
 
-  it("marks a fully resolved chapter page resolved and clones journal reads", () => {
-    const { voyage } = makeVoyage({ random: () => 0 });
-    voyage.completeJump("hunt", "Wilds");
-    const quote = voyage.getQuote("hunt_solitary");
-    const settled = voyage.settleQuote(quote);
-    if (settled.isMenu) throw new Error("expected action settlement");
-    expect(settled.success).toBe(true);
-    voyage.state.fuel = 10;
+  it("does not log a starting Hub or a Hub-to-Hub jump with no open leg", () => {
+    const pages: JournalPage[] = [];
+    const { voyage } = makeVoyage({ onJournalPage: (page) => pages.push(page) });
     voyage.completeJump("hub", "Scrapyard Outpost");
-    const journal = voyage.getJournal();
-    expect(journal).toEqual([
-      expect.objectContaining({ chapter: 1, stepsResolved: 1, stepsTotal: 1, resolved: true }),
-    ]);
-    const snapshot = voyage.getSnapshot();
-    snapshot.journal[0]!.realm = "Mutated";
-    const copy = voyage.getJournal();
-    copy[0]!.chapter = 99;
-    expect(voyage.state.journal[0]?.realm).toBe("Scrapyard Outpost");
-    expect(voyage.state.journal[0]?.chapter).toBe(1);
+    expect(voyage.state.legOpen).toBe(false);
+    expect(voyage.state.journal).toEqual([]);
+    expect(pages).toEqual([]);
   });
 
-  it("numbers chapters and waypoints across hubs and round-trips through saves", () => {
+  it("logs one page per leg with the difficulty at close and numbers chapters", () => {
     const { voyage } = makeVoyage();
     voyage.completeJump("hunt", "Wilds");
+    voyage.completeJump("res", "Supply Site");
     voyage.state.fuel = 10;
     voyage.completeJump("hub", "Scrapyard Outpost");
+    voyage.state.difficulty = "hard";
     voyage.state.fuel = 10;
     voyage.completeJump("res", "Supply Site");
     voyage.state.fuel = 10;
     voyage.completeJump("hub", "Scrapyard Outpost");
-    const journal = voyage.getJournal();
-    expect(journal).toHaveLength(2);
-    expect(journal[0]).toMatchObject({
-      chapter: 1,
-      waypoint: 3,
-      realm: "Scrapyard Outpost",
-      problemTag: "beasts",
-    });
-    expect(journal[1]).toMatchObject({
-      chapter: 2,
-      waypoint: 5,
-      realm: "Scrapyard Outpost",
-      problemTag: "supply",
-    });
+    expect(voyage.getJournal()).toEqual([
+      {
+        chapter: 1,
+        waypoint: 4,
+        realm: "Scrapyard Outpost",
+        difficulty: "normal",
+      },
+      {
+        chapter: 2,
+        waypoint: 6,
+        realm: "Scrapyard Outpost",
+        difficulty: "hard",
+      },
+    ]);
+  });
 
+  it("round-trips the leg flag and journal through saves so mid-leg resume logs on Hub return", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.legOpen).toBe(true);
     const saved = voyage.serialize();
-    const resumed = makeVoyage().voyage;
-    resumed.loadState(JSON.parse(JSON.stringify(saved)));
-    expect(resumed.getJournal()).toEqual(journal);
-    expect(resumed.serialize().journal).toEqual(journal);
+    expect(saved.legOpen).toBe(true);
+    expect(saved.journal).toEqual([]);
 
-    const old = JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
+    voyage.resetState();
+    expect(voyage.state.legOpen).toBe(false);
+    voyage.loadState(JSON.parse(JSON.stringify(saved)));
+    expect(voyage.state.legOpen).toBe(true);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(voyage.getJournal()).toEqual([
+      {
+        chapter: 1,
+        waypoint: 3,
+        realm: "Scrapyard Outpost",
+        difficulty: "normal",
+      },
+    ]);
+    expect(voyage.state.legOpen).toBe(false);
+
+    const resumed = makeVoyage().voyage;
+    resumed.loadState(JSON.parse(JSON.stringify(voyage.serialize())));
+    expect(resumed.getJournal()).toEqual(voyage.getJournal());
+    expect(resumed.serialize().legOpen).toBe(false);
+
+    const old = JSON.parse(JSON.stringify(voyage.serialize())) as Record<string, unknown>;
     delete old["journal"];
+    delete old["legOpen"];
     const legacy = makeVoyage().voyage;
     legacy.loadState(old as never);
     expect(legacy.state.journal).toEqual([]);
+    expect(legacy.state.legOpen).toBe(false);
   });
 
-  it("never appends on lethal, stranded, or tutorial Hub arrivals", () => {
-    const closed: unknown[] = [];
-    const lethal = makeVoyage({ onChapterClose: (summary) => closed.push(summary) }).voyage;
+  it("never marks a leg open or logs during the standalone tutorial voyage", () => {
+    const pages: JournalPage[] = [];
+    const { voyage } = makeVoyage({ onJournalPage: (page) => pages.push(page) });
+    voyage.setTutorialInProgress(true);
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.legOpen).toBe(false);
+    expect(voyage.state.journal).toEqual([]);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Sanctuary");
+    expect(voyage.state.legOpen).toBe(false);
+    expect(voyage.state.journal).toEqual([]);
+    expect(pages).toEqual([]);
+  });
+
+  it("drops a pre-existing open leg without logging when tutorial mode starts", () => {
+    const pages: JournalPage[] = [];
+    const { voyage } = makeVoyage({ onJournalPage: (page) => pages.push(page) });
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.legOpen).toBe(true);
+    voyage.setTutorialInProgress(true);
+    expect(voyage.state.legOpen).toBe(false);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Sanctuary");
+    expect(voyage.state.journal).toEqual([]);
+    expect(pages).toEqual([]);
+  });
+
+  it("leaves an open leg unlogged on lethal DEAD or STRANDED Hub arrivals", () => {
+    const closedPages: JournalPage[] = [];
+    const lethal = makeVoyage({ onJournalPage: (page) => closedPages.push(page) }).voyage;
     lethal.completeJump("hunt", "Wilds");
     lethal.state.hull = 0;
     lethal.state.fuel = 10;
     lethal.completeJump("hub", "Scrapyard Outpost");
     expect(lethal.state.journal).toEqual([]);
-    expect(lethal.state.chapter).not.toBeNull();
+    expect(lethal.state.legOpen).toBe(true);
+    expect(closedPages).toEqual([]);
 
     const { registry, voyage: stranded } = makeVoyage({
-      onChapterClose: (summary) => closed.push(summary),
+      onJournalPage: (page) => closedPages.push(page),
     });
     registry.registerNode("test-hub", {
       id: "test-hub",
@@ -1290,15 +748,76 @@ describe("voyage Journal", () => {
     stranded.state.fuel = 0;
     stranded.completeJump("test-hub", "Test Hub");
     expect(stranded.state.journal).toEqual([]);
+    expect(stranded.state.legOpen).toBe(true);
+    expect(closedPages).toEqual([]);
+  });
 
-    const tutorial = makeVoyage({ onChapterClose: (summary) => closed.push(summary) }).voyage;
-    tutorial.setTutorialInProgress(true);
-    tutorial.completeJump("hunt", "Wilds");
-    tutorial.state.fuel = 10;
-    tutorial.completeJump("hub", "Scrapyard Outpost");
-    expect(tutorial.state.journal).toEqual([]);
-    expect(tutorial.state.chapter).toBeNull();
-    expect(closed).toEqual([]);
+  it.each(["START", "ENCOUNTER"])(
+    "uses the current %s-phase survival predicate for a direct hub jump",
+    (phase) => {
+      const pages: JournalPage[] = [];
+      const { voyage } = makeVoyage({ onJournalPage: (page) => pages.push(page) });
+      voyage.completeJump("hunt", "Wilds");
+      voyage.setPhase(phase);
+      voyage.state.hull = 1; // survives DEAD, cannot feed the Burner
+      voyage.state.fuel = 0;
+      voyage.state.flux = 0;
+      voyage.completeJump("hub", "Scrapyard Outpost");
+      expect(pages).toEqual([]);
+      expect(voyage.state.journal).toEqual([]);
+      expect(voyage.state.legOpen).toBe(true);
+      expect(voyage.evaluateSurvival()).toBe("STRANDED");
+    },
+  );
+
+  it("clears the open leg when a plugin owning the current Realm is evicted", () => {
+    const { registry, voyage } = makeVoyage();
+    registry.registerNode("enabled:sector", {
+      id: "enabled:sector",
+      label: "Enabled Sector",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: ["hunt_solitary"],
+    });
+    voyage.completeJump("enabled:sector", "Enabled Sector");
+    expect(voyage.state.legOpen).toBe(true);
+    expect(voyage.evictPlugin("other")).toBe(false);
+    expect(voyage.state.legOpen).toBe(true);
+    expect(voyage.evictPlugin("enabled")).toBe(true);
+    expect(voyage.state.legOpen).toBe(false);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(voyage.state.journal).toEqual([]);
+  });
+
+  it("clears the open leg on unknown-node load fallback", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    const saved = voyage.serialize();
+    saved.dimId = "missing-plugin:sector";
+    saved.dimName = "Lost Sector";
+    saved.isSurveyed = true;
+    voyage.loadState(saved);
+    expect(voyage.state.dimId).toBe("hub");
+    expect(voyage.state.isSurveyed).toBe(false);
+    expect(voyage.state.legOpen).toBe(false);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(voyage.state.journal).toEqual([]);
+  });
+
+  it("deep-clones journal reads from snapshot and getJournal", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    const snapshot = voyage.getSnapshot();
+    snapshot.journal[0]!.realm = "Mutated";
+    const copy = voyage.getJournal();
+    copy[0]!.chapter = 99;
+    expect(voyage.state.journal[0]?.realm).toBe("Scrapyard Outpost");
+    expect(voyage.state.journal[0]?.chapter).toBe(1);
   });
 
   it("keeps finished pages across tutorial toggles and clears them on resetState", () => {
@@ -1309,10 +828,12 @@ describe("voyage Journal", () => {
     expect(voyage.state.journal).toHaveLength(1);
     voyage.setTutorialInProgress(true);
     expect(voyage.state.journal).toHaveLength(1);
+    expect(voyage.state.legOpen).toBe(false);
     voyage.setTutorialInProgress(false);
     expect(voyage.state.journal).toHaveLength(1);
     voyage.resetState();
     expect(voyage.state.journal).toEqual([]);
+    expect(voyage.state.legOpen).toBe(false);
     expect(voyage.getJournal()).toEqual([]);
   });
 

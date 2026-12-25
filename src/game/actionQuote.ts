@@ -3,8 +3,6 @@
 // here mutates state, draws randomness, touches the DOM or reads global content.
 import type { DifficultyRules } from "./difficulty";
 import { BASE_CARRIAGE_NAME, maxCarriages } from "./outfitting";
-import { RequestDeck } from "./requests";
-import type { Fit } from "./requests";
 import type { Registry } from "./registry";
 import type {
   ActionId,
@@ -61,8 +59,6 @@ export interface ActionQuote {
   failCosts: QuoteAmount[];
   odds: number | null;
   available: boolean;
-  /** Encounter fit against the state's open Realm Request; omitted when none. */
-  fit?: Fit;
   reason?: string;
   invalid?: string;
   /** Shop surfaces: the entry is already owned or equipped. */
@@ -163,7 +159,6 @@ export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
       failCosts: [],
       odds: null,
       available: false,
-      ...(state.realmRequest ? { fit: RequestDeck.judge(state.realmRequest, actionId) } : {}),
       reason: "unknown action",
     };
   }
@@ -220,7 +215,6 @@ export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
     failCosts,
     odds,
     available,
-    ...(state.realmRequest ? { fit: RequestDeck.judge(state.realmRequest, actionId) } : {}),
     ...(reason === undefined ? {} : { reason }),
     ...(invalid === undefined ? {} : { invalid }),
   };

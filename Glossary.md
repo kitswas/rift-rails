@@ -42,17 +42,8 @@ _Avoid_: mode, level, setting.
 **Mission Hub**: A safe depot for trade, repairs, and contracts.
 _Avoid_: station, outpost, hub.
 
-**Realm Request**: One non-Hub Realm's request, drawn on arrival and revealed by Survey. It names the problem and the action that resolves it.
-_Avoid_: mission, quest, contract, hint.
-
-**Brief**: What Survey reveals about a Realm Request: the problem, the clue, and the Chapter step.
-_Avoid_: tooltip, hint, prompt.
-
-**Chapter**: A Hub-to-Hub leg of linked Realm Requests, closed on Hub arrival.
+**Chapter**: A Hub-to-Hub leg, recorded in the Voyage Journal on Hub arrival.
 _Avoid_: act, stage, arc.
-
-**Chapter Summary**: The non-terminal panel that records a Chapter, its resolved and unresolved steps.
-_Avoid_: recap, report, mission summary.
 
 ### Train and resources
 

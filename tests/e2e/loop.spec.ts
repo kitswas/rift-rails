@@ -6,36 +6,23 @@ interface JournalPageDto {
   waypoint: number;
   realm: string;
   difficulty: string;
-  problemTag: string;
-  stepsTotal: number;
-  stepsResolved: number;
-  lastTrait: string | null;
-  resolved: boolean;
 }
 
 type DebugWindow = Window & {
   __rift?: {
     voyage: {
-      state: { fuel: number; difficulty?: string; journal: JournalPageDto[] };
+      state: { fuel: number; difficulty?: string; journal: JournalPageDto[]; legOpen: boolean };
       getPhase(): string;
       adjustResource(resource: string, amount: number): void;
       getSnapshot(): {
         dimId: string;
         jumpCount: number;
         tutorialInProgress: boolean;
+        legOpen: boolean;
         journal: JournalPageDto[];
       };
       hooks: {
-        onChapterClose?: (
-          summary: {
-            problemTag: string;
-            stepsTotal: number;
-            stepsResolved: number;
-            lastNodeId: string | null;
-            lastTrait: string | null;
-          },
-          page?: JournalPageDto,
-        ) => void;
+        onJournalPage?: (page: JournalPageDto) => void;
       };
     };
     engine: {
@@ -56,10 +43,7 @@ type DebugWindow = Window & {
 };
 
 const CHAPTER_PREMISE = /^The leg closes at .+ on Waypoint \d+\.$/;
-const CLOSE_RESOLVED = "Every Realm Request in this chapter was resolved.";
-const CLOSE_UNRESOLVED = "This chapter closes with unresolved Realm Requests.";
 const JOURNAL_TITLE = "Voyage Journal";
-const JOURNAL_TAG = /^(Supply|Beasts|Ruins|Request)$/;
 
 async function settleJournalAnimation(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -168,15 +152,14 @@ async function terminalCalls(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as DebugWindow).__terminalCalls ?? []);
 }
 
-async function openSyntheticChapter(page: Page): Promise<void> {
+async function openSyntheticJournalPage(page: Page): Promise<void> {
   await page.evaluate(() => {
     const hooks = (window as DebugWindow).__rift?.voyage.hooks;
-    hooks?.onChapterClose?.({
-      problemTag: "beasts",
-      stepsTotal: 2,
-      stepsResolved: 1,
-      lastNodeId: "res",
-      lastTrait: "iron",
+    hooks?.onJournalPage?.({
+      chapter: 1,
+      waypoint: 5,
+      realm: "Overgrown Haven",
+      difficulty: "normal",
     });
   });
   await expect(page.locator("#journal-dialog")).toBeVisible();
@@ -227,19 +210,19 @@ async function expectContinueInView(
   page: Page,
   expectedPosition: "sticky" | "static" = "sticky",
 ): Promise<void> {
-  // The footer must never sit on top of the closing note before any scroll.
+  // The footer must never sit on top of the ledger before any scroll.
   const layout = await page.evaluate(() => {
-    const close = document.getElementById("chapter-close")!.getBoundingClientRect();
+    const ledger = document.getElementById("chapter-ledger")!.getBoundingClientRect();
     const footer = document.querySelector<HTMLElement>("#journal-dialog .wreck-footer")!;
     const footerRect = footer.getBoundingClientRect();
     return {
-      closeBottom: close.bottom,
+      contentBottom: ledger.bottom,
       footerTop: footerRect.top,
       footerPosition: getComputedStyle(footer).position,
     };
   });
   expect(layout.footerPosition).toBe(expectedPosition);
-  expect(layout.closeBottom).toBeLessThanOrEqual(layout.footerTop + 1);
+  expect(layout.contentBottom).toBeLessThanOrEqual(layout.footerTop + 1);
   if (expectedPosition === "static") {
     await page.locator("#journal-dialog").evaluate((node) => {
       (node as HTMLDialogElement).scrollTop = node.scrollHeight;
@@ -265,132 +248,6 @@ async function expectContinueInView(
   expect(info.bottom).toBeLessThanOrEqual(info.viewportH - 8);
   expect(info.parentPosition).toBe(expectedPosition);
 }
-
-test.describe("Realm Request Brief", () => {
-  test("shows after Survey with exposed step, real disabled tickets, and stacked placement", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1400, height: 900 });
-    await departNormal(page);
-    await setFuel(page, 50);
-    await expect(page.locator("#stat-sector")).toHaveText("Waypoint 1");
-    await page.locator("#btn-travel").click();
-    await expect(page.locator("#stat-sector")).toHaveText("Waypoint 2");
-    await expect(page.locator("#btn-explore")).toBeEnabled();
-    await page.locator("#btn-explore").click();
-
-    const slot = page.locator("#brief-slot");
-    await expect(slot).toHaveAttribute("aria-live", "polite");
-    await expect(slot.locator(".brief")).toBeVisible();
-    await expect(slot.getByRole("heading", { name: "Realm Request" })).toBeVisible();
-    await expect(slot.locator(".brief-kicker")).toContainText("Supply Site · Supply");
-    expect(await slot.locator(".brief-kicker").innerText()).not.toContain("supply");
-    const clue = slot.locator(".trait-glyph");
-    await expect(clue).toBeVisible();
-    await expect(clue).toHaveAttribute("aria-label", /^Clue: /);
-    await expect(slot.locator(".brief-problem")).not.toBeEmpty();
-    await expect(slot.locator(".trait-chip")).toHaveCount(0);
-    const clueTrait = await clue.getAttribute("data-trait");
-    expect(clueTrait).toBeTruthy();
-    // The clue is a glyph mark, not written hint text.
-    expect((await slot.innerText()).toLowerCase()).not.toContain((clueTrait ?? "").toLowerCase());
-    const step = slot.locator(".brief-step");
-    await expect(step).toBeVisible();
-    await expect(step).toHaveText("1");
-    expect(
-      await step.evaluate(
-        (node) =>
-          !node.closest('[aria-hidden="true"]') && node.getAttribute("aria-hidden") === null,
-      ),
-    ).toBe(true);
-
-    // Locked tickets remain real disabled buttons, and nothing uses opacity as state.
-    const tickets = page.locator("#encounter-choices button.action-ticket");
-    expect(await tickets.count()).toBeGreaterThan(0);
-    const ticketInfo = await tickets.evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        tag: node.tagName,
-        disabled: (node as HTMLButtonElement).disabled,
-        opacity: getComputedStyle(node).opacity,
-        actId: node.getAttribute("data-act-id"),
-      })),
-    );
-    expect(ticketInfo.every((t) => t.tag === "BUTTON")).toBe(true);
-    expect(ticketInfo.some((t) => t.disabled)).toBe(true);
-    expect(ticketInfo.every((t) => t.opacity === "1")).toBe(true);
-    const drill = page.locator('#encounter-choices button[data-act-id="res_drill"]');
-    await expect(drill).toBeDisabled();
-    expect(await drill.evaluate((node) => node.tagName)).toBe("BUTTON");
-    const briefOpacity = await slot.locator(".brief").evaluate((node) => {
-      const nodes = [node, ...node.querySelectorAll("*")];
-      return nodes.map((n) => getComputedStyle(n).opacity);
-    });
-    expect(briefOpacity.every((value) => value === "1")).toBe(true);
-
-    // Every ticket carries a visual trait mark; exactly one matches the Brief glyph.
-    const marks = await page.locator("#encounter-choices .action-trait").evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        trait: (node as HTMLElement).dataset.trait ?? "",
-        glyph: node.textContent ?? "",
-        label: node.getAttribute("aria-label") ?? "",
-      })),
-    );
-    expect(marks.length).toBeGreaterThan(0);
-    const matching = marks.filter((mark) => mark.trait === clueTrait);
-    expect(matching).toHaveLength(1);
-    expect(matching[0]?.glyph).toBe(await clue.textContent());
-    expect(matching[0]?.label).toMatch(/^Trait: /);
-
-    // Wide pane: Brief stacks above the tickets (never squeezed side by side).
-    const wide = await page.evaluate(() => {
-      const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
-      const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
-      return { brief, choices };
-    });
-    expect(wide.brief.bottom).toBeLessThanOrEqual(wide.choices.top + 2);
-    expect(Math.abs(wide.brief.left - wide.choices.left)).toBeLessThanOrEqual(2);
-    expect(Math.abs(wide.brief.width - wide.choices.width)).toBeLessThanOrEqual(2);
-    await page.screenshot({ path: "artifacts/prototype-proof/brief-wide.png" });
-
-    // Mid pane (the reported phone width): still stacked, tickets full width.
-    await page.setViewportSize({ width: 452, height: 900 });
-    await page.locator("#tab-bridge").click();
-    await expect(page.locator("#tab-bridge")).toHaveClass(/active/);
-    await page.waitForFunction(() => {
-      const pane = document.getElementById("pane-bridge")?.getBoundingClientRect();
-      return !!pane && pane.left >= -1 && pane.right <= window.innerWidth + 1;
-    });
-    const phone = await page.evaluate(() => {
-      const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
-      const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
-      const ticket = document
-        .querySelector("#encounter-choices button.action-ticket")!
-        .getBoundingClientRect();
-      return { brief, choices, ticket };
-    });
-    expect(phone.brief.bottom).toBeLessThanOrEqual(phone.choices.top + 2);
-    expect(Math.abs(phone.brief.left - phone.choices.left)).toBeLessThanOrEqual(2);
-    expect(phone.ticket.width).toBeGreaterThanOrEqual(380);
-    await page.screenshot({ path: "artifacts/prototype-proof/brief-phone.png" });
-
-    // Narrow pane: Brief stacks above the tickets.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator("#tab-bridge").click();
-    await expect(page.locator("#tab-bridge")).toHaveClass(/active/);
-    await page.waitForFunction(() => {
-      const pane = document.getElementById("pane-bridge")?.getBoundingClientRect();
-      return !!pane && pane.left >= -1 && pane.right <= window.innerWidth + 1;
-    });
-    const narrow = await page.evaluate(() => {
-      const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
-      const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
-      return { brief, choices };
-    });
-    expect(narrow.brief.bottom).toBeLessThanOrEqual(narrow.choices.top + 2);
-    expect(Math.abs(narrow.brief.left - narrow.choices.left)).toBeLessThanOrEqual(2);
-    await page.screenshot({ path: "artifacts/prototype-proof/brief-narrow.png" });
-  });
-});
 
 test.describe("Voyage Journal", () => {
   test("opens on real Hub arrival, traps focus, closes with Continue, and never calls terminal paths", async ({
@@ -431,7 +288,6 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#wreck-screen")).toBeHidden();
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
     await expect(page.locator("#journal-kicker")).toContainText("VOYAGE JOURNAL");
-    await expect(page.locator("#journal-kicker")).not.toContainText("CHAPTER SUMMARY");
     await expect(page.locator("#journal-dialog #wreck-stamp")).toHaveCount(0);
     await expect(page.locator("#journal-dialog #wreck-ledger")).toHaveCount(0);
     await expect(page.locator("#chapter-ledger")).toBeVisible();
@@ -453,11 +309,12 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     await expect(page.locator("#journal-prev")).toBeDisabled();
     await expect(page.locator("#journal-next")).toBeDisabled();
-    await expect(page.locator('#chapter-ledger [data-row="steps"] dd')).toHaveText("0 of 3");
     const rows = await readJournalRows(page);
-    expect(rows["problem"] ?? "").toMatch(JOURNAL_TAG);
+    expect(Object.keys(rows).sort()).toEqual(["difficulty", "realm", "waypoint"]);
     expect(rows["waypoint"] ?? "").toMatch(/^Waypoint \d+$/);
+    expect(rows["realm"] ?? "").not.toBe("");
     expect(rows["difficulty"] ?? "").toBe("Standard");
+    await expect(page.locator("#chapter-close")).toBeHidden();
     await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
     const journalArt = await page
       .locator("#journal-page-left .scrapbook-diorama img")
@@ -480,12 +337,10 @@ test.describe("Voyage Journal", () => {
     expect(journalArt.fallbackDisplay).toBe("none");
     expect(journalArt.ariaHidden).toBe(true);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
-    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     const copy = await screen.innerText();
     expect(copy).not.toMatch(/VOYAGE CLOSED/);
     expect(copy).not.toMatch(/\bDEAD\b|\bSTRANDED\b/);
     expect(copy).not.toMatch(/NEW BEST/);
-    expect(copy).not.toContain("CHAPTER SUMMARY");
     expect(
       await page.locator("#game-container").evaluate((node) => (node as HTMLElement).inert),
     ).toBe(false);
@@ -579,7 +434,7 @@ test.describe("Voyage Journal", () => {
     ).toBe(false);
   });
 
-  test("keeps a pending chapter summary when Manual Journal opens during the Hub jump", async ({
+  test("keeps a pending journal page when Manual Journal opens during the Hub jump", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
@@ -613,7 +468,7 @@ test.describe("Voyage Journal", () => {
       ),
     ).toBe(2);
 
-    // Closing the manual journal must surface the queued chapter page, not drop it.
+    // Closing the manual journal must surface the queued journal page, not drop it.
     await page.locator("#journal-continue").click();
     await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
@@ -628,7 +483,7 @@ test.describe("Voyage Journal", () => {
   test("terminal wreck supersedes an open journal page", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await departNormal(page);
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     const dialog = page.locator("#journal-dialog");
     const wreck = page.locator("#wreck-screen");
     await expect(dialog).toBeVisible();
@@ -660,7 +515,7 @@ test.describe("Voyage Journal", () => {
     await spyTerminalCalls(page);
 
     // Wide (>=601): all journal rows visible, full prose, sticky Continue.
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
     await expect(page.locator("#journal-kicker")).toContainText("VOYAGE JOURNAL");
     await expect(page.locator("#journal-decor")).toBeVisible();
@@ -668,9 +523,9 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     await expect(page.locator("#journal-nav")).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
-    await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeVisible();
-    await expect(page.locator('#chapter-ledger [data-row="problem"] dd')).toHaveText(JOURNAL_TAG);
+    await expect(page.locator('#chapter-ledger [data-row="waypoint"]')).toBeVisible();
+    expect(await page.locator("#chapter-ledger [data-row]").count()).toBe(3);
     expect(await journalAnimationName(page)).toBe("scrapbook-enter");
     const book = await page.evaluate(() => {
       const panel = document.getElementById("journal-panel")!;
@@ -709,7 +564,7 @@ test.describe("Voyage Journal", () => {
     expect(book.leftRadius).not.toBe(book.rightRadius);
     expect(book.photoWidth).toBeGreaterThan(120);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
-    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expect(page.locator("#chapter-close")).toBeHidden();
     await expectContinueInView(page);
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
@@ -727,7 +582,7 @@ test.describe("Voyage Journal", () => {
 
     // Mid width 452: single-column rows, nothing overflowing.
     await page.setViewportSize({ width: 452, height: 900 });
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
     expect(
       await page
@@ -735,7 +590,7 @@ test.describe("Voyage Journal", () => {
         .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length),
     ).toBe(1);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
-    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expect(page.locator("#chapter-close")).toBeHidden();
     await expectContinueInView(page, "static");
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
@@ -745,7 +600,7 @@ test.describe("Voyage Journal", () => {
 
     // Narrow (<=600 width) at 844 height: single-column rows, nothing cut.
     await page.setViewportSize({ width: 390, height: 844 });
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
     expect(
       await page
@@ -753,7 +608,7 @@ test.describe("Voyage Journal", () => {
         .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length),
     ).toBe(1);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
-    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expect(page.locator("#chapter-close")).toBeHidden();
     await expectContinueInView(page, "static");
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
@@ -788,25 +643,22 @@ test.describe("Voyage Journal", () => {
 
     // 601px height: compaction has not begun yet.
     await page.setViewportSize({ width: 390, height: 601 });
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
-    await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("#journal-dialog")).toBeHidden();
 
-    // <=600px height: compact cut order hides Difficulty -> Problem -> Realm only.
+    // <=600px height: compact cut order hides Difficulty then Realm.
     await page.setViewportSize({ width: 390, height: 560 });
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeHidden();
-    await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeHidden();
     await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeHidden();
     await expect(page.locator('#chapter-ledger [data-row="waypoint"]')).toBeVisible();
-    await expect(page.locator('#chapter-ledger [data-row="steps"]')).toBeVisible();
     await expect(page.locator("#journal-nav")).toBeVisible();
     await expect(page.locator("#journal-page")).toBeVisible();
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
-    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expect(page.locator("#chapter-close")).toBeHidden();
     await expectContinueInView(page, "static");
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
@@ -814,25 +666,9 @@ test.describe("Voyage Journal", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("#journal-dialog")).toBeHidden();
 
-    // Resolved close wording is also full and unclipped.
-    await page.setViewportSize({ width: 1200, height: 800 });
-    await page.evaluate(() => {
-      (window as DebugWindow).__rift?.voyage.hooks.onChapterClose?.({
-        problemTag: "beasts",
-        stepsTotal: 2,
-        stepsResolved: 2,
-        lastNodeId: "hunt",
-        lastTrait: "solitude",
-      });
-    });
-    await expect(page.locator("#journal-dialog")).toBeVisible();
-    await expectFullText(page, "#chapter-close", CLOSE_RESOLVED);
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#journal-dialog")).toBeHidden();
-
     // Reduced motion: page-turn animation is not declared at all.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openSyntheticChapter(page);
+    await openSyntheticJournalPage(page);
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     const motion = await page.locator("#journal-continue").evaluate((node) => {
       const style = getComputedStyle(node);
@@ -850,7 +686,7 @@ test.describe("Voyage Journal", () => {
     expect(motion.panelAnimation).toBe("none");
     expect(motion.leafCount).toBe(0);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
-    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expect(page.locator("#chapter-close")).toBeHidden();
     await expect(page.locator("#journal-nav")).toBeVisible();
     await page.screenshot({ path: "artifacts/prototype-proof/journal-reduced-motion.png" });
 
@@ -909,12 +745,12 @@ test.describe("Voyage Journal", () => {
       return raw ? (JSON.parse(raw) as { journal?: JournalPageDto[] }).journal : null;
     });
     expect(savedFirst).toHaveLength(1);
-    expect(savedFirst?.[0]).toMatchObject({
+    expect(savedFirst?.[0]).toEqual({
       chapter: 1,
       waypoint: 5,
-      resolved: false,
+      realm: firstPage["realm"],
+      difficulty: "normal",
     });
-    expect(savedFirst?.[0]?.realm).toBe(firstPage["realm"]);
     await closeJournalWithContinue(page);
 
     await setFuel(page, 100);

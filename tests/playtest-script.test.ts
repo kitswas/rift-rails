@@ -8,4 +8,12 @@ describe("playtest summary", () => {
     expect(source).toMatch(/run\.errors\.console\.length\s*>\s*0/);
     expect(source).toMatch(/run \$\{run\.index \+ 1\}: console: \$\{item\}/);
   });
+
+  it("keeps action, verb, chapter, and shop metrics", () => {
+    const source = readFileSync("scripts/playtest/run.mjs", "utf8");
+    expect(source).toMatch(/chaptersClosed/);
+    expect(source).toMatch(/actionClicks/);
+    expect(source).toMatch(/distinct encounter verbs/);
+    expect(source).toMatch(/burnerFeeds/);
+  });
 });

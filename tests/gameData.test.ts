@@ -93,7 +93,7 @@ describe("buildGameData", () => {
     expect(b.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
   });
 
-  it("formats journal labels and problem tags without raw keys", () => {
+  it("formats journal labels without raw keys", () => {
     const text = buildGameData().text;
     expect(text.journalTitle).toBe("Voyage Journal");
     expect(text.journalKicker).toContain("VOYAGE JOURNAL");
@@ -103,22 +103,16 @@ describe("buildGameData", () => {
     expect(text.journalNext).toBe("Next page");
     expect(text.journalOpen).toBe("Open Journal");
     expect(text.journalNavLabel).toBe("Journal pages");
-    expect(text.formatProblemTag("supply")).toBe("Supply");
-    expect(text.formatProblemTag("beasts")).toBe("Beasts");
-    expect(text.formatProblemTag("ruins")).toBe("Ruins");
-    expect(text.formatProblemTag("mystery")).toBe("Request");
-    expect(text.formatProblemTag("__proto__")).toBe("Request");
-    expect(text.formatBriefProblem("__proto__")).toBe("A local request waits for an answer.");
+    expect(text.formatChapterPremise("Wilds", "Waypoint 5")).toBe(
+      "The leg closes at Wilds on Waypoint 5.",
+    );
   });
 
   it("sources journal ledger row copy from the text strings", () => {
     const text = TEST_CONTENT.text;
     expect(text.journalRowWaypoint).toBe("Waypoint");
-    expect(text.journalRowProblem).toBe("Problem");
-    expect(text.journalRowSteps).toBe("Steps resolved");
     expect(text.journalRowRealm).toBe("Realm");
     expect(text.journalRowDifficulty).toBe("Difficulty");
-    expect(text.formatJournalSteps(2, 5)).toBe("2 of 5");
   });
 
   it("seeds a Registry from content", () => {
