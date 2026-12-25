@@ -1699,16 +1699,18 @@ h2 {
   outline-offset: 2px;
 }
 
-/* ================= WRECK SCREEN ================= */
+/* ================= WRECK / CHAPTER SUMMARY SCREEN ================= */
+/* One shell, two modes: #wreck-screen[data-mode] is the only mode switch. */
 #wreck-screen {
   position: fixed;
   inset: 0;
   z-index: var(--layer-route-selection);
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 16px;
   background: var(--overlay-bg);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 #wreck-screen[hidden] {
@@ -1716,15 +1718,24 @@ h2 {
 }
 
 .wreck-panel {
-  /* Relative so the NEW BEST stamp can sit in the panel corner. */
+  --panel-pad: 24px;
+  /* Relative so the NEW BEST stamp can sit in the panel corner. margin:auto
+     centers when it fits and scrolls from the top when a short viewport clips. */
   position: relative;
+  flex: 0 0 auto;
+  margin: auto;
   width: min(100%, 560px);
-  padding: 24px;
+  padding: var(--panel-pad);
   border: 2px solid var(--action);
   border-radius: 5px;
   background: var(--panel-bg);
   color: var(--paper-ink);
   box-shadow: 8px 10px 0 rgb(0 0 0 / 45%);
+  overflow-wrap: break-word;
+}
+
+#wreck-screen[data-mode="chapter"] .wreck-panel {
+  border-color: var(--border-bright);
 }
 
 .wreck-kicker {
@@ -1740,11 +1751,18 @@ h2 {
   letter-spacing: 2px;
 }
 
+#wreck-screen[data-mode="chapter"] #wreck-title {
+  color: var(--text);
+  font-size: 1.6em;
+  line-height: 1.15;
+}
+
 #wreck-cause {
   margin: 0 0 16px;
 }
 
-.wreck-ledger {
+.wreck-ledger,
+.chapter-ledger {
   display: grid;
   gap: 10px;
   margin: 0 0 20px;
@@ -1753,25 +1771,59 @@ h2 {
   background: var(--panel-sub-bg);
 }
 
-.wreck-ledger div {
+.wreck-ledger div,
+.chapter-ledger div {
   display: grid;
   grid-template-columns: 110px 1fr;
   gap: 8px;
 }
 
-.wreck-ledger dt {
+.wreck-ledger dt,
+.chapter-ledger dt {
+  min-width: 0;
   font-size: 0.72em;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
-.wreck-ledger dd {
+.wreck-ledger dd,
+.chapter-ledger dd {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Second guard: the stamp and wreck-only ledger can never show in chapter mode. */
+#wreck-screen[data-mode="chapter"] #wreck-stamp,
+#wreck-screen[data-mode="chapter"] .wreck-ledger {
+  display: none !important;
+}
+
+.wreck-close {
+  margin: 0 0 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.wreck-footer {
+  margin: 0 calc(var(--panel-pad) * -1) calc(var(--panel-pad) * -1);
+  padding: 10px var(--panel-pad) var(--panel-pad);
+  border-top: 1px solid rgb(138 116 84 / 35%);
+  border-radius: 0 0 3px 3px;
+  background: var(--panel-bg);
+}
+
+#wreck-screen[data-mode="chapter"] .wreck-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
 }
 
 #btn-new-voyage {
   width: 100%;
+  margin: 0;
 }
 
 #btn-new-voyage:focus-visible {
@@ -1785,10 +1837,11 @@ h2 {
   }
 
   .wreck-panel {
-    padding: 18px;
+    --panel-pad: 18px;
   }
 
-  .wreck-ledger div {
+  .wreck-ledger div,
+  .chapter-ledger div {
     grid-template-columns: 1fr;
     gap: 2px;
   }
@@ -1799,6 +1852,67 @@ h2 {
     display: block;
     width: fit-content;
     margin: 0 0 6px auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #wreck-screen,
+  #wreck-screen * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Height compaction applies to chapter rows only at <=600px height. Cut order:
+   Difficulty, then Problem, then Realm. Waypoint, Steps resolved, the full
+   premise, the full close text and the sticky footer are always kept. Short
+   viewports scroll the overlay instead of clipping prose. */
+@media (max-height: 600px) {
+  .wreck-panel {
+    --panel-pad: 12px;
+  }
+
+  .wreck-kicker {
+    margin-bottom: 4px;
+  }
+
+  #wreck-title {
+    margin-bottom: 4px;
+  }
+
+  #wreck-screen[data-mode="chapter"] #wreck-title {
+    font-size: 1.35em;
+  }
+
+  #wreck-cause {
+    margin-bottom: 10px;
+  }
+
+  .chapter-ledger {
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 8px;
+  }
+
+  .chapter-ledger div {
+    grid-template-columns: 110px 1fr;
+    gap: 8px;
+  }
+
+  #wreck-screen[data-mode="chapter"] .chapter-ledger div[data-row="difficulty"],
+  #wreck-screen[data-mode="chapter"] .chapter-ledger div[data-row="problem"],
+  #wreck-screen[data-mode="chapter"] .chapter-ledger div[data-row="realm"] {
+    display: none;
+  }
+
+  .wreck-close {
+    margin-bottom: 8px;
+    padding-top: 8px;
+  }
+
+  .wreck-footer {
+    padding-top: 8px;
   }
 }
 
@@ -3630,6 +3744,196 @@ select,
   color: var(--action);
 }
 
+/* ================= DECISION DECK + BRIEF CARD ================= */
+#pane-bridge .panel-card {
+  container-type: inline-size;
+}
+
+.decision-deck {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.brief-slot,
+.choices,
+.decision-deck > #encounter-choices {
+  min-width: 0;
+}
+
+.brief-slot:empty {
+  display: none;
+}
+
+@container (min-width: 380px) {
+  .decision-deck {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: start;
+    column-gap: 10px;
+  }
+
+  .decision-deck > #encounter-choices {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
+/* Variant A: compact ticket-stub Brief, paper note on the mahogany board. */
+.brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-bright);
+  border-left: 4px solid var(--energy);
+  border-radius: 3px;
+  box-shadow:
+    0 1px 0 rgb(52 40 28 / 18%),
+    2px 3px 0 rgb(0 0 0 / 18%);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.brief-main {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+
+.brief-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.brief-kicker {
+  margin: 0;
+  color: var(--text-muted);
+  font:
+    700 0.64rem ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.clue-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clue-row li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.clue-label {
+  color: var(--text-muted);
+  font:
+    700 0.6rem ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.trait-chip {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--border-bright);
+  border-radius: 2px;
+  background: var(--panel-sheen);
+  color: var(--text);
+  font:
+    700 0.64rem/1.6 ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.brief-resolved {
+  margin: 2px 0 0;
+  color: var(--success);
+  font:
+    700 0.62rem ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.brief-rail {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  min-width: 48px;
+  padding: 6px;
+  border-left: 2px dotted var(--border-bright);
+  background: var(--panel-sub-bg);
+  box-shadow: inset 2px 0 3px rgb(52 40 28 / 8%);
+  text-align: center;
+}
+
+.brief-step-label {
+  margin: 0;
+  color: var(--text-muted);
+  font:
+    700 0.52rem/1.3 ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.brief-step {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+@container (max-width: 379px) {
+  .brief-main {
+    gap: 2px;
+    padding: 7px 8px;
+  }
+
+  .brief-title {
+    font-size: 0.75rem;
+  }
+
+  .brief-kicker {
+    font-size: 0.6rem;
+  }
+
+  .brief-rail {
+    min-width: 42px;
+    padding: 5px 4px;
+  }
+
+  .brief-step {
+    font-size: 0.88rem;
+  }
+}
 /* ================= ACTION TICKET ================= */
 .action-ticket {
   --ticket-hole: var(--wood);

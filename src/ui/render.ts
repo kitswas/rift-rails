@@ -4,6 +4,8 @@ import type { ActionQuote } from "../game/actionQuote";
 import type { DeepReadonly, GameData, SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
+import { traitLabel } from "../game/requests";
+import type { ChapterSummary } from "../game/requests";
 import { renderShopEntry } from "./shopEntry";
 
 /** Content slices the renderer reads; main.ts passes them from the content graph. */
@@ -39,6 +41,12 @@ export interface RenderModule {
     records: WreckRecords,
     difficulty: Pick<DifficultyModule, "label">,
   ): void;
+  renderChapter(
+    s: SaveState,
+    summary: ChapterSummary,
+    difficulty: Pick<DifficultyModule, "label">,
+  ): void;
+  renderBrief(s: SaveState, deps?: RenderDeps): void;
   renderVitals(s: SaveState, travel: ActionQuote, maxEnergy: number, deps?: RenderDeps): void;
   renderActionButtons(s: SaveState, quotes: ActionButtonQuotes, deps?: RenderDeps): void;
   renderForge(quotes: ForgeQuotes): void;
@@ -70,6 +78,33 @@ export function createRender(content: RenderContent): RenderModule {
     return id ? document.getElementById(id) : null;
   }
 
+  /**
+   * One panel shell, two modes. #wreck-screen's data-mode is the single mode
+   * truth: role, modal, kicker, and which ledger/close nodes show all derive
+   * from it here. Wreck keeps its terminal alertdialog; chapter is a dialog.
+   */
+  function syncSummaryShell(mode: "wreck" | "chapter"): void {
+    const screen = el("wreckScreen");
+    if (screen) {
+      screen.dataset.mode = mode;
+      screen.setAttribute("role", mode === "wreck" ? "alertdialog" : "dialog");
+      screen.setAttribute("aria-modal", "true");
+      screen.setAttribute("aria-labelledby", "wreck-title");
+      screen.setAttribute(
+        "aria-describedby",
+        mode === "wreck" ? "wreck-cause" : "wreck-cause chapter-close",
+      );
+    }
+    const kicker = el("wreckKicker");
+    if (kicker) kicker.textContent = mode === "wreck" ? text.wreckKicker : text.chapterKicker;
+    const wreckLedger = el("wreckLedger");
+    if (wreckLedger) wreckLedger.hidden = mode !== "wreck";
+    const chapterLedger = el("chapterLedger");
+    if (chapterLedger) chapterLedger.hidden = mode !== "chapter";
+    const closeLine = el("chapterClose");
+    if (closeLine) closeLine.hidden = mode !== "chapter";
+  }
+
   /** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
   function renderWreck(
     s: SaveState,
@@ -84,6 +119,7 @@ export function createRender(content: RenderContent): RenderModule {
       const e = el(key);
       if (e) e.textContent = v;
     };
+    syncSummaryShell("wreck");
     set("wreckTitle", stranded ? text.wreckTitleStranded : text.wreckTitleDead);
     set("wreckCause", cause);
     set("wreckWaypoint", text.formatSectorWaypoint(s.jumpCount));
@@ -110,6 +146,130 @@ export function createRender(content: RenderContent): RenderModule {
     const stamp = el("wreckStamp");
     if (stamp) stamp.hidden = !records.newBest;
     set("btnNewVoyage", text.btnNewVoyage);
+  }
+
+  /** Fill the non-terminal chapter summary on the same shell. Never touches records. */
+  function renderChapter(
+    s: SaveState,
+    summary: ChapterSummary,
+    difficulty: Pick<DifficultyModule, "label">,
+  ): void {
+    const set = (key: string, v: string) => {
+      const e = el(key);
+      if (e) e.textContent = v;
+    };
+    syncSummaryShell("chapter");
+    const stamp = el("wreckStamp");
+    if (stamp) stamp.hidden = true;
+    set("wreckTitle", text.chapterTitle);
+    const waypoint = text.formatSectorWaypoint(s.jumpCount);
+    set("wreckCause", text.formatChapterPremise(s.dimName, waypoint));
+    const ledger = el("chapterLedger");
+    if (ledger) {
+      ledger.replaceChildren();
+      const rows: Array<{ row: string; label: string; value: string }> = [
+        { row: "waypoint", label: "Waypoint", value: waypoint },
+        { row: "problem", label: "Problem", value: summary.problemTag },
+        {
+          row: "steps",
+          label: "Steps resolved",
+          value: `${summary.stepsResolved} of ${summary.stepsTotal}`,
+        },
+        { row: "realm", label: "Realm", value: s.dimName },
+        {
+          row: "difficulty",
+          label: "Difficulty",
+          value: s.difficulty ? difficulty.label(s.difficulty) : text.noneState,
+        },
+      ];
+      for (const item of rows) {
+        const wrap = document.createElement("div");
+        wrap.dataset.row = item.row;
+        const dt = document.createElement("dt");
+        dt.textContent = item.label;
+        const dd = document.createElement("dd");
+        dd.textContent = item.value;
+        wrap.append(dt, dd);
+        ledger.append(wrap);
+      }
+    }
+    const closed = summary.stepsResolved >= summary.stepsTotal;
+    set("chapterClose", closed ? text.chapterCloseResolved : text.chapterCloseUnresolved);
+    const closeLine = el("chapterClose");
+    if (closeLine) closeLine.hidden = false;
+    set("btnNewVoyage", text.btnChapterContinue);
+  }
+
+  /**
+   * Mechanical Brief shown after Survey: realm request tags plus the clue
+   * trait from the same table that annotates actions. No plugin prose.
+   */
+  function renderBrief(s: SaveState, deps?: RenderDeps): void {
+    const slot = el("briefSlot");
+    if (!slot) return;
+    const request = s.realmRequest;
+    if (!request || !s.isSurveyed || s.tutorialInProgress) {
+      if (slot.childElementCount > 0) slot.replaceChildren();
+      delete slot.dataset.briefKey;
+      return;
+    }
+    const node = deps?.getNode?.(request.nodeId);
+    const realm = node?.label ?? s.dimName ?? request.nodeId;
+    const key = [
+      request.nodeId,
+      request.problemTag,
+      request.trait,
+      request.step,
+      request.status,
+      realm,
+    ].join("|");
+    if (slot.dataset.briefKey === key) return;
+    slot.dataset.briefKey = key;
+
+    const article = document.createElement("article");
+    article.className = "brief";
+    article.setAttribute("aria-labelledby", "brief-title");
+
+    const main = document.createElement("div");
+    main.className = "brief-main";
+    const title = document.createElement("h3");
+    title.className = "brief-title";
+    title.id = "brief-title";
+    title.textContent = text.briefTitle;
+    const kicker = document.createElement("p");
+    kicker.className = "brief-kicker";
+    kicker.textContent = `${realm} · ${request.problemTag}`;
+    const clueRow = document.createElement("ul");
+    clueRow.className = "clue-row";
+    const clueItem = document.createElement("li");
+    const clueLabel = document.createElement("span");
+    clueLabel.className = "clue-label";
+    clueLabel.textContent = text.briefClueLabel;
+    const trait = document.createElement("span");
+    trait.className = "trait-chip";
+    trait.textContent = traitLabel(request.trait);
+    clueItem.append(clueLabel, trait);
+    clueRow.append(clueItem);
+    main.append(title, kicker, clueRow);
+    if (request.status === "resolved") {
+      const resolved = document.createElement("p");
+      resolved.className = "brief-resolved";
+      resolved.textContent = text.briefResolvedLabel;
+      main.append(resolved);
+    }
+
+    const rail = document.createElement("div");
+    rail.className = "brief-rail";
+    const stepLabel = document.createElement("p");
+    stepLabel.className = "brief-step-label";
+    stepLabel.textContent = text.briefStepLabel;
+    const step = document.createElement("p");
+    step.className = "brief-step";
+    step.textContent = String(request.step);
+    rail.append(stepLabel, step);
+
+    article.append(main, rail);
+    slot.replaceChildren(article);
   }
 
   function renderVitals(
@@ -252,5 +412,13 @@ export function createRender(content: RenderContent): RenderModule {
     }
   }
 
-  return { renderWreck, renderVitals, renderActionButtons, renderForge, appendLog };
+  return {
+    renderWreck,
+    renderChapter,
+    renderBrief,
+    renderVitals,
+    renderActionButtons,
+    renderForge,
+    appendLog,
+  };
 }

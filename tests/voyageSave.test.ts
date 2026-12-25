@@ -2,7 +2,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TEST_CONTENT } from "./helpers/content";
 import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
+import { MAX_CHAPTER_STEPS, MAX_REQUEST_TAG_CHARS } from "../src/game/policy";
 import type { SaveState, SerializedVoyage } from "../src/game/types";
+import type { ChapterState, RealmRequest } from "../src/game/requests";
 import { DIFFICULTY_IDS } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 import {
@@ -15,12 +17,14 @@ import type { VoyageSaveContext } from "../src/game/voyageSave";
 
 const KNOWN_NODE_IDS = ["hub", "hunt", "res", "wilds"] as const;
 const KNOWN_NODES = new Set<string>(KNOWN_NODE_IDS);
+const KNOWN_ACTIONS = new Set<string>(Object.keys(TEST_CONTENT.actions));
 
 function makeContext(overrides: Partial<VoyageSaveContext> = {}): VoyageSaveContext {
   return {
     current: createInitialState(TEST_CONTENT.config),
     config: TEST_CONTENT.config,
     hasNode: (id) => KNOWN_NODES.has(id),
+    hasAction: (id) => KNOWN_ACTIONS.has(id),
     ...overrides,
   };
 }
@@ -822,5 +826,183 @@ describe("restoreVoyageSave hostile inputs", () => {
     for (const raw of containers) {
       expect(() => restoreVoyageSave(raw as SerializedVoyage, ctx)).not.toThrow();
     }
+  });
+});
+
+describe("voyage save Realm Request and Chapter codecs", () => {
+  const validRequest: RealmRequest = {
+    nodeId: "res",
+    problemTag: "supply",
+    constraintTag: "iron",
+    trait: "iron",
+    targetActionId: "res_drill",
+    direct: false,
+    status: "open",
+    step: 2,
+    actorKey: "kora",
+    targetKey: null,
+    templateKey: "fixture:tpl",
+  };
+  const validChapter: ChapterState = {
+    problemTag: "supply",
+    step: 2,
+    resolved: 1,
+    lastActorKey: "kora",
+    lastTargetKey: null,
+  };
+
+  it("accepts valid request and chapter and restores them", () => {
+    expect(
+      validateVoyageSave(payloadWith({ realmRequest: validRequest, chapter: validChapter })),
+    ).toBe(true);
+    const restored = restoreVoyageSave(
+      { realmRequest: validRequest, chapter: validChapter } as SerializedVoyage,
+      makeContext(),
+    );
+    expect(restored.realmRequest).toEqual(validRequest);
+    expect(restored.chapter).toEqual(validChapter);
+  });
+
+  it("restores missing or explicit null fields to null", () => {
+    const missing = restoreVoyageSave({} as SerializedVoyage, makeContext());
+    expect(missing.realmRequest).toBeNull();
+    expect(missing.chapter).toBeNull();
+    const explicit = restoreVoyageSave(
+      { realmRequest: null, chapter: null } as SerializedVoyage,
+      makeContext(),
+    );
+    expect(explicit.realmRequest).toBeNull();
+    expect(explicit.chapter).toBeNull();
+  });
+
+  it("restores malformed fields to null even when live state has valid ones", () => {
+    const current = {
+      ...createInitialState(TEST_CONTENT.config),
+      dimId: "res",
+      realmRequest: validRequest,
+      chapter: validChapter,
+    };
+    const ctx = makeContext({ current });
+    const malformed = restoreVoyageSave(
+      {
+        realmRequest: { ...validRequest, trait: "x".repeat(200) },
+        chapter: { ...validChapter, step: -1 },
+      } as unknown as SerializedVoyage,
+      ctx,
+    );
+    expect(malformed.realmRequest).toBeNull();
+    expect(malformed.chapter).toBeNull();
+  });
+
+  it("rejects malformed request shapes", () => {
+    const badRequests: unknown[] = [
+      [],
+      "request",
+      { ...validRequest, nodeId: "" },
+      { ...validRequest, nodeId: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...validRequest, nodeId: "missing" },
+      { ...validRequest, nodeId: "__proto__" },
+      { ...validRequest, nodeId: "constructor" },
+      { ...validRequest, nodeId: "toString" },
+      { ...validRequest, problemTag: 7 },
+      { ...validRequest, constraintTag: undefined },
+      { ...validRequest, trait: null },
+      { ...validRequest, trait: "surface" },
+      { ...validRequest, trait: "toString" },
+      { ...validRequest, targetActionId: "" },
+      { ...validRequest, targetActionId: "toString", trait: "toString" },
+      { ...validRequest, targetActionId: "__proto__", trait: "__proto__" },
+      { ...validRequest, direct: "yes" },
+      { ...validRequest, status: "done" },
+      { ...validRequest, step: -1 },
+      { ...validRequest, step: MAX_CHAPTER_STEPS + 1 },
+      { ...validRequest, step: "2" },
+      { ...validRequest, actorKey: 5 },
+      { ...validRequest, targetKey: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...validRequest, templateKey: 1 },
+    ];
+    for (const realmRequest of badRequests) {
+      expect(validateVoyageSave(payloadWith({ realmRequest })), JSON.stringify(realmRequest)).toBe(
+        false,
+      );
+      const restored = restoreVoyageSave({ realmRequest } as SerializedVoyage, makeContext());
+      expect(restored.realmRequest).toBeNull();
+    }
+  });
+
+  it("rejects malformed chapter shapes", () => {
+    const badChapters: unknown[] = [
+      [],
+      "chapter",
+      { ...validChapter, problemTag: null },
+      { ...validChapter, problemTag: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...validChapter, step: Number.NaN },
+      { ...validChapter, step: MAX_CHAPTER_STEPS + 1 },
+      { ...validChapter, resolved: -1 },
+      { ...validChapter, resolved: 3 },
+      { ...validChapter, step: 0, resolved: 1 },
+      { ...validChapter, resolved: "1" },
+      { ...validChapter, lastActorKey: 1 },
+      { ...validChapter, lastTargetKey: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+    ];
+    for (const chapter of badChapters) {
+      expect(validateVoyageSave(payloadWith({ chapter })), JSON.stringify(chapter)).toBe(false);
+      const restored = restoreVoyageSave({ chapter } as SerializedVoyage, makeContext());
+      expect(restored.chapter).toBeNull();
+    }
+  });
+
+  it("checks registry bounds for well-shaped plugin requests on restore", () => {
+    const unknownNode = { ...validRequest, nodeId: "other:sector" };
+    const unknownAction = {
+      ...validRequest,
+      targetActionId: "other:strike",
+      trait: "other:strike",
+    };
+    for (const realmRequest of [unknownNode, unknownAction]) {
+      expect(validateVoyageSave(payloadWith({ realmRequest }))).toBe(true);
+      expect(
+        restoreVoyageSave({ realmRequest } as SerializedVoyage, makeContext()).realmRequest,
+      ).toBeNull();
+    }
+    const ctx = makeContext({
+      hasNode: (id) => id === "other:sector" || KNOWN_NODES.has(id),
+      hasAction: (id) => id === "other:strike" || KNOWN_ACTIONS.has(id),
+    });
+    expect(
+      restoreVoyageSave({ realmRequest: unknownNode } as SerializedVoyage, ctx).realmRequest,
+    ).toEqual(unknownNode);
+    expect(
+      restoreVoyageSave({ realmRequest: unknownAction } as SerializedVoyage, ctx).realmRequest,
+    ).toEqual(unknownAction);
+  });
+
+  it("structuredClones request and chapter on pick so serialization never aliases live state", () => {
+    const state = {
+      ...createInitialState(TEST_CONTENT.config),
+      realmRequest: structuredClone(validRequest),
+      chapter: structuredClone(validChapter),
+    };
+    const out = serializeVoyage(state, { sectorBag: [] });
+    expect(out.realmRequest).toEqual(validRequest);
+    expect(out.chapter).toEqual(validChapter);
+    if (state.realmRequest) state.realmRequest.status = "resolved";
+    if (state.chapter) state.chapter.step = 99;
+    expect(out.realmRequest?.status).toBe("open");
+    expect(out.chapter?.step).toBe(2);
+  });
+
+  it("floors fractional restored counters and keeps valid bounded values idempotent", () => {
+    const restored = restoreVoyageSave(
+      {
+        realmRequest: { ...validRequest, step: 1.9 },
+        chapter: { ...validChapter, step: 2.9, resolved: 1.2 },
+      } as SerializedVoyage,
+      makeContext(),
+    );
+    expect(restored.realmRequest?.step).toBe(1);
+    expect(restored.chapter?.step).toBe(2);
+    expect(restored.chapter?.resolved).toBe(1);
+    expect(restoreVoyageSave(restored, makeContext())).toEqual(restored);
   });
 });
