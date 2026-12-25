@@ -55,6 +55,8 @@ interface Args {
   weaponTier?: number;
   yard?: string;
   shop: boolean;
+  /** Hull points kept in reserve after a matching action's worst case. */
+  requestHullReserve?: number;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -103,6 +105,7 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--weapon-tier") args.weaponTier = num(value, key);
     else if (key === "--yard") args.yard = value;
     else if (key === "--shop") args.shop = value !== "off";
+    else if (key === "--request-hull-reserve") args.requestHullReserve = num(value, key);
     else throw new Error(`unknown option: ${key}`);
   }
   return args;
@@ -153,6 +156,7 @@ function makePolicy(args: Args, seed: number): Policy {
     return new RequestAwarePolicy({
       depth: BAND_DEPTHS.normal ?? 1,
       samples: args.samples,
+      hullReserve: args.requestHullReserve,
     });
   }
   const depth = BAND_DEPTHS[args.policy];

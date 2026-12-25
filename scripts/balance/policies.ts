@@ -605,18 +605,41 @@ export class LookaheadPolicy implements Policy {
   }
 }
 
+export interface RequestAwareOptions extends LookaheadOptions {
+  /**
+   * Survival guard: Hull points that must remain after the matching action's
+   * worst case (Hull cost + possible fail Hull cost) for the match to be
+   * taken. Defaults to the game's own CRITICAL_HULL_THRESHOLD.
+   */
+  hullReserve?: number;
+}
+
 /**
- * Request-aware player model: same lookahead as its band, but at an open
- * Realm Request it reads the Brief and takes the matching affordable action
- * when one exists. Without a match it falls back to the base band, so a
- * mismatch happens only when the request is unsatisfiable with current Energy.
+ * Survival-aware request-following player model: same lookahead as its band,
+ * but at an open Realm Request it reads the Brief and takes the matching
+ * affordable action only when that action's worst-case Hull outcome leaves
+ * more than `hullReserve` Hull. A match that risks the critical Hull band (or
+ * a request the band already prefers to leave) falls back to the band's own
+ * choice, so following requests never trades away survival margin.
  */
 export class RequestAwarePolicy implements Policy {
   readonly name = "request";
   private readonly inner: LookaheadPolicy;
+  private readonly hullReserve: number | undefined;
 
-  constructor(options: LookaheadOptions) {
+  constructor(options: RequestAwareOptions) {
     this.inner = new LookaheadPolicy(options);
+    this.hullReserve = options.hullReserve;
+  }
+
+  /** Worst-case Hull swing of taking this action now (cost + possible fail). */
+  private worstHullLoss(driver: BalanceDriver, actId: ActionId): number {
+    const quote = driver.voyage.getQuote(actId);
+    const hullOf = (entries: typeof quote.costs): number =>
+      entries.filter((entry) => entry.res === "hull").reduce((sum, entry) => sum + entry.amount, 0);
+    const cost = hullOf(quote.costs);
+    const fail = quote.odds === null ? 0 : hullOf(quote.failCosts);
+    return cost + fail;
   }
 
   choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
@@ -628,7 +651,14 @@ export class RequestAwarePolicy implements Policy {
         const actId = driver.menu[action.index]?.actId;
         return actId !== undefined && RequestDeck.judge(request, actId).kind === "match";
       });
-      if (match) return match;
+      if (match && match.kind === "menu") {
+        const actId = driver.menu[match.index]?.actId;
+        if (actId !== undefined) {
+          const reserve = this.hullReserve ?? driver.content.config.CRITICAL_HULL_THRESHOLD;
+          const worst = this.worstHullLoss(driver, actId);
+          if (snap.hull - worst > reserve) return match;
+        }
+      }
     }
     return this.inner.choose(actions, driver);
   }
