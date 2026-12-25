@@ -41,6 +41,12 @@ Every glossary term appears here as one `X verb Y` triplet. Each line after the 
 - **Waypoint** measures **Voyage**.
 - **Voyage** chooses **Difficulty Preset**.
 - **Difficulty Preset** tunes **Encounter**.
+- **Encounter** holds **Realm Request**.
+- **Realm Request** needs **Brief**.
+- **Survey** reveals **Brief**.
+- **Brief** advances **Chapter**.
+- **Chapter Summary** records **Chapter**.
+- **Chapter** ends at **Mission Hub**.
 
 ## Storylines
 
