@@ -709,6 +709,10 @@ export class RequestAwarePolicy implements Policy {
           const reserve = this.hullReserve ?? driver.content.config.CRITICAL_HULL_THRESHOLD;
           const worst = this.worstHullLoss(driver, actId);
           if (snap.hull - worst > reserve) return match;
+          // A match rejected for survival must not be silently re-picked by
+          // the band's own choice; keep it out of the fallback pool.
+          const remaining = actions.filter((action) => action !== match);
+          return this.inner.choose(remaining.length > 0 ? remaining : actions, driver);
         }
       }
     }

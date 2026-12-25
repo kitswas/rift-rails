@@ -295,16 +295,18 @@ async function readEncounter(page) {
         .replace(/\s+/g, " ")
         .trim();
     const briefRoot = document.querySelector("#brief-slot .brief");
+    const briefSlot = document.getElementById("brief-slot");
     const brief = briefRoot
       ? {
           present: true,
+          key: briefSlot?.dataset.briefKey ?? "",
           title: clean(briefRoot.querySelector(".brief-title")?.textContent),
           kicker: clean(briefRoot.querySelector(".brief-kicker")?.textContent),
           clue: clean(briefRoot.querySelector(".trait-glyph")?.dataset.trait ?? ""),
           step: clean(briefRoot.querySelector(".brief-step")?.textContent),
           resolved: !!briefRoot.querySelector(".brief-resolved"),
         }
-      : { present: false };
+      : { present: false, key: "", title: "", kicker: "", clue: "", step: "", resolved: false };
     const tickets = Array.from(
       document.querySelectorAll("#encounter-choices button.action-ticket"),
     ).map((button) => ({
@@ -571,6 +573,25 @@ async function runOnce(browser, baseUrl, opts, index) {
   };
   const friction = [];
   const errors = { console: [], page: [] };
+  // A Brief stays on screen across clicks until its request changes; count
+  // each distinct Brief once per run (dataset key, else its visible fields).
+  const seenBriefs = new Set();
+  const actedBriefs = new Set();
+  const briefKeyOf = (brief) => brief.key || `${brief.kicker}|${brief.clue}|${brief.step}`;
+  const countBriefShown = (brief) => {
+    if (!brief.present) return;
+    const key = briefKeyOf(brief);
+    if (seenBriefs.has(key)) return;
+    seenBriefs.add(key);
+    stats.briefsShown++;
+  };
+  const countBriefActed = (brief) => {
+    if (!brief.present) return;
+    const key = briefKeyOf(brief);
+    if (actedBriefs.has(key)) return;
+    actedBriefs.add(key);
+    stats.briefsActed++;
+  };
   const context = await browser.newContext({ viewport: VIEWPORT });
   await context.addInitScript(seedRandom, seed);
   const page = await context.newPage();
@@ -638,7 +659,7 @@ async function runOnce(browser, baseUrl, opts, index) {
           break;
         }
         const encounter = await readEncounter(page);
-        if (encounter.brief.present) stats.briefsShown++;
+        countBriefShown(encounter.brief);
         if (encounter.tickets.length === 0 && !screen.wreckVisible) {
           friction.push(`explore at ${screen.sector} produced no encounter tickets`);
         } else if (encounter.tickets.length > 0) {
@@ -682,7 +703,7 @@ async function runOnce(browser, baseUrl, opts, index) {
               stats.actionLabels[ticket.label] = (stats.actionLabels[ticket.label] ?? 0) + 1;
               stats.verbs.add(verbOf(ticket.actId));
               if (encounter.brief.present) {
-                stats.briefsActed++;
+                countBriefActed(encounter.brief);
                 if (choice.matched) {
                   stats.actionClicks.matched++;
                 } else {
@@ -731,7 +752,8 @@ async function runOnce(browser, baseUrl, opts, index) {
             stats.actionLabels[ticket.label] = (stats.actionLabels[ticket.label] ?? 0) + 1;
             stats.verbs.add(verbOf(ticket.actId));
             if (pending.brief.present) {
-              stats.briefsActed++;
+              countBriefShown(pending.brief);
+              countBriefActed(pending.brief);
               if (choice.matched) stats.actionClicks.matched++;
               else stats.actionClicks.other++;
             } else {

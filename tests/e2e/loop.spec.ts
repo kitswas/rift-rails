@@ -392,6 +392,18 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-decor")).toBeVisible();
     await expect(page.locator("#journal-nav")).toBeVisible();
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
+    const chapterA11y = await page.locator("#journal-chapter").evaluate((node) => ({
+      text: node.textContent,
+      ariaHiddenAncestor: node.closest('[aria-hidden="true"]') !== null,
+      inertAncestor: node.closest("[inert]") !== null,
+      display: getComputedStyle(node).display,
+    }));
+    expect(chapterA11y).toEqual({
+      text: "Chapter 1",
+      ariaHiddenAncestor: false,
+      inertAncestor: false,
+      display: "block",
+    });
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     await expect(page.locator("#journal-prev")).toBeDisabled();
     await expect(page.locator("#journal-next")).toBeDisabled();
@@ -477,6 +489,53 @@ test.describe("Voyage Journal", () => {
         () => (window as DebugWindow & { __summaryDuringJumping?: boolean }).__summaryDuringJumping,
       ),
     ).toBe(false);
+  });
+
+  test("keeps a pending chapter summary when Manual Journal opens during the Hub jump", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    // Reduced motion keeps the jump timers but drops the pointer-blocking FX
+    // canvas and shake, so the Manual tab stays clickable mid-jump.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await departNormal(page);
+    await setFuel(page, 100);
+    const screen = page.locator("#wreck-screen");
+    // First chapter closes at waypoint 5 so Manual Journal has a page to open.
+    for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
+    await closeJournalWithContinue(page);
+
+    // Jump 6..9, then open the journal manually while jumping to the Hub at 10.
+    for (let waypoint = 6; waypoint <= 9; waypoint++) await jumpToWaypoint(page, waypoint);
+    await page.locator("#btn-travel").click();
+    await page.waitForFunction(
+      () => (window as DebugWindow).__rift?.voyage.getPhase() === "JUMPING",
+    );
+    await page.locator("#tab-manual").click();
+    await page.locator("#btn-open-journal").click();
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
+    // Wait for the jump's landing phase while the manual journal stays open.
+    await page.waitForFunction(() => (window as DebugWindow).__rift?.voyage.getPhase() === "IDLE");
+    expect(
+      await page.evaluate(
+        () => (window as DebugWindow).__rift?.voyage.getSnapshot().journal.length,
+      ),
+    ).toBe(2);
+
+    // Closing the manual journal must surface the queued chapter page, not drop it.
+    await page.locator("#btn-new-voyage").click();
+    await expect(screen).toBeVisible();
+    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 2");
+    await page.locator("#btn-new-voyage").click();
+    await expect(screen).toBeHidden();
+    expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.getPhase())).toBe(
+      "IDLE",
+    );
   });
 
   test("terminal wreck supersedes an open journal page", async ({ page }) => {

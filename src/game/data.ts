@@ -407,6 +407,12 @@ export function buildGameData(overrides?: {
     formatChapterPremise: (realm, waypoint) => `The leg closes at ${realm} on ${waypoint}.`,
     chapterCloseResolved: "Every Realm Request in this chapter was resolved.",
     chapterCloseUnresolved: "This chapter closes with unresolved Realm Requests.",
+    journalRowWaypoint: "Waypoint",
+    journalRowProblem: "Problem",
+    journalRowSteps: "Steps resolved",
+    journalRowRealm: "Realm",
+    journalRowDifficulty: "Difficulty",
+    formatJournalSteps: (resolved, total) => `${resolved} of ${total}`,
   };
 
   const difficulties: Record<DifficultyId, DifficultyPreset> = {

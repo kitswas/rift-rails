@@ -4246,6 +4246,19 @@ select,
     monospace;
 }
 
+/* Readable name beside the shared fallback glyph for unknown/plugin traits. */
+.trait-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font:
+    700 0.68rem/1.25 ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
 .brief-problem {
   margin: 0;
   color: var(--text);
@@ -4393,6 +4406,18 @@ select,
     700 0.84rem/1 ui-monospace,
     "SF Mono",
     monospace;
+}
+
+.action-trait-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font:
+    700 0.68rem/1.2 ui-monospace,
+    "SF Mono",
+    monospace;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
 }
 
 .action-chips {

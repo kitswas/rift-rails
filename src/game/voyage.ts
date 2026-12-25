@@ -409,7 +409,12 @@ export class Voyage {
     if (resolveTravelQuote({ state: this.state, config: this.config, allowed: true }).available) {
       return true;
     }
-    if (this.getBurnerOffers().length > 0) return true;
+    // Burner offers are only a way out where feedBurner accepts them: never
+    // during the guided tutorial and only in play phases, not mid-jump or in
+    // YARD/MISSION_BOARD menus (leaving those returns to ENCOUNTER first).
+    const burnerFeedable =
+      !this.state.tutorialInProgress && (phase === "IDLE" || phase === "ENCOUNTER");
+    if (burnerFeedable && this.getBurnerOffers().length > 0) return true;
     if (phase === "IDLE") {
       const survey = resolveSurveyQuote({
         state: this.state,
@@ -607,8 +612,28 @@ export class Voyage {
       };
     }
     this.enforceStateBounds();
+    this.revalidateRequestAfterFeed();
     this.hooks.onSound?.("damage");
     return { status: "ready", offer, removedModules: result.removedModules };
+  }
+
+  /**
+   * A pre-Survey feed can remove a module or carriage the open Request's target
+   * needed. Re-check the request's target against current viable actions
+   * without advancing the chapter step, replacing or clearing it as needed.
+   */
+  private revalidateRequestAfterFeed(): void {
+    const request = this.state.realmRequest;
+    if (!request || request.status !== "open" || this.state.isSurveyed) return;
+    const node = this.registry.getNode(this.state.dimId);
+    if (!node || node.isHub === true || node.actions.length === 0) return;
+    const viable = this.viableAfterSurvey(this.state.dimId, node.actions);
+    const robust =
+      viable.length > 0 ? this.robustAfterSurvey(this.state.dimId, node.actions, this.state) : [];
+    const pool = robust.length > 0 ? robust : viable;
+    this.state.realmRequest = RequestDeck.retarget(request, pool, (id) => {
+      return this.registry.getAction(id)?.label;
+    });
   }
 
   /** Legacy plugin grant op: feed Hull plating to the Burner. */

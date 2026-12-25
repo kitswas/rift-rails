@@ -57,6 +57,55 @@ describe("createMenu", () => {
     document.body.innerHTML = `<div id="encounter-choices"></div>`;
   });
 
+  it("labels unknown plugin traits on tickets while base traits stay glyph-only", () => {
+    const request = {
+      nodeId: "res",
+      problemTag: "supply",
+      constraintTag: "Salvage Melt",
+      trait: "Salvage Melt",
+      targetActionId: "plugin:salvage",
+      direct: true,
+      status: "open",
+      step: 1,
+      actorKey: null,
+      targetKey: null,
+      templateKey: null,
+    };
+    const state = { ...SNAP, realmRequest: request } as SaveState;
+    const deps = makeDeps({
+      voyage: { getSnapshot: vi.fn(() => state) },
+    } as unknown as Partial<MenuDeps>);
+    deps.getQuote.mockReturnValue({ ...QUOTE, id: "plugin:salvage", label: "Salvage Melt" });
+    const menu = createMenu(deps);
+    menu.addMenuItem("Salvage Melt", () => {}, undefined, "plugin:salvage");
+    menu.addMenuItem("Siphon", () => {}, undefined, "res_siphon");
+    deps.getQuote.mockReturnValueOnce({ ...QUOTE, id: "plugin:salvage", label: "Salvage Melt" });
+    deps.getQuote.mockReturnValueOnce({ ...QUOTE, id: "res_siphon", label: "Siphon" });
+    menu.syncActiveMenu();
+
+    const tickets = Array.from(document.querySelectorAll<HTMLButtonElement>(".action-ticket"));
+    expect(tickets[0]?.querySelector(".action-trait")?.textContent).toBe("◆");
+    expect(tickets[0]?.querySelector(".action-trait-label")?.textContent).toBe("Salvage Melt");
+    expect(tickets[0]?.querySelector(".action-trait")?.getAttribute("aria-label")).toBe(
+      "Trait: Salvage Melt",
+    );
+    // Base trait: distinct glyph, no visible text label.
+    expect(tickets[1]?.querySelector(".action-trait-label")).toBeNull();
+    expect(tickets[1]?.querySelector(".action-trait")?.textContent).not.toBe("◆");
+
+    // A second plugin label is visibly distinct from the first.
+    const other = {
+      ...state,
+      realmRequest: { ...request, trait: "Glass Weave", constraintTag: "Glass Weave" },
+    } as SaveState;
+    deps.voyage.getSnapshot.mockReturnValue(other);
+    deps.getQuote.mockReset();
+    deps.getQuote.mockReturnValue({ ...QUOTE, id: "plugin:salvage", label: "Glass Weave" });
+    menu.syncActiveMenu();
+    const label = document.querySelector<HTMLButtonElement>(".action-ticket .action-trait-label");
+    expect(label?.textContent).toBe("Glass Weave");
+  });
+
   it("adds and clears menu items", () => {
     const deps = makeDeps();
     const menu = createMenu(deps);

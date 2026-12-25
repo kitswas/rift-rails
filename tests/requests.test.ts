@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RequestDeck, traitGlyph, traitLabel } from "../src/game/requests";
+import { RequestDeck, isKnownTrait, traitGlyph, traitLabel } from "../src/game/requests";
 import type {
   ArriveResult,
   ChapterState,
@@ -12,7 +12,7 @@ import { ConduitDeck } from "../src/game/conduit";
 import { DifficultyModule } from "../src/game/difficulty";
 import { resolveActionQuote } from "../src/game/actionQuote";
 import { Voyage, createInitialState } from "../src/game/voyage";
-import { MAX_CHAPTER_STEPS, MAX_REQUEST_TAG_CHARS } from "../src/game/policy";
+import { MAX_CHAPTER_STEPS, MAX_REQUEST_ID_CHARS, MAX_REQUEST_TAG_CHARS } from "../src/game/policy";
 import type { ActionId, NodeId, SaveState } from "../src/game/types";
 
 function mulberry32(seed: number): () => number {
@@ -197,7 +197,11 @@ describe("RequestDeck.arrive determinism and shape", () => {
       });
       if (!arrived) throw new Error("expected arrive result");
       const { request, chapter } = arrived;
-      expect(request.nodeId.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
+      // Plugin ids use the wider ID bound and stay intact; free-text tags stay at 64.
+      expect(request.nodeId).toBe(nodeId);
+      expect(request.nodeId.length).toBeGreaterThan(MAX_REQUEST_TAG_CHARS);
+      expect(request.nodeId.length).toBeLessThanOrEqual(MAX_REQUEST_ID_CHARS);
+      expect(request.targetActionId.length).toBeLessThanOrEqual(MAX_REQUEST_ID_CHARS);
       expect(request.problemTag.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
       expect(request.trait.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
       expect(request.templateKey?.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
@@ -208,6 +212,65 @@ describe("RequestDeck.arrive determinism and shape", () => {
     } finally {
       REGISTRY.unregisterNode(nodeId);
     }
+  });
+
+  it("keeps long namespaced plugin node and action ids through arrive and judge", () => {
+    const state = arrivalState();
+    const pluginId = "p".repeat(64);
+    const nodeId = `${pluginId}:${"n".repeat(64)}`;
+    const actionId = `${pluginId}:${"a".repeat(64)}`;
+    expect(nodeId.length).toBeGreaterThan(128);
+    expect(actionId.length).toBeGreaterThan(128);
+    const arrived = RequestDeck.arrive({
+      state,
+      nodeId,
+      actions: [actionId],
+      viableActions: [actionId],
+      chapter: null,
+      templates: [],
+      random: () => 0,
+      getActionLabel: (id) => (id === actionId ? "Long Salvage" : undefined),
+    });
+    if (!arrived) throw new Error("expected arrive result");
+    expect(arrived.request.nodeId).toBe(nodeId);
+    expect(arrived.request.targetActionId).toBe(actionId);
+    expect(arrived.request.trait).toBe("Long Salvage");
+    expect(RequestDeck.judge(arrived.request, actionId)).toEqual({ kind: "match" });
+  });
+
+  it("retargets an open request without changing its step, and clears when nothing is viable", () => {
+    const request: RealmRequest = {
+      nodeId: "res",
+      problemTag: "supply",
+      constraintTag: "iron",
+      trait: "iron",
+      targetActionId: "res_drill",
+      direct: false,
+      status: "open",
+      step: 4,
+      actorKey: "kora",
+      targetKey: "rock",
+      templateKey: "tpl",
+    };
+    // Target removed from viable: replaced by the first viable action.
+    const replaced = RequestDeck.retarget(request, ["res_siphon"]);
+    expect(replaced).toEqual({
+      ...request,
+      targetActionId: "res_siphon",
+      trait: "vapor",
+      constraintTag: "vapor",
+      direct: true,
+    });
+    // Target still viable: kept, only the direct flag refreshes.
+    expect(RequestDeck.retarget(request, ["res_siphon", "res_drill", "res_harvest"])).toEqual({
+      ...request,
+      direct: false,
+    });
+    expect(RequestDeck.retarget(request, ["res_drill"])).toEqual({
+      ...request,
+      direct: true,
+    });
+    expect(RequestDeck.retarget(request, [])).toBeNull();
   });
 
   it("omits template keys when no plugin narrative template is supplied", () => {
@@ -237,6 +300,9 @@ describe("RequestDeck.arrive determinism and shape", () => {
     expect(glyphs.every((glyph) => glyph.length > 0)).toBe(true);
     expect(traitGlyph("Salvage Melt")).toBe("◆");
     expect(traitGlyph("")).toBe("◆");
+    expect(base.every((trait) => isKnownTrait(trait))).toBe(true);
+    expect(isKnownTrait("Salvage Melt")).toBe(false);
+    expect(isKnownTrait("")).toBe(false);
   });
 
   it("uses getActionLabel for plugin/unknown actions and keeps base traits", () => {

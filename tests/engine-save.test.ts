@@ -53,6 +53,7 @@ describe("EngineService corrupt save recovery", () => {
       difficulty,
       deps,
       save,
+      text: TEST_CONTENT.text,
       phases: TEST_CONTENT.phases,
       transitions: TEST_CONTENT.transitions,
     });
@@ -116,6 +117,7 @@ describe("EngineService corrupt save recovery", () => {
         appendLog: () => {},
       },
       save,
+      text: TEST_CONTENT.text,
       phases: TEST_CONTENT.phases,
       transitions: TEST_CONTENT.transitions,
     });
@@ -189,6 +191,7 @@ describe("EngineService corrupt save recovery", () => {
         appendLog: () => {},
       },
       save,
+      text: TEST_CONTENT.text,
       phases: TEST_CONTENT.phases,
       transitions: TEST_CONTENT.transitions,
     });
