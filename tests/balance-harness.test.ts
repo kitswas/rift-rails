@@ -5,6 +5,7 @@ import type { Policy } from "../scripts/balance/policies";
 import {
   CompetentPolicy,
   LookaheadPolicy,
+  RequestAwarePolicy,
   ScriptedPolicy,
   scoreResources,
 } from "../scripts/balance/policies";
@@ -228,5 +229,38 @@ describe("balance harness", () => {
     const scripted = run(new ScriptedPolicy({ hubServices: true }));
     const normal = run(new LookaheadPolicy({ depth: 1 }));
     expect(normal).toBeGreaterThanOrEqual(scripted);
+  });
+
+  it("request-aware policy skips a match that threatens the critical Hull band", () => {
+    const driver = new BalanceDriver({ content: CONTENT, seed: 1, initialEngineTier: 1 });
+    driver.apply({ kind: "jump" });
+    driver.apply({ kind: "explore" });
+    expect(driver.phase()).toBe("ENCOUNTER");
+    driver.voyage.state.realmRequest = {
+      nodeId: "res",
+      problemTag: "supply",
+      constraintTag: "iron",
+      trait: "iron",
+      targetActionId: "res_drill",
+      direct: false,
+      status: "open",
+      step: 1,
+      actorKey: null,
+      targetKey: null,
+      templateKey: null,
+    };
+    const policy = new RequestAwarePolicy({ depth: 1 });
+    const fallback = new LookaheadPolicy({ depth: 1 });
+
+    // Hull 20 - 3 Drill cost = 17 > CRITICAL_HULL_THRESHOLD (6): take the match.
+    driver.voyage.state.hull = 20;
+    const taken = policy.choose(driver.legalActions(), driver);
+    expect(taken.kind === "menu" ? driver.menu[taken.index]?.actId : undefined).toBe("res_drill");
+
+    // Hull 9 - 3 = 6, not above the critical band: fall back to the band's choice.
+    driver.voyage.state.hull = 9;
+    const expected = fallback.choose(driver.legalActions(), driver);
+    const actual = policy.choose(driver.legalActions(), driver);
+    expect(actual).toEqual(expected);
   });
 });
