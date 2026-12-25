@@ -2,9 +2,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TEST_CONTENT } from "./helpers/content";
 import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
-import { MAX_CHAPTER_STEPS, MAX_REQUEST_TAG_CHARS } from "../src/game/policy";
+import { MAX_CHAPTER_STEPS, MAX_JOURNAL_PAGES, MAX_REQUEST_TAG_CHARS } from "../src/game/policy";
 import type { SaveState, SerializedVoyage } from "../src/game/types";
-import type { ChapterState, RealmRequest } from "../src/game/requests";
+import type { ChapterState, JournalPage, RealmRequest } from "../src/game/requests";
 import { DIFFICULTY_IDS } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
 import {
@@ -1013,5 +1013,120 @@ describe("voyage save Realm Request and Chapter codecs", () => {
     expect(restored.chapter?.step).toBe(2);
     expect(restored.chapter?.resolved).toBe(1);
     expect(restoreVoyageSave(restored, makeContext())).toEqual(restored);
+  });
+});
+
+describe("voyage save Journal codec", () => {
+  const page = (overrides: Partial<JournalPage> = {}): JournalPage => ({
+    chapter: 1,
+    waypoint: 5,
+    realm: "Scrapyard Outpost",
+    difficulty: "normal",
+    problemTag: "beasts",
+    stepsTotal: 3,
+    stepsResolved: 1,
+    lastTrait: "iron",
+    resolved: false,
+    ...overrides,
+  });
+
+  it("round-trips valid pages and never aliases live pages", () => {
+    const pages = [
+      page({ chapter: 1 }),
+      page({
+        chapter: 2,
+        waypoint: 9,
+        realm: "Supply Site",
+        difficulty: "hard",
+        problemTag: "supply",
+        stepsTotal: 2,
+        stepsResolved: 2,
+        lastTrait: null,
+        resolved: true,
+      }),
+    ];
+    expect(validateVoyageSave(payloadWith({ journal: pages }))).toBe(true);
+    const state = { ...createInitialState(TEST_CONTENT.config), journal: structuredClone(pages) };
+    const out = serializeVoyage(state, { sectorBag: [] });
+    expect(out.journal).toEqual(pages);
+    if (state.journal[0]) state.journal[0].chapter = 99;
+    expect(out.journal?.[0]?.chapter).toBe(1);
+    if (out.journal?.[0]) out.journal[0].chapter = 77;
+    expect(state.journal[0]?.chapter).toBe(99);
+    const restored = restoreVoyageSave({ journal: pages } as SerializedVoyage, makeContext());
+    expect(restored.journal).toEqual(pages);
+    expect(restoreVoyageSave(restored, makeContext())).toEqual(restored);
+  });
+
+  it("defaults old archives without a journal to []", () => {
+    const current = { ...createInitialState(TEST_CONTENT.config), journal: [page()] };
+    const missing = restoreVoyageSave({} as SerializedVoyage, makeContext({ current }));
+    expect(missing.journal).toEqual([]);
+    const explicit = restoreVoyageSave(
+      { journal: undefined } as unknown as SerializedVoyage,
+      makeContext({ current }),
+    );
+    expect(explicit.journal).toEqual([]);
+    expect(validateVoyageSave(payloadWith({}))).toBe(true);
+    expect(
+      serializeVoyage(createInitialState(TEST_CONTENT.config), { sectorBag: [] }).journal,
+    ).toEqual([]);
+  });
+
+  it("drops malformed entries without throwing and rejects malformed arrays", () => {
+    const good = page();
+    const later = page({ chapter: 2 });
+    const badEntries: unknown[] = [
+      null,
+      "page",
+      {},
+      { ...good, chapter: -1 },
+      { ...good, chapter: 1.5 },
+      { ...good, chapter: "1" },
+      { ...good, waypoint: -2 },
+      { ...good, waypoint: 2.5 },
+      { ...good, realm: 7 },
+      { ...good, realm: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...good, difficulty: "impossible" },
+      { ...good, problemTag: null },
+      { ...good, problemTag: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...good, stepsTotal: -1 },
+      { ...good, stepsTotal: MAX_CHAPTER_STEPS + 1 },
+      { ...good, stepsTotal: 2, stepsResolved: 3 },
+      { ...good, stepsResolved: 1.2 },
+      { ...good, lastTrait: 4 },
+      { ...good, lastTrait: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...good, resolved: "no" },
+    ];
+    for (const bad of badEntries) {
+      expect(validateVoyageSave(payloadWith({ journal: [bad] })), JSON.stringify(bad)).toBe(false);
+      const restored = restoreVoyageSave(
+        { journal: [good, bad, later] } as unknown as SerializedVoyage,
+        makeContext(),
+      );
+      expect(restored.journal, JSON.stringify(bad)).toEqual([good, later]);
+    }
+    expect(validateVoyageSave(payloadWith({ journal: "not-an-array" }))).toBe(false);
+    expect(
+      restoreVoyageSave({ journal: "not-an-array" } as unknown as SerializedVoyage, makeContext())
+        .journal,
+    ).toEqual([]);
+  });
+
+  it("keeps the most recent pages when a journal exceeds the cap", () => {
+    const many = Array.from({ length: MAX_JOURNAL_PAGES + 5 }, (_, i) =>
+      page({ chapter: i + 1, waypoint: i + 1 }),
+    );
+    expect(validateVoyageSave(payloadWith({ journal: many }))).toBe(false);
+    expect(validateVoyageSave(payloadWith({ journal: many.slice(0, MAX_JOURNAL_PAGES) }))).toBe(
+      true,
+    );
+    const restored = restoreVoyageSave(
+      { journal: many } as unknown as SerializedVoyage,
+      makeContext(),
+    );
+    expect(restored.journal).toHaveLength(MAX_JOURNAL_PAGES);
+    expect(restored.journal?.[0]?.chapter).toBe(6);
+    expect(restored.journal?.[MAX_JOURNAL_PAGES - 1]?.chapter).toBe(MAX_JOURNAL_PAGES + 5);
   });
 });

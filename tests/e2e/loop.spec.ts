@@ -1,21 +1,41 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+interface JournalPageDto {
+  chapter: number;
+  waypoint: number;
+  realm: string;
+  difficulty: string;
+  problemTag: string;
+  stepsTotal: number;
+  stepsResolved: number;
+  lastTrait: string | null;
+  resolved: boolean;
+}
+
 type DebugWindow = Window & {
   __rift?: {
     voyage: {
-      state: { fuel: number; difficulty?: string };
+      state: { fuel: number; difficulty?: string; journal: JournalPageDto[] };
       getPhase(): string;
       adjustResource(resource: string, amount: number): void;
-      getSnapshot(): { dimId: string; jumpCount: number; tutorialInProgress: boolean };
+      getSnapshot(): {
+        dimId: string;
+        jumpCount: number;
+        tutorialInProgress: boolean;
+        journal: JournalPageDto[];
+      };
       hooks: {
-        onChapterClose?: (summary: {
-          problemTag: string;
-          stepsTotal: number;
-          stepsResolved: number;
-          lastNodeId: string | null;
-          lastTrait: string | null;
-        }) => void;
+        onChapterClose?: (
+          summary: {
+            problemTag: string;
+            stepsTotal: number;
+            stepsResolved: number;
+            lastNodeId: string | null;
+            lastTrait: string | null;
+          },
+          page?: JournalPageDto,
+        ) => void;
       };
     };
     engine: {
@@ -38,6 +58,62 @@ type DebugWindow = Window & {
 const CHAPTER_PREMISE = /^The leg closes at .+ on Waypoint \d+\.$/;
 const CLOSE_RESOLVED = "Every Realm Request in this chapter was resolved.";
 const CLOSE_UNRESOLVED = "This chapter closes with unresolved Realm Requests.";
+const JOURNAL_TITLE = "Voyage Journal";
+const JOURNAL_TAG = /^(Supply|Beasts|Ruins|Request)$/;
+
+async function settleJournalAnimation(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const panel = document.querySelector<HTMLElement>("#wreck-screen .wreck-panel");
+    const animations = panel?.getAnimations?.() ?? [];
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  const widths = await page.evaluate(() => {
+    const screen = document.getElementById("wreck-screen")!;
+    const panel = screen.querySelector<HTMLElement>(".wreck-panel")!;
+    return {
+      docScroll: document.documentElement.scrollWidth,
+      docClient: document.documentElement.clientWidth,
+      screenScroll: screen.scrollWidth,
+      screenClient: screen.clientWidth,
+      panelScroll: panel.scrollWidth,
+      panelClient: panel.clientWidth,
+      viewport: window.innerWidth,
+    };
+  });
+  expect(widths.docScroll).toBeLessThanOrEqual(widths.docClient + 1);
+  expect(widths.screenScroll).toBeLessThanOrEqual(widths.screenClient + 1);
+  expect(widths.panelScroll).toBeLessThanOrEqual(widths.panelClient + 1);
+  expect(widths.docClient).toBeLessThanOrEqual(widths.viewport + 1);
+}
+
+async function readJournalRows(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(() => {
+    const rows: Record<string, string> = {};
+    for (const row of document.querySelectorAll<HTMLElement>("#chapter-ledger [data-row]")) {
+      rows[row.dataset.row ?? ""] = row.querySelector("dd")?.textContent ?? "";
+    }
+    return rows;
+  });
+}
+
+async function panelAnimationName(page: Page): Promise<string> {
+  return page
+    .locator("#wreck-screen .wreck-panel")
+    .evaluate((node) => getComputedStyle(node).animationName);
+}
+
+async function closeJournalWithContinue(page: Page): Promise<void> {
+  await page.locator("#btn-new-voyage").click();
+  await expect(page.locator("#wreck-screen")).toBeHidden();
+}
+
+async function jumpToWaypoint(page: Page, waypoint: number): Promise<void> {
+  await page.locator("#btn-travel").click();
+  await expect(page.locator("#stat-sector")).toHaveText(`Waypoint ${waypoint}`);
+}
 
 async function departNormal(page: Page): Promise<void> {
   await page.goto("/?debug");
@@ -180,7 +256,8 @@ test.describe("Realm Request Brief", () => {
     await expect(slot).toHaveAttribute("aria-live", "polite");
     await expect(slot.locator(".brief")).toBeVisible();
     await expect(slot.getByRole("heading", { name: "Realm Request" })).toBeVisible();
-    await expect(slot.locator(".brief-kicker")).toContainText("Supply Site");
+    await expect(slot.locator(".brief-kicker")).toContainText("Supply Site · Supply");
+    expect(await slot.locator(".brief-kicker").innerText()).not.toContain("supply");
     const clue = slot.locator(".trait-glyph");
     await expect(clue).toBeVisible();
     await expect(clue).toHaveAttribute("aria-label", /^Clue: /);
@@ -288,7 +365,7 @@ test.describe("Realm Request Brief", () => {
   });
 });
 
-test.describe("Chapter Summary", () => {
+test.describe("Voyage Journal", () => {
   test("opens on real Hub arrival, traps focus, closes with Continue, and never calls terminal paths", async ({
     page,
   }) => {
@@ -298,10 +375,7 @@ test.describe("Chapter Summary", () => {
     await expect(page.locator("#stat-sector")).toHaveText("Waypoint 1");
     const recordsBefore = await page.evaluate(() => localStorage.getItem("rift.records"));
     await spyTerminalCalls(page);
-    for (let waypoint = 2; waypoint <= 5; waypoint++) {
-      await page.locator("#btn-travel").click();
-      await expect(page.locator("#stat-sector")).toHaveText(`Waypoint ${waypoint}`);
-    }
+    for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
 
     const screen = page.locator("#wreck-screen");
     await expect(screen).toBeVisible();
@@ -309,18 +383,30 @@ test.describe("Chapter Summary", () => {
     await expect(screen).toHaveAttribute("role", "dialog");
     await expect(screen).toHaveAttribute("aria-modal", "true");
     await expect(screen).toHaveAttribute("aria-describedby", "wreck-cause chapter-close");
-    await expect(page.locator("#wreck-title")).toHaveText("Chapter Summary");
-    await expect(page.locator("#wreck-kicker")).toContainText("CHAPTER SUMMARY");
+    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#wreck-kicker")).toContainText("VOYAGE JOURNAL");
+    await expect(page.locator("#wreck-kicker")).not.toContainText("CHAPTER SUMMARY");
     await expect(page.locator("#wreck-stamp")).toBeHidden();
     await expect(page.locator("#wreck-ledger")).toBeHidden();
     await expect(page.locator("#chapter-ledger")).toBeVisible();
+    await expect(page.locator("#journal-decor")).toBeVisible();
+    await expect(page.locator("#journal-nav")).toBeVisible();
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
+    await expect(page.locator("#journal-prev")).toBeDisabled();
+    await expect(page.locator("#journal-next")).toBeDisabled();
     await expect(page.locator('#chapter-ledger [data-row="steps"] dd')).toHaveText("0 of 3");
+    const rows = await readJournalRows(page);
+    expect(rows["problem"] ?? "").toMatch(JOURNAL_TAG);
+    expect(rows["waypoint"] ?? "").toMatch(/^Waypoint \d+$/);
+    expect(rows["difficulty"] ?? "").toBe("Standard");
     await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     const copy = await screen.innerText();
     expect(copy).not.toMatch(/VOYAGE CLOSED/);
     expect(copy).not.toMatch(/\bDEAD\b|\bSTRANDED\b/);
     expect(copy).not.toMatch(/NEW BEST/);
+    expect(copy).not.toContain("CHAPTER SUMMARY");
     expect(
       await page.locator("#game-container").evaluate((node) => (node as HTMLElement).inert),
     ).toBe(true);
@@ -344,6 +430,11 @@ test.describe("Chapter Summary", () => {
     expect(
       await page.evaluate(() => (window as DebugWindow).__rift?.voyage.getSnapshot().dimId),
     ).toBe("hub");
+    expect(
+      await page.evaluate(
+        () => (window as DebugWindow).__rift?.voyage.getSnapshot().journal.length ?? -1,
+      ),
+    ).toBe(1);
     const focused = await page.evaluate(() => {
       const active = document.activeElement as HTMLElement | null;
       return {
@@ -357,9 +448,12 @@ test.describe("Chapter Summary", () => {
     expect(await terminalCalls(page)).toEqual([]);
     // recordVoyage writes rift.records only on the terminal wreck path.
     expect(await page.evaluate(() => localStorage.getItem("rift.records"))).toBe(recordsBefore);
+    await page.locator("#tab-manual").click();
+    await expect(page.locator("#btn-open-journal")).toBeEnabled();
+    await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
   });
 
-  test("waits for the jump to finish before opening the chapter summary", async ({ page }) => {
+  test("waits for the jump to finish before opening the journal page", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await departNormal(page);
     await setFuel(page, 50);
@@ -374,10 +468,7 @@ test.describe("Chapter Summary", () => {
       };
       requestAnimationFrame(tick);
     });
-    for (let waypoint = 2; waypoint <= 5; waypoint++) {
-      await page.locator("#btn-travel").click();
-      await expect(page.locator("#stat-sector")).toHaveText(`Waypoint ${waypoint}`);
-    }
+    for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
     const screen = page.locator("#wreck-screen");
     await expect(screen).toBeVisible();
     await expect(screen).toHaveAttribute("data-mode", "chapter");
@@ -388,13 +479,15 @@ test.describe("Chapter Summary", () => {
     ).toBe(false);
   });
 
-  test("terminal wreck supersedes an open chapter summary", async ({ page }) => {
+  test("terminal wreck supersedes an open journal page", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await departNormal(page);
     await openSyntheticChapter(page);
     const screen = page.locator("#wreck-screen");
     await expect(screen).toHaveAttribute("data-mode", "chapter");
-    // A plugin-style Hull grant kills the conductor while the chapter dialog is open.
+    await expect(page.locator("#journal-decor")).toBeVisible();
+    await expect(page.locator("#journal-nav")).toBeVisible();
+    // A plugin-style Hull grant kills the conductor while the journal dialog is open.
     await page.evaluate(() => {
       const app = (window as DebugWindow).__rift;
       app?.voyage.adjustResource("hull", -100);
@@ -402,27 +495,39 @@ test.describe("Chapter Summary", () => {
     });
     await expect(screen).toHaveAttribute("data-mode", "wreck");
     await expect(page.locator("#wreck-title")).toHaveText("TRAIN WRECKED");
+    await expect(page.locator("#journal-decor")).toBeHidden();
+    await expect(page.locator("#journal-nav")).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(screen).toBeVisible();
     await expect(page.locator("#game-container")).toHaveAttribute("inert", "");
   });
 
-  test("layout holds at wide, narrow, compact height, reduced motion, and Escape returns focus", async ({
+  test("scrapbook layout holds at wide, mid, narrow, compact height, and reduced motion", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.setViewportSize({ width: 1400, height: 900 });
     await departNormal(page);
     await spyTerminalCalls(page);
 
-    // Wide (>=601): all chapter rows visible, full prose, sticky Continue.
+    // Wide (>=601): all journal rows visible, full prose, sticky Continue.
     await openSyntheticChapter(page);
+    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#wreck-kicker")).toContainText("VOYAGE JOURNAL");
+    await expect(page.locator("#journal-decor")).toBeVisible();
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
+    await expect(page.locator("#journal-nav")).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="problem"] dd')).toHaveText(JOURNAL_TAG);
+    expect(await panelAnimationName(page)).toBe("journal-page-enter");
     await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
-    await page.screenshot({ path: "artifacts/prototype-proof/chapter-wide.png" });
+    await expectNoHorizontalOverflow(page);
+    await settleJournalAnimation(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/journal-wide.png" });
     await page.keyboard.press("Escape");
     await expect(page.locator("#wreck-screen")).toBeHidden();
     expect(
@@ -431,18 +536,39 @@ test.describe("Chapter Summary", () => {
       ),
     ).toBe(true);
 
+    // Mid width 452: single-column rows, nothing overflowing.
+    await page.setViewportSize({ width: 452, height: 900 });
+    await openSyntheticChapter(page);
+    await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
+    expect(
+      await page
+        .locator('#chapter-ledger [data-row="waypoint"]')
+        .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length),
+    ).toBe(1);
+    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expectContinueInView(page);
+    await expectNoHorizontalOverflow(page);
+    await settleJournalAnimation(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/journal-mid.png" });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+
     // Narrow (<=600 width) at 844 height: single-column rows, nothing cut.
     await page.setViewportSize({ width: 390, height: 844 });
     await openSyntheticChapter(page);
     await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
-    const ledgerColumns = await page
-      .locator('#chapter-ledger [data-row="waypoint"]')
-      .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
-    expect(ledgerColumns).toBe(1);
+    expect(
+      await page
+        .locator('#chapter-ledger [data-row="waypoint"]')
+        .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length),
+    ).toBe(1);
     await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
-    await page.screenshot({ path: "artifacts/prototype-proof/chapter-narrow.png" });
+    await expectNoHorizontalOverflow(page);
+    await settleJournalAnimation(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/journal-narrow.png" });
     await page.locator("#btn-new-voyage").click();
     await expect(page.locator("#wreck-screen")).toBeHidden();
 
@@ -463,10 +589,14 @@ test.describe("Chapter Summary", () => {
     await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeHidden();
     await expect(page.locator('#chapter-ledger [data-row="waypoint"]')).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="steps"]')).toBeVisible();
+    await expect(page.locator("#journal-nav")).toBeVisible();
+    await expect(page.locator("#journal-page")).toBeVisible();
     await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
-    await page.screenshot({ path: "artifacts/prototype-proof/chapter-short.png" });
+    await expectNoHorizontalOverflow(page);
+    await settleJournalAnimation(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/journal-short.png" });
     await page.keyboard.press("Escape");
     await expect(page.locator("#wreck-screen")).toBeHidden();
 
@@ -486,9 +616,10 @@ test.describe("Chapter Summary", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("#wreck-screen")).toBeHidden();
 
-    // Reduced motion: open summary stays still.
+    // Reduced motion: page-turn animation is not declared at all.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openSyntheticChapter(page);
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     const motion = await page.locator("#btn-new-voyage").evaluate((node) => {
       const style = getComputedStyle(node);
       const panel = getComputedStyle(node.closest(".wreck-panel") as HTMLElement);
@@ -503,8 +634,132 @@ test.describe("Chapter Summary", () => {
     expect(motion.panelAnimation).toBe("none");
     await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
-    await page.screenshot({ path: "artifacts/prototype-proof/chapter-reduced-motion.png" });
+    await expect(page.locator("#journal-nav")).toBeVisible();
+    await page.screenshot({ path: "artifacts/prototype-proof/journal-reduced-motion.png" });
 
     expect(await terminalCalls(page)).toEqual([]);
+  });
+
+  test("keeps pages per Voyage, paginates by button and arrow, reopens from Manual, and restores after reload", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await departNormal(page);
+    await spyTerminalCalls(page);
+    await setFuel(page, 50);
+    await page.locator("#tab-manual").click();
+    await expect(page.locator("#btn-open-journal")).toBeDisabled();
+    await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
+    await page.locator("#tab-bridge").click();
+
+    for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
+    const screen = page.locator("#wreck-screen");
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
+    expect(await panelAnimationName(page)).toBe("journal-page-enter");
+    const firstPage = await readJournalRows(page);
+    const firstWaypoint = firstPage["waypoint"];
+    await expectContinueInView(page);
+
+    const savedFirst = await page.evaluate(() => {
+      const raw = localStorage.getItem("rift_rails_auto_save");
+      return raw ? (JSON.parse(raw) as { journal?: JournalPageDto[] }).journal : null;
+    });
+    expect(savedFirst).toHaveLength(1);
+    expect(savedFirst?.[0]).toMatchObject({
+      chapter: 1,
+      waypoint: 5,
+      resolved: false,
+    });
+    expect(savedFirst?.[0]?.realm).toBe(firstPage["realm"]);
+    await closeJournalWithContinue(page);
+
+    await setFuel(page, 100);
+    for (let waypoint = 6; waypoint <= 10; waypoint++) await jumpToWaypoint(page, waypoint);
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 2");
+    await expect(page.locator("#journal-prev")).toBeEnabled();
+    await expect(page.locator("#journal-next")).toBeDisabled();
+    const secondPage = await readJournalRows(page);
+    expect(secondPage["waypoint"]).not.toBe(firstWaypoint);
+    expect(secondPage["waypoint"]).toBe("Waypoint 10");
+
+    await page.locator("#journal-prev").click();
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
+    expect(await panelAnimationName(page)).toBe("journal-page-prev");
+    expect(await readJournalRows(page)).toEqual(firstPage);
+    await expect(page.locator("#journal-prev")).toBeDisabled();
+    await expect(page.locator("#journal-next")).toBeEnabled();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("journal-next");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
+    expect(await panelAnimationName(page)).toBe("journal-page-next");
+    expect(await readJournalRows(page)).toEqual(secondPage);
+    await expect(page.locator("#journal-next")).toBeDisabled();
+
+    const tabStops: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab");
+      tabStops.push(await page.evaluate(() => document.activeElement?.id ?? ""));
+    }
+    expect(
+      tabStops.every((id) => ["btn-new-voyage", "journal-prev", "journal-next"].includes(id)),
+    ).toBe(true);
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
+    expect(await panelAnimationName(page)).toBe("journal-page-prev");
+    await closeJournalWithContinue(page);
+
+    await page.locator("#tab-manual").click();
+    const openJournal = page.locator("#btn-open-journal");
+    await expect(openJournal).toBeEnabled();
+    await expect(page.locator("#story-journal")).toBeVisible();
+    await openJournal.click();
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 2");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    expect(
+      await page.locator("#game-container").evaluate((node) => (node as HTMLElement).inert),
+    ).toBe(true);
+    await expect(page.locator("#journal-prev")).toBeEnabled();
+    await page.locator("#journal-prev").click();
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
+    expect(await readJournalRows(page)).toEqual(firstPage);
+    await page.keyboard.press("Escape");
+    await expect(screen).toBeHidden();
+    await expect(page.locator("#game-container")).not.toHaveAttribute("inert", "");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-open-journal");
+    expect(await terminalCalls(page)).toEqual([]);
+
+    const saved = await page.evaluate(() => {
+      const raw = localStorage.getItem("rift_rails_auto_save");
+      return raw ? (JSON.parse(raw) as { journal?: JournalPageDto[] }).journal : null;
+    });
+    expect(saved).toHaveLength(2);
+    expect(saved?.map((entry) => entry.chapter)).toEqual([1, 2]);
+
+    await page.reload();
+    await expect(page.locator("#btn-ignite")).toBeEnabled({ timeout: 30_000 });
+    await page.locator("#btn-ignite").click();
+    await expect(page.locator("#start-screen")).toBeHidden({ timeout: 30_000 });
+    await expect(page.locator("#game-container")).toBeVisible();
+    await page.locator("#tab-manual").click();
+    await expect(page.locator("#btn-open-journal")).toBeEnabled();
+    await page.locator("#btn-open-journal").click();
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
+    await expect(page.locator("#journal-chapter")).toHaveText("Chapter 2");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
+    expect(await readJournalRows(page)).toEqual(firstPage);
+    await page.keyboard.press("Escape");
+    await expect(screen).toBeHidden();
   });
 });

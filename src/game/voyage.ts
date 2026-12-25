@@ -23,7 +23,8 @@ import type { BurnerFeedKind, BurnerOffer } from "./burner";
 import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
 import { RequestDeck, traitLabel } from "./requests";
-import type { ChapterSummary } from "./requests";
+import type { ChapterSummary, JournalPage } from "./requests";
+import { MAX_JOURNAL_PAGES } from "./policy";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
@@ -89,6 +90,7 @@ export function createInitialState(config: GameConfig): SaveState {
     tutorialInProgress: false,
     realmRequest: null,
     chapter: null,
+    journal: [],
   };
 }
 
@@ -104,8 +106,8 @@ export interface VoyageHooks {
     rewardRep: number;
   }) => void;
   onYardPurchase?: (itemKey: string) => void;
-  /** Chapter closed at Hub landing; summary is ephemeral (see completeJump). */
-  onChapterClose?: (summary: ChapterSummary) => void;
+  /** Chapter closed at Hub landing; summary is ephemeral, page is kept in the Journal. */
+  onChapterClose?: (summary: ChapterSummary, page: JournalPage) => void;
   random?: () => number;
 }
 
@@ -135,16 +137,23 @@ export class Voyage {
     this.state.completedMissions ??= [];
     this.state.realmRequest ??= null;
     this.state.chapter ??= null;
+    this.state.journal ??= [];
     this.hooks = hooks;
   }
 
+  /** Closed chapters for the Journal, cloned so callers never alias live pages. */
+  getJournal(): JournalPage[] {
+    return structuredClone(this.state.journal ?? []);
+  }
+
   getSnapshot(): SaveState {
-    // Deep-clone the nested request/chapter so Engine/host snapshots never
-    // alias live state (audit seam 3).
+    // Deep-clone the nested request/chapter/journal so Engine/host snapshots
+    // never alias live state (audit seam 3).
     return {
       ...this.state,
       realmRequest: this.state.realmRequest ? structuredClone(this.state.realmRequest) : null,
       chapter: this.state.chapter ? structuredClone(this.state.chapter) : null,
+      journal: structuredClone(this.state.journal ?? []),
     };
   }
 
@@ -766,13 +775,25 @@ export class Voyage {
         !this.arrivalIsLethal() &&
         (this.state.chapter !== null || this.state.realmRequest !== null)
       ) {
-        // The Chapter Summary is ephemeral: it is delivered once through
-        // onChapterClose and never persisted. The chapter clears at Hub
-        // landing, so reloading from the Hub loses only the dismissed summary.
+        // The Summary is ephemeral; the Journal page persists with the Voyage.
+        // The chapter clears at Hub landing.
         const summary = RequestDeck.closeChapter(this.state.chapter, this.state.realmRequest);
+        const journal = this.state.journal ?? [];
+        const page: JournalPage = {
+          chapter: (journal[journal.length - 1]?.chapter ?? 0) + 1,
+          waypoint: this.state.jumpCount,
+          realm: this.state.dimName,
+          difficulty: this.state.difficulty,
+          problemTag: summary.problemTag,
+          stepsTotal: summary.stepsTotal,
+          stepsResolved: summary.stepsResolved,
+          lastTrait: summary.lastTrait,
+          resolved: summary.stepsResolved >= summary.stepsTotal,
+        };
         this.state.chapter = null;
         this.state.realmRequest = null;
-        this.hooks.onChapterClose?.(summary);
+        this.state.journal = [...journal, page].slice(-MAX_JOURNAL_PAGES);
+        this.hooks.onChapterClose?.(summary, page);
       }
     } else if (node) {
       this.state.realmRequest = null;

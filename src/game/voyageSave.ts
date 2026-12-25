@@ -7,13 +7,14 @@ import { clampNum, finiteNum, isFiniteNum, isRecord, isStringArray } from "./gua
 import {
   MAX_ARRAY_LEN,
   MAX_CHAPTER_STEPS,
+  MAX_JOURNAL_PAGES,
   MAX_PLUGIN_FIELD_BYTES,
   MAX_PLUGIN_STATE_KEYS,
   MAX_REQUEST_TAG_CHARS,
   MAX_STORY_KEYS,
   MAX_STORY_TRACE,
 } from "./policy";
-import type { ChapterState, RealmRequest } from "./requests";
+import type { ChapterState, JournalPage, RealmRequest } from "./requests";
 import { actionTrait, isKnownRealmNode } from "./requests";
 import { parsePluginKey } from "./pluginKey";
 
@@ -166,6 +167,60 @@ function isChapterState(v: unknown): v is ChapterState {
   if (v["resolved"] > v["step"]) return false;
   if (!isNullableKey(v["lastActorKey"]) || !isNullableKey(v["lastTargetKey"])) return false;
   return true;
+}
+
+function isJournalPage(v: unknown): v is JournalPage {
+  if (!isRecord(v)) return false;
+  if (!isFiniteNum(v["chapter"]) || !Number.isInteger(v["chapter"]) || v["chapter"] < 0) {
+    return false;
+  }
+  if (!isFiniteNum(v["waypoint"]) || !Number.isInteger(v["waypoint"]) || v["waypoint"] < 0) {
+    return false;
+  }
+  if (typeof v["realm"] !== "string" || v["realm"].length > MAX_REQUEST_TAG_CHARS) return false;
+  if (!isDifficultyId(v["difficulty"])) return false;
+  if (typeof v["problemTag"] !== "string" || v["problemTag"].length > MAX_REQUEST_TAG_CHARS) {
+    return false;
+  }
+  if (!isNonNegativeStep(v["stepsTotal"]) || !isNonNegativeStep(v["stepsResolved"])) return false;
+  if (v["stepsResolved"] > v["stepsTotal"]) return false;
+  if (
+    v["lastTrait"] !== null &&
+    (typeof v["lastTrait"] !== "string" || v["lastTrait"].length > MAX_REQUEST_TAG_CHARS)
+  ) {
+    return false;
+  }
+  return typeof v["resolved"] === "boolean";
+}
+
+function isNonNegativeStep(v: unknown): v is number {
+  return (
+    typeof v === "number" &&
+    Number.isFinite(v) &&
+    Number.isInteger(v) &&
+    v >= 0 &&
+    v <= MAX_CHAPTER_STEPS
+  );
+}
+
+function cloneJournalPage(page: JournalPage): JournalPage {
+  return {
+    chapter: page.chapter,
+    waypoint: page.waypoint,
+    realm: page.realm,
+    difficulty: page.difficulty,
+    problemTag: page.problemTag,
+    stepsTotal: page.stepsTotal,
+    stepsResolved: page.stepsResolved,
+    lastTrait: page.lastTrait,
+    resolved: page.resolved,
+  };
+}
+
+/** Drop malformed entries and keep the most recent bounded pages. */
+function restoreJournal(v: unknown): JournalPage[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(isJournalPage).slice(-MAX_JOURNAL_PAGES).map(cloneJournalPage);
 }
 
 function restoreChapterState(v: unknown): ChapterState | null {
@@ -338,6 +393,15 @@ export const VOYAGE_SAVE_FIELDS = {
     validate: (v) => v === undefined || v === null || isChapterState(v),
     restore: (v) => restoreChapterState(v),
     pick: (state) => (state.chapter ? structuredClone(state.chapter) : null),
+  },
+  // Optional journal: old archives omit it and restore to []. Malformed
+  // entries are dropped on restore; the pick pass never aliases live pages.
+  journal: {
+    validate: (v) =>
+      v === undefined ||
+      (Array.isArray(v) && v.length <= MAX_JOURNAL_PAGES && v.every(isJournalPage)),
+    restore: (v) => restoreJournal(v),
+    pick: (state) => (state.journal ?? []).map(cloneJournalPage),
   },
 } satisfies VoyageFieldCodecs;
 

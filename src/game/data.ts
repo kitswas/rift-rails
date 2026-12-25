@@ -149,6 +149,13 @@ export function buildGameData(overrides?: {
       wreckLedger: "wreck-ledger",
       chapterLedger: "chapter-ledger",
       chapterClose: "chapter-close",
+      journalDecor: "journal-decor",
+      journalChapter: "journal-chapter",
+      journalNav: "journal-nav",
+      journalPrev: "journal-prev",
+      journalNext: "journal-next",
+      journalPage: "journal-page",
+      btnOpenJournal: "btn-open-journal",
       briefSlot: "brief-slot",
       navScreen: "nav-screen",
       navChoices: "nav-choices",
@@ -357,17 +364,39 @@ export function buildGameData(overrides?: {
     briefClueLabel: "Clue",
     traitMarkLabel: "Trait",
     formatBriefProblem: (problem) => {
-      const lines: Record<string, string> = {
-        supply: "The works here want a steady hand.",
-        beasts: "Something wild wants dealing with.",
-        ruins: "Old salvage wants pulling clear.",
-      };
-      return lines[problem] ?? "A local request waits for an answer.";
+      switch (problem) {
+        case "supply":
+          return "The works here want a steady hand.";
+        case "beasts":
+          return "Something wild wants dealing with.";
+        case "ruins":
+          return "Old salvage wants pulling clear.";
+        default:
+          return "A local request waits for an answer.";
+      }
     },
     briefStepLabel: "Step",
     briefResolvedLabel: "Resolved",
-    chapterTitle: "Chapter Summary",
-    chapterKicker: "AETHELGARD TRANSIT AUTHORITY // CHAPTER SUMMARY",
+    journalTitle: "Voyage Journal",
+    journalKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE JOURNAL",
+    formatJournalChapter: (n) => `Chapter ${n}`,
+    formatJournalPage: (n, total) => `Page ${n} of ${total}`,
+    journalPrev: "Previous page",
+    journalNext: "Next page",
+    journalOpen: "Open Journal",
+    journalNavLabel: "Journal pages",
+    formatProblemTag: (tag) => {
+      switch (tag) {
+        case "supply":
+          return "Supply";
+        case "beasts":
+          return "Beasts";
+        case "ruins":
+          return "Ruins";
+        default:
+          return "Request";
+      }
+    },
     btnChapterContinue: "Continue Voyage",
     formatChapterPremise: (realm, waypoint) => `The leg closes at ${realm} on ${waypoint}.`,
     chapterCloseResolved: "Every Realm Request in this chapter was resolved.",
