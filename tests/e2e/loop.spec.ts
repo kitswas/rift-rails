@@ -164,7 +164,7 @@ async function expectContinueInView(page: Page): Promise<void> {
 }
 
 test.describe("Realm Request Brief", () => {
-  test("shows after Survey with exposed step, real disabled tickets, and wide/narrow placement", async ({
+  test("shows after Survey with exposed step, real disabled tickets, and stacked placement", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
@@ -215,16 +215,37 @@ test.describe("Realm Request Brief", () => {
     });
     expect(briefOpacity.every((value) => value === "1")).toBe(true);
 
-    // Wide pane: Brief sits beside the tickets on the same row.
+    // Wide pane: Brief stacks above the tickets (never squeezed side by side).
     const wide = await page.evaluate(() => {
       const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
       const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
       return { brief, choices };
     });
-    expect(wide.brief.left + wide.brief.width).toBeLessThanOrEqual(wide.choices.left + 2);
-    expect(wide.brief.top).toBeLessThan(wide.choices.bottom);
-    expect(wide.choices.top).toBeLessThan(wide.brief.bottom);
+    expect(wide.brief.bottom).toBeLessThanOrEqual(wide.choices.top + 2);
+    expect(Math.abs(wide.brief.left - wide.choices.left)).toBeLessThanOrEqual(2);
+    expect(Math.abs(wide.brief.width - wide.choices.width)).toBeLessThanOrEqual(2);
     await page.screenshot({ path: "artifacts/prototype-proof/brief-wide.png" });
+
+    // Mid pane (the reported phone width): still stacked, tickets full width.
+    await page.setViewportSize({ width: 452, height: 900 });
+    await page.locator("#tab-bridge").click();
+    await expect(page.locator("#tab-bridge")).toHaveClass(/active/);
+    await page.waitForFunction(() => {
+      const pane = document.getElementById("pane-bridge")?.getBoundingClientRect();
+      return !!pane && pane.left >= -1 && pane.right <= window.innerWidth + 1;
+    });
+    const phone = await page.evaluate(() => {
+      const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
+      const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
+      const ticket = document
+        .querySelector("#encounter-choices button.action-ticket")!
+        .getBoundingClientRect();
+      return { brief, choices, ticket };
+    });
+    expect(phone.brief.bottom).toBeLessThanOrEqual(phone.choices.top + 2);
+    expect(Math.abs(phone.brief.left - phone.choices.left)).toBeLessThanOrEqual(2);
+    expect(phone.ticket.width).toBeGreaterThanOrEqual(380);
+    await page.screenshot({ path: "artifacts/prototype-proof/brief-phone.png" });
 
     // Narrow pane: Brief stacks above the tickets.
     await page.setViewportSize({ width: 390, height: 844 });
