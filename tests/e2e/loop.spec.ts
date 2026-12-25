@@ -6,6 +6,7 @@ type DebugWindow = Window & {
     voyage: {
       state: { fuel: number; difficulty?: string };
       getPhase(): string;
+      adjustResource(resource: string, amount: number): void;
       getSnapshot(): { dimId: string; jumpCount: number; tutorialInProgress: boolean };
       hooks: {
         onChapterClose?: (summary: {
@@ -21,6 +22,7 @@ type DebugWindow = Window & {
       updateUI(): void;
       transitionTo(phase: string): boolean;
       lockdownGameOver(message: string): void;
+      notePluginMutation(): void;
       resetGame(confirmPrompt?: boolean): void;
       deps: {
         showWreck?: (message: string) => void;
@@ -312,6 +314,54 @@ test.describe("Chapter Summary", () => {
     expect(await terminalCalls(page)).toEqual([]);
     // recordVoyage writes rift.records only on the terminal wreck path.
     expect(await page.evaluate(() => localStorage.getItem("rift.records"))).toBe(recordsBefore);
+  });
+
+  test("waits for the jump to finish before opening the chapter summary", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await departNormal(page);
+    await setFuel(page, 50);
+    await page.evaluate(() => {
+      const win = window as DebugWindow & { __summaryDuringJumping?: boolean };
+      win.__summaryDuringJumping = false;
+      const tick = (): void => {
+        const phase = win.__rift?.voyage.getPhase();
+        const screen = document.getElementById("wreck-screen");
+        if (phase === "JUMPING" && screen && !screen.hidden) win.__summaryDuringJumping = true;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    for (let waypoint = 2; waypoint <= 5; waypoint++) {
+      await page.locator("#btn-travel").click();
+      await expect(page.locator("#stat-sector")).toHaveText(`Waypoint ${waypoint}`);
+    }
+    const screen = page.locator("#wreck-screen");
+    await expect(screen).toBeVisible();
+    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    expect(
+      await page.evaluate(
+        () => (window as DebugWindow & { __summaryDuringJumping?: boolean }).__summaryDuringJumping,
+      ),
+    ).toBe(false);
+  });
+
+  test("terminal wreck supersedes an open chapter summary", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await departNormal(page);
+    await openSyntheticChapter(page);
+    const screen = page.locator("#wreck-screen");
+    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    // A plugin-style Hull grant kills the conductor while the chapter dialog is open.
+    await page.evaluate(() => {
+      const app = (window as DebugWindow).__rift;
+      app?.voyage.adjustResource("hull", -100);
+      app?.engine.notePluginMutation();
+    });
+    await expect(screen).toHaveAttribute("data-mode", "wreck");
+    await expect(page.locator("#wreck-title")).toHaveText("TRAIN WRECKED");
+    await page.keyboard.press("Escape");
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#game-container")).toHaveAttribute("inert", "");
   });
 
   test("layout holds at wide, narrow, compact height, reduced motion, and Escape returns focus", async ({

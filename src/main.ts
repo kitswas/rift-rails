@@ -395,6 +395,7 @@ let engine!: EngineService;
 // clear, no death/lockdown, and storyline events wait until it is dismissed.
 let chapterSummaryOpen = false;
 let chapterReturnFocus: HTMLElement | null = null;
+let pendingChapterSummary: ChapterSummary | null = null;
 const pendingStoryEvents: Array<{ event: StoryEvent; payload: unknown }> = [];
 
 function chapterFocusTarget(): HTMLElement | null {
@@ -430,9 +431,21 @@ function closeChapterSummary(): void {
 function openChapterSummary(summary: ChapterSummary): void {
   if (chapterSummaryOpen) return;
   const phase = voyage.getPhase();
-  if (phase === content.phases.dead || phase === content.phases.stranded) return;
+  if (phase === content.phases.dead || phase === content.phases.stranded) {
+    pendingChapterSummary = null;
+    return;
+  }
   const snap = voyage.getSnapshot();
-  if (snap.tutorialInProgress) return;
+  if (snap.tutorialInProgress) {
+    pendingChapterSummary = null;
+    return;
+  }
+  if (phase !== content.phases.idle && phase !== content.phases.encounter) {
+    // Arrival fires inside JUMPING (the jump animation's breach callback):
+    // hold the summary until the jump finishes and play resumes in IDLE.
+    pendingChapterSummary = summary;
+    return;
+  }
   const screen = el("wreck-screen");
   if (!screen) return;
   chapterReturnFocus =
@@ -976,6 +989,12 @@ const deps: EngineDeps = {
   syncSettings,
   disableAllButtons,
   showWreck: (message) => {
+    // A terminal wreck always wins over an open or pending chapter summary:
+    // drop the chapter dialog state so Escape cannot hide the wreck or clear inert.
+    chapterSummaryOpen = false;
+    chapterReturnFocus = null;
+    pendingChapterSummary = null;
+    pendingStoryEvents.length = 0;
     const snap = voyage.getSnapshot();
     const stranded = voyage.getPhase() === content.phases.stranded;
     // New-best is decided against the stored best before this voyage folds in.
@@ -1131,11 +1150,17 @@ engine.attachHooks(phaseMachine.hooks);
       bus.emit("onEnter", { phase });
       bus.emit(`onEnter:${phase}`, { phase });
       if (phase === content.phases.dead || phase === content.phases.stranded) {
+        pendingChapterSummary = null;
         bus.emit("onDeath", { phase });
       }
     } else {
       bus.emit("onEnter", { phase });
       bus.emit(`onEnter:${phase}`, { phase });
+    }
+    if (phase === content.phases.idle && pendingChapterSummary) {
+      const summary = pendingChapterSummary;
+      pendingChapterSummary = null;
+      openChapterSummary(summary);
     }
   };
   voyage.hooks.onSound = (kind) => {
