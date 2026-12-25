@@ -6,6 +6,7 @@ import type {
   DifficultyId,
   GameConfig,
   MissionDefinition,
+  NodeId,
   NumericResource,
   Phase,
   SaveState,
@@ -24,14 +25,36 @@ import {
   resolveTravelQuote,
 } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
+import { RequestDeck, traitLabel } from "./requests";
+import type { ChapterSummary } from "./requests";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
-import { clampNum, finiteNum } from "./guards";
+import { clampNum, finiteNum, isRecord } from "./guards";
 import { devLog } from "./devLog";
 
 const HUB_ID = "hub";
 const HUB_NAME = "Scrapyard Outpost";
+
+/**
+ * Deterministic arrival draw stream. Kept separate from Voyage.hooks.random
+ * (settlement rolls) so request draws never shift combat/outcome randomness
+ * and balance output stays byte-identical.
+ */
+function arrivalRandom(state: SaveState, nodeId: string): () => number {
+  const key = `${nodeId}|${state.jumpCount}|${state.engineTier}|${state.weaponTier}|${state.energy}|${state.hull}|${state.fuel}|${state.module}`;
+  let word = 0x9e3779b9 >>> 0;
+  for (let i = 0; i < key.length; i += 1) {
+    word = Math.imul(word ^ key.charCodeAt(i), 0x85ebca6b) >>> 0;
+  }
+  return () => {
+    word = (word + 0x6d2b79f5) | 0;
+    let t = word;
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /** Hull is stored in points; player-facing readouts speak in percent of max hull. */
 export function hullPercent(hull: number, maxHull: number): number {
@@ -67,6 +90,8 @@ export function createInitialState(config: GameConfig): SaveState {
     pluginState: {},
     difficulty: DEFAULT_DIFFICULTY_ID,
     tutorialInProgress: false,
+    realmRequest: null,
+    chapter: null,
   };
 }
 
@@ -82,6 +107,8 @@ export interface VoyageHooks {
     rewardRep: number;
   }) => void;
   onYardPurchase?: (itemKey: string) => void;
+  /** Chapter closed at Hub landing; summary is ephemeral (see completeJump). */
+  onChapterClose?: (summary: ChapterSummary) => void;
   random?: () => number;
 }
 
@@ -109,11 +136,19 @@ export class Voyage {
     this.state = structuredClone(initial ?? createInitialState(config));
     this.state.storyProgress ??= {};
     this.state.completedMissions ??= [];
+    this.state.realmRequest ??= null;
+    this.state.chapter ??= null;
     this.hooks = hooks;
   }
 
   getSnapshot(): SaveState {
-    return { ...this.state };
+    // Deep-clone the nested request/chapter so Engine/host snapshots never
+    // alias live state (audit seam 3).
+    return {
+      ...this.state,
+      realmRequest: this.state.realmRequest ? structuredClone(this.state.realmRequest) : null,
+      chapter: this.state.chapter ? structuredClone(this.state.chapter) : null,
+    };
   }
 
   getPhase(): Phase {
@@ -133,9 +168,23 @@ export class Voyage {
     if (this.state.mission?.steps.some((step) => isOwnedBy(step, pluginId))) {
       this.state.mission = null;
     }
-    if (!isOwnedBy(this.state.dimId, pluginId)) return false;
+    if (!isOwnedBy(this.state.dimId, pluginId)) {
+      // A request can outlive the Hub landing when the arrival was lethal;
+      // evicting the plugin it names must still drop that stale reference.
+      const request = this.state.realmRequest;
+      if (
+        request &&
+        (isOwnedBy(request.nodeId, pluginId) || isOwnedBy(request.targetActionId, pluginId))
+      ) {
+        this.state.realmRequest = null;
+        this.state.chapter = null;
+      }
+      return false;
+    }
     this.state.dimId = HUB_ID;
     this.state.dimName = HUB_NAME;
+    this.state.realmRequest = null;
+    this.state.chapter = null;
     this.state.isSurveyed = false;
     this.state.targetDimId = null;
     this.state.targetDimName = null;
@@ -166,7 +215,159 @@ export class Voyage {
     return this.node().exploreCost;
   }
 
-  canSurvive(): boolean {
+  /**
+   * Pre-Survey clone with exactly the Survey cost paid once (unless already
+   * surveyed). Returns null when Survey itself is unaffordable, so callers
+   * never fake a paid Survey on a node whose explore cost exceeds max Energy.
+   */
+  private postSurveyState(nodeId: NodeId, base: SaveState): SaveState | null {
+    const node = this.registry.getNode(nodeId);
+    const post = structuredClone(base);
+    if (!post.isSurveyed) {
+      const exploreCost = node?.exploreCost ?? 1;
+      const survey = resolveSurveyQuote({
+        state: post,
+        exploreCost,
+        allowed: true,
+      });
+      if (!survey.available) return null;
+      post.energy = Math.max(0, post.energy - exploreCost);
+    }
+    post.isSurveyed = true;
+    return post;
+  }
+
+  /**
+   * Post-Survey affordable, requirement-met, non-menu actions for one node.
+   * This is the single viability seam callers and tests exercise.
+   */
+  viableAfterSurvey(
+    nodeId: NodeId,
+    actions: readonly ActionId[],
+    base: SaveState = this.state,
+  ): ActionId[] {
+    const post = this.postSurveyState(nodeId, base);
+    if (!post) return [];
+    const rules = this.difficulty.rules(post.difficulty);
+    return actions.filter((actionId) => {
+      const quote = resolveActionQuote({
+        actionId,
+        state: post,
+        config: this.config,
+        rules,
+        registry: this.registry,
+      });
+      return quote.menuTarget === undefined && quote.available;
+    });
+  }
+
+  /**
+   * Viable actions whose target survives every other affordable action at the
+   * node: no other action's costs/fail costs can consume a resource the target
+   * needs. Base nodes have every action competing for Energy, so their safe
+   * subset is empty; RequestDeck then falls back to the full viable list and
+   * a mismatch can still starve the target (an open request counts as an
+   * unresolved step in the Hub Chapter Summary rather than as a success).
+   */
+  private robustAfterSurvey(
+    nodeId: NodeId,
+    actions: readonly ActionId[],
+    base: SaveState,
+  ): ActionId[] {
+    const post = this.postSurveyState(nodeId, base);
+    if (!post) return [];
+    const rules = this.difficulty.rules(post.difficulty);
+    const quotes = actions
+      .map((actionId) => ({
+        actionId,
+        quote: resolveActionQuote({
+          actionId,
+          state: post,
+          config: this.config,
+          rules,
+          registry: this.registry,
+        }),
+      }))
+      .filter(({ quote }) => quote.menuTarget === undefined && quote.available);
+    const consumed = (quote: ActionQuote): Set<string> => {
+      const keys = new Set<string>();
+      for (const cost of [...quote.costs, ...quote.failCosts]) {
+        if (cost.amount > 0) keys.add(cost.res);
+      }
+      return keys;
+    };
+    const needed = (quote: ActionQuote): Set<string> => {
+      const keys = new Set<string>();
+      for (const cost of quote.costs) if (cost.amount > 0) keys.add(cost.res);
+      for (const requirement of quote.requirements) {
+        if (requirement.met) keys.add(requirement.key);
+      }
+      return keys;
+    };
+    const consumedBy = new Map(
+      quotes.map(({ actionId, quote }) => [actionId, consumed(quote)] as const),
+    );
+    return quotes
+      .filter(({ actionId, quote }) => {
+        const needs = needed(quote);
+        return quotes.every(({ actionId: otherId }) => {
+          if (otherId === actionId) return true;
+          const eats = consumedBy.get(otherId);
+          if (!eats) return true;
+          for (const key of needs) if (eats.has(key)) return false;
+          return true;
+        });
+      })
+      .map(({ actionId }) => actionId);
+  }
+
+  /** One arrival request draw against the current pre-Survey state. */
+  private drawRequest(
+    nodeId: NodeId,
+    state: SaveState,
+    random: () => number,
+  ): {
+    request: NonNullable<SaveState["realmRequest"]>;
+    chapter: NonNullable<SaveState["chapter"]>;
+  } | null {
+    const node = this.registry.getNode(nodeId);
+    if (!node || node.isHub === true || node.actions.length === 0) return null;
+    const viable = this.viableAfterSurvey(nodeId, node.actions, state);
+    // Empty viable can mean Survey failed (no request at all) or an affordable
+    // Survey with no affordable action (RequestDeck's documented fallback).
+    if (viable.length === 0 && !this.postSurveyState(nodeId, state)) return null;
+    const robust = viable.length > 0 ? this.robustAfterSurvey(nodeId, node.actions, state) : [];
+    return RequestDeck.arrive({
+      state,
+      nodeId,
+      actions: node.actions,
+      viableActions: robust.length > 0 ? robust : viable,
+      chapter: state.chapter,
+      templates: [],
+      random,
+    });
+  }
+
+  /**
+   * Pure survival verdict for a landing phase. evaluateSurvival() calls it
+   * with the current phase; completeJump calls it with the phase survival
+   * will actually be evaluated in (IDLE after the JUMPING effect, otherwise
+   * the caller's current phase) so both paths share one rule.
+   */
+  private survivalOutcome(phase: Phase = this.state.phase): Phase | null {
+    if (phase === "DIALOGUE") return null;
+    if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) return "DEAD";
+    if (!this.canSurvive(phase)) return "STRANDED";
+    return null;
+  }
+
+  /** True when the landing survival evaluation will end the voyage. */
+  private arrivalIsLethal(): boolean {
+    const landingPhase = this.state.phase === "JUMPING" ? "IDLE" : this.state.phase;
+    return this.survivalOutcome(landingPhase) !== null;
+  }
+
+  canSurvive(phase: Phase = this.state.phase): boolean {
     if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) return false;
     const rules = this.getDifficultyRules();
     if (resolveTravelQuote({ state: this.state, config: this.config, allowed: true }).available) {
@@ -178,7 +379,7 @@ export class Voyage {
     ) {
       return true;
     }
-    if (this.state.phase === "IDLE") {
+    if (phase === "IDLE") {
       const survey = resolveSurveyQuote({
         state: this.state,
         exploreCost: this.getExploreCost(),
@@ -189,11 +390,7 @@ export class Voyage {
 
     // Yard phases exit into ENCOUNTER; survival there is the encounter's
     // affordability check, resolved through the same quotes the menu shows.
-    if (
-      this.state.phase === "ENCOUNTER" ||
-      this.state.phase === "YARD_ROOT" ||
-      this.state.phase === "YARD_CATEGORY"
-    ) {
+    if (phase === "ENCOUNTER" || phase === "YARD_ROOT" || phase === "YARD_CATEGORY") {
       const node = this.node();
       return node.actions.some((actId) => {
         const quote = this.getQuote(actId);
@@ -205,20 +402,13 @@ export class Voyage {
   }
 
   evaluateSurvival(): Phase | null {
-    if (this.state.phase === "DIALOGUE") return null;
-    if (this.state.hull <= this.config.DEATH_HULL_THRESHOLD) {
-      if (this.state.phase !== "DEAD") {
-        devLog.info("voyage", `wrecked at waypoint ${this.state.jumpCount}: hull destroyed`);
-      }
-      return "DEAD";
+    const next = this.survivalOutcome();
+    if (next === "DEAD" && this.state.phase !== "DEAD") {
+      devLog.info("voyage", `wrecked at waypoint ${this.state.jumpCount}: hull destroyed`);
+    } else if (next === "STRANDED" && this.state.phase !== "STRANDED") {
+      devLog.info("voyage", `wrecked at waypoint ${this.state.jumpCount}: stranded`);
     }
-    if (!this.canSurvive()) {
-      if (this.state.phase !== "STRANDED") {
-        devLog.info("voyage", `wrecked at waypoint ${this.state.jumpCount}: stranded`);
-      }
-      return "STRANDED";
-    }
-    return null;
+    return next;
   }
 
   enforceStateBounds(): void {
@@ -303,13 +493,34 @@ export class Voyage {
 
     this.payCosts(quote);
 
+    // Always judge against the current open request: quote.fit is a display
+    // annotation and may be stale if the state changed after the quote was
+    // taken. Judge before mutation so free resolutions never chain; only a
+    // successful match resolves, a successful mismatch names the unmet trait
+    // and a failure leaves the request open.
+    const openRequest = this.state.realmRequest?.status === "open" ? this.state.realmRequest : null;
+    const fit = openRequest ? RequestDeck.judge(openRequest, quote.id) : null;
+
     const roll = this.hooks.random?.() ?? 0.5;
     const success = quote.odds === null || roll <= quote.odds;
 
     let sound: "success" | "damage" | undefined;
+    let requestLog: string | undefined;
     if (success) {
       this.payGains(quote);
       sound = "success";
+      if (openRequest && fit?.kind === "match") {
+        openRequest.status = "resolved";
+        if (this.state.chapter) {
+          this.state.chapter.resolved = Math.min(
+            this.state.chapter.step,
+            this.state.chapter.resolved + 1,
+          );
+        }
+        requestLog = `Request met: ${traitLabel(openRequest.trait)}.`;
+      } else if (openRequest && fit?.kind === "mismatch") {
+        requestLog = `Request unmet: ${traitLabel(fit.trait)}.`;
+      }
     } else {
       for (const fail of quote.failCosts) this.addRes(fail.res, -fail.amount);
       sound = "damage";
@@ -320,12 +531,13 @@ export class Voyage {
     this.enforceStateBounds();
 
     const act = this.registry.getAction(quote.id);
-    const logText = success ? act?.logSuccess : act?.logFail;
+    const actionLog = success ? act?.logSuccess : act?.logFail;
+    const logText = [actionLog, requestLog].filter((line): line is string => !!line).join(" ");
     return {
       isMenu: false,
       success,
       sound,
-      ...(logText === undefined ? {} : { logText }),
+      ...(logText ? { logText } : {}),
       logClass: success ? "log-success" : "log-damage",
     };
   }
@@ -535,6 +747,43 @@ export class Voyage {
       this.finishMission(targetDimId);
     if (missionComplete) this.hooks.onMissionComplete?.(missionComplete);
     this.enforceStateBounds();
+
+    const node = this.registry.getNode(targetDimId);
+    const isHub = node?.isHub === true;
+    if (this.state.tutorialInProgress) {
+      // Standalone tutorial keeps mentor locks and escort flow unchanged.
+      this.state.realmRequest = null;
+      this.state.chapter = null;
+    } else if (isHub) {
+      // DEAD/STRANDED takes precedence over the chapter close at the Hub.
+      if (
+        !this.arrivalIsLethal() &&
+        (this.state.chapter !== null || this.state.realmRequest !== null)
+      ) {
+        // The Chapter Summary is ephemeral: it is delivered once through
+        // onChapterClose and never persisted. The chapter clears at Hub
+        // landing, so reloading from the Hub loses only the dismissed summary.
+        const summary = RequestDeck.closeChapter(this.state.chapter, this.state.realmRequest);
+        this.state.chapter = null;
+        this.state.realmRequest = null;
+        this.hooks.onChapterClose?.(summary);
+      }
+    } else if (node) {
+      this.state.realmRequest = null;
+      // Draw against the post-refill, pre-Survey state; viability is computed
+      // on the clone after the existing Survey energy cost.
+      const drawn = this.drawRequest(
+        targetDimId,
+        this.state,
+        arrivalRandom(this.state, targetDimId),
+      );
+      if (drawn) {
+        this.state.realmRequest = drawn.request;
+        this.state.chapter = drawn.chapter;
+      }
+    } else {
+      this.state.realmRequest = null;
+    }
     this.hooks.onSave?.();
     return {
       jumpCount: this.state.jumpCount,
@@ -552,19 +801,52 @@ export class Voyage {
 
   setTutorialInProgress(value: boolean): void {
     this.state.tutorialInProgress = value;
+    if (value) {
+      // Tutorial mode owns its own flow: drop any live request/chapter now,
+      // not only at the next jump.
+      this.state.realmRequest = null;
+      this.state.chapter = null;
+    }
   }
 
   loadState(saved: SerializedVoyage | null): void {
     if (!saved) return;
+    // Restore collapses missing and explicit null to null, so an old archive
+    // is detected from the raw keys: only "absent" triggers non-Hub backfill.
+    const raw = isRecord(saved) ? saved : {};
+    const legacyArchive = !("realmRequest" in raw) && !("chapter" in raw);
     const sanitized = restoreVoyageSave(saved, {
       current: this.state,
       config: this.config,
       hasNode: (id) => this.registry.getNode(id) !== undefined,
+      hasAction: (id) => this.registry.getAction(id) !== undefined,
     });
-    if (!this.registry.getNode(sanitized.dimId)) {
+    const node = this.registry.getNode(sanitized.dimId);
+    if (!node) {
       sanitized.dimId = "hub";
-      sanitized.dimName = "Scrapyard Outpost";
+      sanitized.dimName = HUB_NAME;
       sanitized.isSurveyed = false;
+      sanitized.realmRequest = null;
+      sanitized.chapter = null;
+    } else if (sanitized.tutorialInProgress) {
+      sanitized.realmRequest = null;
+      sanitized.chapter = null;
+    } else if (legacyArchive && node.isHub !== true && node.actions.length > 0) {
+      // Old non-Hub archive: open a request and Chapter at the current step
+      // with the same deterministic arrival-local RNG as completeJump. It is
+      // derived from the restored state, not hooks.random, so loading an old
+      // archive never consumes the settlement roll stream and identical
+      // payloads always backfill identically.
+      const loaded: SaveState = { ...this.state, ...sanitized };
+      const drawn = this.drawRequest(
+        sanitized.dimId,
+        loaded,
+        arrivalRandom(loaded, sanitized.dimId),
+      );
+      if (drawn) {
+        sanitized.realmRequest = drawn.request;
+        sanitized.chapter = drawn.chapter;
+      }
     }
     Object.assign(this.state, sanitized);
     // A save archived mid-tutorial carries the escort route; ordinary voyages

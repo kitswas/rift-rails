@@ -144,6 +144,11 @@ export function buildGameData(overrides?: {
       wreckVoyages: "wreck-voyages",
       wreckStamp: "wreck-stamp",
       btnNewVoyage: "btn-new-voyage",
+      wreckKicker: "wreck-kicker",
+      wreckLedger: "wreck-ledger",
+      chapterLedger: "chapter-ledger",
+      chapterClose: "chapter-close",
+      briefSlot: "brief-slot",
       navScreen: "nav-screen",
       navChoices: "nav-choices",
       lblNavTitle: "lbl-nav-title",
@@ -338,6 +343,17 @@ export function buildGameData(overrides?: {
     btnNewVoyage: "NEW VOYAGE",
     formatWreckBuild: (engineTier, weaponTier, gear) =>
       `Engine Tier ${engineTier} · Weapon Tier ${weaponTier}${gear.length ? ` · ${gear.join(" · ")}` : ""}`,
+    wreckKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED",
+    briefTitle: "Realm Request",
+    briefClueLabel: "Clue",
+    briefStepLabel: "Step",
+    briefResolvedLabel: "Resolved",
+    chapterTitle: "Chapter Summary",
+    chapterKicker: "AETHELGARD TRANSIT AUTHORITY // CHAPTER SUMMARY",
+    btnChapterContinue: "Continue Voyage",
+    formatChapterPremise: (realm, waypoint) => `The leg closes at ${realm} on ${waypoint}.`,
+    chapterCloseResolved: "Every Realm Request in this chapter was resolved.",
+    chapterCloseUnresolved: "This chapter closes with unresolved Realm Requests.",
   };
 
   const difficulties: Record<DifficultyId, DifficultyPreset> = {

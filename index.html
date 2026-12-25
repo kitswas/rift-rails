@@ -425,7 +425,10 @@
                 <button id="btn-travel" class="btn-travel"></button>
               </div>
               <button id="btn-desperate" class="btn-desperate" style="display: none"></button>
-              <div id="encounter-choices"></div>
+              <div class="decision-deck">
+                <div class="brief-slot" id="brief-slot" aria-live="polite" aria-atomic="true"></div>
+                <div id="encounter-choices"></div>
+              </div>
             </div>
           </div>
 
@@ -544,6 +547,7 @@
     <!-- WRECK SCREEN -->
     <section
       id="wreck-screen"
+      data-mode="wreck"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="wreck-title"
@@ -551,12 +555,14 @@
       hidden
     >
       <div class="wreck-panel">
-        <p class="wreck-kicker">AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED</p>
+        <p class="wreck-kicker" id="wreck-kicker">
+          AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED
+        </p>
         <!-- NEW BEST stamp, shown only when this voyage set a new best. -->
         <p id="wreck-stamp" class="wreck-stamp" hidden>NEW BEST</p>
         <h1 id="wreck-title"></h1>
         <p id="wreck-cause"></p>
-        <dl class="wreck-ledger">
+        <dl class="wreck-ledger" id="wreck-ledger">
           <div>
             <dt>Waypoint</dt>
             <dd id="wreck-waypoint"></dd>
@@ -599,7 +605,11 @@
             <dd id="wreck-voyages"></dd>
           </div>
         </dl>
-        <button id="btn-new-voyage" class="btn-start" type="button"></button>
+        <dl class="chapter-ledger" id="chapter-ledger" hidden></dl>
+        <p id="chapter-close" class="wreck-close" hidden></p>
+        <div class="wreck-footer">
+          <button id="btn-new-voyage" class="btn-start" type="button"></button>
+        </div>
       </div>
     </section>
 

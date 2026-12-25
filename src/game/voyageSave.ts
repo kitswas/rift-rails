@@ -6,17 +6,24 @@ import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { clampNum, finiteNum, isFiniteNum, isRecord, isStringArray } from "./guards";
 import {
   MAX_ARRAY_LEN,
+  MAX_CHAPTER_STEPS,
   MAX_PLUGIN_FIELD_BYTES,
   MAX_PLUGIN_STATE_KEYS,
+  MAX_REQUEST_TAG_CHARS,
   MAX_STORY_KEYS,
   MAX_STORY_TRACE,
 } from "./policy";
+import type { ChapterState, RealmRequest } from "./requests";
+import { actionTrait, isKnownRealmNode } from "./requests";
+import { parsePluginKey } from "./pluginKey";
 
 export interface VoyageSaveContext {
   /** Live state, used as the fallback for each malformed field. */
   current: SaveState;
   config: GameConfig;
   hasNode(id: string): boolean;
+  /** Known action lookup; every restored request must name one. */
+  hasAction(id: string): boolean;
 }
 
 export interface VoyageSaveSource {
@@ -85,6 +92,86 @@ function isStoryProgress(v: unknown): v is Record<string, StoryProgress> {
     }
   }
   return jsonBytes(v) <= MAX_PLUGIN_FIELD_BYTES;
+}
+
+function isTag(v: unknown): v is string {
+  return typeof v === "string" && v.length <= MAX_REQUEST_TAG_CHARS;
+}
+
+function isNonEmptyTag(v: unknown): v is string {
+  return isTag(v) && v.length > 0;
+}
+
+function isNullableKey(v: unknown): boolean {
+  return v === null || isNonEmptyTag(v);
+}
+
+function inStepRange(v: unknown): v is number {
+  return isFiniteNum(v) && v >= 0 && v <= MAX_CHAPTER_STEPS;
+}
+
+function isKnownRequestNode(id: string): boolean {
+  return isKnownRealmNode(id) || parsePluginKey(id) !== null;
+}
+
+function isKnownActionOrPlugin(id: string): boolean {
+  return actionTrait(id) !== undefined || parsePluginKey(id) !== null;
+}
+
+function isRealmRequest(v: unknown): v is RealmRequest {
+  if (!isRecord(v)) return false;
+  if (!isNonEmptyTag(v["nodeId"]) || !isKnownRequestNode(v["nodeId"])) return false;
+  if (!isNonEmptyTag(v["problemTag"]) || !isNonEmptyTag(v["constraintTag"])) return false;
+  if (!isNonEmptyTag(v["trait"]) || !isNonEmptyTag(v["targetActionId"])) return false;
+  if (!isKnownActionOrPlugin(v["targetActionId"])) return false;
+  // The trait is derived from the target action (base table or the action id
+  // itself for plugin/unknown actions), never an arbitrary hostile key.
+  if (v["trait"] !== (actionTrait(v["targetActionId"]) ?? v["targetActionId"])) return false;
+  if (typeof v["direct"] !== "boolean") return false;
+  if (v["status"] !== "open" && v["status"] !== "resolved") return false;
+  if (!inStepRange(v["step"])) return false;
+  if (!isNullableKey(v["actorKey"]) || !isNullableKey(v["targetKey"])) return false;
+  if (!isNullableKey(v["templateKey"])) return false;
+  return true;
+}
+
+function restoreRealmRequest(v: unknown, ctx: VoyageSaveContext): RealmRequest | null {
+  if (!isRealmRequest(v)) return null;
+  if (!ctx.hasNode(v.nodeId)) return null;
+  if (!ctx.hasAction(v.targetActionId)) return null;
+  return {
+    nodeId: v.nodeId,
+    problemTag: v.problemTag,
+    constraintTag: v.constraintTag,
+    trait: v.trait,
+    targetActionId: v.targetActionId,
+    direct: v.direct,
+    status: v.status,
+    step: clampNum(Math.floor(v.step), 0, MAX_CHAPTER_STEPS),
+    actorKey: v.actorKey,
+    targetKey: v.targetKey,
+    templateKey: v.templateKey,
+  };
+}
+
+function isChapterState(v: unknown): v is ChapterState {
+  if (!isRecord(v)) return false;
+  if (!isNonEmptyTag(v["problemTag"])) return false;
+  if (!inStepRange(v["step"]) || !inStepRange(v["resolved"])) return false;
+  if (v["resolved"] > v["step"]) return false;
+  if (!isNullableKey(v["lastActorKey"]) || !isNullableKey(v["lastTargetKey"])) return false;
+  return true;
+}
+
+function restoreChapterState(v: unknown): ChapterState | null {
+  if (!isChapterState(v)) return null;
+  return {
+    problemTag: v.problemTag,
+    step: clampNum(Math.floor(v.step), 0, MAX_CHAPTER_STEPS),
+    resolved: clampNum(Math.floor(v.resolved), 0, MAX_CHAPTER_STEPS),
+    lastActorKey: v.lastActorKey,
+    lastTargetKey: v.lastTargetKey,
+  };
 }
 
 /** The persisted shape, field by field: acceptance, domain restore, and persist. */
@@ -233,6 +320,19 @@ export const VOYAGE_SAVE_FIELDS = {
     validate: () => true,
     restore: (v) => v === true,
     pick: (state) => state.tutorialInProgress === true,
+  },
+  // Optional request/chapter: old archives omit them and restore to null.
+  // Malformed values also restore to null rather than falling back to live
+  // state, so a corrupt tag can never validate as a playable request.
+  realmRequest: {
+    validate: (v) => v === undefined || v === null || isRealmRequest(v),
+    restore: (v, ctx) => restoreRealmRequest(v, ctx),
+    pick: (state) => (state.realmRequest ? structuredClone(state.realmRequest) : null),
+  },
+  chapter: {
+    validate: (v) => v === undefined || v === null || isChapterState(v),
+    restore: (v) => restoreChapterState(v),
+    pick: (state) => (state.chapter ? structuredClone(state.chapter) : null),
   },
 } satisfies VoyageFieldCodecs;
 

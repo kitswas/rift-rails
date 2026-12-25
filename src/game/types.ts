@@ -1,3 +1,5 @@
+import type { ChapterState, RealmRequest } from "./requests";
+
 // Open plugin ids: baseline strings remain usable, plugins can add more.
 export type DimId = string;
 export type NodeId = string;
@@ -150,6 +152,10 @@ export interface SaveState {
   difficulty: DifficultyId;
   /** Set while a standalone tutorial voyage is running; never resumed as a tutorial. */
   tutorialInProgress: boolean;
+  /** Open/resolved request for the current non-Hub Realm; null at Hubs and in tutorial. */
+  realmRequest: RealmRequest | null;
+  /** Open Hub-to-Hub chapter; null before the first draw and after Hub close. */
+  chapter: ChapterState | null;
 }
 
 export interface SerializedVoyage {
@@ -175,6 +181,10 @@ export interface SerializedVoyage {
   pluginState: Record<string, unknown>;
   difficulty?: DifficultyId;
   tutorialInProgress?: boolean;
+  /** Optional: old archives omit it and restore to null (see voyageSave). */
+  realmRequest?: RealmRequest | null;
+  /** Optional: old archives omit it and restore to null (see voyageSave). */
+  chapter?: ChapterState | null;
 }
 
 export interface StoryProgress {
@@ -395,6 +405,17 @@ export interface TextStrings {
   wreckTitleStranded: string;
   btnNewVoyage: string;
   formatWreckBuild: (engineTier: number, weaponTier: number, gear: string[]) => string;
+  wreckKicker: string;
+  briefTitle: string;
+  briefClueLabel: string;
+  briefStepLabel: string;
+  briefResolvedLabel: string;
+  chapterTitle: string;
+  chapterKicker: string;
+  btnChapterContinue: string;
+  formatChapterPremise: (realm: string, waypoint: string) => string;
+  chapterCloseResolved: string;
+  chapterCloseUnresolved: string;
 }
 
 /** Canonical phase names. Every consumer reads this record; none re-defaults it. */

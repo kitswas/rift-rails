@@ -40,6 +40,7 @@ import { StorylineService } from "./game/storyline";
 import type { StoryEvent } from "./game/storyline";
 import { RiftMotionService } from "./game/motion";
 import { createRender } from "./ui/render";
+import type { ChapterSummary } from "./game/requests";
 import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
@@ -49,8 +50,15 @@ import { PluginSession } from "./game/pluginSession";
 const content = buildGameData();
 
 // Renderers bound to the shipped content; call sites stay unchanged.
-const { appendLog, renderActionButtons, renderForge, renderVitals, renderWreck } =
-  createRender(content);
+const {
+  appendLog,
+  renderActionButtons,
+  renderBrief,
+  renderChapter,
+  renderForge,
+  renderVitals,
+  renderWreck,
+} = createRender(content);
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
@@ -386,6 +394,90 @@ const motion = new RiftMotionService({
 });
 let engine!: EngineService;
 
+// Chapter Summary opens on Hub arrival through VoyageHooks.onChapterClose. It
+// is a non-terminal dialog on the reused wreck shell: no records, no archive
+// clear, no death/lockdown, and storyline events wait until it is dismissed.
+let chapterSummaryOpen = false;
+let chapterReturnFocus: HTMLElement | null = null;
+const pendingStoryEvents: Array<{ event: StoryEvent; payload: unknown }> = [];
+
+function chapterFocusTarget(): HTMLElement | null {
+  const previous = chapterReturnFocus;
+  chapterReturnFocus = null;
+  if (
+    previous &&
+    previous !== document.body &&
+    previous.isConnected &&
+    !previous.closest("#wreck-screen") &&
+    !(previous as HTMLButtonElement).disabled &&
+    previous.getClientRects().length > 0
+  ) {
+    return previous;
+  }
+  const survey = btn("btn-explore") as HTMLButtonElement | null;
+  if (survey && !survey.disabled) return survey;
+  return el("location-name");
+}
+
+function closeChapterSummary(): void {
+  if (!chapterSummaryOpen) return;
+  chapterSummaryOpen = false;
+  const screen = el("wreck-screen");
+  if (screen) screen.hidden = true;
+  el("game-container")?.removeAttribute("inert");
+  chapterFocusTarget()?.focus();
+  for (const { event, payload } of pendingStoryEvents.splice(0)) {
+    storylineService?.handleEvent(event, payload);
+  }
+}
+
+function openChapterSummary(summary: ChapterSummary): void {
+  if (chapterSummaryOpen) return;
+  const phase = voyage.getPhase();
+  if (phase === content.phases.dead || phase === content.phases.stranded) return;
+  const snap = voyage.getSnapshot();
+  if (snap.tutorialInProgress) return;
+  const screen = el("wreck-screen");
+  if (!screen) return;
+  chapterReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  chapterSummaryOpen = true;
+  renderChapter(snap, summary, difficulty);
+  screen.scrollTop = 0;
+  screen.hidden = false;
+  el("game-container")?.setAttribute("inert", "");
+  btn("btn-new-voyage")?.focus();
+}
+
+function trapChapterTab(event: KeyboardEvent): void {
+  const screen = el("wreck-screen");
+  if (!screen) return;
+  const focusables = Array.from(
+    screen.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((node) => node.getClientRects().length > 0);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0]!;
+  const last = focusables[focusables.length - 1]!;
+  const active = document.activeElement;
+  if (!screen.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 cutscene = new CutsceneEngine({
   registry,
   voyage,
@@ -423,7 +515,13 @@ for (const event of [
   "onEnter",
 ] as StoryEvent[]) {
   bus.on(event, (payload) => {
-    const handle = (): void => storylineService?.handleEvent(event, payload);
+    const handle = (): void => {
+      if (chapterSummaryOpen) {
+        pendingStoryEvents.push({ event, payload });
+        return;
+      }
+      storylineService?.handleEvent(event, payload);
+    };
     if (event === "onEnter") window.setTimeout(handle, 0);
     else handle();
   });
@@ -445,6 +543,7 @@ const syncUI = (): void => {
   const perms = content.permissions[s.phase] ?? { explore: false, travel: false, forge: false };
   const travel = resolveTravelQuote({ state: s, config: content.config, allowed: perms.travel });
   renderVitals(s, travel, voyage.getMaxEnergy(), nodeDeps);
+  renderBrief(s, nodeDeps);
   renderActionButtons(
     s,
     {
@@ -622,6 +721,10 @@ let pendingFocus: HTMLElement | null = null;
 const restorePendingFocus = (): void => {
   const target = pendingFocus;
   pendingFocus = null;
+  if (chapterSummaryOpen) {
+    btn("btn-new-voyage")?.focus();
+    return;
+  }
   if (!target) return;
   target.focus?.();
   if (document.activeElement !== target) el("location-name")?.focus();
@@ -1056,6 +1159,7 @@ engine.attachHooks(phaseMachine.hooks);
   voyage.hooks.onYardPurchase = (itemKey) => {
     bus.emit("afterAction", { actionId: `yard:${itemKey}`, success: true });
   };
+  voyage.hooks.onChapterClose = (summary) => openChapterSummary(summary);
 }
 
 fx.bindCanvas(document.getElementById("fx-canvas") as HTMLCanvasElement | null);
@@ -1252,13 +1356,47 @@ function bind(): void {
     })();
   });
   btn("btn-new-voyage")?.addEventListener("click", () => {
+    const screen = el("wreck-screen");
+    // Chapter mode resumes play; only the terminal wreck path resets the run.
+    if (screen?.dataset.mode === "chapter") {
+      closeChapterSummary();
+      return;
+    }
     engine.resetGame(false);
   });
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
   btn("cutscene-btn-b")?.addEventListener("click", () => cutscene.advance(1));
   document.addEventListener("keydown", (e) => cutscene.trapFocus(e));
   document.addEventListener("keydown", trapNavTab);
-  document.addEventListener("focusin", (e) => cutscene.trapFocus(e));
+  document.addEventListener("keydown", (e) => {
+    if (!chapterSummaryOpen) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeChapterSummary();
+      return;
+    }
+    if (e.key === "Tab") trapChapterTab(e);
+  });
+  document.addEventListener("focusin", (e) => {
+    cutscene.trapFocus(e);
+    if (!chapterSummaryOpen) return;
+    const screen = el("wreck-screen");
+    if (screen && e.target instanceof Node && !screen.contains(e.target)) {
+      btn("btn-new-voyage")?.focus();
+    }
+  });
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!chapterSummaryOpen) return;
+      const screen = el("wreck-screen");
+      if (screen && e.target instanceof Node && !screen.contains(e.target)) {
+        e.preventDefault();
+        btn("btn-new-voyage")?.focus();
+      }
+    },
+    true,
+  );
 
   const sel = document.getElementById("select-ambient-mode") as HTMLSelectElement | null;
   sel?.addEventListener("change", (e) => {

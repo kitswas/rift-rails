@@ -1,0 +1,417 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+type DebugWindow = Window & {
+  __rift?: {
+    voyage: {
+      state: { fuel: number; difficulty?: string };
+      getPhase(): string;
+      getSnapshot(): { dimId: string; jumpCount: number; tutorialInProgress: boolean };
+      hooks: {
+        onChapterClose?: (summary: {
+          problemTag: string;
+          stepsTotal: number;
+          stepsResolved: number;
+          lastNodeId: string | null;
+          lastTrait: string | null;
+        }) => void;
+      };
+    };
+    engine: {
+      updateUI(): void;
+      transitionTo(phase: string): boolean;
+      lockdownGameOver(message: string): void;
+      resetGame(confirmPrompt?: boolean): void;
+      deps: {
+        showWreck?: (message: string) => void;
+        disableAllButtons: () => void;
+      };
+    };
+    save: { clear(): void };
+    sound: { silenceOnDeath(): void };
+  };
+  __terminalCalls?: string[];
+};
+
+const CHAPTER_PREMISE = /^The leg closes at .+ on Waypoint \d+\.$/;
+const CLOSE_RESOLVED = "Every Realm Request in this chapter was resolved.";
+const CLOSE_UNRESOLVED = "This chapter closes with unresolved Realm Requests.";
+
+async function departNormal(page: Page): Promise<void> {
+  await page.goto("/?debug");
+  await page.locator("#btn-new-game").click();
+  await page.locator("#btn-depart").click();
+  await expect(page.locator("#game-container")).toBeVisible();
+}
+
+async function setFuel(page: Page, fuel: number): Promise<void> {
+  await page.evaluate((value) => {
+    const app = (window as DebugWindow).__rift;
+    if (!app) throw new Error("debug app missing");
+    app.voyage.state.fuel = value;
+    app.engine.updateUI();
+  }, fuel);
+}
+
+async function spyTerminalCalls(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const app = (window as DebugWindow).__rift;
+    if (!app) throw new Error("debug app missing");
+    const calls: string[] = [];
+    (window as DebugWindow).__terminalCalls = calls;
+    const wrap = (obj: object, key: string, name: string): void => {
+      const record = obj as Record<string, unknown>;
+      const original = record[key];
+      if (typeof original !== "function") return;
+      record[key] = function (this: unknown, ...args: unknown[]): unknown {
+        calls.push(name);
+        return (original as (...a: unknown[]) => unknown).apply(this, args);
+      };
+    };
+    wrap(app.save, "clear", "save.clear");
+    wrap(app.engine, "lockdownGameOver", "lockdownGameOver");
+    wrap(app.engine, "resetGame", "resetGame");
+    wrap(app.sound, "silenceOnDeath", "silenceOnDeath");
+    wrap(app.engine.deps, "showWreck", "showWreck");
+    wrap(app.engine.deps, "disableAllButtons", "disableAllButtons");
+    const transition = app.engine.transitionTo.bind(app.engine);
+    app.engine.transitionTo = (phase: string): boolean => {
+      if (phase === "DEAD" || phase === "STRANDED") calls.push(`phase:${phase}`);
+      return transition(phase);
+    };
+  });
+}
+
+async function terminalCalls(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as DebugWindow).__terminalCalls ?? []);
+}
+
+async function openSyntheticChapter(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const hooks = (window as DebugWindow).__rift?.voyage.hooks;
+    hooks?.onChapterClose?.({
+      problemTag: "beasts",
+      stepsTotal: 2,
+      stepsResolved: 1,
+      lastNodeId: "res",
+      lastTrait: "iron",
+    });
+  });
+  await expect(page.locator("#wreck-screen")).toBeVisible();
+}
+
+async function expectFullText(
+  page: Page,
+  selector: string,
+  expected: RegExp | string,
+): Promise<void> {
+  const info = await page.locator(selector).evaluate((node) => {
+    const el = node as HTMLElement;
+    const style = getComputedStyle(el);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    const box = el.getBoundingClientRect();
+    const stage = document.getElementById("wreck-screen")?.getBoundingClientRect();
+    return {
+      text: el.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      display: style.display,
+      visibility: style.visibility,
+      opacity: Number(style.opacity),
+      lineClamp: style.webkitLineClamp,
+      rects: rects.length,
+      boxTop: box.top,
+      boxBottom: box.bottom,
+      stageTop: stage?.top ?? 0,
+      stageBottom: stage?.bottom ?? 0,
+      clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+    };
+  });
+  if (expected instanceof RegExp) expect(info.text).toMatch(expected);
+  else expect(info.text).toBe(expected);
+  expect(info.display).not.toBe("none");
+  expect(info.visibility).not.toBe("hidden");
+  expect(info.opacity).toBe(1);
+  expect(info.lineClamp === "none" || !info.lineClamp).toBe(true);
+  expect(info.rects).toBeGreaterThan(0);
+  expect(info.clipped).toBe(false);
+  expect(info.boxTop).toBeGreaterThanOrEqual(info.stageTop - 1);
+  expect(info.boxBottom).toBeLessThanOrEqual(info.stageBottom + 1);
+}
+
+async function expectContinueInView(page: Page): Promise<void> {
+  const info = await page.locator("#btn-new-voyage").evaluate((node) => {
+    const el = node as HTMLButtonElement;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      text: el.textContent?.trim(),
+      bottom: rect.bottom,
+      top: rect.top,
+      height: rect.height,
+      position: style.position,
+      viewportH: window.innerHeight,
+      parentPosition: getComputedStyle(el.closest(".wreck-footer") as HTMLElement).position,
+    };
+  });
+  expect(info.text).toBe("Continue Voyage");
+  expect(info.height).toBeGreaterThan(20);
+  expect(info.top).toBeGreaterThanOrEqual(0);
+  expect(info.bottom).toBeLessThanOrEqual(info.viewportH - 8);
+  expect(info.parentPosition).toBe("sticky");
+}
+
+test.describe("Realm Request Brief", () => {
+  test("shows after Survey with exposed step, real disabled tickets, and wide/narrow placement", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await departNormal(page);
+    await setFuel(page, 50);
+    await expect(page.locator("#stat-sector")).toHaveText("Waypoint 1");
+    await page.locator("#btn-travel").click();
+    await expect(page.locator("#stat-sector")).toHaveText("Waypoint 2");
+    await expect(page.locator("#btn-explore")).toBeEnabled();
+    await page.locator("#btn-explore").click();
+
+    const slot = page.locator("#brief-slot");
+    await expect(slot).toHaveAttribute("aria-live", "polite");
+    await expect(slot.locator(".brief")).toBeVisible();
+    await expect(slot.getByRole("heading", { name: "Realm Request" })).toBeVisible();
+    await expect(slot.locator(".brief-kicker")).toContainText("Supply Site");
+    await expect(slot.locator(".trait-chip")).not.toBeEmpty();
+    const step = slot.locator(".brief-step");
+    await expect(step).toBeVisible();
+    await expect(step).toHaveText("1");
+    expect(
+      await step.evaluate(
+        (node) =>
+          !node.closest('[aria-hidden="true"]') && node.getAttribute("aria-hidden") === null,
+      ),
+    ).toBe(true);
+
+    // Locked tickets remain real disabled buttons, and nothing uses opacity as state.
+    const tickets = page.locator("#encounter-choices button.action-ticket");
+    expect(await tickets.count()).toBeGreaterThan(0);
+    const ticketInfo = await tickets.evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        tag: node.tagName,
+        disabled: (node as HTMLButtonElement).disabled,
+        opacity: getComputedStyle(node).opacity,
+        actId: node.getAttribute("data-act-id"),
+      })),
+    );
+    expect(ticketInfo.every((t) => t.tag === "BUTTON")).toBe(true);
+    expect(ticketInfo.some((t) => t.disabled)).toBe(true);
+    expect(ticketInfo.every((t) => t.opacity === "1")).toBe(true);
+    const drill = page.locator('#encounter-choices button[data-act-id="res_drill"]');
+    await expect(drill).toBeDisabled();
+    expect(await drill.evaluate((node) => node.tagName)).toBe("BUTTON");
+    const briefOpacity = await slot.locator(".brief").evaluate((node) => {
+      const nodes = [node, ...node.querySelectorAll("*")];
+      return nodes.map((n) => getComputedStyle(n).opacity);
+    });
+    expect(briefOpacity.every((value) => value === "1")).toBe(true);
+
+    // Wide pane: Brief sits beside the tickets on the same row.
+    const wide = await page.evaluate(() => {
+      const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
+      const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
+      return { brief, choices };
+    });
+    expect(wide.brief.left + wide.brief.width).toBeLessThanOrEqual(wide.choices.left + 2);
+    expect(wide.brief.top).toBeLessThan(wide.choices.bottom);
+    expect(wide.choices.top).toBeLessThan(wide.brief.bottom);
+    await page.screenshot({ path: "artifacts/prototype-proof/brief-wide.png" });
+
+    // Narrow pane: Brief stacks above the tickets.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator("#tab-bridge").click();
+    await expect(page.locator("#tab-bridge")).toHaveClass(/active/);
+    await page.waitForFunction(() => {
+      const pane = document.getElementById("pane-bridge")?.getBoundingClientRect();
+      return !!pane && pane.left >= -1 && pane.right <= window.innerWidth + 1;
+    });
+    const narrow = await page.evaluate(() => {
+      const brief = document.querySelector("#brief-slot .brief")!.getBoundingClientRect();
+      const choices = document.querySelector("#encounter-choices")!.getBoundingClientRect();
+      return { brief, choices };
+    });
+    expect(narrow.brief.bottom).toBeLessThanOrEqual(narrow.choices.top + 2);
+    expect(Math.abs(narrow.brief.left - narrow.choices.left)).toBeLessThanOrEqual(2);
+    await page.screenshot({ path: "artifacts/prototype-proof/brief-narrow.png" });
+  });
+});
+
+test.describe("Chapter Summary", () => {
+  test("opens on real Hub arrival, traps focus, closes with Continue, and never calls terminal paths", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await departNormal(page);
+    await setFuel(page, 50);
+    await expect(page.locator("#stat-sector")).toHaveText("Waypoint 1");
+    const recordsBefore = await page.evaluate(() => localStorage.getItem("rift.records"));
+    await spyTerminalCalls(page);
+    for (let waypoint = 2; waypoint <= 5; waypoint++) {
+      await page.locator("#btn-travel").click();
+      await expect(page.locator("#stat-sector")).toHaveText(`Waypoint ${waypoint}`);
+    }
+
+    const screen = page.locator("#wreck-screen");
+    await expect(screen).toBeVisible();
+    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    await expect(screen).toHaveAttribute("role", "dialog");
+    await expect(screen).toHaveAttribute("aria-modal", "true");
+    await expect(screen).toHaveAttribute("aria-describedby", "wreck-cause chapter-close");
+    await expect(page.locator("#wreck-title")).toHaveText("Chapter Summary");
+    await expect(page.locator("#wreck-kicker")).toContainText("CHAPTER SUMMARY");
+    await expect(page.locator("#wreck-stamp")).toBeHidden();
+    await expect(page.locator("#wreck-ledger")).toBeHidden();
+    await expect(page.locator("#chapter-ledger")).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="steps"] dd')).toHaveText("0 of 3");
+    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    const copy = await screen.innerText();
+    expect(copy).not.toMatch(/VOYAGE CLOSED/);
+    expect(copy).not.toMatch(/\bDEAD\b|\bSTRANDED\b/);
+    expect(copy).not.toMatch(/NEW BEST/);
+    expect(
+      await page.locator("#game-container").evaluate((node) => (node as HTMLElement).inert),
+    ).toBe(true);
+    await expectContinueInView(page);
+
+    // Focus starts in the panel, Tab cannot leave it, and stray focus is pulled back.
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    await page.locator("#btn-explore").focus();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+
+    await page.locator("#btn-new-voyage").click();
+    await expect(screen).toBeHidden();
+    await expect(page.locator("#game-container")).not.toHaveAttribute("inert", "");
+    expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.getPhase())).toBe(
+      "IDLE",
+    );
+    expect(
+      await page.evaluate(() => (window as DebugWindow).__rift?.voyage.getSnapshot().dimId),
+    ).toBe("hub");
+    const focused = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      return {
+        id: active?.id ?? "",
+        inHub: !!active?.closest("#pane-bridge"),
+        inWreck: !!active?.closest("#wreck-screen"),
+      };
+    });
+    expect(focused.inWreck).toBe(false);
+    expect(focused.inHub).toBe(true);
+    expect(await terminalCalls(page)).toEqual([]);
+    // recordVoyage writes rift.records only on the terminal wreck path.
+    expect(await page.evaluate(() => localStorage.getItem("rift.records"))).toBe(recordsBefore);
+  });
+
+  test("layout holds at wide, narrow, compact height, reduced motion, and Escape returns focus", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await departNormal(page);
+    await spyTerminalCalls(page);
+
+    // Wide (>=601): all chapter rows visible, full prose, sticky Continue.
+    await openSyntheticChapter(page);
+    await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeVisible();
+    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expectContinueInView(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/chapter-wide.png" });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        Boolean((document.activeElement as HTMLElement | null)?.closest("#pane-bridge")),
+      ),
+    ).toBe(true);
+
+    // Narrow (<=600 width) at 844 height: single-column rows, nothing cut.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openSyntheticChapter(page);
+    await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
+    const ledgerColumns = await page
+      .locator('#chapter-ledger [data-row="waypoint"]')
+      .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+    expect(ledgerColumns).toBe(1);
+    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expectContinueInView(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/chapter-narrow.png" });
+    await page.locator("#btn-new-voyage").click();
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+
+    // 601px height: compaction has not begun yet.
+    await page.setViewportSize({ width: 390, height: 601 });
+    await openSyntheticChapter(page);
+    await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+
+    // <=600px height: compact cut order hides Difficulty -> Problem -> Realm only.
+    await page.setViewportSize({ width: 390, height: 560 });
+    await openSyntheticChapter(page);
+    await expect(page.locator('#chapter-ledger [data-row="difficulty"]')).toBeHidden();
+    await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeHidden();
+    await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeHidden();
+    await expect(page.locator('#chapter-ledger [data-row="waypoint"]')).toBeVisible();
+    await expect(page.locator('#chapter-ledger [data-row="steps"]')).toBeVisible();
+    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await expectContinueInView(page);
+    await page.screenshot({ path: "artifacts/prototype-proof/chapter-short.png" });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+
+    // Resolved close wording is also full and unclipped.
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.evaluate(() => {
+      (window as DebugWindow).__rift?.voyage.hooks.onChapterClose?.({
+        problemTag: "beasts",
+        stepsTotal: 2,
+        stepsResolved: 2,
+        lastNodeId: "hunt",
+        lastTrait: "solitude",
+      });
+    });
+    await expect(page.locator("#wreck-screen")).toBeVisible();
+    await expectFullText(page, "#chapter-close", CLOSE_RESOLVED);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+
+    // Reduced motion: open summary stays still.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openSyntheticChapter(page);
+    const motion = await page.locator("#btn-new-voyage").evaluate((node) => {
+      const style = getComputedStyle(node);
+      const panel = getComputedStyle(node.closest(".wreck-panel") as HTMLElement);
+      return {
+        buttonTransition: parseFloat(style.transitionDuration) || 0,
+        buttonAnimation: style.animationName,
+        panelAnimation: panel.animationName,
+      };
+    });
+    expect(motion.buttonTransition).toBeLessThanOrEqual(0.001);
+    expect(motion.buttonAnimation).toBe("none");
+    expect(motion.panelAnimation).toBe("none");
+    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
+    await page.screenshot({ path: "artifacts/prototype-proof/chapter-reduced-motion.png" });
+
+    expect(await terminalCalls(page)).toEqual([]);
+  });
+});

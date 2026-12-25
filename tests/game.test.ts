@@ -584,3 +584,538 @@ describe("voyage serialize", () => {
     expect(voyage.getSnapshot().seenCutscenes).toContain("wp5");
   });
 });
+
+describe("voyage Realm Request integration", () => {
+  it("draws a request and chapter on non-Hub arrival and persists the chapter across stops", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+
+    const first = voyage.getSnapshot();
+    expect(first.realmRequest).toMatchObject({
+      nodeId: "hunt",
+      problemTag: "beasts",
+      targetActionId: "hunt_solitary",
+      trait: "solitude",
+      direct: true,
+      status: "open",
+      step: 1,
+    });
+    expect(first.chapter).toEqual({
+      problemTag: "beasts",
+      step: 1,
+      resolved: 0,
+      lastActorKey: null,
+      lastTargetKey: null,
+    });
+
+    voyage.completeJump("res", "Supply Site");
+    const second = voyage.getSnapshot();
+    expect(second.realmRequest?.nodeId).toBe("res");
+    expect(second.realmRequest?.status).toBe("open");
+    expect(second.chapter).toEqual({
+      problemTag: "beasts",
+      step: 2,
+      resolved: 0,
+      lastActorKey: null,
+      lastTargetKey: null,
+    });
+  });
+
+  it("deep-clones nested request and chapter in getSnapshot", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    const snap = voyage.getSnapshot();
+    if (!snap.realmRequest || !snap.chapter) throw new Error("expected request and chapter");
+    snap.realmRequest.status = "resolved";
+    snap.realmRequest.trait = "mutated";
+    snap.chapter.step = 99;
+    expect(voyage.state.realmRequest?.status).toBe("open");
+    expect(voyage.state.realmRequest?.trait).toBe("solitude");
+    expect(voyage.state.chapter?.step).toBe(1);
+  });
+
+  it("resolves a matching successful action, logs the trait and closes the chapter at the Hub", () => {
+    const closed: Array<{ problemTag: string; stepsTotal: number; stepsResolved: number }> = [];
+    const { voyage } = makeVoyage({
+      random: () => 0,
+      onChapterClose: (summary) => closed.push(summary),
+    });
+    voyage.completeJump("hunt", "Wilds");
+
+    const quote = voyage.getQuote("hunt_solitary");
+    expect(quote.fit).toEqual({ kind: "match" });
+    const settled = voyage.settleQuote(quote);
+    if (settled.isMenu) throw new Error("expected action settlement");
+    expect(settled.success).toBe(true);
+    expect(settled.logText).toContain("Request met: solitude.");
+    expect(voyage.state.realmRequest?.status).toBe("resolved");
+    expect(voyage.state.chapter?.resolved).toBe(1);
+
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(closed).toEqual([
+      {
+        problemTag: "beasts",
+        stepsTotal: 1,
+        stepsResolved: 1,
+        lastNodeId: "hunt",
+        lastTrait: "solitude",
+      },
+    ]);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+    expect(voyage.serialize().realmRequest).toBeNull();
+    expect(voyage.serialize().chapter).toBeNull();
+  });
+
+  it("leaves the request open on a successful mismatch and logs the unmet trait", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("res", "Supply Site");
+    const request = voyage.state.realmRequest;
+    if (!request) throw new Error("expected request");
+    const otherAction = request.targetActionId === "res_siphon" ? "res_harvest" : "res_siphon";
+
+    const quote = voyage.getQuote(otherAction);
+    expect(quote.fit).toEqual({ kind: "mismatch", trait: request.trait });
+    const settled = voyage.settleQuote(quote);
+    if (settled.isMenu) throw new Error("expected action settlement");
+    expect(settled.success).toBe(true);
+    expect(settled.logText).toContain(`Request unmet: ${request.trait}.`);
+    expect(voyage.state.realmRequest?.status).toBe("open");
+    expect(voyage.state.chapter?.resolved).toBe(0);
+  });
+
+  it("never resolves on a failed action and omits request lines from the fail log", () => {
+    const { voyage } = makeVoyage({ random: () => 0.999 });
+    voyage.completeJump("hunt", "Wilds");
+    const quote = voyage.getQuote("hunt_solitary");
+    expect(quote.fit).toEqual({ kind: "match" });
+    const settled = voyage.settleQuote(quote);
+    if (settled.isMenu) throw new Error("expected action settlement");
+    expect(settled.success).toBe(false);
+    expect(settled.logText ?? "").not.toContain("Request met");
+    expect(settled.logText ?? "").not.toContain("Request unmet");
+    expect(voyage.state.realmRequest?.status).toBe("open");
+    expect(voyage.state.chapter?.resolved).toBe(0);
+  });
+
+  it("omits the fit annotation when no request is open", () => {
+    const { voyage } = makeVoyage();
+    expect(voyage.getQuote("hunt_solitary").fit).toBeUndefined();
+  });
+
+  it("suppresses draws and Hub close during the standalone tutorial voyage", () => {
+    const closed: unknown[] = [];
+    const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
+    voyage.setTutorialInProgress(true);
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Sanctuary");
+    expect(closed).toEqual([]);
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("drops a pre-existing chapter without closing when tutorial mode is active", () => {
+    const closed: unknown[] = [];
+    const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.chapter).not.toBeNull();
+    voyage.setTutorialInProgress(true);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Sanctuary");
+    expect(closed).toEqual([]);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("gives DEAD precedence over the Hub chapter close", () => {
+    const closed: unknown[] = [];
+    const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
+    voyage.completeJump("hunt", "Wilds");
+    const requestBefore = structuredClone(voyage.state.realmRequest);
+    voyage.state.hull = 0;
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(closed).toEqual([]);
+    expect(voyage.state.realmRequest).toEqual(requestBefore);
+    expect(voyage.state.chapter).not.toBeNull();
+  });
+
+  it("gives STRANDED precedence over the Hub chapter close", () => {
+    const closed: unknown[] = [];
+    const { registry, voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
+    registry.registerNode("test-hub", {
+      id: "test-hub",
+      label: "Test Hub",
+      desc: "",
+      exploreCost: 5,
+      isHub: true,
+      actions: [],
+    });
+    voyage.completeJump("hunt", "Wilds");
+    voyage.state.hull = 1;
+    voyage.state.fuel = 0;
+    voyage.completeJump("test-hub", "Test Hub");
+    expect(closed).toEqual([]);
+    expect(voyage.state.chapter).not.toBeNull();
+  });
+
+  it("clears request and chapter when a plugin owning the current Realm is evicted", () => {
+    const { registry, voyage } = makeVoyage();
+    registry.registerNode("enabled:sector", {
+      id: "enabled:sector",
+      label: "Enabled Sector",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: ["hunt_solitary"],
+    });
+    voyage.completeJump("enabled:sector", "Enabled Sector");
+    expect(voyage.state.realmRequest).not.toBeNull();
+    expect(voyage.state.chapter).not.toBeNull();
+    expect(voyage.evictPlugin("enabled")).toBe(true);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("clears request and chapter on unknown-node load fallback", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    const saved = voyage.serialize();
+    saved.dimId = "missing-plugin:sector";
+    saved.dimName = "Lost Sector";
+    saved.isSurveyed = true;
+    voyage.loadState(saved);
+    expect(voyage.state.dimId).toBe("hub");
+    expect(voyage.state.isSurveyed).toBe(false);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("clears request and chapter in resetState", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.realmRequest).not.toBeNull();
+    voyage.resetState();
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("round-trips request and chapter through serialize and loadState", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("res", "Supply Site");
+    const saved = voyage.serialize();
+    expect(saved.realmRequest).not.toBeNull();
+    expect(saved.chapter).not.toBeNull();
+
+    voyage.resetState();
+    voyage.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
+    expect(voyage.serialize()).toEqual(saved);
+    expect(voyage.state.realmRequest).toEqual(saved.realmRequest);
+    expect(voyage.state.chapter).toEqual(saved.chapter);
+  });
+
+  it("draws no request when Survey on a plugin node costs more than max Energy", () => {
+    const { registry, voyage } = makeVoyage();
+    registry.registerNode("enabled:expensive", {
+      id: "enabled:expensive",
+      label: "Expensive Sector",
+      desc: "",
+      exploreCost: 99,
+      isHub: false,
+      actions: ["hunt_solitary"],
+    });
+    voyage.completeJump("enabled:expensive", "Expensive Sector");
+    expect(voyage.state.dimId).toBe("enabled:expensive");
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("judges settlement against the current request rather than a stale quote.fit", () => {
+    const { voyage } = makeVoyage({ random: () => 0 });
+    voyage.completeJump("hunt", "Wilds");
+    const targetBefore = voyage.state.realmRequest?.targetActionId;
+    if (!targetBefore) throw new Error("expected request");
+    const matchingQuote = voyage.getQuote(targetBefore);
+    expect(matchingQuote.fit).toEqual({ kind: "match" });
+    // The state moves to a different open request after the quote was taken.
+    voyage.state.realmRequest = {
+      ...voyage.state.realmRequest!,
+      targetActionId: "hunt_deep",
+      trait: "deep",
+    };
+    const settled = voyage.settleQuote(matchingQuote);
+    if (settled.isMenu) throw new Error("expected action settlement");
+    expect(settled.success).toBe(true);
+    expect(settled.logText).toContain("Request unmet: deep.");
+    expect(voyage.state.realmRequest?.status).toBe("open");
+
+    const mismatchQuote = voyage.getQuote("hunt_solitary");
+    expect(mismatchQuote.fit).toEqual({ kind: "mismatch", trait: "deep" });
+    voyage.state.realmRequest = {
+      ...voyage.state.realmRequest!,
+      targetActionId: "hunt_solitary",
+      trait: "solitude",
+    };
+    const matched = voyage.settleQuote(mismatchQuote);
+    if (matched.isMenu) throw new Error("expected action settlement");
+    expect(matched.success).toBe(true);
+    expect(matched.logText).toContain("Request met: solitude.");
+    expect(voyage.state.realmRequest?.status).toBe("resolved");
+  });
+
+  it.each(["START", "ENCOUNTER"])(
+    "uses the current %s-phase survival predicate for a direct hub jump",
+    (phase) => {
+      const closed: unknown[] = [];
+      const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
+      voyage.completeJump("hunt", "Wilds");
+      voyage.setPhase(phase);
+      voyage.state.hull = 1; // survives DEAD, cannot pay Desperate Measure
+      voyage.state.fuel = 0;
+      voyage.state.flux = 0;
+      voyage.completeJump("hub", "Scrapyard Outpost");
+      expect(closed).toEqual([]);
+      expect(voyage.evaluateSurvival()).toBe("STRANDED");
+      expect(voyage.state.realmRequest).not.toBeNull();
+      expect(voyage.state.chapter).not.toBeNull();
+    },
+  );
+
+  it("clears request and chapter immediately when tutorial mode starts", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.realmRequest).not.toBeNull();
+    expect(voyage.state.chapter).not.toBeNull();
+    voyage.setTutorialInProgress(true);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("clears a surviving Hub request that names an evicted plugin", () => {
+    const { registry, voyage } = makeVoyage();
+    registry.registerNode("enabled:sector", {
+      id: "enabled:sector",
+      label: "Enabled Sector",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: ["hunt_solitary"],
+    });
+    voyage.completeJump("enabled:sector", "Enabled Sector");
+    expect(voyage.state.realmRequest?.nodeId).toBe("enabled:sector");
+    voyage.state.hull = 0;
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(voyage.state.dimId).toBe("hub");
+    expect(voyage.state.realmRequest).not.toBeNull();
+    expect(voyage.state.chapter).not.toBeNull();
+    expect(voyage.evictPlugin("enabled")).toBe(false);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+  });
+
+  it("keeps the arrival request target viable after the node's other actions", () => {
+    const { registry, voyage } = makeVoyage();
+    registry.registerAction("enabled:spend_fuel", {
+      label: "Spend Fuel",
+      requires: {},
+      consumes: [{ res: "fuel", amount: () => 1 }],
+      produces: [{ res: "flux", amount: () => 1 }],
+    });
+    registry.registerAction("enabled:fuel_work", {
+      label: "Fuel Work",
+      requires: { fuel: 2 },
+      consumes: [{ res: "energy", amount: () => 1 }],
+      produces: [{ res: "flux", amount: () => 2 }],
+    });
+    registry.registerNode("enabled:works", {
+      id: "enabled:works",
+      label: "Works",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: ["enabled:spend_fuel", "enabled:fuel_work"],
+    });
+    voyage.state.fuel = 2;
+    voyage.completeJump("enabled:works", "Works");
+    expect(voyage.state.realmRequest).toMatchObject({
+      nodeId: "enabled:works",
+      targetActionId: "enabled:spend_fuel",
+      trait: "enabled:spend_fuel",
+      direct: true,
+    });
+  });
+
+  it("keeps arrival request draws off the settlement hooks.random stream", () => {
+    let callsA = 0;
+    const a = makeVoyage({
+      random: () => {
+        callsA += 1;
+        return 0;
+      },
+    }).voyage;
+    a.completeJump("res", "Supply Site");
+    expect(callsA).toBe(0);
+    expect(a.state.realmRequest).not.toBeNull();
+
+    let callsB = 0;
+    const b = makeVoyage({
+      random: () => {
+        callsB += 1;
+        return 0.999;
+      },
+    }).voyage;
+    b.completeJump("res", "Supply Site");
+    expect(callsB).toBe(0);
+    expect(b.state.realmRequest).toEqual(a.state.realmRequest);
+    expect(b.state.chapter).toEqual(a.state.chapter);
+
+    const quote = a.getQuote(a.state.realmRequest!.targetActionId);
+    a.settleQuote(quote);
+    expect(callsA).toBe(1);
+  });
+});
+
+describe("voyage old-save Realm Request backfill", () => {
+  function oldArchiveAt(nodeId: "hub" | "res" | "hunt"): Record<string, unknown> {
+    const { voyage } = makeVoyage();
+    if (nodeId !== "hub") voyage.completeJump(nodeId, nodeId === "res" ? "Supply Site" : "Wilds");
+    const saved = voyage.serialize() as unknown as Record<string, unknown>;
+    delete saved["realmRequest"];
+    delete saved["chapter"];
+    return saved;
+  }
+
+  it("backfills an old non-Hub archive deterministically without hooks.random", () => {
+    const saved = oldArchiveAt("res");
+    const callsA: number[] = [];
+    const a = makeVoyage({
+      random: () => {
+        callsA.push(1);
+        return 0;
+      },
+    }).voyage;
+    a.loadState(structuredClone(saved) as never);
+    expect(callsA).toEqual([]);
+    expect(a.state.realmRequest).toMatchObject({
+      nodeId: "res",
+      problemTag: "supply",
+      status: "open",
+      step: 1,
+    });
+    expect(a.state.chapter).toEqual({
+      problemTag: "supply",
+      step: 1,
+      resolved: 0,
+      lastActorKey: null,
+      lastTargetKey: null,
+    });
+
+    const callsB: number[] = [];
+    const b = makeVoyage({
+      random: () => {
+        callsB.push(1);
+        return 0.999;
+      },
+    }).voyage;
+    b.loadState(structuredClone(saved) as never);
+    expect(callsB).toEqual([]);
+    expect(b.state.realmRequest).toEqual(a.state.realmRequest);
+    expect(b.state.chapter).toEqual(a.state.chapter);
+
+    const fresh = makeVoyage().voyage;
+    fresh.completeJump("res", "Supply Site");
+    expect(a.state.realmRequest).toEqual(fresh.state.realmRequest);
+    expect(a.state.chapter).toEqual(fresh.state.chapter);
+  });
+
+  it("backfills a direct request on an old archive with one viable action", () => {
+    let calls = 0;
+    const { voyage } = makeVoyage({
+      random: () => {
+        calls += 1;
+        return 0;
+      },
+    });
+    voyage.loadState(oldArchiveAt("hunt") as never);
+    expect(calls).toBe(0);
+    expect(voyage.state.realmRequest).toMatchObject({
+      nodeId: "hunt",
+      problemTag: "beasts",
+      targetActionId: "hunt_solitary",
+      trait: "solitude",
+      direct: true,
+      step: 1,
+    });
+    expect(voyage.state.chapter?.step).toBe(1);
+  });
+
+  it("does not backfill an old archive at the Hub", () => {
+    let calls = 0;
+    const { voyage } = makeVoyage({
+      random: () => {
+        calls += 1;
+        return 0;
+      },
+    });
+    voyage.loadState(oldArchiveAt("hub") as never);
+    expect(voyage.state.dimId).toBe("hub");
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("treats explicit null fields at a non-Hub as intentional, not an old archive", () => {
+    let calls = 0;
+    const { voyage } = makeVoyage({
+      random: () => {
+        calls += 1;
+        return 0;
+      },
+    });
+    const saved = { ...oldArchiveAt("res"), realmRequest: null, chapter: null };
+    voyage.loadState(saved as never);
+    expect(voyage.state.dimId).toBe("res");
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("does not backfill malformed raw fields and restores both to null", () => {
+    let calls = 0;
+    const { voyage } = makeVoyage({
+      random: () => {
+        calls += 1;
+        return 0;
+      },
+    });
+    const saved = {
+      ...oldArchiveAt("res"),
+      realmRequest: { nodeId: "res", bad: true },
+      chapter: "corrupt",
+    };
+    voyage.loadState(saved as never);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("does not backfill a non-Hub archive marked tutorialInProgress", () => {
+    let calls = 0;
+    const { voyage } = makeVoyage({
+      random: () => {
+        calls += 1;
+        return 0;
+      },
+    });
+    const saved = { ...oldArchiveAt("res"), tutorialInProgress: true };
+    voyage.loadState(saved as never);
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+    expect(calls).toBe(0);
+  });
+});
