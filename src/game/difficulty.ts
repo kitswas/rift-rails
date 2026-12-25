@@ -65,7 +65,7 @@ export class DifficultyModule {
       huntWinRateDelta: preset?.huntWinRateDelta ?? 0,
       hullDamageDelta: preset?.hullDamageDelta ?? 0,
       hubCostDelta: preset?.hubCostDelta ?? 0,
-      desperateHullCostDelta: preset?.desperateHullCostDelta ?? 0,
+      burnerHullCostDelta: preset?.burnerHullCostDelta ?? 0,
       sectorPoolCounts: { ...this.baseline, ...preset?.sectorPoolCounts },
     };
   }

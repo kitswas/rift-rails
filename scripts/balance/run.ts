@@ -135,8 +135,8 @@ function presetPatch(field: PresetOverride["field"], value: number): Partial<Dif
       return { hullDamageDelta: value };
     case "hubCostDelta":
       return { hubCostDelta: value };
-    case "desperateHullCostDelta":
-      return { desperateHullCostDelta: value };
+    case "burnerHullCostDelta":
+      return { burnerHullCostDelta: value };
   }
 }
 
@@ -199,7 +199,7 @@ interface RunResult {
 /** A policy that keeps cycling without a Rift Jump is looping, not playing. */
 const STALL_STEPS = 120;
 
-// High starting fuel keeps Desperate Measure out of drift samples, and hull is
+// High starting fuel keeps the Burner out of drift samples, and hull is
 // restored after every jump so killing blows don't bias the sample toward
 // survivors. The scripted policy never reads hull, so its choices are unchanged.
 const DRIFT_ISOLATION_FUEL = 10000;
@@ -429,7 +429,7 @@ function reportRuns(label: string, results: RunResult[]): void {
   const reached = (target: number): string =>
     `${((waypoints.filter((waypoint) => waypoint >= target).length / waypoints.length) * 100).toFixed(1)}%`;
   const totals = actionCounts(results);
-  const rare = (["desperate"] as const)
+  const rare = (["burn:plating"] as const)
     .filter((key) => (totals[key] ?? 0) > 0)
     .map((key) => `${key} ${totals[key]}`)
     .join(" ");
@@ -517,6 +517,7 @@ function actionLabel(driver: BalanceDriver, action: LegalAction): string {
     const entry = driver.menu[action.index];
     return entry?.actId ?? entry?.yardId ?? entry?.missionId ?? "menu";
   }
+  if (action.kind === "burn") return `burn:${action.feed}`;
   if (action.kind === "forge") return `forge:${action.tier}`;
   return action.kind;
 }

@@ -234,7 +234,7 @@ describe("voyage canSurvive", () => {
 
   it("is false when stranded (low hull, no fuel, START phase)", () => {
     const { voyage } = makeVoyage();
-    voyage.state.hull = 1; // > DEATH threshold, <= DESPERATE_HULL_COST
+    voyage.state.hull = 1; // > DEATH threshold, <= BURNER_PLATING_HULL_COST
     voyage.state.fuel = 0;
     expect(voyage.state.phase).toBe("START");
     expect(voyage.canSurvive()).toBe(false);
@@ -242,7 +242,7 @@ describe("voyage canSurvive", () => {
 
   it("is true when idle with enough energy to explore", () => {
     const { voyage } = makeVoyage();
-    voyage.state.hull = 1; // too low to strip for Fuel: only Survey can save it
+    voyage.state.hull = 1; // too low to scrap plating: only Survey can save it
     voyage.state.fuel = 0;
     voyage.setPhase("IDLE");
     expect(voyage.state.energy).toBeGreaterThanOrEqual(1); // hub exploreCost
@@ -874,7 +874,7 @@ describe("voyage Realm Request integration", () => {
       const { voyage } = makeVoyage({ onChapterClose: (summary) => closed.push(summary) });
       voyage.completeJump("hunt", "Wilds");
       voyage.setPhase(phase);
-      voyage.state.hull = 1; // survives DEAD, cannot pay Desperate Measure
+      voyage.state.hull = 1; // survives DEAD, cannot feed the Burner
       voyage.state.fuel = 0;
       voyage.state.flux = 0;
       voyage.completeJump("hub", "Scrapyard Outpost");

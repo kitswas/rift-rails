@@ -433,7 +433,7 @@ describe("EngineService executeQuote", () => {
     const h = makeHarness({ random: () => 1 });
     h.engine.ignite();
     h.voyage.setPhase("ENCOUNTER");
-    h.voyage.state.hull = GAME_DATA.config.DESPERATE_HULL_COST;
+    h.voyage.state.hull = GAME_DATA.config.BURNER_PLATING_HULL_COST;
     h.voyage.state.fuel = 0;
     h.voyage.state.energy = GAME_DATA.config.HUNT_PACK_ENERGY;
     h.transitions.length = 0;
@@ -441,7 +441,7 @@ describe("EngineService executeQuote", () => {
     const result = execute(h, "hunt_pack");
 
     expect(result).toEqual({ isMenu: false, success: false });
-    expect(h.voyage.state.hull).toBe(GAME_DATA.config.DESPERATE_HULL_COST);
+    expect(h.voyage.state.hull).toBe(GAME_DATA.config.BURNER_PLATING_HULL_COST);
     expect(h.voyage.getPhase()).toBe("STRANDED");
     expect(h.transitions).toEqual(["IDLE", "STRANDED"]);
     expect(h.deps.showWreck).toHaveBeenCalledTimes(1);

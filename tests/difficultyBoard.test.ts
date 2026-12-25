@@ -61,15 +61,15 @@ describe("describeDifficulty", () => {
     ]);
   });
 
-  it("describes a non-zero Desperate Measure delta", () => {
+  it("describes a non-zero Burner plating delta", () => {
     const preset: DifficultyPreset = {
       id: "normal",
       label: "Standard",
-      desperateHullCostDelta: 2,
+      burnerHullCostDelta: 2,
     };
     expect(describeDifficulty(preset, config, TEST_CONTENT.sectorPoolCounts)).toEqual([
       expect.objectContaining({
-        label: "Desperate Measure cost",
+        label: "Burner plating cost",
         value: "+2 Hull",
         tone: "penalty",
       }),

@@ -21,14 +21,7 @@ import type {
 } from "./types";
 
 /** Surface that offers a quote. Closed set: every quote has exactly one home. */
-export type ActionQuoteSource =
-  | "encounter"
-  | "yard"
-  | "mission"
-  | "forge"
-  | "travel"
-  | "survey"
-  | "desperate";
+export type ActionQuoteSource = "encounter" | "yard" | "mission" | "forge" | "travel" | "survey";
 
 export interface QuoteAmount {
   res: NumericResource;
@@ -145,7 +138,7 @@ function findInvalid(
 /**
  * Resolve one action against a state snapshot. Pure: same inputs, same quote.
  * Registry actions are encounter offerings; the other sources quote the
- * non-action surfaces (yard, mission board, forge, travel, survey, desperate).
+ * non-action surfaces (yard, mission board, forge, travel, survey).
  */
 export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
   const { actionId, state, config, rules, registry } = ctx;
@@ -355,33 +348,6 @@ export function resolveSurveyQuote(ctx: SurveyQuoteContext): ActionQuote {
     ...(allowed && affordable
       ? {}
       : { reason: affordable ? "not allowed" : "cannot afford energy" }),
-  };
-}
-
-export interface DesperateQuoteContext {
-  state: SaveState;
-  config: GameConfig;
-  rules: DifficultyRules;
-  allowed: boolean;
-}
-
-/** The Desperate Measure control: strip Hull for Fuel when travel is out of reach. */
-export function resolveDesperateQuote(ctx: DesperateQuoteContext): ActionQuote {
-  const { state, config, rules, allowed } = ctx;
-  const cost = Math.max(1, config.DESPERATE_HULL_COST + rules.desperateHullCostDelta);
-  // Must leave Hull above the cost: scavenging never takes the last plates.
-  const canPay = state.hull > cost;
-  return {
-    source: "desperate",
-    id: "desperate",
-    label: "Desperate Measure",
-    requirements: [],
-    costs: [{ res: "hull", amount: cost }],
-    gains: [{ res: "fuel", amount: config.DESPERATE_FUEL_YIELD }],
-    failCosts: [],
-    odds: null,
-    available: allowed && canPay,
-    ...(allowed && canPay ? {} : { reason: canPay ? "not allowed" : "not enough hull" }),
   };
 }
 

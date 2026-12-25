@@ -65,6 +65,14 @@ const NODE_ACTION_PREFERENCE: Record<string, ActionId[]> = {
   hub: ["hub_fuel", "hub_rest"],
 };
 
+/** Burner feed choice: Hull plating first, then any other offered part. */
+function pickBurn(actions: LegalAction[]): LegalAction | undefined {
+  return (
+    actions.find((action) => action.kind === "burn" && action.feed === "plating") ??
+    actions.find((action) => action.kind === "burn")
+  );
+}
+
 /** In the depot, always head for the exit: yard menus have no other terminal. */
 function yardExit(actions: LegalAction[], driver: BalanceDriver): LegalAction | null {
   const phase = driver.phase();
@@ -119,10 +127,10 @@ export class ScriptedPolicy implements Policy {
       const match = menuActions.find((action) => driver.menu[action.index]?.actId === preferred);
       if (match) return match;
     }
-    // Short on fuel: converting hull is the only refill, and it beats looping
+    // Short on fuel: feeding the Burner is the only refill, and it beats looping
     // through an empty depot.
-    const desperate = actions.find((action) => action.kind === "desperate");
-    if (desperate) return desperate;
+    const burn = pickBurn(actions);
+    if (burn) return burn;
     if (menuActions[0]) return menuActions[0];
     if (jump) return jump;
 
@@ -201,7 +209,7 @@ export class CompetentPolicy implements Policy {
     }
 
     const jump = actions.find((action) => action.kind === "jump");
-    const desperate = actions.find((action) => action.kind === "desperate");
+    const burn = pickBurn(actions);
     const explore = actions.find((action) => action.kind === "explore");
 
     if (phase === "MISSION_BOARD") {
@@ -233,12 +241,12 @@ export class CompetentPolicy implements Policy {
         );
         if (board && !snap.mission) return board;
         if (driver.servicesThisHub >= COMPETENT_MAX_SERVICES) {
-          const leave = jump ?? desperate ?? actions[0];
+          const leave = jump ?? burn ?? actions[0];
           if (leave) return leave;
         }
         const service = this.pickHubService(actions, driver);
         if (service) return service;
-        const leave = jump ?? desperate ?? actions[0];
+        const leave = jump ?? burn ?? actions[0];
         if (leave) return leave;
       } else {
         // With the Map, ruins salvage is safe; spend it before risky actions.
@@ -255,14 +263,14 @@ export class CompetentPolicy implements Policy {
         // Best immediate action, or leave when nothing beats the exit.
         const best = bestMicroAction(driver);
         if (best) return best;
-        const leave = jump ?? desperate ?? actions[0];
+        const leave = jump ?? burn ?? actions[0];
         if (leave) return leave;
       }
     }
 
     if (explore) return explore;
     if (jump) return jump;
-    if (desperate) return desperate;
+    if (burn) return burn;
 
     const first = actions[0];
     if (!first) throw new Error("CompetentPolicy received no legal actions");
@@ -534,9 +542,7 @@ export class LookaheadPolicy implements Policy {
       driver.registry.getNode(snap.dimId)?.isHub === true &&
       driver.servicesThisHub >= MAX_HUB_SERVICES
     ) {
-      const leave =
-        actions.find((action) => action.kind === "jump") ??
-        actions.find((action) => action.kind === "desperate");
+      const leave = actions.find((action) => action.kind === "jump") ?? pickBurn(actions);
       if (leave) return leave;
     }
     if (actions.length === 1) return actions[0] as LegalAction;
@@ -575,10 +581,10 @@ export class LookaheadPolicy implements Policy {
     if (driver.snapshot().dimId === "hub" && jump && driver.servicesThisHub >= MAX_HUB_SERVICES) {
       return jump;
     }
-    // Short on fuel: converting hull is the only refill, and it beats looping
+    // Short on fuel: feeding the Burner is the only refill, and it beats looping
     // through an empty depot.
-    const desperate = actions.find((action) => action.kind === "desperate");
-    if (desperate) return desperate;
+    const burn = pickBurn(actions);
+    if (burn) return burn;
     const micro = bestMicroAction(driver);
     if (micro) return micro;
     return jump ?? (actions[0] as LegalAction);

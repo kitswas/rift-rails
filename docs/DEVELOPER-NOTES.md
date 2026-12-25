@@ -83,7 +83,7 @@ ruling yet). Citations give the date (IST) each decision was recorded.
 - **Hull is a percentage.** From the root commit (`8d792e7` renders `100%` and
   "-25% Hull"). Reaffirmed 2026-12-10. The rescale set
   `MAX_HULL` to 20 without updating the percent rendering; HUD, wreck screen,
-  Desperate Measure, and Goblin Engineer logs all convert points to
+  Burner, and Goblin Engineer logs all convert points to
   `hull / MAX_HULL × 100` since 2026-12-10. Status: user-explicit.
 - **Integers only, user-facing.** No decimals in player-facing numbers
   (2026-12-07; `0ff5623`, `66d89e9`). Status: user-explicit.
@@ -123,3 +123,6 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   put Standard on target. Casual keeps hunt 0.19, Hub -1 and the 4/3/2
   sector mix; Survival takes starting Fuel 5, hunt -0.2, hazard Hull +2 and
   Hub +2. Status: user-explicit target 2026-12-10.
+- **Burner overhaul.** 2026-12-25 replaced Desperate Measure with the Burner:
+  Hull plating remains the direct Hull→Fuel feed, and an installed Module or
+  Carriage can also be fed to the Burner for Fuel. Status: user-explicit.

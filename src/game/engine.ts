@@ -7,6 +7,7 @@ import type { SoundFXService } from "./audio";
 import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
 import type { DifficultyModule } from "./difficulty";
+import type { BurnerFeedKind } from "./burner";
 import type { ActionQuote } from "./actionQuote";
 import { devLog } from "./devLog";
 import type {
@@ -291,16 +292,24 @@ export class EngineService {
     this.transitionTo(this.phaseOf("jumping"));
   }
 
-  desperateScavenge(): boolean {
-    const success = this.voyage.desperateScavenge();
-    if (!success) return false;
-    this.log(
-      this.text?.logDesperate ?? "DESPERATE MEASURE: Sacrificed hull plates to feed the Crucible.",
-      this.logClasses.logDamage,
-    );
+  feedBurner(kind: BurnerFeedKind): boolean {
+    const offer = this.voyage.feedBurner(kind);
+    if (!offer) return false;
+    const msg =
+      offer.kind === "plating"
+        ? (this.text?.logBurnPlating(offer.fuel) ??
+          `BURNER: Scrapped Hull plating for ${offer.fuel} Fuel.`)
+        : (this.text?.logBurnPart(offer.itemName ?? "", offer.fuel) ??
+          `BURNER: Fed ${offer.itemName ?? ""} to the Burner for ${offer.fuel} Fuel.`);
+    this.log(msg, this.logClasses.logDamage);
     this.updateUI();
     this.evaluateSurvival();
     return true;
+  }
+
+  /** Legacy plugin grant op: feed Hull plating to the Burner. */
+  desperateScavenge(): boolean {
+    return this.feedBurner("plating");
   }
 
   buildMenuButton(

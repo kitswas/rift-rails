@@ -20,7 +20,7 @@ Presets may override any of these fields on `DifficultyPreset`:
 - `huntWinRateDelta` - added to every hunt win chance.
 - `hullDamageDelta` - added to hazard and failed-hunt Hull damage.
 - `hubCostDelta` - added to Mission Hub repair and fuel costs.
-- `desperateHullCostDelta` - added to Desperate Measure's Hull cost.
+- `burnerHullCostDelta` - added to the Burner's Hull plating cost.
 - `sectorPoolCounts` - sector bag mix for the Voyage.
 
 No preset starts wounded: `startHull` is never set. Opening-only levers do not
@@ -44,8 +44,8 @@ waypoint count is the proxy.
 ```sh
 pnpm balance --runs 1000 --seed 1 --policy normal --difficulty normal --report bands
 pnpm balance --runs 1000 --seed 1 --policy hard --difficulty hard --report bands
-pnpm balance --runs 500 --seed 1 --policy normal --difficulty normal --preset-sweep normal.desperateHullCostDelta=0,1,2
-pnpm balance --runs 500 --seed 1 --policy normal --set DESPERATE_HULL_COST=4 --report bands
+pnpm balance --runs 500 --seed 1 --policy normal --difficulty normal --preset-sweep normal.burnerHullCostDelta=0,1,2
+pnpm balance --runs 500 --seed 1 --policy normal --set BURNER_PLATING_HULL_COST=4 --report bands
 pnpm balance --runs 200 --seed 1 --policy normal --report dominance
 ```
 
@@ -79,7 +79,7 @@ that put Standard on target (41/100% → 19/49.0%).
 
 Lever notes:
 
-- Desperate cost dominates Survival: `desperateHullCostDelta` 1 vs 0 was
+- Burner plating cost dominates Survival: `burnerHullCostDelta` 1 vs 0 was
   17/28.6% vs 26/73.2% at 500 runs. Survival keeps it at 0 and taxes start Fuel,
   hunts and Hubs instead.
 - Hub cost, hull damage and start Fuel are not monotonic under the player

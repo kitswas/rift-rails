@@ -35,7 +35,7 @@ Every glossary term appears here as one `X verb Y` triplet. Each line after the 
 - **Crew** repairs **Hull**.
 - **Hull** needs **Flux** to repair.
 - **Flux** pays for **Fuel**.
-- **Desperate Measure** yields **Fuel**.
+- **Burner** yields **Fuel**.
 - **Fuel** pays for **Rift Jump**.
 - **Rift Jump** advances **Waypoint**.
 - **Waypoint** measures **Voyage**.

@@ -1,4 +1,5 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
+import type { BurnerFeedKind, BurnerOffer } from "../game/burner";
 import type { DifficultyModule } from "../game/difficulty";
 import type { ActionQuote } from "../game/actionQuote";
 import type { DeepReadonly, GameData, SaveState } from "../game/types";
@@ -25,7 +26,7 @@ export interface WreckRecords {
 export interface ActionButtonQuotes {
   survey: ActionQuote;
   travel: ActionQuote;
-  desperate: ActionQuote;
+  burner: readonly BurnerOffer[];
 }
 
 export interface ForgeQuotes {
@@ -65,12 +66,6 @@ export function createRender(content: RenderContent): RenderModule {
     const cost = quote.costs.find((entry) => entry.res === res);
     if (!cost) throw new Error(`quote ${quote.id} has no ${res} cost`);
     return cost.amount;
-  }
-
-  function gainOf(quote: ActionQuote, res: "fuel"): number {
-    const gain = quote.gains.find((entry) => entry.res === res);
-    if (!gain) throw new Error(`quote ${quote.id} has no ${res} gain`);
-    return gain.amount;
   }
 
   function el(key: string): HTMLElement | null {
@@ -327,13 +322,33 @@ export function createRender(content: RenderContent): RenderModule {
       tr.textContent = text.btnJump(travelCost);
       (tr as HTMLButtonElement).disabled = !quotes.travel.available;
     }
-    const dp = el("btnDesperate");
-    if (dp) {
-      dp.style.display = s.fuel < travelCost && quotes.desperate.available ? "block" : "none";
-      dp.textContent = text.btnDesperate(
-        hullPercent(costOf(quotes.desperate, "hull"), config.MAX_HULL),
-        gainOf(quotes.desperate, "fuel"),
-      );
+    const burner = el("burnerOffers");
+    const showBurner = s.fuel < travelCost && quotes.burner.length > 0;
+    if (burner) burner.hidden = !showBurner;
+    const burnerTitle = el("burnerTitle");
+    if (burnerTitle) burnerTitle.textContent = text.burnerTitle;
+    const offerFor = (kind: BurnerFeedKind): BurnerOffer | undefined =>
+      quotes.burner.find((offer) => offer.kind === kind);
+
+    const plating = el("btnBurnPlating") as HTMLButtonElement | null;
+    if (plating) {
+      const offer = offerFor("plating");
+      plating.hidden = !offer;
+      plating.textContent = offer
+        ? text.btnBurnPlating(hullPercent(offer.hullCost, config.MAX_HULL), offer.fuel)
+        : "";
+    }
+    const moduleButton = el("btnBurnModule") as HTMLButtonElement | null;
+    if (moduleButton) {
+      const offer = offerFor("module");
+      moduleButton.hidden = !offer;
+      moduleButton.textContent = offer ? text.btnBurnModule(offer.itemName ?? "", offer.fuel) : "";
+    }
+    const carriage = el("btnBurnCarriage") as HTMLButtonElement | null;
+    if (carriage) {
+      const offer = offerFor("carriage");
+      carriage.hidden = !offer;
+      carriage.textContent = offer ? text.btnBurnCarriage(offer.itemName ?? "", offer.fuel) : "";
     }
   }
 

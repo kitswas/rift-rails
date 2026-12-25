@@ -69,14 +69,14 @@ const DEFAULT_RESOURCES: ResourceNames = {
 };
 
 export interface PhaseClasses {
-  btnDesperate: string;
+  btnBurner: string;
   btnTravel: string;
   btnAction: string;
   logSuccess: string;
 }
 
 const DEFAULT_CLASSES: PhaseClasses = {
-  btnDesperate: "btn-desperate",
+  btnBurner: "btn-burner",
   btnTravel: "btn-travel",
   btnAction: "btn-action",
   logSuccess: "log-success",
@@ -156,7 +156,7 @@ export class PhaseMachine {
               deps.transitionTo(phases.encounter);
               evaluateSurvival();
             },
-            classes.btnDesperate,
+            classes.btnBurner,
           );
         },
         onExit: () => deps.clearMenu(),

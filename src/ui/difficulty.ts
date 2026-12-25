@@ -92,8 +92,8 @@ const DESCRIBERS: Record<PresetField, Describer> = {
   },
   hullDamageDelta: (preset) => costLine("Hazard Hull damage", preset.hullDamageDelta ?? 0),
   hubCostDelta: (preset) => costLine("Hub repairs & fuel", preset.hubCostDelta ?? 0, " Flux"),
-  desperateHullCostDelta: (preset) =>
-    costLine("Desperate Measure cost", preset.desperateHullCostDelta ?? 0, " Hull"),
+  burnerHullCostDelta: (preset) =>
+    costLine("Burner plating cost", preset.burnerHullCostDelta ?? 0, " Hull"),
   sectorPoolCounts: (preset, _config, baseline) => {
     const counts = preset.sectorPoolCounts;
     if (!counts) return null;
