@@ -44,7 +44,7 @@ export interface RenderModule {
     difficulty: Pick<DifficultyModule, "label">,
   ): void;
   renderJournal(
-    page: JournalPage,
+    page: JournalPage | null,
     pageIndex: number,
     totalPages: number,
     difficulty: Pick<DifficultyModule, "label">,
@@ -153,7 +153,7 @@ export function createRender(content: RenderContent): RenderModule {
 
   /** Fill one scrapbook Journal page on the same shell. Never touches records. */
   function renderJournal(
-    page: JournalPage,
+    page: JournalPage | null,
     pageIndex: number,
     totalPages: number,
     difficulty: Pick<DifficultyModule, "label">,
@@ -166,6 +166,26 @@ export function createRender(content: RenderContent): RenderModule {
     const stamp = el("wreckStamp");
     if (stamp) stamp.hidden = true;
     set("wreckTitle", text.journalTitle);
+    if (!page) {
+      set("wreckCause", text.journalEmpty);
+      const chapterStamp = el("journalChapter");
+      if (chapterStamp) {
+        chapterStamp.textContent = "";
+        chapterStamp.hidden = true;
+      }
+      const emptyLedger = el("chapterLedger");
+      if (emptyLedger) {
+        emptyLedger.replaceChildren();
+        emptyLedger.hidden = true;
+      }
+      set("chapterClose", text.journalEmptyHint);
+      const emptyClose = el("chapterClose");
+      if (emptyClose) emptyClose.hidden = false;
+      const emptyNav = el("journalNav");
+      if (emptyNav) emptyNav.hidden = true;
+      set("btnNewVoyage", text.btnChapterContinue);
+      return;
+    }
     const waypoint = text.formatSectorWaypoint(page.waypoint);
     set("wreckCause", text.formatChapterPremise(page.realm, waypoint));
     set("journalChapter", text.formatJournalChapter(page.chapter));

@@ -435,6 +435,8 @@ export interface TextStrings {
   journalNext: string;
   journalOpen: string;
   journalNavLabel: string;
+  journalEmpty: string;
+  journalEmptyHint: string;
   formatProblemTag: (tag: string) => string;
   btnChapterContinue: string;
   formatChapterPremise: (realm: string, waypoint: string) => string;

@@ -391,6 +391,8 @@ export function buildGameData(overrides?: {
     journalNext: "Next page",
     journalOpen: "Open Journal",
     journalNavLabel: "Journal pages",
+    journalEmpty: "No chapters recorded yet.",
+    journalEmptyHint: "Close a Hub-to-Hub leg to press the first page.",
     formatProblemTag: (tag) => {
       switch (tag) {
         case "supply":

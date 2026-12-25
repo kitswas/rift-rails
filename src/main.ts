@@ -450,9 +450,8 @@ function sameJournalPage(a: JournalPage, b: JournalPage): boolean {
 
 /** Render the open page and restart its directional page-turn animation. */
 function renderJournalPage(direction: "enter" | "next" | "prev"): void {
-  const page = journalPages[journalIndex];
-  if (!page) return;
-  renderJournal(page, journalIndex, journalPages.length, difficulty);
+  const page = journalPages[journalIndex] ?? null;
+  renderJournal(page, page ? journalIndex : 0, journalPages.length, difficulty);
   const panel = document.querySelector<HTMLElement>("#wreck-screen .wreck-panel");
   if (!panel) return;
   panel.classList.remove(...JOURNAL_TURN_CLASSES);
@@ -463,11 +462,11 @@ function renderJournalPage(direction: "enter" | "next" | "prev"): void {
 
 function openJournal(pages: JournalPage[], index: number): void {
   const screen = el("wreck-screen");
-  if (!screen || pages.length === 0) return;
+  if (!screen) return;
   chapterReturnFocus =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
   journalPages = pages;
-  journalIndex = Math.max(0, Math.min(pages.length - 1, index));
+  journalIndex = pages.length === 0 ? -1 : Math.max(0, Math.min(pages.length - 1, index));
   chapterSummaryOpen = true;
   renderJournalPage("enter");
   screen.scrollTop = 0;
@@ -513,7 +512,7 @@ function closeChapterSummary(): void {
 }
 
 function navigateJournal(delta: -1 | 1): void {
-  if (!chapterSummaryOpen) return;
+  if (!chapterSummaryOpen || journalPages.length === 0) return;
   const next = Math.max(0, Math.min(journalPages.length - 1, journalIndex + delta));
   if (next === journalIndex) return;
   const direction = next > journalIndex ? "next" : "prev";
@@ -570,7 +569,7 @@ function openJournalFromButton(): void {
   if (phase === content.phases.dead || phase === content.phases.stranded) return;
   const snap = voyage.getSnapshot();
   const pages = snap.journal ?? [];
-  if (pages.length === 0) return;
+  // Open even when empty so the control never silently does nothing.
   openJournal(pages, pages.length - 1);
   // The opener is the return point even when the click did not focus it.
   chapterReturnFocus = btn("btn-open-journal");
@@ -580,7 +579,7 @@ function syncJournalButton(): void {
   const open = btn("btn-open-journal") as HTMLButtonElement | null;
   if (!open) return;
   open.textContent = content.text.journalOpen;
-  open.disabled = (voyage.getSnapshot().journal?.length ?? 0) === 0;
+  open.disabled = false;
 }
 
 function trapChapterTab(event: KeyboardEvent): void {

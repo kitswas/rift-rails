@@ -706,13 +706,27 @@ test.describe("Voyage Journal", () => {
     await departNormal(page);
     await spyTerminalCalls(page);
     await setFuel(page, 50);
+    const screen = page.locator("#wreck-screen");
     await page.locator("#tab-manual").click();
-    await expect(page.locator("#btn-open-journal")).toBeDisabled();
+    await expect(page.locator("#btn-open-journal")).toBeEnabled();
     await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
+    await page.locator("#btn-open-journal").click();
+    await expect(screen).toBeVisible();
+    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#wreck-cause")).toHaveText("No chapters recorded yet.");
+    await expect(page.locator("#chapter-close")).toHaveText(
+      "Close a Hub-to-Hub leg to press the first page.",
+    );
+    await expect(page.locator("#chapter-ledger")).toBeHidden();
+    await expect(page.locator("#journal-nav")).toBeHidden();
+    await expect(page.locator("#journal-chapter")).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    await page.screenshot({ path: "artifacts/prototype-proof/journal-empty.png" });
+    await closeJournalWithContinue(page);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-open-journal");
     await page.locator("#tab-bridge").click();
 
     for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
-    const screen = page.locator("#wreck-screen");
     await expect(screen).toBeVisible();
     await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
