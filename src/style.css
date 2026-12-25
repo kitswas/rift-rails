@@ -1735,35 +1735,451 @@ h2 {
 }
 
 #wreck-screen[data-mode="chapter"] {
-  perspective: 1100px;
-}
-
-/* Chapter mode turns the same panel into one warm scrapbook page. */
-#wreck-screen[data-mode="chapter"] .wreck-panel {
-  --journal-spine: 14px;
-  border: 2px solid var(--border-bright);
-  border-left: 3px double var(--border-bright);
-  border-radius: 2px 10px 10px 2px;
-  padding-left: calc(var(--panel-pad) + var(--journal-spine));
+  --book-cover: 13px;
+  --book-page-pad: clamp(22px, 3.2vw, 42px);
+  perspective: 2200px;
   background:
-    repeating-linear-gradient(180deg, transparent 0 27px, rgb(138 116 84 / 16%) 27px 28px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 12%) 0 1px, transparent 1px 5px),
-    linear-gradient(125deg, var(--panel-sheen) 0%, var(--panel-bg) 46%, var(--panel-sub-bg) 100%);
-  box-shadow:
-    5px 5px 0 -1px var(--panel-sub-bg),
-    5px 5px 0 1px var(--border-bright),
-    10px 10px 0 -2px var(--paper),
-    10px 10px 0 0 var(--border),
-    16px 18px 0 rgb(0 0 0 / 38%);
+    radial-gradient(ellipse at 50% 46%, rgb(48 18 14 / 42%) 0%, transparent 62%), var(--overlay-bg);
 }
 
-#wreck-screen[data-mode="chapter"] .wreck-panel > :not(.journal-decor):not(.wreck-footer) {
+/* Wreck mode: page wrappers are layout-transparent so the wreck panel keeps
+   its single-column content flow. Chapter mode turns the panel into a book. */
+#wreck-screen[data-mode="wreck"] .scrapbook-page {
+  display: contents;
+}
+
+.scrapbook-spine,
+.scrapbook-leaf {
+  display: none;
+}
+
+/* Chapter mode: ring-bound two-page scrapbook. */
+#wreck-screen[data-mode="chapter"] .wreck-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  width: min(100%, 1040px);
+  min-height: min(640px, calc(100dvh - 48px));
+  padding: var(--book-cover);
+  border: 2px solid var(--border-bright);
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 3%) 0 1px, transparent 1px 6px),
+    linear-gradient(135deg, var(--wood) 0%, var(--wood-shadow) 100%);
+  color: var(--paper-ink);
+  box-shadow:
+    0 0 0 1px var(--wood-shadow),
+    0 0 0 3px color-mix(in srgb, var(--gold) 42%, var(--wood-shadow)),
+    0 10px 0 -3px var(--wood-shadow),
+    0 30px 60px rgb(0 0 0 / 58%);
+  overflow: visible;
+  isolation: isolate;
+  transform-style: preserve-3d;
+}
+
+#wreck-screen[data-mode="chapter"] .wreck-panel::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: 8;
+  border: 1px dashed color-mix(in srgb, var(--gold) 34%, transparent);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-page {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--book-page-pad);
+  overflow-wrap: anywhere;
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-page--left {
+  border-radius: 6px 0 0 6px;
+  background:
+    radial-gradient(circle at 18% 12%, rgb(255 255 255 / 38%), transparent 34%),
+    repeating-linear-gradient(0deg, transparent 0 26px, rgb(138 116 84 / 9%) 26px 27px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 12%) 0 1px, transparent 1px 5px),
+    linear-gradient(118deg, var(--panel-sheen) 0%, var(--panel-bg) 48%, var(--panel-sub-bg) 100%);
+  box-shadow:
+    inset -16px 0 20px -18px rgb(52 40 28 / 55%),
+    0 4px 0 -1px var(--panel-sub-bg),
+    0 7px 0 -2px var(--border-bright);
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-page--right {
+  border-radius: 0 6px 6px 0;
+  background:
+    linear-gradient(90deg, transparent 0 32px, rgb(140 59 50 / 12%) 32px 33px, transparent 33px),
+    repeating-linear-gradient(0deg, transparent 0 27px, rgb(138 116 84 / 13%) 27px 28px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 12%) 0 1px, transparent 1px 5px),
+    linear-gradient(118deg, var(--panel-bg) 0%, var(--panel-sheen) 52%, var(--panel-sub-bg) 100%);
+  box-shadow:
+    inset 16px 0 20px -18px rgb(52 40 28 / 55%),
+    0 4px 0 -1px var(--panel-sub-bg),
+    0 7px 0 -2px var(--border-bright);
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-page--right::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 16%;
+  z-index: 4;
+  width: 74px;
+  height: 19px;
+  border-left: 1px dashed rgb(52 40 28 / 35%);
+  border-right: 1px dashed rgb(52 40 28 / 35%);
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 24%) 0 3px, transparent 3px 8px),
+    color-mix(in srgb, var(--gold) 48%, var(--panel-bg));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
+  opacity: 0.86;
+  transform: rotate(3deg);
+  pointer-events: none;
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-page--right::after {
+  content: "";
+  position: absolute;
+  right: clamp(22px, 3vw, 44px);
+  bottom: calc(var(--book-page-pad) + 152px);
+  z-index: 0;
+  width: 78px;
+  height: 78px;
+  border: 2px solid color-mix(in srgb, var(--stamp) 45%, transparent);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--stamp) 22%, transparent) 0 8deg,
+    transparent 8deg 22deg
+  );
+  box-shadow:
+    inset 0 0 0 4px transparent,
+    inset 0 0 0 5px color-mix(in srgb, var(--stamp) 34%, transparent),
+    inset 0 0 0 8px transparent,
+    inset 0 0 0 9px color-mix(in srgb, var(--stamp) 26%, transparent);
+  opacity: 0.4;
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-page--right > * {
   position: relative;
   z-index: 1;
 }
 
+#wreck-screen[data-mode="chapter"] .scrapbook-spine {
+  position: absolute;
+  top: var(--book-cover);
+  bottom: var(--book-cover);
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  width: 26px;
+  padding: 14px 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0,
+    rgb(48 18 14 / 30%) 25%,
+    rgb(48 18 14 / 58%) 50%,
+    rgb(48 18 14 / 30%) 75%,
+    transparent 100%
+  );
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+#wreck-screen[data-mode="chapter"] .scrapbook-spine span {
+  width: 23px;
+  height: 11px;
+  border: 3px solid color-mix(in srgb, var(--gold) 72%, var(--border-bright));
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--panel-sheen) 70%, var(--gold)) 0%,
+    var(--wood) 58%,
+    var(--wood-shadow) 100%
+  );
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 55%),
+    inset 0 1px 1px rgb(255 255 255 / 35%);
+}
+
+.scrapbook-photo {
+  position: relative;
+  width: min(86%, 330px);
+  margin: 0;
+  padding: 10px 10px 34px;
+  border: 1px solid var(--border-bright);
+  background: var(--panel-sheen);
+  box-shadow:
+    3px 5px 0 rgb(52 40 28 / 18%),
+    0 8px 14px rgb(0 0 0 / 18%);
+  transform: rotate(-2.2deg);
+}
+
+.scrapbook-photo::before {
+  content: "";
+  position: absolute;
+  inset: 8px 8px 28px;
+  border: 1px solid rgb(138 116 84 / 42%);
+  pointer-events: none;
+}
+
+.scrapbook-photo-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  z-index: 2;
+  width: 68px;
+  height: 19px;
+  border-left: 1px dashed rgb(52 40 28 / 32%);
+  border-right: 1px dashed rgb(52 40 28 / 32%);
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 24%) 0 3px, transparent 3px 8px),
+    color-mix(in srgb, var(--action) 28%, var(--panel-bg));
+  opacity: 0.9;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+.scrapbook-diorama {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid rgb(138 116 84 / 55%);
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 10%) 0 1px, transparent 1px 4px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--gold-light) 48%, var(--panel-sheen)) 0%,
+      var(--panel-sheen) 46%,
+      color-mix(in srgb, var(--border-bright) 42%, var(--panel-bg)) 100%
+    );
+}
+
+.diorama-sun {
+  position: absolute;
+  top: 14%;
+  right: 15%;
+  width: 17%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--gold) 26%, transparent),
+    0 0 22px color-mix(in srgb, var(--gold) 62%, transparent);
+}
+
+.diorama-ridge {
+  position: absolute;
+  right: -2%;
+  bottom: 0;
+  left: -2%;
+}
+
+.diorama-ridge--far {
+  height: 50%;
+  background: color-mix(in srgb, var(--text-muted) 42%, var(--panel-bg));
+  clip-path: polygon(
+    0 70%,
+    12% 46%,
+    26% 62%,
+    42% 28%,
+    56% 55%,
+    70% 36%,
+    84% 60%,
+    100% 42%,
+    100% 100%,
+    0 100%
+  );
+  opacity: 0.6;
+}
+
+.diorama-ridge--near {
+  height: 44%;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wood) 78%, var(--panel-bg)),
+    var(--wood-shadow)
+  );
+  clip-path: polygon(
+    0 58%,
+    14% 42%,
+    31% 64%,
+    47% 50%,
+    63% 68%,
+    78% 48%,
+    100% 62%,
+    100% 100%,
+    0 100%
+  );
+  filter: drop-shadow(0 -2px 2px rgb(0 0 0 / 18%));
+}
+
+.diorama-track {
+  position: absolute;
+  bottom: -2%;
+  left: 18%;
+  width: 64%;
+  height: 38%;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 7px, rgb(52 40 28 / 62%) 7px 9px),
+    linear-gradient(
+      90deg,
+      transparent 0 16%,
+      var(--wood-shadow) 16% 23%,
+      transparent 23% 77%,
+      var(--wood-shadow) 77% 84%,
+      transparent 84%
+    );
+  clip-path: polygon(38% 0, 62% 0, 96% 100%, 4% 100%);
+  opacity: 0.82;
+}
+
+.diorama-train {
+  position: absolute;
+  bottom: 14%;
+  left: 38%;
+  width: 24%;
+  height: 15%;
+  background: var(--wood-shadow);
+  clip-path: polygon(
+    0 58%,
+    14% 58%,
+    18% 18%,
+    44% 18%,
+    50% 0,
+    62% 0,
+    66% 18%,
+    100% 18%,
+    100% 100%,
+    0 100%
+  );
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 35%));
+}
+
+.scrapbook-photo-caption {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  left: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.66em;
+  letter-spacing: 1px;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.scrapbook-photo-caption [data-journal-photo-realm] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 800;
+}
+
+.scrapbook-photo-caption [data-journal-photo-waypoint] {
+  flex: 0 0 auto;
+}
+
+#wreck-screen[data-journal-view="empty"] .scrapbook-photo {
+  filter: saturate(0.55);
+}
+
+.scrapbook-ticket {
+  position: relative;
+  align-self: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 148px;
+  margin: -14px 4% 0 0;
+  padding: 8px 30px 8px 19px;
+  border: 1px solid var(--border-bright);
+  border-left: 3px double var(--stamp);
+  background: color-mix(in srgb, var(--gold-light) 38%, var(--panel-sheen));
+  color: var(--text);
+  font-size: 0.64em;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  box-shadow: 2px 3px 0 rgb(52 40 28 / 16%);
+  transform: rotate(2.5deg);
+}
+
+.scrapbook-ticket-punch {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wood-shadow);
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 50%);
+  transform: translateY(-50%);
+}
+
+.scrapbook-ticket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 7px;
+  font-weight: 800;
+}
+
+.scrapbook-ticket-rule {
+  height: 1px;
+  margin-left: 7px;
+  border-top: 1px dashed var(--border-bright);
+}
+
+.scrapbook-ticket-mark {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  color: var(--stamp);
+  font-size: 1.25em;
+  opacity: 0.78;
+  transform: translateY(-50%) rotate(12deg);
+}
+
+.scrapbook-corner-fold {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(
+    135deg,
+    transparent 48%,
+    var(--panel-sub-bg) 49%,
+    var(--border-bright) 52%,
+    var(--panel-bg) 58%
+  );
+  box-shadow: -2px -2px 4px rgb(52 40 28 / 12%);
+  pointer-events: none;
+}
+
 .journal-decor {
-  position: static;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  order: 4;
+  margin-top: auto;
+  padding-top: 12px;
   pointer-events: none;
 }
 
@@ -1784,78 +2200,28 @@ h2 {
 }
 
 .journal-tape--left {
-  left: 34px;
+  top: 2px;
+  left: 6%;
+  transform: rotate(-5deg);
 }
 
 .journal-tape--right {
-  right: 26px;
+  top: 6px;
+  right: 6%;
   background:
     repeating-linear-gradient(90deg, rgb(255 255 255 / 22%) 0 3px, transparent 3px 8px),
     color-mix(in srgb, var(--action) 26%, var(--panel-bg));
   transform: rotate(5deg);
 }
 
-.journal-binding {
-  position: absolute;
-  top: 16px;
-  bottom: 14px;
-  left: 7px;
-  z-index: 3;
-  width: 10px;
-  background-image: radial-gradient(
-    circle at 5px 6px,
-    var(--paper-ink) 0 2.2px,
-    var(--border-bright) 2.2px 3.6px,
-    transparent 4px
-  );
-  background-size: 10px 30px;
-  background-repeat: repeat-y;
-  opacity: 0.62;
-}
-
-.journal-binding::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 4px;
-  width: 1px;
-  background: repeating-linear-gradient(180deg, var(--border-bright) 0 4px, transparent 4px 7px);
-  opacity: 0.65;
-}
-
-.journal-scrap {
-  position: absolute;
-  z-index: 0;
-  border: 1px dashed rgb(52 40 28 / 22%);
-  background:
-    repeating-linear-gradient(45deg, rgb(140 59 50 / 10%) 0 4px, transparent 4px 8px),
-    color-mix(in srgb, var(--gold-light) 32%, var(--panel-bg));
-  opacity: 0.6;
-}
-
-.journal-scrap--top {
-  top: 54px;
-  right: 10px;
-  width: 46px;
-  height: 34px;
-  transform: rotate(7deg);
-}
-
-.journal-scrap--bottom {
-  bottom: 96px;
-  right: 14px;
-  width: 58px;
-  height: 44px;
-  transform: rotate(-5deg);
-}
-
 .journal-chapter {
-  position: relative;
-  z-index: 3;
+  position: absolute;
+  top: clamp(26px, 3.2vw, 42px);
+  right: clamp(20px, 2.6vw, 34px);
+  z-index: 5;
   display: block;
   width: fit-content;
-  margin: 0 4px 10px auto;
+  margin: 0;
   padding: 3px 10px;
   border: 2px solid var(--stamp);
   border-radius: 3px;
@@ -1867,7 +2233,7 @@ h2 {
   text-transform: uppercase;
   background: color-mix(in srgb, var(--stamp) 7%, transparent);
   box-shadow: inset 0 0 0 1px rgb(140 59 50 / 22%);
-  transform: rotate(-4deg);
+  transform: rotate(4deg);
 }
 
 .wreck-kicker {
@@ -1883,37 +2249,71 @@ h2 {
   letter-spacing: 2px;
 }
 
+#wreck-screen[data-mode="chapter"] .wreck-kicker {
+  order: 1;
+  margin: 0 0 10px;
+  padding-right: 120px;
+  font-size: 0.62em;
+  letter-spacing: 1.1px;
+  line-height: 1.35;
+}
+
 #wreck-screen[data-mode="chapter"] #wreck-title {
+  order: 2;
+  margin: 0 0 8px;
+  padding-right: 100px;
   color: var(--paper-ink);
-  font-size: 1.7em;
+  font-size: clamp(1.55em, 2.9vw, 2.1em);
   letter-spacing: 1px;
-  line-height: 1.15;
+  line-height: 1.08;
 }
 
 #wreck-screen[data-mode="chapter"] #wreck-cause {
+  order: 3;
+  max-width: 34ch;
+  margin: 0 0 16px;
   color: var(--text-muted);
+  font-size: 0.94em;
   font-style: italic;
+  line-height: 1.35;
 }
 
 #wreck-screen[data-mode="chapter"] .chapter-ledger {
+  position: relative;
+  display: grid;
   gap: 0;
-  margin: 0 0 16px;
-  padding: 6px 10px;
-  border: 1px dashed var(--border-bright);
-  border-radius: 3px;
+  margin: 4px 0 18px;
+  padding: 12px 12px 10px 16px;
+  border: 1px solid var(--border-bright);
+  border-radius: 2px;
   background:
-    linear-gradient(
-      90deg,
-      transparent 0 106px,
-      rgb(140 59 50 / 18%) 106px 107px,
-      transparent 107px
-    ),
-    color-mix(in srgb, var(--panel-sheen) 55%, transparent);
-  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 22%);
+    repeating-linear-gradient(0deg, transparent 0 31px, rgb(138 116 84 / 16%) 31px 32px),
+    color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
+  box-shadow:
+    3px 4px 0 rgb(52 40 28 / 14%),
+    0 8px 16px rgb(0 0 0 / 12%);
+  transform: rotate(0.4deg);
+}
+
+#wreck-screen[data-mode="chapter"] .chapter-ledger::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 24px;
+  width: 58px;
+  height: 17px;
+  border-left: 1px dashed rgb(52 40 28 / 30%);
+  border-right: 1px dashed rgb(52 40 28 / 30%);
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 24%) 0 3px, transparent 3px 8px),
+    color-mix(in srgb, var(--gold) 46%, var(--panel-bg));
+  opacity: 0.86;
+  transform: rotate(-2deg);
+  pointer-events: none;
 }
 
 #wreck-screen[data-mode="chapter"] .chapter-ledger div {
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 108px minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
   padding: 6px 0;
@@ -1924,9 +2324,28 @@ h2 {
   border-bottom: none;
 }
 
+#wreck-screen[data-mode="chapter"] .chapter-ledger dt::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--panel-bg);
+  box-shadow: inset 0 0 0 1px var(--border-bright);
+  vertical-align: 1px;
+}
+
 #wreck-screen[data-mode="chapter"] .wreck-close {
-  border-top: 1px dashed var(--border-bright);
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-bright);
+  border-left: 3px solid var(--stamp);
+  background: color-mix(in srgb, var(--panel-sheen) 52%, transparent);
+  box-shadow: 2px 2px 0 rgb(52 40 28 / 12%);
+  font-size: 0.92em;
   font-style: italic;
+  line-height: 1.4;
 }
 
 #wreck-cause {
@@ -1990,12 +2409,16 @@ h2 {
 #wreck-screen[data-mode="chapter"] .wreck-footer {
   position: sticky;
   bottom: 0;
-  z-index: 1;
-  margin-left: calc((var(--panel-pad) + var(--journal-spine)) * -1);
-  padding-left: calc(var(--panel-pad) + var(--journal-spine));
+  z-index: 3;
+  margin: auto calc(var(--book-page-pad) * -1) calc(var(--book-page-pad) * -1);
+  padding: 12px var(--book-page-pad) var(--book-page-pad);
   border-top: 1px dashed var(--border-bright);
-  border-radius: 0 0 8px 2px;
-  background: var(--panel-bg);
+  border-radius: 0 0 6px 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--panel-bg) 84%, transparent),
+    var(--panel-bg) 34%
+  );
 }
 
 .journal-nav {
@@ -2057,6 +2480,270 @@ h2 {
   outline-offset: 2px;
 }
 
+.scrapbook-leaf {
+  position: absolute;
+  top: var(--book-cover);
+  bottom: var(--book-cover);
+  left: 50%;
+  z-index: 20;
+  display: none;
+  width: calc(50% - var(--book-cover));
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.scrapbook-leaf--next,
+.scrapbook-leaf--prev {
+  display: block;
+}
+
+.scrapbook-leaf-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0 6px 6px 0;
+  background: var(--panel-bg);
+  backface-visibility: hidden;
+  box-shadow: 0 0 18px rgb(0 0 0 / 28%);
+}
+
+.scrapbook-leaf-face--back {
+  border-radius: 6px 0 0 6px;
+  transform: rotateY(180deg);
+}
+
+.scrapbook-leaf-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: linear-gradient(
+    90deg,
+    rgb(52 40 28 / 20%) 0%,
+    transparent 14%,
+    transparent 82%,
+    rgb(0 0 0 / 13%) 100%
+  );
+  pointer-events: none;
+}
+
+.scrapbook-leaf-face--back::after {
+  background: linear-gradient(
+    270deg,
+    rgb(52 40 28 / 20%) 0%,
+    transparent 14%,
+    transparent 82%,
+    rgb(0 0 0 / 13%) 100%
+  );
+}
+
+.scrapbook-leaf .scrapbook-page--clone {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.scrapbook-leaf-spread {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scrapbook-leaf-spread .scrapbook-page--clone {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  #wreck-screen[data-mode="chapter"] {
+    --book-cover: 10px;
+    --book-page-pad: 20px;
+    perspective: 1600px;
+  }
+
+  #wreck-screen[data-mode="chapter"] .wreck-panel {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 560px);
+    min-height: 0;
+  }
+
+  #wreck-screen[data-mode="chapter"] .scrapbook-page--left {
+    border-radius: 6px 6px 0 0;
+    box-shadow:
+      inset 0 -14px 18px -16px rgb(52 40 28 / 50%),
+      0 4px 0 -1px var(--panel-sub-bg),
+      0 7px 0 -2px var(--border-bright);
+  }
+
+  #wreck-screen[data-mode="chapter"] .scrapbook-page--right {
+    border-radius: 0 0 6px 6px;
+    box-shadow:
+      inset 0 14px 18px -16px rgb(52 40 28 / 50%),
+      0 4px 0 -1px var(--panel-sub-bg),
+      0 7px 0 -2px var(--border-bright);
+  }
+
+  #wreck-screen[data-mode="chapter"] .scrapbook-spine {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: 6;
+    grid-column: 1;
+    flex-direction: row;
+    width: auto;
+    height: 20px;
+    margin: -10px 0;
+    padding: 0 12px;
+    background: linear-gradient(
+      180deg,
+      transparent 0,
+      rgb(48 18 14 / 30%) 35%,
+      rgb(48 18 14 / 48%) 50%,
+      rgb(48 18 14 / 30%) 65%,
+      transparent 100%
+    );
+    transform: none;
+    align-self: stretch;
+    pointer-events: none;
+  }
+
+  #wreck-screen[data-mode="chapter"] .scrapbook-spine span {
+    width: 10px;
+    height: 19px;
+  }
+
+  .scrapbook-leaf {
+    top: var(--book-cover);
+    right: var(--book-cover);
+    bottom: var(--book-cover);
+    left: var(--book-cover);
+    width: auto;
+    transform-origin: center top;
+  }
+
+  .scrapbook-leaf-face {
+    border-radius: 6px;
+  }
+
+  .scrapbook-leaf-face--back {
+    transform: rotateX(180deg);
+  }
+
+  .scrapbook-leaf-face::after,
+  .scrapbook-leaf-face--back::after {
+    background: linear-gradient(
+      180deg,
+      rgb(52 40 28 / 16%) 0%,
+      transparent 12%,
+      transparent 84%,
+      rgb(0 0 0 / 12%) 100%
+    );
+  }
+
+  .scrapbook-photo {
+    width: min(78%, 270px);
+  }
+}
+
+@keyframes scrapbook-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scrapbook-turn-next {
+  from {
+    transform: rotateY(0deg);
+  }
+
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes scrapbook-turn-prev {
+  from {
+    transform: rotateY(0deg);
+  }
+
+  to {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes scrapbook-turn-next-stack {
+  from {
+    transform: rotateX(0deg);
+  }
+
+  to {
+    transform: rotateX(-180deg);
+  }
+}
+
+@keyframes scrapbook-turn-prev-stack {
+  from {
+    transform: rotateX(0deg);
+  }
+
+  to {
+    transform: rotateX(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #wreck-screen[data-mode="chapter"] .wreck-panel.scrapbook-enter {
+    animation: scrapbook-enter 280ms cubic-bezier(0.22, 0.75, 0.25, 1) both;
+  }
+
+  .scrapbook-leaf--next {
+    animation: scrapbook-turn-next 560ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+  }
+
+  .scrapbook-leaf--prev {
+    animation: scrapbook-turn-prev 560ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+  }
+
+  @media (max-width: 760px) {
+    .scrapbook-leaf--next {
+      animation-name: scrapbook-turn-next-stack;
+    }
+
+    .scrapbook-leaf--prev {
+      animation-name: scrapbook-turn-prev-stack;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #wreck-screen,
+  #wreck-screen * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @media (max-width: 600px) {
   #wreck-screen {
     padding: 10px;
@@ -2080,13 +2767,14 @@ h2 {
     margin: 0 0 6px auto;
   }
 
-  #wreck-screen[data-mode="chapter"] .wreck-panel {
-    --journal-spine: 10px;
-    padding-left: calc(var(--panel-pad) + var(--journal-spine));
+  #wreck-screen[data-mode="chapter"] {
+    --book-page-pad: 18px;
   }
 
   #wreck-screen[data-mode="chapter"] .chapter-ledger {
-    background: color-mix(in srgb, var(--panel-sheen) 55%, transparent);
+    background:
+      repeating-linear-gradient(0deg, transparent 0 31px, rgb(138 116 84 / 16%) 31px 32px),
+      color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
   }
 
   #wreck-screen[data-mode="chapter"] .chapter-ledger div {
@@ -2099,68 +2787,22 @@ h2 {
     height: 18px;
   }
 
-  .journal-tape--left {
-    left: 22px;
+  #wreck-screen[data-mode="chapter"] .journal-chapter {
+    top: 22px;
+    right: 16px;
+    padding: 2px 8px;
+    font-size: 0.7em;
   }
 
-  .journal-tape--right {
-    right: 18px;
+  #wreck-screen[data-mode="chapter"] .wreck-kicker {
+    padding-right: 98px;
+  }
+
+  #wreck-screen[data-mode="chapter"] #wreck-title {
+    padding-right: 86px;
   }
 }
 
-@keyframes journal-page-enter {
-  from {
-    transform: perspective(900px) translateY(14px) rotate(-1.4deg) scale(0.97);
-  }
-
-  to {
-    transform: none;
-  }
-}
-
-@keyframes journal-page-next {
-  from {
-    transform: perspective(900px) translateX(42px) rotateY(-10deg) rotate(0.9deg);
-  }
-
-  to {
-    transform: none;
-  }
-}
-
-@keyframes journal-page-prev {
-  from {
-    transform: perspective(900px) translateX(-42px) rotateY(10deg) rotate(-0.9deg);
-  }
-
-  to {
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  #wreck-screen[data-mode="chapter"] .wreck-panel.journal-turn-enter {
-    animation: journal-page-enter 280ms cubic-bezier(0.22, 0.75, 0.25, 1) both;
-  }
-
-  #wreck-screen[data-mode="chapter"] .wreck-panel.journal-turn-next {
-    animation: journal-page-next 260ms cubic-bezier(0.22, 0.75, 0.25, 1) both;
-  }
-
-  #wreck-screen[data-mode="chapter"] .wreck-panel.journal-turn-prev {
-    animation: journal-page-prev 260ms cubic-bezier(0.22, 0.75, 0.25, 1) both;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #wreck-screen,
-  #wreck-screen * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
 /* Height compaction applies to chapter rows only at <=600px height. Cut order:
    Difficulty, then Problem, then Realm. Waypoint, Steps resolved, the full
    premise, the full close text and the sticky footer are always kept. Short
@@ -2178,12 +2820,38 @@ h2 {
     margin-bottom: 4px;
   }
 
+  #wreck-screen[data-mode="chapter"] {
+    --book-page-pad: 12px;
+  }
+
+  #wreck-screen[data-mode="chapter"] .wreck-panel {
+    min-height: 0;
+  }
+
+  #wreck-screen[data-mode="chapter"] .scrapbook-spine {
+    height: 14px;
+    margin: -7px 0;
+  }
+
+  #wreck-screen[data-mode="chapter"] .scrapbook-spine span {
+    width: 9px;
+    height: 13px;
+    border-width: 2px;
+  }
+
+  #wreck-screen[data-mode="chapter"] .journal-decor,
+  #wreck-screen[data-mode="chapter"] .scrapbook-page--right::after {
+    display: none;
+  }
+
   #wreck-screen[data-mode="chapter"] #wreck-title {
+    margin-bottom: 4px;
     font-size: 1.35em;
   }
 
-  #wreck-cause {
-    margin-bottom: 10px;
+  #wreck-screen[data-mode="chapter"] #wreck-cause {
+    margin-bottom: 8px;
+    font-size: 0.86em;
   }
 
   .chapter-ledger {
@@ -2213,16 +2881,25 @@ h2 {
   }
 
   #wreck-screen[data-mode="chapter"] .chapter-ledger {
+    margin: 0 0 8px;
     padding: 4px 8px;
-    margin-bottom: 8px;
   }
 
   #wreck-screen[data-mode="chapter"] .chapter-ledger div {
     padding: 4px 0;
   }
 
-  .journal-chapter {
-    margin-bottom: 4px;
+  #wreck-screen[data-mode="chapter"] .wreck-close {
+    margin-bottom: 8px;
+    padding: 6px 8px;
+  }
+
+  #wreck-screen[data-mode="chapter"] .wreck-footer {
+    padding-top: 8px;
+  }
+
+  #wreck-screen[data-mode="chapter"] .journal-chapter {
+    top: 16px;
     padding: 1px 8px;
   }
 

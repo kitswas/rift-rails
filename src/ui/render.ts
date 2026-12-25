@@ -8,6 +8,8 @@ import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
 import { isKnownTrait, traitGlyph, traitLabel } from "../game/requests";
 import type { JournalPage } from "../game/requests";
+import { createScrapbook } from "./scrapbook";
+import type { JournalDirection, ScrapbookModule } from "./scrapbook";
 import { renderShopEntry } from "./shopEntry";
 
 /** Content slices the renderer reads; main.ts passes them from the content graph. */
@@ -48,6 +50,7 @@ export interface RenderModule {
     pageIndex: number,
     totalPages: number,
     difficulty: Pick<DifficultyModule, "label">,
+    direction?: JournalDirection,
   ): void;
   renderBrief(s: SaveState, deps?: RenderDeps): void;
   renderVitals(s: SaveState, travel: ActionQuote, maxEnergy: number, deps?: RenderDeps): void;
@@ -64,6 +67,7 @@ export function createRender(content: RenderContent): RenderModule {
   const config = content.config;
   const yardItems = Object.values(content.yard);
   const lookup = (name: string) => yardItems.find((item) => item.name === name);
+  let scrapbook: ScrapbookModule | null = null;
 
   /** One resolved number from a quote; a missing field is a producer bug. */
   function costOf(quote: ActionQuote, res: "fuel" | "energy" | "hull" | "flux"): number {
@@ -157,88 +161,15 @@ export function createRender(content: RenderContent): RenderModule {
     pageIndex: number,
     totalPages: number,
     difficulty: Pick<DifficultyModule, "label">,
+    direction: JournalDirection = "enter",
   ): void {
-    const set = (key: string, v: string) => {
-      const e = el(key);
-      if (e) e.textContent = v;
-    };
     syncSummaryShell("chapter");
     const stamp = el("wreckStamp");
     if (stamp) stamp.hidden = true;
-    set("wreckTitle", text.journalTitle);
-    if (!page) {
-      set("wreckCause", text.journalEmpty);
-      const chapterStamp = el("journalChapter");
-      if (chapterStamp) {
-        chapterStamp.textContent = "";
-        chapterStamp.hidden = true;
-      }
-      const emptyLedger = el("chapterLedger");
-      if (emptyLedger) {
-        emptyLedger.replaceChildren();
-        emptyLedger.hidden = true;
-      }
-      set("chapterClose", text.journalEmptyHint);
-      const emptyClose = el("chapterClose");
-      if (emptyClose) emptyClose.hidden = false;
-      const emptyNav = el("journalNav");
-      if (emptyNav) emptyNav.hidden = true;
-      set("btnNewVoyage", text.btnChapterContinue);
-      return;
-    }
-    const waypoint = text.formatSectorWaypoint(page.waypoint);
-    set("wreckCause", text.formatChapterPremise(page.realm, waypoint));
-    set("journalChapter", text.formatJournalChapter(page.chapter));
-    const ledger = el("chapterLedger");
-    if (ledger) {
-      ledger.replaceChildren();
-      const rows: Array<{ row: string; label: string; value: string }> = [
-        { row: "waypoint", label: text.journalRowWaypoint, value: waypoint },
-        {
-          row: "problem",
-          label: text.journalRowProblem,
-          value: text.formatProblemTag(page.problemTag),
-        },
-        {
-          row: "steps",
-          label: text.journalRowSteps,
-          value: text.formatJournalSteps(page.stepsResolved, page.stepsTotal),
-        },
-        { row: "realm", label: text.journalRowRealm, value: page.realm || text.noneState },
-        {
-          row: "difficulty",
-          label: text.journalRowDifficulty,
-          value: difficulty.label(page.difficulty),
-        },
-      ];
-      for (const item of rows) {
-        const wrap = document.createElement("div");
-        wrap.dataset.row = item.row;
-        const dt = document.createElement("dt");
-        dt.textContent = item.label;
-        const dd = document.createElement("dd");
-        dd.textContent = item.value;
-        wrap.append(dt, dd);
-        ledger.append(wrap);
-      }
-    }
-    set("chapterClose", page.resolved ? text.chapterCloseResolved : text.chapterCloseUnresolved);
-    const closeLine = el("chapterClose");
-    if (closeLine) closeLine.hidden = false;
-    set("btnNewVoyage", text.btnChapterContinue);
-    const prev = el("journalPrev") as HTMLButtonElement | null;
-    if (prev) {
-      prev.textContent = text.journalPrev;
-      prev.disabled = pageIndex <= 0;
-    }
-    const next = el("journalNext") as HTMLButtonElement | null;
-    if (next) {
-      next.textContent = text.journalNext;
-      next.disabled = pageIndex >= totalPages - 1;
-    }
-    set("journalPage", text.formatJournalPage(pageIndex + 1, totalPages));
-    const nav = el("journalNav");
-    if (nav) nav.setAttribute("aria-label", text.journalNavLabel);
+    const root = el("wreckPanel");
+    if (!root) return;
+    scrapbook ??= createScrapbook(root, content);
+    scrapbook.render(page, pageIndex, totalPages, difficulty, direction);
   }
 
   /**

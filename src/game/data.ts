@@ -127,6 +127,7 @@ export function buildGameData(overrides?: {
     ids: {
       startScreen: "start-screen",
       wreckScreen: "wreck-screen",
+      wreckPanel: "wreck-panel",
       wreckTitle: "wreck-title",
       wreckCause: "wreck-cause",
       wreckWaypoint: "wreck-waypoint",

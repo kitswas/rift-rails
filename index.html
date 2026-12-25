@@ -560,76 +560,110 @@
       aria-describedby="wreck-cause"
       hidden
     >
-      <div class="wreck-panel">
-        <p class="wreck-kicker" id="wreck-kicker">
-          AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED
-        </p>
-        <!-- Journal page dressing: hidden in wreck mode; decorative except the chapter stamp. -->
-        <div id="journal-decor" class="journal-decor" aria-hidden="true" hidden>
-          <span class="journal-tape journal-tape--left"></span>
-          <span class="journal-tape journal-tape--right"></span>
-          <span class="journal-binding"></span>
-          <span class="journal-scrap journal-scrap--top"></span>
-          <span class="journal-scrap journal-scrap--bottom"></span>
+      <div class="wreck-panel" id="wreck-panel">
+        <div class="scrapbook-page scrapbook-page--left" id="journal-page-left">
+          <!-- Journal dressing: hidden in wreck mode; decorative except the chapter stamp. -->
+          <div id="journal-decor" class="journal-decor" aria-hidden="true" hidden>
+            <span class="journal-tape journal-tape--left"></span>
+            <span class="journal-tape journal-tape--right"></span>
+            <figure class="scrapbook-photo">
+              <span class="scrapbook-photo-tape" aria-hidden="true"></span>
+              <span class="scrapbook-diorama">
+                <span class="diorama-sun"></span>
+                <span class="diorama-ridge diorama-ridge--far"></span>
+                <span class="diorama-ridge diorama-ridge--near"></span>
+                <span class="diorama-track"></span>
+                <span class="diorama-train"></span>
+              </span>
+              <figcaption class="scrapbook-photo-caption">
+                <span data-journal-photo-realm></span>
+                <span data-journal-photo-waypoint></span>
+              </figcaption>
+            </figure>
+            <span class="scrapbook-ticket" data-journal-ticket>
+              <span class="scrapbook-ticket-punch" aria-hidden="true"></span>
+              <span class="scrapbook-ticket-row">
+                <span data-journal-ticket-chapter></span>
+                <span data-journal-ticket-waypoint></span>
+              </span>
+              <span class="scrapbook-ticket-rule" aria-hidden="true"></span>
+              <span class="scrapbook-ticket-mark" aria-hidden="true">✦</span>
+            </span>
+            <span class="scrapbook-corner-fold" aria-hidden="true"></span>
+          </div>
+          <p class="wreck-kicker" id="wreck-kicker">
+            AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED
+          </p>
+          <!-- Chapter stamp is real content (announced), not decorative dressing. -->
+          <span id="journal-chapter" class="journal-chapter" hidden></span>
+          <!-- NEW BEST stamp, shown only when this voyage set a new best. -->
+          <p id="wreck-stamp" class="wreck-stamp" hidden>NEW BEST</p>
+          <h1 id="wreck-title"></h1>
+          <p id="wreck-cause"></p>
         </div>
-        <!-- Chapter stamp is real content (announced), not decorative dressing. -->
-        <span id="journal-chapter" class="journal-chapter" hidden></span>
-        <!-- NEW BEST stamp, shown only when this voyage set a new best. -->
-        <p id="wreck-stamp" class="wreck-stamp" hidden>NEW BEST</p>
-        <h1 id="wreck-title"></h1>
-        <p id="wreck-cause"></p>
-        <dl class="wreck-ledger" id="wreck-ledger">
-          <div>
-            <dt>Waypoint</dt>
-            <dd id="wreck-waypoint"></dd>
+        <div class="scrapbook-spine" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="scrapbook-page scrapbook-page--right" id="journal-page-right">
+          <dl class="wreck-ledger" id="wreck-ledger">
+            <div>
+              <dt>Waypoint</dt>
+              <dd id="wreck-waypoint"></dd>
+            </div>
+            <!-- Realm, difficulty, split resources, and record rows. -->
+            <div>
+              <dt>Realm</dt>
+              <dd id="wreck-realm"></dd>
+            </div>
+            <div>
+              <dt>Difficulty</dt>
+              <dd id="wreck-difficulty"></dd>
+            </div>
+            <div>
+              <dt>Build</dt>
+              <dd id="wreck-build"></dd>
+            </div>
+            <div>
+              <dt>Hull</dt>
+              <dd id="wreck-hull"></dd>
+            </div>
+            <div>
+              <dt>Fuel</dt>
+              <dd id="wreck-fuel"></dd>
+            </div>
+            <div>
+              <dt>Flux</dt>
+              <dd id="wreck-flux"></dd>
+            </div>
+            <div>
+              <dt>Rep</dt>
+              <dd id="wreck-rep"></dd>
+            </div>
+            <div id="wreck-best-row" hidden>
+              <dt>Best</dt>
+              <dd id="wreck-best"></dd>
+            </div>
+            <div>
+              <dt>Voyages</dt>
+              <dd id="wreck-voyages"></dd>
+            </div>
+          </dl>
+          <dl class="chapter-ledger" id="chapter-ledger" hidden></dl>
+          <p id="chapter-close" class="wreck-close" hidden></p>
+          <div class="wreck-footer">
+            <nav id="journal-nav" class="journal-nav" aria-label="Journal pages" hidden>
+              <button id="journal-prev" type="button"></button>
+              <span
+                id="journal-page"
+                class="journal-page"
+                aria-live="polite"
+                aria-atomic="true"
+              ></span>
+              <button id="journal-next" type="button"></button>
+            </nav>
+            <button id="btn-new-voyage" class="btn-start" type="button"></button>
           </div>
-          <!-- Realm, difficulty, split resources, and record rows. -->
-          <div>
-            <dt>Realm</dt>
-            <dd id="wreck-realm"></dd>
-          </div>
-          <div>
-            <dt>Difficulty</dt>
-            <dd id="wreck-difficulty"></dd>
-          </div>
-          <div>
-            <dt>Build</dt>
-            <dd id="wreck-build"></dd>
-          </div>
-          <div>
-            <dt>Hull</dt>
-            <dd id="wreck-hull"></dd>
-          </div>
-          <div>
-            <dt>Fuel</dt>
-            <dd id="wreck-fuel"></dd>
-          </div>
-          <div>
-            <dt>Flux</dt>
-            <dd id="wreck-flux"></dd>
-          </div>
-          <div>
-            <dt>Rep</dt>
-            <dd id="wreck-rep"></dd>
-          </div>
-          <div id="wreck-best-row" hidden>
-            <dt>Best</dt>
-            <dd id="wreck-best"></dd>
-          </div>
-          <div>
-            <dt>Voyages</dt>
-            <dd id="wreck-voyages"></dd>
-          </div>
-        </dl>
-        <dl class="chapter-ledger" id="chapter-ledger" hidden></dl>
-        <p id="chapter-close" class="wreck-close" hidden></p>
-        <div class="wreck-footer">
-          <nav id="journal-nav" class="journal-nav" aria-label="Journal pages" hidden>
-            <button id="journal-prev" type="button"></button>
-            <span id="journal-page" class="journal-page" aria-live="polite" aria-atomic="true"></span>
-            <button id="journal-next" type="button"></button>
-          </nav>
-          <button id="btn-new-voyage" class="btn-start" type="button"></button>
         </div>
       </div>
     </section>

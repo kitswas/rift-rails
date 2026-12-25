@@ -399,7 +399,6 @@ let pendingChapterSummary: { summary: ChapterSummary; page: JournalPage | undefi
 let journalPages: JournalPage[] = [];
 let journalIndex = 0;
 const pendingStoryEvents: Array<{ event: StoryEvent; payload: unknown }> = [];
-const JOURNAL_TURN_CLASSES = ["journal-turn-enter", "journal-turn-next", "journal-turn-prev"];
 
 function chapterFocusTarget(): HTMLElement | null {
   const previous = chapterReturnFocus;
@@ -448,16 +447,10 @@ function sameJournalPage(a: JournalPage, b: JournalPage): boolean {
   );
 }
 
-/** Render the open page and restart its directional page-turn animation. */
+/** Render the open page; the scrapbook component owns its directional turn. */
 function renderJournalPage(direction: "enter" | "next" | "prev"): void {
   const page = journalPages[journalIndex] ?? null;
-  renderJournal(page, page ? journalIndex : 0, journalPages.length, difficulty);
-  const panel = document.querySelector<HTMLElement>("#wreck-screen .wreck-panel");
-  if (!panel) return;
-  panel.classList.remove(...JOURNAL_TURN_CLASSES);
-  // Reading layout restarts the keyframes when the direction stays the same.
-  void panel.offsetWidth;
-  panel.classList.add(`journal-turn-${direction}`);
+  renderJournal(page, page ? journalIndex : 0, journalPages.length, difficulty, direction);
 }
 
 function openJournal(pages: JournalPage[], index: number): void {
@@ -498,10 +491,7 @@ function closeChapterSummary(): void {
   journalPages = [];
   journalIndex = 0;
   const screen = el("wreck-screen");
-  if (screen) {
-    screen.hidden = true;
-    screen.querySelector<HTMLElement>(".wreck-panel")?.classList.remove(...JOURNAL_TURN_CLASSES);
-  }
+  if (screen) screen.hidden = true;
   el("game-container")?.removeAttribute("inert");
   syncJournalButton();
   // A summary that arrived while this journal was open (e.g. manually opened

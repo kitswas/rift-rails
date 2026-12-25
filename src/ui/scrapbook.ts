@@ -1,0 +1,280 @@
+// Scrapbook UI component: renders chapter journal spreads and owns the 3D
+// page-leaf turn. main.ts owns state/navigation; this module owns presentation.
+import type { DifficultyModule } from "../game/difficulty";
+import type { JournalPage } from "../game/requests";
+import type { DeepReadonly, GameData } from "../game/types";
+
+export type JournalDirection = "enter" | "next" | "prev";
+
+export type ScrapbookContent = DeepReadonly<Pick<GameData, "dom" | "text">>;
+
+export interface ScrapbookModule {
+  render(
+    page: JournalPage | null,
+    pageIndex: number,
+    totalPages: number,
+    difficulty: Pick<DifficultyModule, "label">,
+    direction?: JournalDirection,
+  ): void;
+}
+
+const ENTER_CLASS = "scrapbook-enter";
+const LEAF_FALLBACK_MS = 800;
+
+export function createScrapbook(root: HTMLElement, content: ScrapbookContent): ScrapbookModule {
+  const ids = content.dom.ids;
+  const text = content.text;
+  const leftPage = root.querySelector<HTMLElement>(".scrapbook-page--left");
+  const rightPage = root.querySelector<HTMLElement>(".scrapbook-page--right");
+  let rendered = false;
+  let hadPage = false;
+  let currentLeaf: HTMLElement | null = null;
+  let leafTimer: ReturnType<typeof window.setTimeout> | undefined;
+
+  function byId<E extends HTMLElement>(key: string): E | null {
+    const id = ids[key];
+    return id ? root.querySelector<E>(`#${id}`) : null;
+  }
+
+  function setText(key: string, value: string): void {
+    const node = byId(key);
+    if (node) node.textContent = value;
+  }
+
+  function decorField(selector: string, value: string): void {
+    const node = root.querySelector<HTMLElement>(selector);
+    if (node) node.textContent = value;
+  }
+
+  function motionAllowed(): boolean {
+    return (
+      typeof window.matchMedia !== "function" ||
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  function stackedLayout(): boolean {
+    return (
+      typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches
+    );
+  }
+
+  /** Clone one live page for the turning leaf, safely inert and id-free. */
+  function cloneLeafPage(page: HTMLElement): HTMLElement {
+    const clone = page.cloneNode(true) as HTMLElement;
+    clone.removeAttribute("id");
+    clone.setAttribute("aria-hidden", "true");
+    clone.setAttribute("inert", "");
+    clone.classList.add("scrapbook-page--clone");
+    for (const node of clone.querySelectorAll<HTMLElement>("[id]")) node.removeAttribute("id");
+    for (const control of clone.querySelectorAll<HTMLButtonElement>("button")) {
+      control.disabled = true;
+      control.tabIndex = -1;
+    }
+    for (const link of clone.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+      link.tabIndex = -1;
+    }
+    return clone;
+  }
+
+  function removeLeaf(leaf: HTMLElement): void {
+    if (currentLeaf !== leaf) return;
+    if (leafTimer !== undefined) {
+      window.clearTimeout(leafTimer);
+      leafTimer = undefined;
+    }
+    leaf.remove();
+    currentLeaf = null;
+  }
+
+  function clearLeaf(): void {
+    if (currentLeaf) removeLeaf(currentLeaf);
+  }
+
+  function playTurn(
+    direction: "next" | "prev",
+    oldLeft: HTMLElement,
+    oldRight: HTMLElement,
+    newLeft: HTMLElement,
+    newRight: HTMLElement,
+  ): void {
+    clearLeaf();
+    if (!motionAllowed()) return;
+
+    const leaf = document.createElement("div");
+    leaf.className = `scrapbook-leaf scrapbook-leaf--${direction}`;
+    leaf.setAttribute("aria-hidden", "true");
+    const front = document.createElement("div");
+    front.className = "scrapbook-leaf-face scrapbook-leaf-face--front";
+    const back = document.createElement("div");
+    back.className = "scrapbook-leaf-face scrapbook-leaf-face--back";
+    if (stackedLayout()) {
+      // Stacked mobile album: flip the whole vertical spread from the top edge.
+      const frontSpread = document.createElement("div");
+      frontSpread.className = "scrapbook-leaf-spread";
+      frontSpread.append(oldLeft, oldRight);
+      const backSpread = document.createElement("div");
+      backSpread.className = "scrapbook-leaf-spread";
+      backSpread.append(cloneLeafPage(newLeft), cloneLeafPage(newRight));
+      front.append(frontSpread);
+      back.append(backSpread);
+    } else if (direction === "next") {
+      // The outgoing right page turns over the spine; its back is the new left page.
+      front.append(oldRight);
+      back.append(cloneLeafPage(newLeft));
+    } else {
+      // The outgoing left page turns back to the right; its back is the new right page.
+      front.append(oldLeft);
+      back.append(cloneLeafPage(newRight));
+    }
+    leaf.append(front, back);
+    root.append(leaf);
+    currentLeaf = leaf;
+    leaf.addEventListener("animationend", (event) => {
+      if (event.target === leaf) removeLeaf(leaf);
+    });
+    leaf.addEventListener("animationcancel", () => removeLeaf(leaf));
+    leafTimer = window.setTimeout(() => removeLeaf(leaf), LEAF_FALLBACK_MS);
+  }
+
+  function renderEmpty(): void {
+    root.dataset.journalView = "empty";
+    setText("wreckTitle", text.journalTitle);
+    setText("wreckCause", text.journalEmpty);
+    setText("journalChapter", "");
+    const chapter = byId("journalChapter");
+    if (chapter) chapter.hidden = true;
+    const ledger = byId("chapterLedger");
+    if (ledger) {
+      ledger.replaceChildren();
+      ledger.hidden = true;
+    }
+    setText("chapterClose", text.journalEmptyHint);
+    const close = byId("chapterClose");
+    if (close) close.hidden = false;
+    const nav = byId("journalNav");
+    if (nav) nav.hidden = true;
+    const prev = byId<HTMLButtonElement>("journalPrev");
+    if (prev) prev.disabled = true;
+    const next = byId<HTMLButtonElement>("journalNext");
+    if (next) next.disabled = true;
+    setText("journalPage", "");
+    setText("btnNewVoyage", text.btnChapterContinue);
+    const ticket = root.querySelector<HTMLElement>("[data-journal-ticket]");
+    if (ticket) ticket.hidden = true;
+    decorField("[data-journal-photo-realm]", "");
+    decorField("[data-journal-photo-waypoint]", "");
+  }
+
+  function renderPage(
+    page: JournalPage,
+    pageIndex: number,
+    totalPages: number,
+    difficulty: Pick<DifficultyModule, "label">,
+  ): void {
+    root.dataset.journalView = "page";
+    const waypoint = text.formatSectorWaypoint(page.waypoint);
+    setText("wreckTitle", text.journalTitle);
+    setText("wreckCause", text.formatChapterPremise(page.realm, waypoint));
+    setText("journalChapter", text.formatJournalChapter(page.chapter));
+    const chapter = byId("journalChapter");
+    if (chapter) chapter.hidden = false;
+
+    const ledger = byId("chapterLedger");
+    if (ledger) {
+      ledger.replaceChildren();
+      ledger.hidden = false;
+      const rows: Array<{ row: string; label: string; value: string }> = [
+        { row: "waypoint", label: text.journalRowWaypoint, value: waypoint },
+        {
+          row: "problem",
+          label: text.journalRowProblem,
+          value: text.formatProblemTag(page.problemTag),
+        },
+        {
+          row: "steps",
+          label: text.journalRowSteps,
+          value: text.formatJournalSteps(page.stepsResolved, page.stepsTotal),
+        },
+        { row: "realm", label: text.journalRowRealm, value: page.realm || text.noneState },
+        {
+          row: "difficulty",
+          label: text.journalRowDifficulty,
+          value: difficulty.label(page.difficulty),
+        },
+      ];
+      for (const item of rows) {
+        const wrap = document.createElement("div");
+        wrap.dataset.row = item.row;
+        const dt = document.createElement("dt");
+        dt.textContent = item.label;
+        const dd = document.createElement("dd");
+        dd.textContent = item.value;
+        wrap.append(dt, dd);
+        ledger.append(wrap);
+      }
+    }
+
+    setText(
+      "chapterClose",
+      page.resolved ? text.chapterCloseResolved : text.chapterCloseUnresolved,
+    );
+    const close = byId("chapterClose");
+    if (close) close.hidden = false;
+    setText("btnNewVoyage", text.btnChapterContinue);
+
+    const prev = byId<HTMLButtonElement>("journalPrev");
+    if (prev) {
+      prev.textContent = text.journalPrev;
+      prev.disabled = pageIndex <= 0;
+    }
+    const next = byId<HTMLButtonElement>("journalNext");
+    if (next) {
+      next.textContent = text.journalNext;
+      next.disabled = pageIndex >= totalPages - 1;
+    }
+    setText("journalPage", text.formatJournalPage(pageIndex + 1, totalPages));
+    const nav = byId("journalNav");
+    if (nav) {
+      nav.hidden = false;
+      nav.setAttribute("aria-label", text.journalNavLabel);
+    }
+
+    const ticket = root.querySelector<HTMLElement>("[data-journal-ticket]");
+    if (ticket) ticket.hidden = false;
+    decorField("[data-journal-photo-realm]", page.realm || text.noneState);
+    decorField("[data-journal-photo-waypoint]", waypoint);
+    decorField("[data-journal-ticket-chapter]", text.formatJournalChapter(page.chapter));
+    decorField("[data-journal-ticket-waypoint]", waypoint);
+  }
+
+  return {
+    render(page, pageIndex, totalPages, difficulty, direction = "enter") {
+      clearLeaf();
+      const canTurn = rendered && hadPage && page !== null && leftPage && rightPage;
+      const oldLeft = canTurn ? cloneLeafPage(leftPage) : null;
+      const oldRight = canTurn ? cloneLeafPage(rightPage) : null;
+
+      root.classList.remove(ENTER_CLASS);
+      if (page) renderPage(page, pageIndex, totalPages, difficulty);
+      else renderEmpty();
+
+      rendered = true;
+      hadPage = page !== null;
+
+      if (canTurn && oldLeft && oldRight && leftPage && rightPage && motionAllowed()) {
+        if (direction === "next" || direction === "prev") {
+          // Force layout before mounting the leaf so every turn restarts cleanly.
+          void root.offsetWidth;
+          playTurn(direction, oldLeft, oldRight, leftPage, rightPage);
+          return;
+        }
+      }
+
+      if (direction === "enter" && motionAllowed()) {
+        void root.offsetWidth;
+        root.classList.add(ENTER_CLASS);
+      }
+    },
+  };
+}
