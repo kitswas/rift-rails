@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyBurnerOffer, isBurnerFeedKind, resolveBurnerOffers } from "../src/game/burner";
 import type { BurnerContext } from "../src/game/burner";
+import { ConduitDeck } from "../src/game/conduit";
 import { DifficultyModule } from "../src/game/difficulty";
 import type { GameConfig } from "../src/game/types";
 import { createInitialState } from "../src/game/voyage";
+import { Voyage } from "../src/game/voyage";
 import { TEST_CONTENT } from "./helpers/content";
 import { contentRegistry } from "./helpers/contentRegistry";
 
@@ -166,6 +168,77 @@ describe("applyBurnerOffer", () => {
     expect(carriageState.hull).toBe(10);
     expect(carriageState.carriage).toBe("None");
     expect(carriageState.fuel).toBe(1 + carriageOffer.fuel);
+  });
+});
+
+describe("Voyage.feedBurner phase and tutorial gates", () => {
+  function makeVoyage(): Voyage {
+    const difficulty = new DifficultyModule({
+      presets: TEST_CONTENT.difficulties,
+      config: CONFIG,
+      baselineSectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+    });
+    const conduit = new ConduitDeck({
+      runway: TEST_CONTENT.runway,
+      sectorPoolCounts: TEST_CONTENT.sectorPoolCounts,
+      waypointHubInterval: CONFIG.WAYPOINT_HUB_INTERVAL,
+      adjectives: TEST_CONTENT.procedural.adjectives,
+      nouns: TEST_CONTENT.procedural.nouns,
+      random: () => 0.5,
+    });
+    conduit.init();
+    const voyage = new Voyage(contentRegistry(), CONFIG, conduit, difficulty, undefined, {
+      random: () => 0.5,
+    });
+    voyage.resetState();
+    voyage.state.hull = CONFIG.MAX_HULL;
+    voyage.state.fuel = 0;
+    return voyage;
+  }
+
+  it("feeds in IDLE and ENCOUNTER", () => {
+    for (const phase of ["IDLE", "ENCOUNTER"]) {
+      const voyage = makeVoyage();
+      voyage.state.phase = phase;
+      const fed = voyage.feedBurner("plating");
+      expect(fed?.kind).toBe("plating");
+      expect(voyage.state.fuel).toBe(CONFIG.BURNER_PLATING_FUEL);
+      expect(voyage.state.hull).toBe(CONFIG.MAX_HULL - CONFIG.BURNER_PLATING_HULL_COST);
+    }
+  });
+
+  it("refuses every phase outside IDLE/ENCOUNTER", () => {
+    for (const phase of [
+      "START",
+      "NAVIGATING",
+      "JUMPING",
+      "DIALOGUE",
+      "DEAD",
+      "STRANDED",
+      "YARD_ROOT",
+      "YARD_CATEGORY",
+      "MISSION_BOARD",
+    ]) {
+      const voyage = makeVoyage();
+      voyage.state.phase = phase;
+      voyage.state.module = "Astrolabe";
+      expect(voyage.feedBurner("plating")).toBeNull();
+      expect(voyage.feedBurner("module")).toBeNull();
+      expect(voyage.state.fuel).toBe(0);
+      expect(voyage.state.hull).toBe(CONFIG.MAX_HULL);
+      expect(voyage.state.module).toBe("Astrolabe");
+    }
+  });
+
+  it("refuses feeds while the standalone tutorial is in progress", () => {
+    const voyage = makeVoyage();
+    voyage.state.phase = "IDLE";
+    voyage.state.module = "Astrolabe";
+    voyage.state.tutorialInProgress = true;
+    expect(voyage.feedBurner("plating")).toBeNull();
+    expect(voyage.feedBurner("module")).toBeNull();
+    expect(voyage.state.fuel).toBe(0);
+    expect(voyage.state.module).toBe("Astrolabe");
   });
 });
 

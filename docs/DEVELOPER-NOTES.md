@@ -117,7 +117,8 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   d1 on Standard, d2 on Survival (expert d3 on Survival is a ceiling check
   only). On 2026-12-12 the maintainer adopted Model B whole-voyage levers,
   ruled that no preset starts wounded, and dropped Iron Rail. Every
-  `startHull` override is gone. Final calibration, 1000 runs seed 1:
+  `startHull` override is gone. Final calibration (pre-Burner, 2026-12-12;
+  superseded by Burner recalibration below), 1000 runs seed 1:
   Casual d0 19/49.1%, Standard d1 19/49.0%, Survival d2 20/50.0%.
   `TRAVEL_BASE_FUEL_COST` 2→3 was the smallest single config change that
   put Standard on target. Casual keeps hunt 0.19, Hub -1 and the 4/3/2
@@ -125,7 +126,8 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   Hub +2. Status: user-explicit target 2026-12-10.
 - **Burner overhaul.** 2026-12-25 replaced Desperate Measure with the Burner:
   Hull plating remains the direct Hull→Fuel feed, and an installed Module or
-  Carriage can also be fed to the Burner for Fuel. Status: user-explicit.
+  Carriage can also be fed to the Burner for Fuel. Feeding runs only in
+  IDLE/ENCOUNTER and never during the guided tutorial. Status: user-explicit.
 - **Burner recalibration.** 2026-12-25, after the Burner merge: matched cells
   re-measured at 1000 runs seed 1 as Casual d0 19/49.1%, Standard d1
   19/43.7%, Survival d2 19/49.5%. Standard gained `huntWinRateDelta` 0.11

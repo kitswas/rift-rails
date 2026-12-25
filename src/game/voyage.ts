@@ -544,6 +544,11 @@ export class Voyage {
 
   /** Feed one available Burner offer; returns the applied offer or null. */
   feedBurner(kind: BurnerFeedKind): BurnerOffer | null {
+    // Same play phases where a Rift Jump can be initiated: no feeding mid-jump,
+    // mid-dialogue, in a terminal state, inside depot/board menus, or in the
+    // guided tutorial (it could burn a tutorial-critical part).
+    if (this.state.tutorialInProgress) return null;
+    if (this.state.phase !== "IDLE" && this.state.phase !== "ENCOUNTER") return null;
     const offer = this.getBurnerOffers().find((candidate) => candidate.kind === kind);
     if (!offer) return null;
     applyBurnerOffer(this.state, offer);

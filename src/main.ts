@@ -549,7 +549,9 @@ const syncUI = (): void => {
         allowed: perms.explore,
       }),
       travel,
-      burner: voyage.getBurnerOffers(),
+      // Same gate the old Desperate Measure used: travel-permitted phases only,
+      // and never during the guided tutorial.
+      burner: perms.travel && !s.tutorialInProgress ? voyage.getBurnerOffers() : [],
     },
     nodeDeps,
   );
