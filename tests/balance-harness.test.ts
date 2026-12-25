@@ -7,6 +7,7 @@ import {
   LookaheadPolicy,
   RequestAwarePolicy,
   ScriptedPolicy,
+  pickBurn,
   scoreResources,
 } from "../scripts/balance/policies";
 import {
@@ -257,6 +258,46 @@ describe("balance harness", () => {
     expect(driver.snapshot().fuel).toBeGreaterThan(
       before.fuel + CONTENT.config.BURNER_PLATING_FUEL,
     );
+  });
+
+  it("orders Burner feeds plating-first by default and parts-first on request", () => {
+    const driver = new BalanceDriver({
+      content: CONTENT,
+      seed: 1,
+      initialFuel: 0,
+      initialYard: "astro",
+    });
+    driver.voyage.state.hull = 20;
+    expect(driver.snapshot().module).toBe("Astrolabe");
+    const burns = driver.legalActions().filter((action) => action.kind === "burn");
+    expect(burns).toEqual([
+      { kind: "burn", feed: "plating" },
+      { kind: "burn", feed: "module" },
+    ]);
+
+    expect(pickBurn(burns)).toEqual({ kind: "burn", feed: "plating" });
+    expect(pickBurn(burns, "plating")).toEqual({ kind: "burn", feed: "plating" });
+    expect(pickBurn(burns, "parts")).toEqual({ kind: "burn", feed: "module" });
+    expect(
+      pickBurn(
+        [
+          { kind: "burn", feed: "carriage" },
+          { kind: "burn", feed: "plating" },
+        ],
+        "parts",
+      ),
+    ).toEqual({ kind: "burn", feed: "carriage" });
+
+    for (const make of [
+      (burnOrder: "plating" | "parts" = "plating") => new ScriptedPolicy({ burnOrder }),
+      (burnOrder: "plating" | "parts" = "plating") => new CompetentPolicy({ burnOrder }),
+      (burnOrder: "plating" | "parts" = "plating") => new LookaheadPolicy({ depth: 0, burnOrder }),
+      (burnOrder: "plating" | "parts" = "plating") =>
+        new RequestAwarePolicy({ depth: 0, burnOrder }),
+    ]) {
+      expect(make().choose(burns, driver)).toEqual({ kind: "burn", feed: "plating" });
+      expect(make("parts").choose(burns, driver)).toEqual({ kind: "burn", feed: "module" });
+    }
   });
 
   it("request-aware policy skips a match that threatens the critical Hull band", () => {
