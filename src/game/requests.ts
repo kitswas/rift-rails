@@ -9,7 +9,7 @@
 // This module picks among what it is handed, guaranteeing the drawn target is
 // in that viable set whenever the set is non-empty. When viableActions is
 // explicitly provided and empty, arrive returns null (no disabled Brief).
-import type { ActionId, NodeId, SaveState } from "./types";
+import type { ActionId, DifficultyId, NodeId, SaveState } from "./types";
 import { MAX_CHAPTER_STEPS, MAX_REQUEST_TAG_CHARS } from "./policy";
 
 export type RequestStatus = "open" | "resolved";
@@ -46,6 +46,19 @@ export interface ChapterSummary {
   stepsResolved: number;
   lastNodeId: NodeId | null;
   lastTrait: string | null;
+}
+
+/** One closed chapter as an immutable scrapbook page in the Voyage Journal. */
+export interface JournalPage {
+  chapter: number;
+  waypoint: number;
+  realm: string;
+  difficulty: DifficultyId;
+  problemTag: string;
+  stepsTotal: number;
+  stepsResolved: number;
+  lastTrait: string | null;
+  resolved: boolean;
 }
 
 /** Data-only narrative attachment keyed by trait/problem tags; no prose here. */

@@ -1,4 +1,4 @@
-import type { ChapterState, RealmRequest } from "./requests";
+import type { ChapterState, JournalPage, RealmRequest } from "./requests";
 
 // Open plugin ids: baseline strings remain usable, plugins can add more.
 export type DimId = string;
@@ -156,6 +156,8 @@ export interface SaveState {
   realmRequest: RealmRequest | null;
   /** Open Hub-to-Hub chapter; null before the first draw and after Hub close. */
   chapter: ChapterState | null;
+  /** Closed chapters turned into scrapbook pages; persists per Voyage. */
+  journal: JournalPage[];
 }
 
 export interface SerializedVoyage {
@@ -185,6 +187,8 @@ export interface SerializedVoyage {
   realmRequest?: RealmRequest | null;
   /** Optional: old archives omit it and restore to null (see voyageSave). */
   chapter?: ChapterState | null;
+  /** Optional: old archives omit it and restore to [] (see voyageSave). */
+  journal?: JournalPage[];
 }
 
 export interface StoryProgress {
@@ -417,8 +421,15 @@ export interface TextStrings {
   formatBriefProblem: (problem: string) => string;
   briefStepLabel: string;
   briefResolvedLabel: string;
-  chapterTitle: string;
-  chapterKicker: string;
+  journalTitle: string;
+  journalKicker: string;
+  formatJournalChapter: (n: number) => string;
+  formatJournalPage: (n: number, total: number) => string;
+  journalPrev: string;
+  journalNext: string;
+  journalOpen: string;
+  journalNavLabel: string;
+  formatProblemTag: (tag: string) => string;
   btnChapterContinue: string;
   formatChapterPremise: (realm: string, waypoint: string) => string;
   chapterCloseResolved: string;

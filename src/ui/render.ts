@@ -6,7 +6,7 @@ import type { DeepReadonly, GameData, SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
 import { traitGlyph, traitLabel } from "../game/requests";
-import type { ChapterSummary } from "../game/requests";
+import type { JournalPage } from "../game/requests";
 import { renderShopEntry } from "./shopEntry";
 
 /** Content slices the renderer reads; main.ts passes them from the content graph. */
@@ -42,9 +42,10 @@ export interface RenderModule {
     records: WreckRecords,
     difficulty: Pick<DifficultyModule, "label">,
   ): void;
-  renderChapter(
-    s: SaveState,
-    summary: ChapterSummary,
+  renderJournal(
+    page: JournalPage,
+    pageIndex: number,
+    totalPages: number,
     difficulty: Pick<DifficultyModule, "label">,
   ): void;
   renderBrief(s: SaveState, deps?: RenderDeps): void;
@@ -91,13 +92,17 @@ export function createRender(content: RenderContent): RenderModule {
       );
     }
     const kicker = el("wreckKicker");
-    if (kicker) kicker.textContent = mode === "wreck" ? text.wreckKicker : text.chapterKicker;
+    if (kicker) kicker.textContent = mode === "wreck" ? text.wreckKicker : text.journalKicker;
     const wreckLedger = el("wreckLedger");
     if (wreckLedger) wreckLedger.hidden = mode !== "wreck";
     const chapterLedger = el("chapterLedger");
     if (chapterLedger) chapterLedger.hidden = mode !== "chapter";
     const closeLine = el("chapterClose");
     if (closeLine) closeLine.hidden = mode !== "chapter";
+    for (const key of ["journalDecor", "journalChapter", "journalNav"]) {
+      const node = el(key);
+      if (node) node.hidden = mode !== "chapter";
+    }
   }
 
   /** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
@@ -143,10 +148,11 @@ export function createRender(content: RenderContent): RenderModule {
     set("btnNewVoyage", text.btnNewVoyage);
   }
 
-  /** Fill the non-terminal chapter summary on the same shell. Never touches records. */
-  function renderChapter(
-    s: SaveState,
-    summary: ChapterSummary,
+  /** Fill one scrapbook Journal page on the same shell. Never touches records. */
+  function renderJournal(
+    page: JournalPage,
+    pageIndex: number,
+    totalPages: number,
     difficulty: Pick<DifficultyModule, "label">,
   ): void {
     const set = (key: string, v: string) => {
@@ -156,26 +162,23 @@ export function createRender(content: RenderContent): RenderModule {
     syncSummaryShell("chapter");
     const stamp = el("wreckStamp");
     if (stamp) stamp.hidden = true;
-    set("wreckTitle", text.chapterTitle);
-    const waypoint = text.formatSectorWaypoint(s.jumpCount);
-    set("wreckCause", text.formatChapterPremise(s.dimName, waypoint));
+    set("wreckTitle", text.journalTitle);
+    const waypoint = text.formatSectorWaypoint(page.waypoint);
+    set("wreckCause", text.formatChapterPremise(page.realm, waypoint));
+    set("journalChapter", text.formatJournalChapter(page.chapter));
     const ledger = el("chapterLedger");
     if (ledger) {
       ledger.replaceChildren();
       const rows: Array<{ row: string; label: string; value: string }> = [
         { row: "waypoint", label: "Waypoint", value: waypoint },
-        { row: "problem", label: "Problem", value: summary.problemTag },
+        { row: "problem", label: "Problem", value: text.formatProblemTag(page.problemTag) },
         {
           row: "steps",
           label: "Steps resolved",
-          value: `${summary.stepsResolved} of ${summary.stepsTotal}`,
+          value: `${page.stepsResolved} of ${page.stepsTotal}`,
         },
-        { row: "realm", label: "Realm", value: s.dimName },
-        {
-          row: "difficulty",
-          label: "Difficulty",
-          value: s.difficulty ? difficulty.label(s.difficulty) : text.noneState,
-        },
+        { row: "realm", label: "Realm", value: page.realm || text.noneState },
+        { row: "difficulty", label: "Difficulty", value: difficulty.label(page.difficulty) },
       ];
       for (const item of rows) {
         const wrap = document.createElement("div");
@@ -188,11 +191,23 @@ export function createRender(content: RenderContent): RenderModule {
         ledger.append(wrap);
       }
     }
-    const closed = summary.stepsResolved >= summary.stepsTotal;
-    set("chapterClose", closed ? text.chapterCloseResolved : text.chapterCloseUnresolved);
+    set("chapterClose", page.resolved ? text.chapterCloseResolved : text.chapterCloseUnresolved);
     const closeLine = el("chapterClose");
     if (closeLine) closeLine.hidden = false;
     set("btnNewVoyage", text.btnChapterContinue);
+    const prev = el("journalPrev") as HTMLButtonElement | null;
+    if (prev) {
+      prev.textContent = text.journalPrev;
+      prev.disabled = pageIndex <= 0;
+    }
+    const next = el("journalNext") as HTMLButtonElement | null;
+    if (next) {
+      next.textContent = text.journalNext;
+      next.disabled = pageIndex >= totalPages - 1;
+    }
+    set("journalPage", text.formatJournalPage(pageIndex + 1, totalPages));
+    const nav = el("journalNav");
+    if (nav) nav.setAttribute("aria-label", text.journalNavLabel);
   }
 
   /**
@@ -233,7 +248,7 @@ export function createRender(content: RenderContent): RenderModule {
     title.textContent = text.briefTitle;
     const kicker = document.createElement("p");
     kicker.className = "brief-kicker";
-    kicker.textContent = `${realm} · ${request.problemTag}`;
+    kicker.textContent = `${realm} · ${text.formatProblemTag(request.problemTag)}`;
     const ask = document.createElement("div");
     ask.className = "brief-ask";
     const clue = document.createElement("span");
@@ -430,7 +445,7 @@ export function createRender(content: RenderContent): RenderModule {
 
   return {
     renderWreck,
-    renderChapter,
+    renderJournal,
     renderBrief,
     renderVitals,
     renderActionButtons,

@@ -18,7 +18,7 @@ import { ART_RESIZE_DEBOUNCE_MS } from "./game/policy";
 import { PhaseMachine } from "./game/phaseMachine";
 import { SoundFXService } from "./game/audio";
 import { DifficultyModule } from "./game/difficulty";
-import type { AmbientMode, DifficultyId, DifficultyPreset } from "./game/types";
+import type { AmbientMode, DifficultyId, DifficultyPreset, SaveState } from "./game/types";
 import { isDifficultyId } from "./game/types";
 import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
@@ -36,7 +36,7 @@ import { StorylineService } from "./game/storyline";
 import type { StoryEvent } from "./game/storyline";
 import { RiftMotionService } from "./game/motion";
 import { createRender } from "./ui/render";
-import type { ChapterSummary } from "./game/requests";
+import type { ChapterSummary, JournalPage } from "./game/requests";
 import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
@@ -50,7 +50,7 @@ const {
   appendLog,
   renderActionButtons,
   renderBrief,
-  renderChapter,
+  renderJournal,
   renderForge,
   renderVitals,
   renderWreck,
@@ -390,13 +390,16 @@ const motion = new RiftMotionService({
 });
 let engine!: EngineService;
 
-// Chapter Summary opens on Hub arrival through VoyageHooks.onChapterClose. It
+// Voyage Journal opens on Hub arrival through VoyageHooks.onChapterClose. It
 // is a non-terminal dialog on the reused wreck shell: no records, no archive
 // clear, no death/lockdown, and storyline events wait until it is dismissed.
 let chapterSummaryOpen = false;
 let chapterReturnFocus: HTMLElement | null = null;
-let pendingChapterSummary: ChapterSummary | null = null;
+let pendingChapterSummary: { summary: ChapterSummary; page: JournalPage | undefined } | null = null;
+let journalPages: JournalPage[] = [];
+let journalIndex = 0;
 const pendingStoryEvents: Array<{ event: StoryEvent; payload: unknown }> = [];
+const JOURNAL_TURN_CLASSES = ["journal-turn-enter", "journal-turn-next", "journal-turn-prev"];
 
 function chapterFocusTarget(): HTMLElement | null {
   const previous = chapterReturnFocus;
@@ -416,19 +419,98 @@ function chapterFocusTarget(): HTMLElement | null {
   return el("location-name");
 }
 
+function journalPageFromSummary(summary: ChapterSummary, snap: SaveState): JournalPage {
+  const journal = snap.journal ?? [];
+  return {
+    chapter: (journal[journal.length - 1]?.chapter ?? 0) + 1,
+    waypoint: snap.jumpCount,
+    realm: snap.dimName,
+    difficulty: snap.difficulty,
+    problemTag: summary.problemTag,
+    stepsTotal: summary.stepsTotal,
+    stepsResolved: summary.stepsResolved,
+    lastTrait: summary.lastTrait,
+    resolved: summary.stepsResolved >= summary.stepsTotal,
+  };
+}
+
+function sameJournalPage(a: JournalPage, b: JournalPage): boolean {
+  return (
+    a.chapter === b.chapter &&
+    a.waypoint === b.waypoint &&
+    a.realm === b.realm &&
+    a.difficulty === b.difficulty &&
+    a.problemTag === b.problemTag &&
+    a.stepsTotal === b.stepsTotal &&
+    a.stepsResolved === b.stepsResolved &&
+    a.lastTrait === b.lastTrait &&
+    a.resolved === b.resolved
+  );
+}
+
+/** Render the open page and restart its directional page-turn animation. */
+function renderJournalPage(direction: "enter" | "next" | "prev"): void {
+  const page = journalPages[journalIndex];
+  if (!page) return;
+  renderJournal(page, journalIndex, journalPages.length, difficulty);
+  const panel = document.querySelector<HTMLElement>("#wreck-screen .wreck-panel");
+  if (!panel) return;
+  panel.classList.remove(...JOURNAL_TURN_CLASSES);
+  // Reading layout restarts the keyframes when the direction stays the same.
+  void panel.offsetWidth;
+  panel.classList.add(`journal-turn-${direction}`);
+}
+
+function openJournal(pages: JournalPage[], index: number): void {
+  const screen = el("wreck-screen");
+  if (!screen || pages.length === 0) return;
+  chapterReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  journalPages = pages;
+  journalIndex = Math.max(0, Math.min(pages.length - 1, index));
+  chapterSummaryOpen = true;
+  renderJournalPage("enter");
+  screen.scrollTop = 0;
+  screen.hidden = false;
+  el("game-container")?.setAttribute("inert", "");
+  btn("btn-new-voyage")?.focus();
+}
+
 function closeChapterSummary(): void {
   if (!chapterSummaryOpen) return;
   chapterSummaryOpen = false;
+  journalPages = [];
+  journalIndex = 0;
   const screen = el("wreck-screen");
-  if (screen) screen.hidden = true;
+  if (screen) {
+    screen.hidden = true;
+    screen.querySelector<HTMLElement>(".wreck-panel")?.classList.remove(...JOURNAL_TURN_CLASSES);
+  }
   el("game-container")?.removeAttribute("inert");
+  syncJournalButton();
   chapterFocusTarget()?.focus();
   for (const { event, payload } of pendingStoryEvents.splice(0)) {
     storylineService?.handleEvent(event, payload);
   }
 }
 
-function openChapterSummary(summary: ChapterSummary): void {
+function navigateJournal(delta: -1 | 1): void {
+  if (!chapterSummaryOpen) return;
+  const next = Math.max(0, Math.min(journalPages.length - 1, journalIndex + delta));
+  if (next === journalIndex) return;
+  const direction = next > journalIndex ? "next" : "prev";
+  journalIndex = next;
+  renderJournalPage(direction);
+  const active = document.activeElement;
+  if (active instanceof HTMLButtonElement && active.disabled) {
+    const other = direction === "next" ? btn("journal-prev") : btn("journal-next");
+    const target =
+      other instanceof HTMLButtonElement && !other.disabled ? other : btn("btn-new-voyage");
+    target?.focus();
+  }
+}
+
+function openChapterSummary(summary: ChapterSummary, page?: JournalPage): void {
   if (chapterSummaryOpen) return;
   const phase = voyage.getPhase();
   if (phase === content.phases.dead || phase === content.phases.stranded) {
@@ -443,19 +525,38 @@ function openChapterSummary(summary: ChapterSummary): void {
   if (phase !== content.phases.idle && phase !== content.phases.encounter) {
     // Arrival fires inside JUMPING (the jump animation's breach callback):
     // hold the summary until the jump finishes and play resumes in IDLE.
-    pendingChapterSummary = summary;
+    pendingChapterSummary = { summary, page };
     return;
   }
-  const screen = el("wreck-screen");
-  if (!screen) return;
-  chapterReturnFocus =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  chapterSummaryOpen = true;
-  renderChapter(snap, summary, difficulty);
-  screen.scrollTop = 0;
-  screen.hidden = false;
-  el("game-container")?.setAttribute("inert", "");
-  btn("btn-new-voyage")?.focus();
+  const stored = snap.journal ?? [];
+  let pages = stored;
+  if (page) {
+    const last = stored[stored.length - 1];
+    if (!last || !sameJournalPage(last, page)) pages = [...stored, page];
+  } else {
+    // Synthetic one-argument close (tests/plugins): show an ephemeral page only.
+    pages = [...stored, journalPageFromSummary(summary, snap)];
+  }
+  openJournal(pages, pages.length - 1);
+}
+
+function openJournalFromButton(): void {
+  if (chapterSummaryOpen) return;
+  const phase = voyage.getPhase();
+  if (phase === content.phases.dead || phase === content.phases.stranded) return;
+  const snap = voyage.getSnapshot();
+  const pages = snap.journal ?? [];
+  if (pages.length === 0) return;
+  openJournal(pages, pages.length - 1);
+  // The opener is the return point even when the click did not focus it.
+  chapterReturnFocus = btn("btn-open-journal");
+}
+
+function syncJournalButton(): void {
+  const open = btn("btn-open-journal") as HTMLButtonElement | null;
+  if (!open) return;
+  open.textContent = content.text.journalOpen;
+  open.disabled = (voyage.getSnapshot().journal?.length ?? 0) === 0;
 }
 
 function trapChapterTab(event: KeyboardEvent): void {
@@ -582,6 +683,7 @@ const syncUI = (): void => {
       allowed: perms.forge,
     }),
   });
+  syncJournalButton();
 };
 const menu = createMenu({
   voyage,
@@ -714,6 +816,7 @@ const syncSettings = (): void => {
     const t = btn(id);
     if (t && !t.textContent.trim()) t.textContent = label;
   }
+  syncJournalButton();
 };
 const disableAllButtons = (): void => {
   document.querySelectorAll("button").forEach((b) => {
@@ -990,10 +1093,12 @@ const deps: EngineDeps = {
   disableAllButtons,
   showWreck: (message) => {
     // A terminal wreck always wins over an open or pending chapter summary:
-    // drop the chapter dialog state so Escape cannot hide the wreck or clear inert.
+    // drop the journal dialog state so Escape cannot hide the wreck or clear inert.
     chapterSummaryOpen = false;
     chapterReturnFocus = null;
     pendingChapterSummary = null;
+    journalPages = [];
+    journalIndex = 0;
     pendingStoryEvents.length = 0;
     const snap = voyage.getSnapshot();
     const stranded = voyage.getPhase() === content.phases.stranded;
@@ -1158,9 +1263,9 @@ engine.attachHooks(phaseMachine.hooks);
       bus.emit(`onEnter:${phase}`, { phase });
     }
     if (phase === content.phases.idle && pendingChapterSummary) {
-      const summary = pendingChapterSummary;
+      const pending = pendingChapterSummary;
       pendingChapterSummary = null;
-      openChapterSummary(summary);
+      openChapterSummary(pending.summary, pending.page);
     }
   };
   voyage.hooks.onSound = (kind) => {
@@ -1177,7 +1282,7 @@ engine.attachHooks(phaseMachine.hooks);
   voyage.hooks.onYardPurchase = (itemKey) => {
     bus.emit("afterAction", { actionId: `yard:${itemKey}`, success: true });
   };
-  voyage.hooks.onChapterClose = (summary) => openChapterSummary(summary);
+  voyage.hooks.onChapterClose = (summary, page) => openChapterSummary(summary, page);
 }
 
 fx.bindCanvas(document.getElementById("fx-canvas") as HTMLCanvasElement | null);
@@ -1410,6 +1515,9 @@ function bind(): void {
     }
     engine.resetGame(false);
   });
+  btn("btn-open-journal")?.addEventListener("click", () => openJournalFromButton());
+  btn("journal-prev")?.addEventListener("click", () => navigateJournal(-1));
+  btn("journal-next")?.addEventListener("click", () => navigateJournal(1));
   btn("cutscene-btn-a")?.addEventListener("click", () => cutscene.advance(0));
   btn("cutscene-btn-b")?.addEventListener("click", () => cutscene.advance(1));
   document.addEventListener("keydown", (e) => cutscene.trapFocus(e));
@@ -1420,6 +1528,18 @@ function bind(): void {
       e.preventDefault();
       closeChapterSummary();
       return;
+    }
+    if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        navigateJournal(-1);
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        navigateJournal(1);
+        return;
+      }
     }
     if (e.key === "Tab") trapChapterTab(e);
   });

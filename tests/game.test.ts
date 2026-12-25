@@ -6,6 +6,8 @@ import { contentRegistry } from "./helpers/contentRegistry";
 import { Voyage } from "../src/game/voyage";
 import type { VoyageHooks } from "../src/game/voyage";
 import type { MissionDefinition } from "../src/game/types";
+import type { ChapterSummary, JournalPage } from "../src/game/requests";
+import { MAX_JOURNAL_PAGES } from "../src/game/policy";
 
 // Voyage core with an injected registry (cherry-picked from try/svelte
 // tests/game.test.ts, which used the VoyageSession singleton instead).
@@ -1182,5 +1184,190 @@ describe("voyage old-save Realm Request backfill", () => {
     expect(voyage.state.realmRequest).toBeNull();
     expect(voyage.state.chapter).toBeNull();
     expect(calls).toBe(0);
+  });
+});
+
+describe("voyage Journal", () => {
+  const samplePage = (chapter: number): JournalPage => ({
+    chapter,
+    waypoint: chapter,
+    realm: "Scrapyard Outpost",
+    difficulty: "normal",
+    problemTag: "beasts",
+    stepsTotal: 1,
+    stepsResolved: 0,
+    lastTrait: "solitude",
+    resolved: false,
+  });
+
+  it("starts empty and appends a page only when a Hub chapter closes", () => {
+    const summaries: ChapterSummary[] = [];
+    const pages: JournalPage[] = [];
+    const { voyage } = makeVoyage({
+      onChapterClose: (summary, page) => {
+        summaries.push(summary);
+        pages.push(page);
+      },
+    });
+    expect(voyage.state.journal).toEqual([]);
+    voyage.completeJump("hunt", "Wilds");
+    expect(voyage.state.journal).toEqual([]);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    const expected: JournalPage = {
+      chapter: 1,
+      waypoint: 3,
+      realm: "Scrapyard Outpost",
+      difficulty: "normal",
+      problemTag: "beasts",
+      stepsTotal: 1,
+      stepsResolved: 0,
+      lastTrait: "solitude",
+      resolved: false,
+    };
+    expect(voyage.getJournal()).toEqual([expected]);
+    expect(voyage.getSnapshot().journal).toEqual([expected]);
+    expect(voyage.serialize().journal).toEqual([expected]);
+    expect(summaries).toEqual([
+      {
+        problemTag: "beasts",
+        stepsTotal: 1,
+        stepsResolved: 0,
+        lastNodeId: "hunt",
+        lastTrait: "solitude",
+      },
+    ]);
+    expect(pages).toEqual([expected]);
+  });
+
+  it("marks a fully resolved chapter page resolved and clones journal reads", () => {
+    const { voyage } = makeVoyage({ random: () => 0 });
+    voyage.completeJump("hunt", "Wilds");
+    const quote = voyage.getQuote("hunt_solitary");
+    const settled = voyage.settleQuote(quote);
+    if (settled.isMenu) throw new Error("expected action settlement");
+    expect(settled.success).toBe(true);
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    const journal = voyage.getJournal();
+    expect(journal).toEqual([
+      expect.objectContaining({ chapter: 1, stepsResolved: 1, stepsTotal: 1, resolved: true }),
+    ]);
+    const snapshot = voyage.getSnapshot();
+    snapshot.journal[0]!.realm = "Mutated";
+    const copy = voyage.getJournal();
+    copy[0]!.chapter = 99;
+    expect(voyage.state.journal[0]?.realm).toBe("Scrapyard Outpost");
+    expect(voyage.state.journal[0]?.chapter).toBe(1);
+  });
+
+  it("numbers chapters and waypoints across hubs and round-trips through saves", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    voyage.state.fuel = 10;
+    voyage.completeJump("res", "Supply Site");
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    const journal = voyage.getJournal();
+    expect(journal).toHaveLength(2);
+    expect(journal[0]).toMatchObject({
+      chapter: 1,
+      waypoint: 3,
+      realm: "Scrapyard Outpost",
+      problemTag: "beasts",
+    });
+    expect(journal[1]).toMatchObject({
+      chapter: 2,
+      waypoint: 5,
+      realm: "Scrapyard Outpost",
+      problemTag: "supply",
+    });
+
+    const saved = voyage.serialize();
+    const resumed = makeVoyage().voyage;
+    resumed.loadState(JSON.parse(JSON.stringify(saved)));
+    expect(resumed.getJournal()).toEqual(journal);
+    expect(resumed.serialize().journal).toEqual(journal);
+
+    const old = JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
+    delete old["journal"];
+    const legacy = makeVoyage().voyage;
+    legacy.loadState(old as never);
+    expect(legacy.state.journal).toEqual([]);
+  });
+
+  it("never appends on lethal, stranded, or tutorial Hub arrivals", () => {
+    const closed: unknown[] = [];
+    const lethal = makeVoyage({ onChapterClose: (summary) => closed.push(summary) }).voyage;
+    lethal.completeJump("hunt", "Wilds");
+    lethal.state.hull = 0;
+    lethal.state.fuel = 10;
+    lethal.completeJump("hub", "Scrapyard Outpost");
+    expect(lethal.state.journal).toEqual([]);
+    expect(lethal.state.chapter).not.toBeNull();
+
+    const { registry, voyage: stranded } = makeVoyage({
+      onChapterClose: (summary) => closed.push(summary),
+    });
+    registry.registerNode("test-hub", {
+      id: "test-hub",
+      label: "Test Hub",
+      desc: "",
+      exploreCost: 5,
+      isHub: true,
+      actions: [],
+    });
+    stranded.completeJump("hunt", "Wilds");
+    stranded.state.hull = 1;
+    stranded.state.fuel = 0;
+    stranded.completeJump("test-hub", "Test Hub");
+    expect(stranded.state.journal).toEqual([]);
+
+    const tutorial = makeVoyage({ onChapterClose: (summary) => closed.push(summary) }).voyage;
+    tutorial.setTutorialInProgress(true);
+    tutorial.completeJump("hunt", "Wilds");
+    tutorial.state.fuel = 10;
+    tutorial.completeJump("hub", "Scrapyard Outpost");
+    expect(tutorial.state.journal).toEqual([]);
+    expect(tutorial.state.chapter).toBeNull();
+    expect(closed).toEqual([]);
+  });
+
+  it("keeps finished pages across tutorial toggles and clears them on resetState", () => {
+    const { voyage } = makeVoyage();
+    voyage.completeJump("hunt", "Wilds");
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    expect(voyage.state.journal).toHaveLength(1);
+    voyage.setTutorialInProgress(true);
+    expect(voyage.state.journal).toHaveLength(1);
+    voyage.setTutorialInProgress(false);
+    expect(voyage.state.journal).toHaveLength(1);
+    voyage.resetState();
+    expect(voyage.state.journal).toEqual([]);
+    expect(voyage.getJournal()).toEqual([]);
+  });
+
+  it("caps the journal at MAX_JOURNAL_PAGES keeping the most recent pages", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.journal = Array.from({ length: MAX_JOURNAL_PAGES }, (_, i) => samplePage(i + 1));
+    voyage.completeJump("hunt", "Wilds");
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    let journal = voyage.getJournal();
+    expect(journal).toHaveLength(MAX_JOURNAL_PAGES);
+    expect(journal[0]?.chapter).toBe(2);
+    expect(journal[MAX_JOURNAL_PAGES - 1]?.chapter).toBe(MAX_JOURNAL_PAGES + 1);
+
+    voyage.state.fuel = 10;
+    voyage.completeJump("hunt", "Wilds");
+    voyage.state.fuel = 10;
+    voyage.completeJump("hub", "Scrapyard Outpost");
+    journal = voyage.getJournal();
+    expect(journal).toHaveLength(MAX_JOURNAL_PAGES);
+    expect(journal[0]?.chapter).toBe(3);
+    expect(journal[MAX_JOURNAL_PAGES - 1]?.chapter).toBe(MAX_JOURNAL_PAGES + 2);
   });
 });

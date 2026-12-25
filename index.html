@@ -533,6 +533,13 @@
 
                 <div class="manual-section">
                   <h3>[5] Story Journal</h3>
+                  <button
+                    id="btn-open-journal"
+                    class="btn-open-journal"
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled
+                  ></button>
                   <div id="story-journal" role="log" aria-live="polite">
                     <p>Stories installed by active plugins appear here.</p>
                   </div>
@@ -566,6 +573,15 @@
         <p class="wreck-kicker" id="wreck-kicker">
           AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED
         </p>
+        <!-- Journal page dressing: hidden in wreck mode; decorative except the chapter stamp. -->
+        <div id="journal-decor" class="journal-decor" aria-hidden="true" hidden>
+          <span class="journal-tape journal-tape--left"></span>
+          <span class="journal-tape journal-tape--right"></span>
+          <span class="journal-binding"></span>
+          <span class="journal-scrap journal-scrap--top"></span>
+          <span class="journal-scrap journal-scrap--bottom"></span>
+          <span id="journal-chapter" class="journal-chapter"></span>
+        </div>
         <!-- NEW BEST stamp, shown only when this voyage set a new best. -->
         <p id="wreck-stamp" class="wreck-stamp" hidden>NEW BEST</p>
         <h1 id="wreck-title"></h1>
@@ -616,6 +632,11 @@
         <dl class="chapter-ledger" id="chapter-ledger" hidden></dl>
         <p id="chapter-close" class="wreck-close" hidden></p>
         <div class="wreck-footer">
+          <nav id="journal-nav" class="journal-nav" aria-label="Journal pages" hidden>
+            <button id="journal-prev" type="button"></button>
+            <span id="journal-page" class="journal-page" aria-live="polite" aria-atomic="true"></span>
+            <button id="journal-next" type="button"></button>
+          </nav>
           <button id="btn-new-voyage" class="btn-start" type="button"></button>
         </div>
       </div>

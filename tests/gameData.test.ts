@@ -93,6 +93,24 @@ describe("buildGameData", () => {
     expect(b.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
   });
 
+  it("formats journal labels and problem tags without raw keys", () => {
+    const text = buildGameData().text;
+    expect(text.journalTitle).toBe("Voyage Journal");
+    expect(text.journalKicker).toContain("VOYAGE JOURNAL");
+    expect(text.formatJournalChapter(3)).toBe("Chapter 3");
+    expect(text.formatJournalPage(2, 5)).toBe("Page 2 of 5");
+    expect(text.journalPrev).toBe("Previous page");
+    expect(text.journalNext).toBe("Next page");
+    expect(text.journalOpen).toBe("Open Journal");
+    expect(text.journalNavLabel).toBe("Journal pages");
+    expect(text.formatProblemTag("supply")).toBe("Supply");
+    expect(text.formatProblemTag("beasts")).toBe("Beasts");
+    expect(text.formatProblemTag("ruins")).toBe("Ruins");
+    expect(text.formatProblemTag("mystery")).toBe("Request");
+    expect(text.formatProblemTag("__proto__")).toBe("Request");
+    expect(text.formatBriefProblem("__proto__")).toBe("A local request waits for an answer.");
+  });
+
   it("seeds a Registry from content", () => {
     const registry = Registry.from(TEST_CONTENT);
     expect(registry.getAction("hunt_solitary")).toBe(TEST_CONTENT.actions.hunt_solitary);

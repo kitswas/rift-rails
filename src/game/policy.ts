@@ -105,6 +105,9 @@ export const MAX_REQUEST_TAG_CHARS = 64;
 /** Most steps a Chapter may count; 1000 bounds a corrupt counter far beyond any Hub-to-Hub leg. */
 export const MAX_CHAPTER_STEPS = 1000;
 
+/** Most closed chapters kept in a Voyage Journal; 64 bounds the save and page strip. */
+export const MAX_JOURNAL_PAGES = 64;
+
 // ---- Plugin registry ----
 
 /** Most plugins a registry catalog may list; 64 bounds what the UI and validation walk. */
