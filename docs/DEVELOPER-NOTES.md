@@ -129,6 +129,8 @@ ruling yet). Citations give the date (IST) each decision was recorded.
 - **Burner recalibration.** 2026-12-25, after the Burner merge: matched cells
   re-measured at 1000 runs seed 1 as Casual d0 19/49.1%, Standard d1
   19/43.7%, Survival d2 19/49.5%. Standard gained `huntWinRateDelta` 0.11
-  (one preset field) → 19/49.7%; Casual and Survival unchanged. No config
-  numbers changed. Status: agent-accepted under maintainer recalibration
+  (one preset field) → 19/49.7%; Survival gained `huntWinRateDelta` -0.19
+  (one preset field) → 20/50.0%; Casual unchanged (19/49.1%). No global
+  config numbers changed; exact 20/50 for all three is blocked by median
+  quantization. Status: agent-accepted under maintainer recalibration
   instruction.

@@ -120,7 +120,8 @@ describe("buildGameData", () => {
       overridden.config,
       rulesFor(overridden, state),
     );
-    expect(overriddenChance).toBeCloseTo(baseChance + (0.3 - -0.2));
+    const baseDelta = base.difficulties.hard.huntWinRateDelta ?? 0;
+    expect(overriddenChance).toBeCloseTo(baseChance + (0.3 - baseDelta));
   });
 
   it("applies config overrides before actions close over them", () => {

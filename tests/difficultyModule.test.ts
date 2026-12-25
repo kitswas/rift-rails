@@ -32,7 +32,7 @@ function fixturePresets(): Record<string, DifficultyPreset> {
       id: "hard",
       label: "Survival",
       startFuel: 5,
-      huntWinRateDelta: -0.2,
+      huntWinRateDelta: -0.19,
       hullDamageDelta: 2,
       hubCostDelta: 2,
     },
@@ -81,7 +81,7 @@ describe("DifficultyModule", () => {
     expect(module.rules("hard")).toMatchObject({
       id: "hard",
       startFuel: 5,
-      huntWinRateDelta: -0.2,
+      huntWinRateDelta: -0.19,
       hullDamageDelta: 2,
       hubCostDelta: 2,
     });

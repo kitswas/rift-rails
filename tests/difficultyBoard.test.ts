@@ -42,7 +42,7 @@ describe("describeDifficulty", () => {
       "Hazard Hull damage",
       "Hub repairs & fuel",
     ]);
-    expect(lines.map((line) => line.value)).toEqual(["-5", "-20%", "+2", "+2 Flux"]);
+    expect(lines.map((line) => line.value)).toEqual(["-5", "-19%", "+2", "+2 Flux"]);
     for (const line of lines) expect(line.tone).toBe("penalty");
   });
 
@@ -115,7 +115,7 @@ describe("describeDifficulty", () => {
       ),
     ).toEqual([
       "Starting Fuel: 5 less than Standard.",
-      "Hunt win chance: 20 percent lower than Standard.",
+      "Hunt win chance: 19 percent lower than Standard.",
       "Hazard Hull damage: 2 higher than Standard.",
       "Hub repairs & fuel: 2 Flux higher than Standard.",
     ]);

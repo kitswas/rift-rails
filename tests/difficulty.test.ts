@@ -97,7 +97,7 @@ describe("difficulty presets", () => {
     };
     expect(odds("normal")).toBe(0.71);
     expect(odds("easy")).toBe(0.79);
-    expect(odds("hard")).toBe(0.4);
+    expect(odds("hard")).toBe(0.41);
   });
 
   it("hazard Hull damage, Hub service costs, and Burner plating cost follow difficulty levers", () => {

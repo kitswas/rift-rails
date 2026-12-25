@@ -389,7 +389,7 @@ export function buildGameData(overrides?: {
       label: "Survival",
       identity: "High-Pressure",
       startFuel: 5,
-      huntWinRateDelta: -0.2,
+      huntWinRateDelta: -0.19,
       hullDamageDelta: 2,
       hubCostDelta: 2,
       ...overrides?.difficulties?.hard,
