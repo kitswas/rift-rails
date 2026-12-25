@@ -187,7 +187,7 @@ function mentorSteps({ astro, phases }: MentorContent): MentorStep[] {
       request: "Buy the Astrolabe.",
       react: "Steering secured.",
       targets: ['[data-yard-id="astro"]'],
-      done: (s) => s.module === astro.name,
+      done: (s) => s.modules.includes(astro.name),
     },
   ];
 }

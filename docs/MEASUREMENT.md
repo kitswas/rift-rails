@@ -80,7 +80,7 @@ Every captured state runs `collectSnapshot` and records:
   `.nav-tab[aria-current="true"]` id.
 - `primaryControls` - visible entries from `btn-ignite`, `btn-new-game`,
   `btn-tutorial`, `btn-depart`, `btn-explore`, `btn-travel`, `btn-burn-plating`,
-  `btn-new-voyage` with `disabled`, `width`, `height`, and `inViewport`.
+  `#outfit-dialog button`, `btn-new-voyage` with `disabled`, `width`, `height`, and `inViewport`.
 - `actionTickets` - visible `#encounter-choices button.action-ticket` entries:
   `count`, `enabled`, and how many show cost, gain, odds, fail, requirement, or
   a missing name.

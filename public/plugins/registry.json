@@ -8,9 +8,9 @@
       "description": "Escort Master Corvus to the Sanctuary; the core mentor panel guides the standalone tutorial voyage.",
       "defaultEnabled": false,
       "source": "./corvus-tutorial.zip",
-      "sha256": "9b47d56b193b54bd294c61593f1376864b8b8acc98eebef5a8ea9c2ffa30ec1e",
-      "bytes": 701,
-      "minApi": 5,
+      "sha256": "f1bb7023e7cd04e743c981b849b6d68d72f748f14711d14776f00327c1079a39",
+      "bytes": 705,
+      "minApi": 6,
       "permissions": [],
       "hidden": true,
       "sessionOnly": true
@@ -22,9 +22,9 @@
       "description": "Deploys a single-use emergency hull stabilizer when hull is critical.",
       "defaultEnabled": true,
       "source": "./field-repair.zip",
-      "sha256": "8520677552e1cfae56beb5a1a999d3db44d756633394ed5142bc3394ebfd236f",
-      "bytes": 1337,
-      "minApi": 5,
+      "sha256": "213f53c6f038b95745417988ab015ff054342d0e6babfaf218ca112e74ad04c9",
+      "bytes": 1341,
+      "minApi": 6,
       "permissions": [
         "voyage:adjustResource"
       ]
@@ -36,9 +36,9 @@
       "description": "Narrative storyline about Courier Sable and an unclaimed depot crate.",
       "defaultEnabled": false,
       "source": "./glass-courier.zip",
-      "sha256": "1e9d0c74743e516b4272a1b7f8642f5983eed872c849bc8387c238011c85e04c",
-      "bytes": 1667,
-      "minApi": 5,
+      "sha256": "32b72c025475502ca443fdcab2611480a2b125b43657bf6caa9ebfce96962c9b",
+      "bytes": 1670,
+      "minApi": 6,
       "permissions": []
     },
     {
@@ -48,9 +48,9 @@
       "description": "Narrative storyline about Keeper Halden and the damaged rail line.",
       "defaultEnabled": false,
       "source": "./rail-keeper.zip",
-      "sha256": "2f52c7e8513d02cd4ca88ce5979ef94e21284d81f68f36636429046e2bc5ada9",
-      "bytes": 1714,
-      "minApi": 5,
+      "sha256": "98ea996b6c90f08e20047efa84ac44a7429b7d6f8abd019ba1d9e497bc960a09",
+      "bytes": 1717,
+      "minApi": 6,
       "permissions": []
     },
     {
@@ -60,9 +60,9 @@
       "description": "Adds a Salvage Yard and a Salvage Melt action that turns fuel into flux.",
       "defaultEnabled": true,
       "source": "./rift-salvager.zip",
-      "sha256": "bfc3511aa9d2ba2e6aa6faa161b0415c92059d802809ff2eb10fa71bde1cf934",
-      "bytes": 1195,
-      "minApi": 5,
+      "sha256": "3c387ca5a0bd22e17966cae59dc859cbc508de08d617589315162f4d8b4a2935",
+      "bytes": 1199,
+      "minApi": 6,
       "permissions": []
     }
   ]

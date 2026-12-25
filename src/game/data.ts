@@ -1,4 +1,5 @@
 import { hitChance } from "./odds";
+import { BASE_CARRIAGE } from "./outfitting";
 import type {
   ActionId,
   DeepReadonly,
@@ -8,7 +9,6 @@ import type {
   GameConfig,
   GameData,
   GamePhaseNames,
-  SaveState,
   TextStrings,
   YardItem,
   YardKey,
@@ -49,8 +49,6 @@ export function buildGameData(overrides?: {
 
     EXO_DMG_MULT: 0.7,
     GREENHOUSE_FUEL_YIELD: 2,
-    GOBLIN_HULL_YIELD: 1,
-    ORC_WPN_BONUS: 1,
 
     HUNT_SOLITARY_ENERGY: 1,
     HUNT_SOLITARY_WIN_RATE: 0.6,
@@ -186,14 +184,11 @@ export function buildGameData(overrides?: {
       eqWeapon: "equip-weapon",
       eqModule: "equip-module",
       eqCarriage: "equip-carriage",
-      eqCrew: "equip-crew",
       btnExplore: "btn-explore",
       btnTravel: "btn-travel",
       burnerOffers: "burner-offers",
       burnerTitle: "burner-title",
       btnBurnPlating: "btn-burn-plating",
-      btnBurnModule: "btn-burn-module",
-      btnBurnCarriage: "btn-burn-carriage",
       btnIgnite: "btn-ignite",
       btnResetSave: "btn-reset-save",
       btnForgeEng: "btn-forge-engine",
@@ -240,6 +235,7 @@ export function buildGameData(overrides?: {
   };
 
   const yard: Record<YardKey, YardItem> = {
+    conductor: BASE_CARRIAGE,
     astro: {
       name: "Astrolabe",
       type: "module",
@@ -263,18 +259,21 @@ export function buildGameData(overrides?: {
       type: "carriage",
       cost: 36,
       desc: "Makes Fuel after every Rift Jump.",
+      moduleSlots: 1,
     },
-    orc: {
-      name: "Orc Gunner",
-      type: "crew",
-      cost: 40,
-      desc: "Adds +1 to your Weapon Tier.",
+    cargo: {
+      name: "Cargo Carrier",
+      type: "carriage",
+      cost: 32,
+      desc: "Three module mounts; no special systems.",
+      moduleSlots: 3,
     },
-    goblin: {
-      name: "Goblin Engineer",
-      type: "crew",
-      cost: 44,
-      desc: "Repairs a little Hull after every Rift Jump.",
+    passenger: {
+      name: "Passenger Carriage",
+      type: "carriage",
+      cost: 24,
+      desc: "Two module mounts; no special systems.",
+      moduleSlots: 2,
     },
   };
 
@@ -316,7 +315,6 @@ export function buildGameData(overrides?: {
 
     btnYardModules: "Browse Modules",
     btnYardCarriages: "Browse Carriages",
-    btnYardCrew: "Browse Crew",
     btnYardLeave: "Leave the depot",
     btnYardBack: "Back to Categories",
     btnMissionLeave: "Leave the board",
@@ -333,7 +331,15 @@ export function buildGameData(overrides?: {
       `Rift Jump #${jump} complete. Arrived at The ${name}: ${label}`,
     logEncounterTitle: (label, desc) => `<b>${label}:</b> ${desc}`,
     logGreenhouse: (yieldAmount) => `Greenhouse made +${yieldAmount} Fuel.`,
-    logGoblin: (yieldAmount) => `Goblin Engineer repaired +${yieldAmount}% Hull.`,
+    logYardRemoved: (name) => `Removed: ${name}.`,
+    outfitReplaceCarriageTitle: (itemName) => `Install ${itemName}: choose a carriage to remove`,
+    outfitOverflowModuleTitle: (itemName) =>
+      `Module capacity exceeded: choose a module to remove (${itemName})`,
+    outfitCancel: "Cancel",
+    formatModuleCapacity: (modules, capacity) =>
+      `${modules.length ? modules.join(", ") : "None"} (${modules.length}/${capacity})`,
+    formatCarriageCapacity: (carriages, capacity) =>
+      `${carriages.length ? carriages.join(", ") : "None"} (${carriages.length}/${capacity})`,
     logMissionComplete: (label, flux, rep) =>
       `Mission complete: ${label}. +${flux} Flux, +${rep} Rep.`,
     logMissionAbandoned: (label) => `Route abandoned at the hub: ${label}. No pay.`,
@@ -435,9 +441,6 @@ export function buildGameData(overrides?: {
     },
   };
 
-  const calcEffectiveWeaponTier = (s: SaveState, c: GameConfig): number =>
-    s.weaponTier + (s.crew === yard.orc!.name ? c.ORC_WPN_BONUS : 0);
-
   const actions: Record<ActionId, GameAction> = {
     hub_yard: {
       label: "Visit the depot",
@@ -508,7 +511,7 @@ export function buildGameData(overrides?: {
     maze_map_fuel: {
       label: "Extract Core [Map]",
       uiClass: dom.classes.btnSuccess,
-      requires: { module: yard.map!.name },
+      requires: { modules: yard.map!.name },
       consumes: [{ res: "energy", amount: (_s, c) => c.MAZE_MAP_ENERGY }],
       produces: [{ res: "fuel", amount: (_s, c) => c.MAZE_MAP_FUEL_YIELD }],
       logSuccess: "Dimensional Map found a safe way to a Power Core.",
@@ -516,7 +519,7 @@ export function buildGameData(overrides?: {
     maze_map_flux: {
       label: "Extract Artifact [Map]",
       uiClass: dom.classes.btnSuccess,
-      requires: { module: yard.map!.name },
+      requires: { modules: yard.map!.name },
       consumes: [{ res: "energy", amount: (_s, c) => c.MAZE_MAP_ENERGY }],
       produces: [{ res: "flux", amount: (_s, c) => c.MAZE_MAP_FLUX_YIELD }],
       logSuccess: "Dimensional Map found a safe path to an Eldritch Artifact.",
@@ -529,7 +532,7 @@ export function buildGameData(overrides?: {
         hitChance(
           c.HUNT_SOLITARY_WIN_RATE,
           c.HUNT_SOLITARY_MAX_CHANCE,
-          calcEffectiveWeaponTier(s, c),
+          s.weaponTier,
           d.huntWinRateDelta,
           c.MAX_TIER,
         ),
@@ -555,7 +558,7 @@ export function buildGameData(overrides?: {
         hitChance(
           c.HUNT_PACK_WIN_RATE,
           c.HUNT_PACK_MAX_CHANCE,
-          calcEffectiveWeaponTier(s, c),
+          s.weaponTier,
           d.huntWinRateDelta,
           c.MAX_TIER,
         ),
@@ -572,7 +575,7 @@ export function buildGameData(overrides?: {
         hitChance(
           c.HUNT_DEEP_WIN_RATE,
           c.HUNT_DEEP_MAX_CHANCE,
-          calcEffectiveWeaponTier(s, c),
+          s.weaponTier,
           d.huntWinRateDelta,
           c.MAX_TIER,
         ),
@@ -654,7 +657,6 @@ export function buildGameData(overrides?: {
       weaponTier: "Wpn Tier",
       module: "module",
       carriage: "carriage",
-      crew: "crew",
     },
     phases,
     transitions: {
@@ -780,7 +782,7 @@ export function buildGameData(overrides?: {
       hub: {
         id: "hub",
         label: "Mission Hub",
-        desc: "A safe depot. Open it to trade, hire crew, or take contracts.",
+        desc: "A safe depot. Open it to trade, repair, or take contracts.",
         exploreCost: 1,
         isHub: true,
         // Contracts live on the Mission Board; the hub itself is services.
@@ -834,6 +836,7 @@ export function buildGameData(overrides?: {
         steps: [],
         rewardFlux: 4,
         rewardRep: 1,
+        requiresCarriages: [yard.passenger!.name],
       },
       supply_run: {
         id: "supply_run",

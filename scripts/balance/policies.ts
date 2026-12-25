@@ -5,7 +5,8 @@
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
 import type { ActionId, GameConfig, YardItem } from "../../src/game/types";
-import type { BurnerFeedKind } from "../../src/game/burner";
+import type { BurnerFeedKind } from "../../src/game/outfitting";
+import { yardLookup, planYardInstall } from "../../src/game/outfitting";
 import { resolveForgeQuote, resolveTravelQuote } from "../../src/game/actionQuote";
 import { RequestDeck } from "../../src/game/requests";
 import type { BalanceDriver, LegalAction } from "./harness";
@@ -164,8 +165,8 @@ const COMPETENT_MAX_SERVICES = 4;
 const YARD_PRIORITY: Record<string, number> = {
   exo: 6,
   green: 5,
-  goblin: 4,
-  orc: 3,
+  cargo: 4,
+  passenger: 3,
   map: 2,
   astro: 1,
 };
@@ -271,7 +272,8 @@ export class CompetentPolicy implements Policy {
         if (leave) return leave;
       } else {
         // With the Map, ruins salvage is safe; spend it before risky actions.
-        if (snap.module === driver.registry.getYardItem("map")?.name) {
+        const mapName = driver.registry.getYardItem("map")?.name;
+        if (mapName !== undefined && snap.modules.includes(mapName)) {
           const mapFuel = this.findMenu(actions, driver, "maze_map_fuel");
           const mapFlux = this.findMenu(actions, driver, "maze_map_flux");
           const salvage =
@@ -326,12 +328,29 @@ export class CompetentPolicy implements Policy {
   /** Best affordable, not-yet-owned yard item, ranked by survival value. */
   private yardTarget(driver: BalanceDriver): { key: string; item: YardItem } | undefined {
     const snap = driver.snapshot();
-    const owned = new Set([snap.module, snap.carriage, snap.crew]);
+    const owned = new Set([...snap.modules, ...snap.carriages]);
+    const lookup = yardLookup(driver.registry.listYardItems());
     return driver.registry
       .listYardKeys()
       .flatMap((key) => {
         const item = driver.registry.getYardItem(key);
-        if (!item || item.cost > snap.flux || owned.has(item.name)) return [];
+        if (!item || item.base === true || item.cost > snap.flux || owned.has(item.name)) {
+          return [];
+        }
+        // Overflow swaps need a picker choice; skip them in the headless model.
+        const plan = planYardInstall(
+          {
+            engineTier: snap.engineTier,
+            modules: snap.modules,
+            carriages: snap.carriages,
+            flux: snap.flux,
+          },
+          item,
+          lookup,
+          {},
+          driver.voyage.getProtectedCarriages(),
+        );
+        if (plan.status !== "ready") return [];
         return [{ key, item }];
       })
       .sort((a, b) => (YARD_PRIORITY[b.key] ?? 0) - (YARD_PRIORITY[a.key] ?? 0))[0];

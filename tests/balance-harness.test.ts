@@ -242,20 +242,20 @@ describe("balance harness", () => {
     });
     const burns = driver.legalActions().filter((action) => action.kind === "burn");
     expect(burns).toEqual([
-      { kind: "burn", feed: "plating" },
-      { kind: "burn", feed: "module" },
+      { kind: "burn", feed: "plating", itemName: null },
+      { kind: "burn", feed: "module", itemName: "Exoplating" },
     ]);
 
     const moduleOffer = burns.find((action) => action.kind === "burn" && action.feed === "module");
-    expect(moduleOffer).toEqual({ kind: "burn", feed: "module" });
+    expect(moduleOffer).toEqual({ kind: "burn", feed: "module", itemName: "Exoplating" });
 
     const before = driver.snapshot();
-    driver.apply({ kind: "burn", feed: "plating" });
+    driver.apply({ kind: "burn", feed: "plating", itemName: null });
     expect(driver.snapshot().hull).toBe(before.hull - CONTENT.config.BURNER_PLATING_HULL_COST);
     expect(driver.snapshot().fuel).toBe(before.fuel + CONTENT.config.BURNER_PLATING_FUEL);
 
     if (moduleOffer) driver.apply(moduleOffer);
-    expect(driver.snapshot().module).toBe("None");
+    expect(driver.snapshot().modules).toEqual([]);
     expect(driver.snapshot().fuel).toBeGreaterThan(
       before.fuel + CONTENT.config.BURNER_PLATING_FUEL,
     );
@@ -269,25 +269,33 @@ describe("balance harness", () => {
       initialYard: "astro",
     });
     driver.voyage.state.hull = 20;
-    expect(driver.snapshot().module).toBe("Astrolabe");
+    expect(driver.snapshot().modules).toEqual(["Astrolabe"]);
     const burns = driver.legalActions().filter((action) => action.kind === "burn");
     expect(burns).toEqual([
-      { kind: "burn", feed: "plating" },
-      { kind: "burn", feed: "module" },
+      { kind: "burn", feed: "plating", itemName: null },
+      { kind: "burn", feed: "module", itemName: "Astrolabe" },
     ]);
 
-    expect(pickBurn(burns)).toEqual({ kind: "burn", feed: "plating" });
-    expect(pickBurn(burns, "plating")).toEqual({ kind: "burn", feed: "plating" });
-    expect(pickBurn(burns, "parts")).toEqual({ kind: "burn", feed: "module" });
+    expect(pickBurn(burns)).toEqual({ kind: "burn", feed: "plating", itemName: null });
+    expect(pickBurn(burns, "plating")).toEqual({
+      kind: "burn",
+      feed: "plating",
+      itemName: null,
+    });
+    expect(pickBurn(burns, "parts")).toEqual({
+      kind: "burn",
+      feed: "module",
+      itemName: "Astrolabe",
+    });
     expect(
       pickBurn(
         [
-          { kind: "burn", feed: "carriage" },
-          { kind: "burn", feed: "plating" },
+          { kind: "burn", feed: "carriage", itemName: "Greenhouse" },
+          { kind: "burn", feed: "plating", itemName: null },
         ],
         "parts",
       ),
-    ).toEqual({ kind: "burn", feed: "carriage" });
+    ).toEqual({ kind: "burn", feed: "carriage", itemName: "Greenhouse" });
 
     for (const make of [
       (burnOrder: "plating" | "parts" = "plating") => new ScriptedPolicy({ burnOrder }),
@@ -296,8 +304,16 @@ describe("balance harness", () => {
       (burnOrder: "plating" | "parts" = "plating") =>
         new RequestAwarePolicy({ depth: 0, burnOrder }),
     ]) {
-      expect(make().choose(burns, driver)).toEqual({ kind: "burn", feed: "plating" });
-      expect(make("parts").choose(burns, driver)).toEqual({ kind: "burn", feed: "module" });
+      expect(make().choose(burns, driver)).toEqual({
+        kind: "burn",
+        feed: "plating",
+        itemName: null,
+      });
+      expect(make("parts").choose(burns, driver)).toEqual({
+        kind: "burn",
+        feed: "module",
+        itemName: "Astrolabe",
+      });
     }
   });
 

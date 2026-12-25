@@ -1,5 +1,6 @@
 // Pure state→DOM render functions. No voyage/game logic here; main.ts owns state.
-import type { BurnerFeedKind, BurnerOffer } from "../game/burner";
+import type { BurnerOffer } from "../game/outfitting";
+import { maxCarriages, moduleCapacity } from "../game/outfitting";
 import type { DifficultyModule } from "../game/difficulty";
 import type { ActionQuote } from "../game/actionQuote";
 import type { DeepReadonly, GameData, SaveState } from "../game/types";
@@ -10,7 +11,7 @@ import type { JournalPage } from "../game/requests";
 import { renderShopEntry } from "./shopEntry";
 
 /** Content slices the renderer reads; main.ts passes them from the content graph. */
-export type RenderContent = DeepReadonly<Pick<GameData, "dom" | "text" | "config">>;
+export type RenderContent = DeepReadonly<Pick<GameData, "dom" | "text" | "config" | "yard">>;
 
 export interface RenderDeps {
   getNode?: (id: string) => { label?: string; exploreCost?: number; isHub?: boolean } | undefined;
@@ -61,6 +62,8 @@ export function createRender(content: RenderContent): RenderModule {
   const cls = content.dom.classes;
   const text = content.text;
   const config = content.config;
+  const yardItems = Object.values(content.yard);
+  const lookup = (name: string) => yardItems.find((item) => item.name === name);
 
   /** One resolved number from a quote; a missing field is a producer bug. */
   function costOf(quote: ActionQuote, res: "fuel" | "energy" | "hull" | "flux"): number {
@@ -123,7 +126,7 @@ export function createRender(content: RenderContent): RenderModule {
     set("wreckTitle", stranded ? text.wreckTitleStranded : text.wreckTitleDead);
     set("wreckCause", cause);
     set("wreckWaypoint", text.formatSectorWaypoint(s.jumpCount));
-    const gear = [s.module, s.carriage, s.crew].filter((v) => v && v !== text.noneState);
+    const gear = [...s.modules, ...s.carriages].filter((v) => v && v !== text.noneState);
     set("wreckBuild", text.formatWreckBuild(s.engineTier, s.weaponTier, gear));
     const hull = hullPercent(s.hull, config.MAX_HULL);
     const fuel = Math.floor(s.fuel);
@@ -303,9 +306,8 @@ export function createRender(content: RenderContent): RenderModule {
     set("statSector", text.formatSectorWaypoint(s.jumpCount));
     set("eqEngine", text.formatTier(s.engineTier));
     set("eqWeapon", text.formatTier(s.weaponTier));
-    set("eqModule", s.module);
-    set("eqCarriage", s.carriage);
-    set("eqCrew", s.crew);
+    set("eqModule", text.formatModuleCapacity(s.modules, moduleCapacity(s.carriages, lookup)));
+    set("eqCarriage", text.formatCarriageCapacity(s.carriages, maxCarriages(s.engineTier)));
     const node = deps?.getNode?.(s.dimId);
     const nodeLabel = node?.label ?? s.dimId;
     const cost = costOf(travel, "fuel");
@@ -343,29 +345,35 @@ export function createRender(content: RenderContent): RenderModule {
     if (burner) burner.hidden = !showBurner;
     const burnerTitle = el("burnerTitle");
     if (burnerTitle) burnerTitle.textContent = text.burnerTitle;
-    const offerFor = (kind: BurnerFeedKind): BurnerOffer | undefined =>
-      quotes.burner.find((offer) => offer.kind === kind);
+    if (burner) {
+      let host = burner.querySelector<HTMLElement>(".burner-buttons");
+      if (!host) {
+        host = document.createElement("div");
+        host.className = "burner-buttons";
+        burner.append(host);
+      }
+      host.replaceChildren(...quotes.burner.map((offer) => renderBurnerButton(offer)));
+    }
+  }
 
-    const plating = el("btnBurnPlating") as HTMLButtonElement | null;
-    if (plating) {
-      const offer = offerFor("plating");
-      plating.hidden = !offer;
-      plating.textContent = offer
-        ? text.btnBurnPlating(hullPercent(offer.hullCost, config.MAX_HULL), offer.fuel)
-        : "";
+  function renderBurnerButton(offer: BurnerOffer): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = cls.btnBurner;
+    button.dataset.burnKind = offer.kind;
+    button.dataset.burnItem = offer.itemName ?? "";
+    if (offer.kind === "plating") {
+      button.id = ids.btnBurnPlating ?? "";
+      button.textContent = text.btnBurnPlating(
+        hullPercent(offer.hullCost, config.MAX_HULL),
+        offer.fuel,
+      );
+    } else if (offer.kind === "module") {
+      button.textContent = text.btnBurnModule(offer.itemName ?? "", offer.fuel);
+    } else {
+      button.textContent = text.btnBurnCarriage(offer.itemName ?? "", offer.fuel);
     }
-    const moduleButton = el("btnBurnModule") as HTMLButtonElement | null;
-    if (moduleButton) {
-      const offer = offerFor("module");
-      moduleButton.hidden = !offer;
-      moduleButton.textContent = offer ? text.btnBurnModule(offer.itemName ?? "", offer.fuel) : "";
-    }
-    const carriage = el("btnBurnCarriage") as HTMLButtonElement | null;
-    if (carriage) {
-      const offer = offerFor("carriage");
-      carriage.hidden = !offer;
-      carriage.textContent = offer ? text.btnBurnCarriage(offer.itemName ?? "", offer.fuel) : "";
-    }
+    return button;
   }
 
   function renderForge(quotes: ForgeQuotes): void {

@@ -60,9 +60,8 @@ async function makeHarness(stored?: Store): Promise<Harness> {
     energy: 2,
     engineTier: 0,
     weaponTier: 0,
-    module: "None",
-    carriage: "None",
-    crew: "None",
+    modules: [],
+    carriages: [],
     isSurveyed: false,
     seenCutscenes: [],
   };

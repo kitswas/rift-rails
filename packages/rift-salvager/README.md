@@ -48,7 +48,7 @@ grants no passive income, and needs no permissions.
 | `id`          | `rift-salvager`                                                    |
 | `name`        | `Rift Salvager`                                                    |
 | `version`     | `1.0.0`                                                            |
-| `minApi`      | `5` (host is `HOST_API_VERSION = 5`, `src/game/workerProtocol.ts`) |
+| `minApi`      | `6` (host is `HOST_API_VERSION = 6`, `src/game/workerProtocol.ts`) |
 | `entry`       | `main.js`                                                          |
 | `permissions` | `[]` (no `api.grant()` or network use)                             |
 

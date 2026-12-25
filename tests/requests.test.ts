@@ -45,11 +45,11 @@ const VIABILITY_VOYAGE = new Voyage(
   DIFFICULTY,
 );
 const BASE_NODES: NodeId[] = ["hunt", "res", "maze"];
-const MODULES: string[] = [
-  "None",
+const MODULES: string[][] = [
+  [],
   ...Object.values(TEST_CONTENT.yard)
     .filter((item) => item.type === "module")
-    .map((item) => item.name),
+    .map((item) => [item.name]),
 ];
 
 function arrivalState(overrides: Partial<SaveState> = {}): SaveState {
@@ -313,9 +313,9 @@ describe("RequestDeck solvability matrix over real base data", () => {
       for (let engineTier = 0; engineTier <= TEST_CONTENT.config.MAX_TIER; engineTier += 1) {
         for (let weaponTier = 0; weaponTier <= TEST_CONTENT.config.MAX_TIER; weaponTier += 1) {
           for (const module of MODULES) {
-            const state = arrivalState({ engineTier, weaponTier, module });
+            const state = arrivalState({ engineTier, weaponTier, modules: module });
             const viable = postSurveyViable(state, nodeId);
-            const label = `${nodeId} t${engineTier}/${weaponTier} ${module}`;
+            const label = `${nodeId} t${engineTier}/${weaponTier} ${module.join(",") || "none"}`;
             expect(viable.length, label).toBeGreaterThan(0);
 
             const { request } = arrive(state, nodeId, viable, null, () => 0.42);
@@ -356,8 +356,8 @@ describe("RequestDeck solvability matrix over real base data", () => {
 describe("Voyage.viableAfterSurvey coverage", () => {
   it("applies Exoplating mitigation before testing Hull affordability", () => {
     const state = arrivalState({ energy: 5, hull: 2 });
-    expect(postSurveyViable({ ...state, module: "None" }, "res")).not.toContain("res_drill");
-    expect(postSurveyViable({ ...state, module: "Exoplating" }, "res")).toContain("res_drill");
+    expect(postSurveyViable({ ...state, modules: [] }, "res")).not.toContain("res_drill");
+    expect(postSurveyViable({ ...state, modules: ["Exoplating"] }, "res")).toContain("res_drill");
   });
 
   it("honors weapon-tier and yard-module requirements", () => {
@@ -369,7 +369,7 @@ describe("Voyage.viableAfterSurvey coverage", () => {
     );
     expect(postSurveyViable(arrivalState({ energy: 5 }), "maze")).not.toContain("maze_map_fuel");
     expect(
-      postSurveyViable(arrivalState({ energy: 5, module: "Dimensional Map" }), "maze"),
+      postSurveyViable(arrivalState({ energy: 5, modules: ["Dimensional Map"] }), "maze"),
     ).toContain("maze_map_fuel");
   });
 

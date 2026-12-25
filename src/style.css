@@ -2238,7 +2238,8 @@ h2 {
 
 /* ================= TUTORIAL RESUME DIALOG ================= */
 /* A native <dialog> opens in the browser top layer, so it needs no layer token. */
-#tutorial-resume-dialog {
+#tutorial-resume-dialog,
+#outfit-dialog {
   width: 100%;
   max-width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -2250,8 +2251,37 @@ h2 {
   overscroll-behavior: contain;
 }
 
-#tutorial-resume-dialog::backdrop {
+#tutorial-resume-dialog::backdrop,
+#outfit-dialog::backdrop {
   background: var(--overlay-bg);
+}
+
+.outfit-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.outfit-actions {
+  display: grid;
+  margin-top: 12px;
+}
+
+.outfit-actions .btn-new-game {
+  width: 100%;
+  margin-top: 0;
+}
+
+.outfit-choice {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+.outfit-choice:focus-visible,
+.outfit-actions .btn-new-game:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
 }
 
 .resume-actions {

@@ -99,7 +99,7 @@ type LegacyResult =
 function legacyActualCost(voyage: Voyage, rule: DeepReadonly<ActionRule>): number {
   const raw = rule.amount(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
   const exoName = REGISTRY.getYardItem("exo")?.name;
-  if (rule.res === "hull" && voyage.state.module === exoName) {
+  if (rule.res === "hull" && exoName !== undefined && voyage.state.modules.includes(exoName)) {
     return Math.round(raw * TEST_CONTENT.config.EXO_DMG_MULT);
   }
   return raw;
@@ -109,7 +109,11 @@ function legacyCanAfford(voyage: Voyage, act: DeepReadonly<GameAction>): boolean
   for (const [rKey, rVal] of Object.entries(act.requires ?? {})) {
     const current = voyage.state[rKey as ResourceKey];
     if (typeof current === "number" && typeof rVal === "number" && current < rVal) return false;
-    if (typeof rVal === "string" && current !== rVal) return false;
+    if (typeof rVal === "string") {
+      if (Array.isArray(current)) {
+        if (!(current as readonly unknown[]).includes(rVal)) return false;
+      } else if (current !== rVal) return false;
+    }
     if (typeof rVal === "number" && typeof current !== "number") return false;
   }
   for (const rule of act.consumes) {
@@ -211,8 +215,7 @@ function resources(voyage: Voyage) {
   };
 }
 
-const MODULES = ["None", "Exoplating", "Dimensional Map"] as const;
-const CREWS = ["None", "Orc Gunner"] as const;
+const MODULE_SETS = [[], ["Exoplating"], ["Dimensional Map"]] as const;
 const DIFFICULTIES = ["easy", "normal", "hard"] as const;
 const DIMS = ["hub", "hunt", "res", "maze"] as const;
 
@@ -232,8 +235,7 @@ describe("quote settlement differential proof", () => {
         energy: Math.floor(rng() * 6),
         engineTier: Math.floor(rng() * (TEST_CONTENT.config.MAX_TIER + 1)),
         weaponTier: Math.floor(rng() * (TEST_CONTENT.config.MAX_TIER + 1)),
-        module: pick(MODULES),
-        crew: pick(CREWS),
+        modules: [...pick(MODULE_SETS)],
         difficulty: pick(DIFFICULTIES),
       };
       const seed = Math.floor(rng() * 2 ** 31);

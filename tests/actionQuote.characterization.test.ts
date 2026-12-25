@@ -61,7 +61,7 @@ const MATRIX: MatrixCase[] = [
       energy: 0,
       engineTier: 0,
       weaponTier: 0,
-      module: "None",
+      modules: [],
     },
   },
   {
@@ -79,7 +79,7 @@ const MATRIX: MatrixCase[] = [
       energy: 1,
       engineTier: 1,
       weaponTier: 1,
-      module: "Exoplating",
+      modules: ["Exoplating"],
     },
   },
   {
@@ -96,7 +96,7 @@ const MATRIX: MatrixCase[] = [
       energy: 5,
       engineTier: 3,
       weaponTier: 3,
-      module: "Exoplating",
+      modules: ["Exoplating"],
     },
   },
   {
@@ -112,7 +112,7 @@ const MATRIX: MatrixCase[] = [
       energy: 0,
       engineTier: 0,
       weaponTier: 0,
-      module: "None",
+      modules: [],
     },
   },
   {
@@ -129,7 +129,7 @@ const MATRIX: MatrixCase[] = [
       energy: 2,
       engineTier: 1,
       weaponTier: 2,
-      module: "None",
+      modules: [],
     },
   },
   {
@@ -146,7 +146,7 @@ const MATRIX: MatrixCase[] = [
       energy: 5,
       engineTier: 3,
       weaponTier: 3,
-      module: "Exoplating",
+      modules: ["Exoplating"],
     },
   },
   {
@@ -162,7 +162,7 @@ const MATRIX: MatrixCase[] = [
       energy: 0,
       engineTier: 0,
       weaponTier: 0,
-      module: "None",
+      modules: [],
     },
   },
   {
@@ -179,7 +179,7 @@ const MATRIX: MatrixCase[] = [
       energy: 2,
       engineTier: 2,
       weaponTier: 2,
-      module: "None",
+      modules: [],
     },
   },
   {
@@ -195,7 +195,7 @@ const MATRIX: MatrixCase[] = [
       energy: 5,
       engineTier: 3,
       weaponTier: 3,
-      module: "Exoplating",
+      modules: ["Exoplating"],
     },
   },
   {
@@ -211,7 +211,7 @@ const MATRIX: MatrixCase[] = [
       energy: 0,
       engineTier: 0,
       weaponTier: 0,
-      module: "None",
+      modules: [],
     },
   },
   {
@@ -228,7 +228,7 @@ const MATRIX: MatrixCase[] = [
       energy: 1,
       engineTier: 1,
       weaponTier: 1,
-      module: "Dimensional Map",
+      modules: ["Dimensional Map"],
     },
   },
   {
@@ -244,7 +244,7 @@ const MATRIX: MatrixCase[] = [
       energy: 5,
       engineTier: 3,
       weaponTier: 3,
-      module: "Exoplating",
+      modules: ["Exoplating"],
     },
   },
 ];
@@ -1918,8 +1918,12 @@ describe("action quote characterization", () => {
       new Set(["easy", "normal", "hard"]),
     );
     expect(new Set(matrix.map((state) => state.weaponTier))).toEqual(new Set([0, 1, 2, 3]));
-    expect(matrix.some((state) => state.module === TEST_CONTENT.yard.exo?.name)).toBe(true);
-    expect(matrix.some((state) => state.module !== TEST_CONTENT.yard.exo?.name)).toBe(true);
+    expect(matrix.some((state) => state.modules?.includes(TEST_CONTENT.yard.exo?.name ?? ""))).toBe(
+      true,
+    );
+    expect(
+      matrix.some((state) => !state.modules?.includes(TEST_CONTENT.yard.exo?.name ?? "")),
+    ).toBe(true);
     expect(matrix.some((state) => state.hull === 0 && state.energy === 0 && state.flux === 0)).toBe(
       true,
     );

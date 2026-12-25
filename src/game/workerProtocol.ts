@@ -13,8 +13,8 @@ import type {
 } from "./types";
 import type { ActionQuote, QuoteSettlement } from "./actionQuote";
 
-export const HOST_API_VERSION = 5;
-export const MIN_SUPPORTED_API_VERSION = 5;
+export const HOST_API_VERSION = 6;
+export const MIN_SUPPORTED_API_VERSION = 6;
 
 /**
  * Wire message types, both directions. Single source: the host switches on
@@ -67,9 +67,8 @@ export type StateSnapshot = Pick<
   | "energy"
   | "engineTier"
   | "weaponTier"
-  | "module"
-  | "carriage"
-  | "crew"
+  | "modules"
+  | "carriages"
   | "isSurveyed"
   | "seenCutscenes"
 >;
@@ -164,6 +163,7 @@ export interface RegisteredMission {
   rewardFlux?: number;
   rewardRep?: number;
   once?: boolean;
+  requiresCarriages?: string[];
   [key: string]: unknown;
 }
 

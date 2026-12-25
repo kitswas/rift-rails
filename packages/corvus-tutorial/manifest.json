@@ -6,7 +6,7 @@
   "defaultEnabled": false,
   "hidden": true,
   "sessionOnly": true,
-  "minApi": 5,
+  "minApi": 6,
   "entry": "main.js",
   "permissions": []
 }

@@ -2,24 +2,32 @@ import type { ConduitDeck } from "./conduit";
 import type { Registry } from "./registry";
 import type {
   ActionId,
-  DeepReadonly,
   DifficultyId,
   GameConfig,
   MissionDefinition,
   NodeId,
   NumericResource,
   Phase,
+  DeepReadonly,
   SaveState,
   SerializedVoyage,
   TierKey,
   Trajectory,
+  YardItem,
 } from "./types";
 import { DEFAULT_DIFFICULTY_ID } from "./types";
 import type { DifficultyModule, DifficultyRules } from "./difficulty";
 import { resolveActionQuote } from "./actionQuote";
 import type { ActionQuote, QuoteSettlement } from "./actionQuote";
-import { applyBurnerOffer, resolveBurnerOffers } from "./burner";
-import type { BurnerFeedKind, BurnerOffer } from "./burner";
+import {
+  applyBurnerOffer,
+  BASE_CARRIAGE_NAME,
+  hasCarriage,
+  hasModule,
+  planYardInstall,
+  resolveBurnerOffers,
+} from "./outfitting";
+import type { BurnerFeedKind, BurnerOffer, OutfitSelection } from "./outfitting";
 import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "./actionQuote";
 import { isOwnedBy } from "./pluginKey";
 import { RequestDeck, traitLabel } from "./requests";
@@ -40,7 +48,7 @@ const HUB_NAME = "Scrapyard Outpost";
  * and balance output stays byte-identical.
  */
 function arrivalRandom(state: SaveState, nodeId: string): () => number {
-  const key = `${nodeId}|${state.jumpCount}|${state.engineTier}|${state.weaponTier}|${state.energy}|${state.hull}|${state.fuel}|${state.module}`;
+  const key = `${nodeId}|${state.jumpCount}|${state.engineTier}|${state.weaponTier}|${state.energy}|${state.hull}|${state.fuel}|${state.modules.join(",")}`;
   let word = 0x9e3779b9 >>> 0;
   for (let i = 0; i < key.length; i += 1) {
     word = Math.imul(word ^ key.charCodeAt(i), 0x85ebca6b) >>> 0;
@@ -73,9 +81,8 @@ export function createInitialState(config: GameConfig): SaveState {
     energy: config.START_ENERGY,
     engineTier: 0,
     weaponTier: 0,
-    module: "None",
-    carriage: "None",
-    crew: "None",
+    modules: [],
+    carriages: [BASE_CARRIAGE_NAME],
     dimId: HUB_ID,
     dimName: HUB_NAME,
     targetDimId: null,
@@ -151,6 +158,8 @@ export class Voyage {
     // never alias live state (audit seam 3).
     return {
       ...this.state,
+      modules: [...this.state.modules],
+      carriages: [...this.state.carriages],
       realmRequest: this.state.realmRequest ? structuredClone(this.state.realmRequest) : null,
       chapter: this.state.chapter ? structuredClone(this.state.chapter) : null,
       journal: structuredClone(this.state.journal ?? []),
@@ -209,6 +218,17 @@ export class Voyage {
   /** Resolved rules for the Voyage's current difficulty. */
   getDifficultyRules(): DifficultyRules {
     return this.difficulty.rules(this.state.difficulty);
+  }
+
+  private yardByName = (name: string): DeepReadonly<YardItem> | undefined =>
+    this.registry.listYardItems().find((item) => item.name === name);
+
+  /** Carriages an active mission reserves: not swappable, sellable or burnable. */
+  getProtectedCarriages(): string[] {
+    const id = this.state.mission?.id;
+    if (!id) return [];
+    const required = this.registry.getMission(id)?.requiresCarriages ?? [];
+    return required.filter((name) => name !== BASE_CARRIAGE_NAME);
   }
 
   private node(): { exploreCost: number; actions: readonly ActionId[] } {
@@ -380,6 +400,7 @@ export class Voyage {
       config: this.config,
       rules: this.getDifficultyRules(),
       yard: this.registry.listYardItems(),
+      protectedCarriages: this.getProtectedCarriages(),
     });
   }
 
@@ -552,24 +573,47 @@ export class Voyage {
     };
   }
 
-  /** Feed one available Burner offer; returns the applied offer or null. */
-  feedBurner(kind: BurnerFeedKind): BurnerOffer | null {
+  /**
+   * Feed one available Burner offer, selected by kind and optional item name.
+   * Burning a carriage that would orphan modules returns the module picker
+   * state without mutating until the removals are chosen.
+   */
+  feedBurner(
+    kind: BurnerFeedKind,
+    itemName?: string | null,
+    selection?: { removeModules?: readonly string[] },
+  ): BurnerFeedOutcome | null {
     // Same play phases where a Rift Jump can be initiated: no feeding mid-jump,
     // mid-dialogue, in a terminal state, inside depot/board menus, or in the
     // guided tutorial (it could burn a tutorial-critical part).
     if (this.state.tutorialInProgress) return null;
     if (this.state.phase !== "IDLE" && this.state.phase !== "ENCOUNTER") return null;
-    const offer = this.getBurnerOffers().find((candidate) => candidate.kind === kind);
+    const offers = this.getBurnerOffers();
+    const offer = itemName
+      ? offers.find((candidate) => candidate.kind === kind && candidate.itemName === itemName)
+      : offers.find((candidate) => candidate.kind === kind);
     if (!offer) return null;
-    applyBurnerOffer(this.state, offer);
+    const result = applyBurnerOffer(this.state, offer, this.registry.listYardItems(), {
+      ...selection,
+      protectedCarriages: this.getProtectedCarriages(),
+    });
+    if (result.status === "unavailable") return { status: "unavailable", offer };
+    if (result.status === "choose-module") {
+      return {
+        status: "choose-module",
+        offer,
+        candidates: result.candidates,
+        removeCount: result.removeCount,
+      };
+    }
     this.enforceStateBounds();
     this.hooks.onSound?.("damage");
-    return offer;
+    return { status: "ready", offer, removedModules: result.removedModules };
   }
 
   /** Legacy plugin grant op: feed Hull plating to the Burner. */
   desperateScavenge(): boolean {
-    return this.feedBurner("plating") !== null;
+    return this.feedBurner("plating")?.status === "ready";
   }
 
   forgeUpgrade(tierKey: TierKey, onUpgrade?: () => void): boolean {
@@ -592,27 +636,67 @@ export class Voyage {
     this.state.yardCat = cat;
   }
 
-  buyYardItem(itemKey: string): boolean {
+  /**
+   * Buy one depot item. A full carriage rack or module capacity answers with
+   * the choice needed; only a ready plan mutates state and charges Flux.
+   */
+  buyYardItem(itemKey: string, selection?: OutfitSelection): YardPurchaseResult {
     const item = this.registry.getYardItem(itemKey);
-    if (!item || this.state[item.type] === item.name) return false;
-    if (this.state.flux < item.cost) return false;
-    this.state.flux -= item.cost;
-    this.state[item.type] = item.name;
+    if (!item) return { status: "unavailable", reason: "missing" };
+    const result = planYardInstall(
+      {
+        engineTier: this.state.engineTier,
+        modules: this.state.modules,
+        carriages: this.state.carriages,
+        flux: this.state.flux,
+      },
+      item,
+      this.yardByName,
+      selection,
+      this.getProtectedCarriages(),
+    );
+    if (result.status === "unavailable") return result;
+    if (result.status === "choose-carriage") {
+      return { status: "needs-carriage-choice", item, candidates: result.candidates };
+    }
+    if (result.status === "choose-module") {
+      return {
+        status: "needs-module-choice",
+        item,
+        candidates: result.candidates,
+        removeCount: result.removeCount,
+      };
+    }
+    const { plan } = result;
+    this.state.modules = plan.modules;
+    this.state.carriages = plan.carriages;
+    this.state.flux = plan.flux;
     this.hooks.onSound?.("success");
     this.hooks.onYardPurchase?.(itemKey);
-    return true;
+    return {
+      status: "installed",
+      item,
+      removedModules: plan.removedModules,
+      removedCarriages: plan.removedCarriages,
+    };
   }
 
   /** Take a contract or route from the board; a contract pays out at once. */
   acceptMission(mission: DeepReadonly<MissionDefinition>): {
     ok: boolean;
     completed: boolean;
-    reason?: "rep" | "fuel" | "active" | "done";
+    reason?: "rep" | "carriage" | "fuel" | "active" | "done";
   } {
     if (mission.once && this.state.completedMissions.includes(mission.id)) {
       return { ok: false, completed: false, reason: "done" };
     }
     if (mission.repReq > this.state.rep) return { ok: false, completed: false, reason: "rep" };
+    const missingCarriage = (mission.requiresCarriages ?? []).find(
+      (name) => !hasCarriage(this.state, name),
+    );
+    if (missingCarriage !== undefined) {
+      return { ok: false, completed: false, reason: "carriage" };
+    }
     if (mission.costFuel > this.state.fuel) {
       return { ok: false, completed: false, reason: "fuel" };
     }
@@ -701,7 +785,8 @@ export class Voyage {
     | null {
     const quote = resolveTravelQuote({ state: this.state, config: this.config, allowed: true });
     if (!quote.available) return null;
-    const hasAstrolabe = this.state.module === this.registry.getYardItem("astro")?.name;
+    const astroName = this.registry.getYardItem("astro")?.name;
+    const hasAstrolabe = astroName !== undefined && hasModule(this.state, astroName);
     const choices = this.conduit.getTrajectories(
       this.state.jumpCount,
       hasAstrolabe,
@@ -731,27 +816,16 @@ export class Voyage {
   ): {
     jumpCount: number;
     greenhouseYield: number;
-    goblinYield: number;
     missionComplete: { id: string; label: string; rewardFlux: number; rewardRep: number } | null;
     missionAbandoned: { id: string; label: string } | null;
   } {
     this.state.jumpCount++;
     this.state.energy = this.getMaxEnergy();
     let greenhouseYield = 0;
-    let goblinYield = 0;
-    if (this.state.carriage === this.registry.getYardItem("green")?.name) {
+    const greenName = this.registry.getYardItem("green")?.name;
+    if (greenName !== undefined && hasCarriage(this.state, greenName)) {
       this.state.fuel += this.config.GREENHOUSE_FUEL_YIELD;
       greenhouseYield = this.config.GREENHOUSE_FUEL_YIELD;
-    }
-    if (
-      this.state.crew === this.registry.getYardItem("goblin")?.name &&
-      this.state.hull < this.config.MAX_HULL
-    ) {
-      this.state.hull = Math.min(
-        this.config.MAX_HULL,
-        this.state.hull + this.config.GOBLIN_HULL_YIELD,
-      );
-      goblinYield = this.config.GOBLIN_HULL_YIELD;
     }
     this.state.dimId = targetDimId;
     this.state.dimName = targetDimName;
@@ -815,7 +889,6 @@ export class Voyage {
     return {
       jumpCount: this.state.jumpCount,
       greenhouseYield,
-      goblinYield,
       missionComplete,
       missionAbandoned,
     };
@@ -903,3 +976,27 @@ export class Voyage {
     return serializeVoyage(this.state, { sectorBag: this.conduit.serialize() });
   }
 }
+
+export type BurnerFeedOutcome =
+  | { status: "unavailable"; offer: BurnerOffer }
+  | { status: "choose-module"; offer: BurnerOffer; candidates: string[]; removeCount: number }
+  | { status: "ready"; offer: BurnerOffer; removedModules: string[] };
+
+export type YardPurchaseResult =
+  | {
+      status: "unavailable";
+      reason: "missing" | "owned" | "flux" | "invalid" | "carriage-full" | "carriage-locked";
+    }
+  | { status: "needs-carriage-choice"; item: DeepReadonly<YardItem>; candidates: string[] }
+  | {
+      status: "needs-module-choice";
+      item: DeepReadonly<YardItem>;
+      candidates: string[];
+      removeCount: number;
+    }
+  | {
+      status: "installed";
+      item: DeepReadonly<YardItem>;
+      removedModules: string[];
+      removedCarriages: string[];
+    };

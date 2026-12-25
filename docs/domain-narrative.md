@@ -31,8 +31,7 @@ Every glossary term appears here as one `X verb Y` triplet. Each line after the 
 - **Flux** raises **Weapon Tier**.
 - **Flux** buys **Module** and more.
 - **Module** rides beside **Carriage**.
-- **Carriage** works with **Crew**.
-- **Crew** repairs **Hull**.
+- **Carriage** protects **Hull**.
 - **Hull** needs **Flux** to repair.
 - **Flux** pays for **Fuel**.
 - **Burner** yields **Fuel**.

@@ -8,7 +8,9 @@ import type { SaveState } from "../src/game/types";
 const SNAP = {
   phase: "ENCOUNTER",
   flux: 10,
-  module: "Hull",
+  modules: [],
+  carriages: [],
+  engineTier: 0,
 } as unknown as SaveState;
 
 const QUOTE: ActionQuote = {
@@ -157,7 +159,13 @@ describe("createMenu", () => {
   });
 
   it("disables yard items the player cannot afford and marks owned ones", () => {
-    const yardSnap = { ...SNAP, phase: "YARD_CATEGORY", flux: 10, module: "Hull" } as SaveState;
+    const yardSnap = {
+      ...SNAP,
+      phase: "YARD_CATEGORY",
+      flux: 10,
+      modules: [],
+      carriages: [],
+    } as SaveState;
     const deps = makeDeps({
       voyage: {
         getSnapshot: vi.fn(() => yardSnap),
@@ -169,7 +177,7 @@ describe("createMenu", () => {
     const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
     expect(b.disabled).toBe(true);
 
-    const ownedSnap = { ...yardSnap, flux: 999, module: "Thruster" } as SaveState;
+    const ownedSnap = { ...yardSnap, flux: 999, modules: ["Thruster"] } as SaveState;
     deps.voyage.getSnapshot.mockReturnValue(ownedSnap);
     menu.syncActiveMenu();
     expect(b.disabled).toBe(true);
@@ -201,5 +209,36 @@ describe("createMenu", () => {
     menu.syncActiveMenu();
     expect(b.disabled).toBe(true);
     expect(b.textContent).toContain("Locked");
+  });
+
+  it("shows required carriages on the mission docket and locks until installed", () => {
+    const locked = TEST_CONTENT.missions.vip_escort!;
+    const missingSnap = {
+      ...SNAP,
+      phase: "MISSION_BOARD",
+      fuel: 10,
+      rep: 5,
+      mission: null,
+      carriages: ["Conductor's Carriage"],
+    } as SaveState;
+    const deps = makeDeps({
+      voyage: { getSnapshot: vi.fn(() => missingSnap) },
+    });
+    deps.registry.getMission.mockReturnValue(locked);
+    const menu = createMenu(deps);
+    menu.addMenuItem("", () => {}, undefined, undefined, undefined, locked.id);
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    expect(b.disabled).toBe(true);
+    expect(b.textContent).toContain("Locked");
+    expect(b.textContent).toContain("Requires");
+    expect(b.textContent).toContain("Passenger Carriage");
+
+    deps.voyage.getSnapshot.mockReturnValue({
+      ...missingSnap,
+      carriages: ["Conductor's Carriage", "Passenger Carriage"],
+    } as SaveState);
+    menu.syncActiveMenu();
+    expect(b.disabled).toBe(false);
   });
 });

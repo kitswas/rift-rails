@@ -9,7 +9,9 @@ import type {
 } from "./types";
 import type { Registry } from "./registry";
 import type { ActionQuote } from "./actionQuote";
-import { hullPercent, type Voyage } from "./voyage";
+import type { Voyage } from "./voyage";
+import { chooseOutfitRemoval } from "../ui/outfitDialog";
+import type { OutfitRemovalRequest } from "../ui/outfitDialog";
 import type { TransitionFXService } from "./fx";
 import type { SoundFXService } from "./audio";
 export interface PhaseMachineDeps {
@@ -42,6 +44,11 @@ export interface PhaseMachineDeps {
   sound?: SoundFXService;
   /** Board gate (mentor tutorial): false hides the mission while the tutorial runs. */
   missionFilter?: (missionId: string, snap: SaveState) => boolean;
+  /** Overflow picker seam; defaults to the native #outfit-dialog. */
+  chooseRemoval?: (
+    dialog: HTMLDialogElement | null,
+    request: OutfitRemovalRequest,
+  ) => Promise<string | null>;
 }
 
 export interface PhaseNames {
@@ -59,13 +66,11 @@ export interface PhaseNames {
 export interface ResourceNames {
   module: string;
   carriage: string;
-  crew: string;
 }
 
 const DEFAULT_RESOURCES: ResourceNames = {
   module: "module",
   carriage: "carriage",
-  crew: "crew",
 };
 
 export interface PhaseClasses {
@@ -98,6 +103,7 @@ export class PhaseMachine {
     const classes = this.classes;
     const registry = deps.registry;
     const voyage = deps.voyage;
+    const pickRemoval = deps.chooseRemoval ?? chooseOutfitRemoval;
 
     const evaluateSurvival = (): void => {
       const next = voyage.evaluateSurvival();
@@ -137,7 +143,6 @@ export class PhaseMachine {
           const categories = [
             { label: text?.btnYardModules ?? "Browse Modules", cat: resources.module },
             { label: text?.btnYardCarriages ?? "Browse Carriages", cat: resources.carriage },
-            { label: text?.btnYardCrew ?? "Browse Crew", cat: resources.crew },
           ];
           categories.forEach(({ label, cat }) => {
             deps.addMenuItem(
@@ -164,22 +169,63 @@ export class PhaseMachine {
       [phases.yardCategory]: {
         onEnter: () => {
           const snap = voyage.getSnapshot();
+          const dialog = () =>
+            typeof document === "undefined"
+              ? null
+              : (document.getElementById("outfit-dialog") as HTMLDialogElement | null);
+          const purchase = async (yardId: string, itemName: string): Promise<void> => {
+            let removeCarriages: string[] = [];
+            let removeModules: string[] = [];
+            for (;;) {
+              const result = voyage.buyYardItem(yardId, { removeCarriages, removeModules });
+              if (result.status === "installed") {
+                deps.log(
+                  text?.logYardPurchase(result.item.name) ?? `Installed: ${result.item.name}.`,
+                  classes.logSuccess,
+                );
+                for (const removed of [...result.removedCarriages, ...result.removedModules]) {
+                  deps.log(text?.logYardRemoved(removed) ?? `Removed: ${removed}.`);
+                }
+                deps.updateUI();
+                return;
+              }
+              if (result.status === "unavailable") return;
+              if (result.status === "needs-carriage-choice") {
+                const pick = await pickRemoval(dialog(), {
+                  title:
+                    text?.outfitReplaceCarriageTitle(itemName) ??
+                    `Install ${itemName}: choose a carriage to remove`,
+                  candidates: result.candidates,
+                  cancelLabel: text?.outfitCancel ?? "Cancel",
+                });
+                if (pick === null) return;
+                removeCarriages = [pick];
+                continue;
+              }
+              const pick = await pickRemoval(dialog(), {
+                title:
+                  text?.outfitOverflowModuleTitle(itemName) ??
+                  `Module capacity exceeded: choose a module to remove (${itemName})`,
+                candidates: result.candidates,
+                cancelLabel: text?.outfitCancel ?? "Cancel",
+              });
+              if (pick === null) return;
+              removeModules = [...removeModules, pick];
+            }
+          };
           registry
             .listYardKeys()
-            .filter((k) => registry.getYardItem(k)?.type === snap.yardCat)
+            .filter((k) => {
+              const item = registry.getYardItem(k);
+              return item?.type === snap.yardCat && item.base !== true;
+            })
             .forEach((k) => {
               const item = registry.getYardItem(k);
               if (!item) return;
               deps.addMenuItem(
                 "",
                 () => {
-                  if (voyage.buyYardItem(k)) {
-                    deps.log(
-                      text?.logYardPurchase(item.name) ?? `Procured and mounted: ${item.name}.`,
-                      classes.logSuccess,
-                    );
-                    deps.updateUI();
-                  }
+                  void purchase(k, item.name);
                 },
                 undefined,
                 undefined,
@@ -255,15 +301,7 @@ export class PhaseMachine {
               if (jumpResult.greenhouseYield > 0) {
                 deps.log(
                   text?.logGreenhouse(jumpResult.greenhouseYield) ??
-                    `Greenhouse alchemical beds generated +${jumpResult.greenhouseYield} Fuel.`,
-                  classes.logSuccess,
-                );
-              }
-              if (jumpResult.goblinYield > 0) {
-                const goblinPct = hullPercent(jumpResult.goblinYield, voyage.getMaxHull());
-                deps.log(
-                  text?.logGoblin(goblinPct) ??
-                    `Goblin Engineer repaired +${goblinPct}% Hull structure.`,
+                    `Greenhouse made +${jumpResult.greenhouseYield} Fuel.`,
                   classes.logSuccess,
                 );
               }
