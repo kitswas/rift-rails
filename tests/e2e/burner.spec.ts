@@ -260,10 +260,13 @@ test.describe("Burner", () => {
       return {
         transition: parseFloat(style.transitionDuration) || 0,
         animation: style.animationName,
+        runningAnimations: node.getAnimations().length,
       };
     });
-    expect(motion.transition).toBeLessThanOrEqual(0.001);
+    // Non-motion transitions stay enabled; motion animations do not run.
+    expect(motion.transition).toBeGreaterThan(0);
     expect(motion.animation).toBe("none");
+    expect(motion.runningAnimations).toBe(0);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
     await page.locator('[data-burn-kind="module"][data-burn-item="Astrolabe"]').focus();
     await page.keyboard.press("Enter");

@@ -436,9 +436,12 @@ describe("renderBrief", () => {
     const firstGlyph = document.querySelector("#brief-slot .trait-glyph")?.textContent;
     expect(firstGlyph).toBe("◆");
     expect(document.querySelector("#brief-slot .trait-name")?.textContent).toBe("Salvage Melt");
-    expect(document.querySelector("#brief-slot .trait-glyph")?.getAttribute("aria-label")).toBe(
-      "Clue: Salvage Melt",
+    expect(document.querySelector("#brief-slot .trait-glyph")?.getAttribute("aria-hidden")).toBe(
+      "true",
     );
+    expect(
+      document.querySelector("#brief-slot .trait-glyph")?.getAttribute("aria-label"),
+    ).toBeNull();
 
     renderBrief(briefState("Glass Weave"));
     expect(document.querySelector("#brief-slot .trait-glyph")?.textContent).toBe("◆");

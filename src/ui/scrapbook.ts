@@ -204,8 +204,8 @@ export function createScrapbook(
 
   function renderEmpty(): void {
     root.dataset.journalView = "empty";
-    setText("wreckTitle", text.journalTitle);
-    setText("wreckCause", text.journalEmpty);
+    setText("journalTitle", text.journalTitle);
+    setText("journalCause", text.journalEmpty);
     setText("journalChapter", "");
     const chapter = byId("journalChapter");
     if (chapter) chapter.hidden = true;
@@ -224,7 +224,7 @@ export function createScrapbook(
     const next = byId<HTMLButtonElement>("journalNext");
     if (next) next.disabled = true;
     setText("journalPage", "");
-    setText("btnNewVoyage", text.btnChapterContinue);
+    setText("journalContinue", text.btnChapterContinue);
     const ticket = root.querySelector<HTMLElement>("[data-journal-ticket]");
     if (ticket) ticket.hidden = true;
     decorField("[data-journal-photo-realm]", "");
@@ -240,8 +240,8 @@ export function createScrapbook(
   ): void {
     root.dataset.journalView = "page";
     const waypoint = text.formatSectorWaypoint(page.waypoint);
-    setText("wreckTitle", text.journalTitle);
-    setText("wreckCause", text.formatChapterPremise(page.realm, waypoint));
+    setText("journalTitle", text.journalTitle);
+    setText("journalCause", text.formatChapterPremise(page.realm, waypoint));
     setText("journalChapter", text.formatJournalChapter(page.chapter));
     const chapter = byId("journalChapter");
     if (chapter) chapter.hidden = false;
@@ -287,7 +287,7 @@ export function createScrapbook(
     );
     const close = byId("chapterClose");
     if (close) close.hidden = false;
-    setText("btnNewVoyage", text.btnChapterContinue);
+    setText("journalContinue", text.btnChapterContinue);
 
     const prev = byId<HTMLButtonElement>("journalPrev");
     if (prev) {

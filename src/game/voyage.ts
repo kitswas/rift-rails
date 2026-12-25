@@ -36,7 +36,7 @@ import { MAX_JOURNAL_PAGES } from "./policy";
 import { TUTORIAL_PLUGIN_ID } from "./tutorial";
 import { MAX_PERSISTED_RESOURCE } from "./resources";
 import { restoreVoyageSave, serializeVoyage } from "./voyageSave";
-import { clampNum, finiteNum, isRecord } from "./guards";
+import { clampNum, finiteNum } from "./guards";
 import { devLog } from "./devLog";
 
 const HUB_ID = "hub";
@@ -936,10 +936,6 @@ export class Voyage {
 
   loadState(saved: SerializedVoyage | null): void {
     if (!saved) return;
-    // Restore collapses missing and explicit null to null, so an old archive
-    // is detected from the raw keys: only "absent" triggers non-Hub backfill.
-    const raw = isRecord(saved) ? saved : {};
-    const legacyArchive = !("realmRequest" in raw) && !("chapter" in raw);
     const sanitized = restoreVoyageSave(saved, {
       current: this.state,
       config: this.config,
@@ -956,22 +952,6 @@ export class Voyage {
     } else if (sanitized.tutorialInProgress) {
       sanitized.realmRequest = null;
       sanitized.chapter = null;
-    } else if (legacyArchive && node.isHub !== true && node.actions.length > 0) {
-      // Old non-Hub archive: open a request and Chapter at the current step
-      // with the same deterministic arrival-local RNG as completeJump. It is
-      // derived from the restored state, not hooks.random, so loading an old
-      // archive never consumes the settlement roll stream and identical
-      // payloads always backfill identically.
-      const loaded: SaveState = { ...this.state, ...sanitized };
-      const drawn = this.drawRequest(
-        sanitized.dimId,
-        loaded,
-        arrivalRandom(loaded, sanitized.dimId),
-      );
-      if (drawn) {
-        sanitized.realmRequest = drawn.request;
-        sanitized.chapter = drawn.chapter;
-      }
     }
     Object.assign(this.state, sanitized);
     // A save archived mid-tutorial carries the escort route; ordinary voyages

@@ -62,8 +62,13 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
   const head = span("action-head");
   if (parts.trait) {
     const mark = span("action-trait", parts.trait.glyph);
-    mark.setAttribute("role", "img");
-    mark.setAttribute("aria-label", parts.trait.ariaLabel);
+    if (parts.trait.label === null) {
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", parts.trait.ariaLabel);
+    } else {
+      // The visible label names the unknown trait; keep the fallback glyph visual only.
+      mark.setAttribute("aria-hidden", "true");
+    }
     mark.dataset.trait = parts.trait.key;
     head.append(mark);
     if (parts.trait.label !== null) {

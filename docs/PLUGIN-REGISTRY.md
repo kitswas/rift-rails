@@ -71,8 +71,11 @@ The old file-picker and stored-zip path were removed. Plugins can only come from
 - **Host API version chain.** v1 `85416f6` (worker sandbox), v2 `1d15016`
   (storyline registration), v3 `d208f05` (cutscene registration), v4 `06e9612`
   (lifecycle break: `plugin.mount(api)`/`unmount()` only), v5 `b9f3bc4`
-  (resource units ÷5). Only the v4 and v5 commits carry `BREAKING CHANGE` notes.
-  Status: recorded in commit bodies.
+  (resource units ÷5), v6 `0019ca6` (breaking state snapshot:
+  `module`/`carriage`/`crew` → `modules`/`carriages`, plus
+  `requiresCarriages`; host API v6, `HOST_API_VERSION=6`, and
+  `MIN_SUPPORTED_API_VERSION=6`). The v4, v5, and v6 changes are breaking API
+  changes. Status: recorded in commit bodies.
 - **No backward compatibility for the lifecycle break.** "Nothing existing.
   NO backward compat" (2026-11-09, after asking for
   `plugin.mount()`/`unmount()` the same day); an assistant-proposed

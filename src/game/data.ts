@@ -130,6 +130,12 @@ export function buildGameData(overrides?: {
       wreckPanel: "wreck-panel",
       wreckTitle: "wreck-title",
       wreckCause: "wreck-cause",
+      journalDialog: "journal-dialog",
+      journalPanel: "journal-panel",
+      journalKicker: "journal-kicker",
+      journalTitle: "journal-title",
+      journalCause: "journal-cause",
+      journalContinue: "journal-continue",
       wreckWaypoint: "wreck-waypoint",
       wreckBuild: "wreck-build",
       // Wreck ledger ids (realm/difficulty, split resources, record rows, stamp).

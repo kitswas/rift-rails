@@ -57,6 +57,27 @@ for (const file of files) {
   }
 }
 
+// Keep the plugin registry guide aligned with the host API constants.
+const protocolPath = join(root, "src/game/workerProtocol.ts");
+const pluginDocPath = join(docsDir, "PLUGIN-REGISTRY.md");
+if (existsSync(protocolPath) && existsSync(pluginDocPath)) {
+  const protocol = readFileSync(protocolPath, "utf8");
+  const hostApi = /HOST_API_VERSION\s*=\s*(\d+)/.exec(protocol)?.[1];
+  const minApi = /MIN_SUPPORTED_API_VERSION\s*=\s*(\d+)/.exec(protocol)?.[1];
+  const pluginDoc = readFileSync(pluginDocPath, "utf8");
+  if (hostApi && !new RegExp(`"minApi":\\s*${hostApi}\\b`).test(pluginDoc)) {
+    failures.push(`docs/PLUGIN-REGISTRY.md: minApi example does not match host API v${hostApi}`);
+  }
+  if (hostApi && !new RegExp(`\\bv${hostApi}\\b`).test(pluginDoc)) {
+    failures.push(`docs/PLUGIN-REGISTRY.md: host API history is missing v${hostApi}`);
+  }
+  if (minApi && !new RegExp(`MIN_SUPPORTED_API_VERSION\\s*=\\s*${minApi}\\b`).test(pluginDoc)) {
+    failures.push(
+      `docs/PLUGIN-REGISTRY.md: host API history is missing MIN_SUPPORTED_API_VERSION=${minApi}`,
+    );
+  }
+}
+
 if (failures.length > 0) {
   for (const failure of failures) console.error(failure);
   process.exitCode = 1;

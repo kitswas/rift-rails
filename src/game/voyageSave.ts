@@ -323,13 +323,14 @@ export const VOYAGE_SAVE_FIELDS = {
       clampNum(Math.floor(finiteNum(v, current.weaponTier)), 0, config.MAX_TIER),
     pick: (state) => state.weaponTier,
   },
+  // Required: pre-outfit archives omit these and must fail validation.
   modules: {
-    validate: (v) => v === undefined || isStringArray(v, MAX_ARRAY_LEN),
+    validate: (v) => isStringArray(v, MAX_ARRAY_LEN),
     restore: (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []),
     pick: (state) => [...state.modules],
   },
   carriages: {
-    validate: (v) => v === undefined || isStringArray(v, MAX_ARRAY_LEN),
+    validate: (v) => isStringArray(v, MAX_ARRAY_LEN),
     restore: (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []),
     pick: (state) => [...state.carriages],
   },
@@ -381,9 +382,9 @@ export const VOYAGE_SAVE_FIELDS = {
     restore: (v) => v === true,
     pick: (state) => state.tutorialInProgress === true,
   },
-  // Optional request/chapter: old archives omit them and restore to null.
-  // Malformed values also restore to null rather than falling back to live
-  // state, so a corrupt tag can never validate as a playable request.
+  // Optional request/chapter: missing or malformed values restore to null
+  // rather than falling back to live state, so a corrupt tag can never
+  // validate as a playable request.
   realmRequest: {
     validate: (v) => v === undefined || v === null || isRealmRequest(v),
     restore: (v, ctx) => restoreRealmRequest(v, ctx),
@@ -394,8 +395,8 @@ export const VOYAGE_SAVE_FIELDS = {
     restore: (v) => restoreChapterState(v),
     pick: (state) => (state.chapter ? structuredClone(state.chapter) : null),
   },
-  // Optional journal: old archives omit it and restore to []. Malformed
-  // entries are dropped on restore; the pick pass never aliases live pages.
+  // Optional journal: missing restores to []. Malformed entries are dropped
+  // on restore; the pick pass never aliases live pages.
   journal: {
     validate: (v) =>
       v === undefined ||

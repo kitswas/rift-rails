@@ -157,6 +157,8 @@ const fixtures: Array<[string, unknown, boolean]> = [
     { ...validPayload(), hostStorage: { p: "x" } },
     false,
   ],
+  ["a pre-outfit payload without modules", without(validPayload(), "modules"), false],
+  ["a pre-outfit payload without carriages", without(validPayload(), "carriages"), false],
 ];
 
 describe("v1 acceptance (frozen)", () => {

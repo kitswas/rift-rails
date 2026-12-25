@@ -17,8 +17,6 @@ export function chooseOutfitRemoval(
   const cancel = dialog.querySelector<HTMLButtonElement>("#outfit-cancel");
   if (!title || !list || !cancel) return Promise.resolve(null);
 
-  const previousFocus =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   return new Promise((resolve) => {
     let settled = false;
     const cleanup = (): void => {
@@ -31,7 +29,6 @@ export function chooseOutfitRemoval(
       cleanup();
       if (dialog.open) dialog.close();
       else dialog.removeAttribute("open");
-      if (previousFocus?.isConnected) previousFocus.focus();
       resolve(value);
     };
     const onCancel = (event: Event): void => {
@@ -56,6 +53,7 @@ export function chooseOutfitRemoval(
     }
     const cancelButton = cancel.cloneNode(true) as HTMLButtonElement;
     cancelButton.textContent = request.cancelLabel;
+    cancelButton.autofocus = true;
     cancel.replaceWith(cancelButton);
     cancelButton.addEventListener("click", () => finish(null));
     list.replaceChildren(...buttons);
@@ -71,6 +69,7 @@ export function chooseOutfitRemoval(
     } else {
       dialog.setAttribute("open", "");
     }
-    (buttons[0] ?? cancelButton).focus();
+    // The safe action owns initial focus; native close() restores the opener.
+    cancelButton.focus();
   });
 }

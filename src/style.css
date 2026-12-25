@@ -1699,8 +1699,7 @@ h2 {
   outline-offset: 2px;
 }
 
-/* ================= WRECK / CHAPTER SUMMARY SCREEN ================= */
-/* One shell, two modes: #wreck-screen[data-mode] is the only mode switch. */
+/* ================= WRECK SCREEN ================= */
 #wreck-screen {
   position: fixed;
   inset: 0;
@@ -1734,18 +1733,37 @@ h2 {
   overflow-wrap: break-word;
 }
 
-#wreck-screen[data-mode="chapter"] {
+/* Voyage Journal native modal: the dialog fills the viewport and scrolls the
+   book, while ::backdrop paints the stage behind it. */
+#journal-dialog {
   --book-cover: 13px;
   --book-page-pad: clamp(22px, 3.2vw, 42px);
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: none;
+  background: transparent;
+  color: var(--paper-ink);
   perspective: 2200px;
-  background:
-    radial-gradient(ellipse at 50% 46%, rgb(48 18 14 / 42%) 0%, transparent 62%), var(--overlay-bg);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
-/* Wreck mode: page wrappers are layout-transparent so the wreck panel keeps
-   its single-column content flow. Chapter mode turns the panel into a book. */
-#wreck-screen[data-mode="wreck"] .scrapbook-page {
-  display: contents;
+#journal-dialog[open] {
+  display: flex;
+}
+
+#journal-dialog::backdrop {
+  background:
+    radial-gradient(ellipse at 50% 46%, rgb(48 18 14 / 42%) 0%, transparent 62%), var(--overlay-bg);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .scrapbook-spine,
@@ -1753,8 +1771,8 @@ h2 {
   display: none;
 }
 
-/* Chapter mode: ring-bound two-page scrapbook. */
-#wreck-screen[data-mode="chapter"] .wreck-panel {
+/* Journal mode: ring-bound two-page scrapbook. */
+#journal-dialog .wreck-panel {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1778,7 +1796,7 @@ h2 {
   transform-style: preserve-3d;
 }
 
-#wreck-screen[data-mode="chapter"] .wreck-panel::before {
+#journal-dialog .wreck-panel::before {
   content: "";
   position: absolute;
   inset: 4px;
@@ -1788,7 +1806,7 @@ h2 {
   pointer-events: none;
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-page {
+#journal-dialog .scrapbook-page {
   position: relative;
   z-index: 1;
   display: flex;
@@ -1798,7 +1816,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-page--left {
+#journal-dialog .scrapbook-page--left {
   border-radius: 6px 0 0 6px;
   background:
     radial-gradient(circle at 18% 12%, rgb(255 255 255 / 38%), transparent 34%),
@@ -1811,7 +1829,7 @@ h2 {
     0 7px 0 -2px var(--border-bright);
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-page--right {
+#journal-dialog .scrapbook-page--right {
   border-radius: 0 6px 6px 0;
   background:
     linear-gradient(90deg, transparent 0 32px, rgb(140 59 50 / 12%) 32px 33px, transparent 33px),
@@ -1824,7 +1842,7 @@ h2 {
     0 7px 0 -2px var(--border-bright);
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-page--right::before {
+#journal-dialog .scrapbook-page--right::before {
   content: "";
   position: absolute;
   top: 10px;
@@ -1843,7 +1861,7 @@ h2 {
   pointer-events: none;
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-page--right::after {
+#journal-dialog .scrapbook-page--right::after {
   content: "";
   position: absolute;
   right: clamp(22px, 3vw, 44px);
@@ -1868,12 +1886,12 @@ h2 {
   pointer-events: none;
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-page--right > * {
+#journal-dialog .scrapbook-page--right > * {
   position: relative;
   z-index: 1;
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-spine {
+#journal-dialog .scrapbook-spine {
   position: absolute;
   top: var(--book-cover);
   bottom: var(--book-cover);
@@ -1897,7 +1915,7 @@ h2 {
   pointer-events: none;
 }
 
-#wreck-screen[data-mode="chapter"] .scrapbook-spine span {
+#journal-dialog .scrapbook-spine span {
   width: 23px;
   height: 11px;
   border: 3px solid color-mix(in srgb, var(--gold) 72%, var(--border-bright));
@@ -2114,7 +2132,7 @@ h2 {
   flex: 0 0 auto;
 }
 
-#wreck-screen[data-journal-view="empty"] .scrapbook-photo {
+#journal-panel[data-journal-view="empty"] .scrapbook-photo {
   filter: saturate(0.55);
 }
 
@@ -2263,13 +2281,14 @@ h2 {
   color: var(--text-muted);
 }
 
-#wreck-title {
+#wreck-title,
+#journal-title {
   margin: 0 0 6px;
   color: var(--danger);
   letter-spacing: 2px;
 }
 
-#wreck-screen[data-mode="chapter"] .wreck-kicker {
+#journal-dialog .wreck-kicker {
   order: 1;
   margin: 0 0 10px;
   padding-right: 120px;
@@ -2278,7 +2297,7 @@ h2 {
   line-height: 1.35;
 }
 
-#wreck-screen[data-mode="chapter"] #wreck-title {
+#journal-dialog #journal-title {
   order: 2;
   margin: 0 0 8px;
   padding-right: 100px;
@@ -2288,7 +2307,7 @@ h2 {
   line-height: 1.08;
 }
 
-#wreck-screen[data-mode="chapter"] #wreck-cause {
+#journal-dialog #journal-cause {
   order: 3;
   max-width: 34ch;
   margin: 0 0 16px;
@@ -2298,7 +2317,7 @@ h2 {
   line-height: 1.35;
 }
 
-#wreck-screen[data-mode="chapter"] .chapter-ledger {
+#journal-dialog .chapter-ledger {
   position: relative;
   display: grid;
   gap: 0;
@@ -2315,7 +2334,7 @@ h2 {
   transform: rotate(0.4deg);
 }
 
-#wreck-screen[data-mode="chapter"] .chapter-ledger::before {
+#journal-dialog .chapter-ledger::before {
   content: "";
   position: absolute;
   top: -9px;
@@ -2332,7 +2351,7 @@ h2 {
   pointer-events: none;
 }
 
-#wreck-screen[data-mode="chapter"] .chapter-ledger div {
+#journal-dialog .chapter-ledger div {
   grid-template-columns: 108px minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
@@ -2340,11 +2359,11 @@ h2 {
   border-bottom: 1px dotted rgb(138 116 84 / 55%);
 }
 
-#wreck-screen[data-mode="chapter"] .chapter-ledger div:last-child {
+#journal-dialog .chapter-ledger div:last-child {
   border-bottom: none;
 }
 
-#wreck-screen[data-mode="chapter"] .chapter-ledger dt::before {
+#journal-dialog .chapter-ledger dt::before {
   content: "";
   display: inline-block;
   width: 6px;
@@ -2356,7 +2375,7 @@ h2 {
   vertical-align: 1px;
 }
 
-#wreck-screen[data-mode="chapter"] .wreck-close {
+#journal-dialog .wreck-close {
   margin: 0 0 16px;
   padding: 10px 12px;
   border: 1px dashed var(--border-bright);
@@ -2368,7 +2387,8 @@ h2 {
   line-height: 1.4;
 }
 
-#wreck-cause {
+#wreck-cause,
+#journal-cause {
   margin: 0 0 16px;
 }
 
@@ -2406,12 +2426,6 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-/* Second guard: the stamp and wreck-only ledger can never show in chapter mode. */
-#wreck-screen[data-mode="chapter"] #wreck-stamp,
-#wreck-screen[data-mode="chapter"] .wreck-ledger {
-  display: none !important;
-}
-
 .wreck-close {
   margin: 0 0 14px;
   padding-top: 12px;
@@ -2426,7 +2440,7 @@ h2 {
   background: var(--panel-bg);
 }
 
-#wreck-screen[data-mode="chapter"] .wreck-footer {
+#journal-dialog .wreck-footer {
   position: sticky;
   bottom: 0;
   z-index: 3;
@@ -2643,19 +2657,19 @@ h2 {
 }
 
 @media (max-width: 760px) {
-  #wreck-screen[data-mode="chapter"] {
+  #journal-dialog {
     --book-cover: 10px;
     --book-page-pad: 20px;
     perspective: 1600px;
   }
 
-  #wreck-screen[data-mode="chapter"] .wreck-panel {
+  #journal-dialog .wreck-panel {
     grid-template-columns: minmax(0, 1fr);
     width: min(100%, 560px);
     min-height: 0;
   }
 
-  #wreck-screen[data-mode="chapter"] .scrapbook-page--left {
+  #journal-dialog .scrapbook-page--left {
     border-radius: 6px 6px 0 0;
     box-shadow:
       inset 0 -14px 18px -16px rgb(52 40 28 / 50%),
@@ -2663,7 +2677,7 @@ h2 {
       0 7px 0 -2px var(--border-bright);
   }
 
-  #wreck-screen[data-mode="chapter"] .scrapbook-page--right {
+  #journal-dialog .scrapbook-page--right {
     border-radius: 0 0 6px 6px;
     box-shadow:
       inset 0 14px 18px -16px rgb(52 40 28 / 50%),
@@ -2671,7 +2685,7 @@ h2 {
       0 7px 0 -2px var(--border-bright);
   }
 
-  #wreck-screen[data-mode="chapter"] .scrapbook-spine {
+  #journal-dialog .scrapbook-spine {
     position: relative;
     top: auto;
     right: auto;
@@ -2697,7 +2711,7 @@ h2 {
     pointer-events: none;
   }
 
-  #wreck-screen[data-mode="chapter"] .scrapbook-spine span {
+  #journal-dialog .scrapbook-spine span {
     width: 10px;
     height: 19px;
   }
@@ -2793,7 +2807,7 @@ h2 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #wreck-screen[data-mode="chapter"] .wreck-panel.scrapbook-enter {
+  #journal-dialog .wreck-panel.scrapbook-enter {
     animation: scrapbook-enter 280ms cubic-bezier(0.22, 0.75, 0.25, 1) both;
   }
 
@@ -2816,18 +2830,9 @@ h2 {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #wreck-screen,
-  #wreck-screen * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 @media (max-width: 600px) {
-  #wreck-screen {
+  #wreck-screen,
+  #journal-dialog {
     padding: 10px;
   }
 
@@ -2849,17 +2854,17 @@ h2 {
     margin: 0 0 6px auto;
   }
 
-  #wreck-screen[data-mode="chapter"] {
+  #journal-dialog {
     --book-page-pad: 18px;
   }
 
-  #wreck-screen[data-mode="chapter"] .chapter-ledger {
+  #journal-dialog .chapter-ledger {
     background:
       repeating-linear-gradient(0deg, transparent 0 31px, rgb(138 116 84 / 16%) 31px 32px),
       color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
   }
 
-  #wreck-screen[data-mode="chapter"] .chapter-ledger div {
+  #journal-dialog .chapter-ledger div {
     grid-template-columns: 1fr;
     gap: 2px;
   }
@@ -2869,18 +2874,18 @@ h2 {
     height: 18px;
   }
 
-  #wreck-screen[data-mode="chapter"] .journal-chapter {
+  #journal-dialog .journal-chapter {
     top: 22px;
     right: 16px;
     padding: 2px 8px;
     font-size: 0.7em;
   }
 
-  #wreck-screen[data-mode="chapter"] .wreck-kicker {
+  #journal-dialog .wreck-kicker {
     padding-right: 98px;
   }
 
-  #wreck-screen[data-mode="chapter"] #wreck-title {
+  #journal-dialog #journal-title {
     padding-right: 86px;
   }
 }
@@ -2902,36 +2907,36 @@ h2 {
     margin-bottom: 4px;
   }
 
-  #wreck-screen[data-mode="chapter"] {
+  #journal-dialog {
     --book-page-pad: 12px;
   }
 
-  #wreck-screen[data-mode="chapter"] .wreck-panel {
+  #journal-dialog .wreck-panel {
     min-height: 0;
   }
 
-  #wreck-screen[data-mode="chapter"] .scrapbook-spine {
+  #journal-dialog .scrapbook-spine {
     height: 14px;
     margin: -7px 0;
   }
 
-  #wreck-screen[data-mode="chapter"] .scrapbook-spine span {
+  #journal-dialog .scrapbook-spine span {
     width: 9px;
     height: 13px;
     border-width: 2px;
   }
 
-  #wreck-screen[data-mode="chapter"] .journal-decor,
-  #wreck-screen[data-mode="chapter"] .scrapbook-page--right::after {
+  #journal-dialog .journal-decor,
+  #journal-dialog .scrapbook-page--right::after {
     display: none;
   }
 
-  #wreck-screen[data-mode="chapter"] #wreck-title {
+  #journal-dialog #journal-title {
     margin-bottom: 4px;
     font-size: 1.35em;
   }
 
-  #wreck-screen[data-mode="chapter"] #wreck-cause {
+  #journal-dialog #journal-cause {
     margin-bottom: 8px;
     font-size: 0.86em;
   }
@@ -2947,9 +2952,9 @@ h2 {
     gap: 8px;
   }
 
-  #wreck-screen[data-mode="chapter"] .chapter-ledger div[data-row="difficulty"],
-  #wreck-screen[data-mode="chapter"] .chapter-ledger div[data-row="problem"],
-  #wreck-screen[data-mode="chapter"] .chapter-ledger div[data-row="realm"] {
+  #journal-dialog .chapter-ledger div[data-row="difficulty"],
+  #journal-dialog .chapter-ledger div[data-row="problem"],
+  #journal-dialog .chapter-ledger div[data-row="realm"] {
     display: none;
   }
 
@@ -2962,25 +2967,25 @@ h2 {
     padding-top: 8px;
   }
 
-  #wreck-screen[data-mode="chapter"] .chapter-ledger {
+  #journal-dialog .chapter-ledger {
     margin: 0 0 8px;
     padding: 4px 8px;
   }
 
-  #wreck-screen[data-mode="chapter"] .chapter-ledger div {
+  #journal-dialog .chapter-ledger div {
     padding: 4px 0;
   }
 
-  #wreck-screen[data-mode="chapter"] .wreck-close {
+  #journal-dialog .wreck-close {
     margin-bottom: 8px;
     padding: 6px 8px;
   }
 
-  #wreck-screen[data-mode="chapter"] .wreck-footer {
+  #journal-dialog .wreck-footer {
     padding-top: 8px;
   }
 
-  #wreck-screen[data-mode="chapter"] .journal-chapter {
+  #journal-dialog .journal-chapter {
     top: 16px;
     padding: 1px 8px;
   }
@@ -2995,8 +3000,12 @@ h2 {
   }
 }
 
-/* ================= TUTORIAL RESUME DIALOG ================= */
+/* ================= NATIVE DIALOGS ================= */
 /* A native <dialog> opens in the browser top layer, so it needs no layer token. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
 #tutorial-resume-dialog,
 #outfit-dialog {
   width: 100%;
@@ -3013,6 +3022,8 @@ h2 {
 #tutorial-resume-dialog::backdrop,
 #outfit-dialog::backdrop {
   background: var(--overlay-bg);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .outfit-choices {
@@ -4280,9 +4291,7 @@ button:disabled {
   }
 
   .mute-switch .mute-knob,
-  .mute-switch .mute-icon,
-  .departure__switch::before,
-  .btn-burner {
+  .departure__switch::before {
     transition: none !important;
   }
 

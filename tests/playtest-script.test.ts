@@ -1,0 +1,11 @@
+// @ts-expect-error - @types/node is not installed in this repo (see tests/corvus-tutorial.test.ts)
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+describe("playtest summary", () => {
+  it("treats console errors as issues and prints them", () => {
+    const source = readFileSync("scripts/playtest/run.mjs", "utf8");
+    expect(source).toMatch(/run\.errors\.console\.length\s*>\s*0/);
+    expect(source).toMatch(/run \$\{run\.index \+ 1\}: console: \$\{item\}/);
+  });
+});

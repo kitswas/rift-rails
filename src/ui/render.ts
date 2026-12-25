@@ -85,37 +85,6 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     return id ? document.getElementById(id) : null;
   }
 
-  /**
-   * One panel shell, two modes. #wreck-screen's data-mode is the single mode
-   * truth: role, modal, kicker, and which ledger/close nodes show all derive
-   * from it here. Wreck keeps its terminal alertdialog; chapter is a dialog.
-   */
-  function syncSummaryShell(mode: "wreck" | "chapter"): void {
-    const screen = el("wreckScreen");
-    if (screen) {
-      screen.dataset.mode = mode;
-      screen.setAttribute("role", mode === "wreck" ? "alertdialog" : "dialog");
-      screen.setAttribute("aria-modal", "true");
-      screen.setAttribute("aria-labelledby", "wreck-title");
-      screen.setAttribute(
-        "aria-describedby",
-        mode === "wreck" ? "wreck-cause" : "wreck-cause chapter-close",
-      );
-    }
-    const kicker = el("wreckKicker");
-    if (kicker) kicker.textContent = mode === "wreck" ? text.wreckKicker : text.journalKicker;
-    const wreckLedger = el("wreckLedger");
-    if (wreckLedger) wreckLedger.hidden = mode !== "wreck";
-    const chapterLedger = el("chapterLedger");
-    if (chapterLedger) chapterLedger.hidden = mode !== "chapter";
-    const closeLine = el("chapterClose");
-    if (closeLine) closeLine.hidden = mode !== "chapter";
-    for (const key of ["journalDecor", "journalChapter", "journalNav"]) {
-      const node = el(key);
-      if (node) node.hidden = mode !== "chapter";
-    }
-  }
-
   /** Fill the terminal wreck screen. Presentation only; the caller shows and focuses it. */
   function renderWreck(
     s: SaveState,
@@ -130,7 +99,7 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
       const e = el(key);
       if (e) e.textContent = v;
     };
-    syncSummaryShell("wreck");
+    set("wreckKicker", text.wreckKicker);
     set("wreckTitle", stranded ? text.wreckTitleStranded : text.wreckTitleDead);
     set("wreckCause", cause);
     set("wreckWaypoint", text.formatSectorWaypoint(s.jumpCount));
@@ -159,7 +128,7 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     set("btnNewVoyage", text.btnNewVoyage);
   }
 
-  /** Fill one scrapbook Journal page on the same shell. Never touches records. */
+  /** Fill one scrapbook Journal page in its native dialog. Never touches records. */
   function renderJournal(
     page: JournalPage | null,
     pageIndex: number,
@@ -167,10 +136,9 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     difficulty: Pick<DifficultyModule, "label">,
     direction: JournalDirection = "enter",
   ): void {
-    syncSummaryShell("chapter");
-    const stamp = el("wreckStamp");
-    if (stamp) stamp.hidden = true;
-    const root = el("wreckPanel");
+    const kicker = el("journalKicker");
+    if (kicker) kicker.textContent = text.journalKicker;
+    const root = el("journalPanel");
     if (!root) return;
     scrapbook ??= createScrapbook(root, content, options.art);
     scrapbook.render(page, pageIndex, totalPages, difficulty, direction);
@@ -219,17 +187,23 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     ask.className = "brief-ask";
     const clue = document.createElement("span");
     clue.className = "trait-glyph";
-    clue.setAttribute("role", "img");
-    clue.setAttribute("aria-label", `${text.briefClueLabel}: ${traitLabel(request.trait)}`);
     clue.dataset.trait = request.trait;
     clue.textContent = traitGlyph(request.trait);
+    const knownTrait = isKnownTrait(request.trait);
+    if (knownTrait) {
+      clue.setAttribute("role", "img");
+      clue.setAttribute("aria-label", `${text.briefClueLabel}: ${traitLabel(request.trait)}`);
+    } else {
+      // The readable name below carries the trait, so the fallback glyph is visual only.
+      clue.setAttribute("aria-hidden", "true");
+    }
     const problemLine = document.createElement("p");
     problemLine.className = "brief-problem";
     problemLine.textContent = text.formatBriefProblem(request.problemTag);
     ask.append(clue);
     // Base traits stay glyph-only; unknown plugin traits carry a readable name
     // so two fallback glyphs never look identical.
-    if (!isKnownTrait(request.trait)) {
+    if (!knownTrait) {
       const name = document.createElement("span");
       name.className = "trait-name";
       name.textContent = traitLabel(request.trait);

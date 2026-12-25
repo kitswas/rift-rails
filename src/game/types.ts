@@ -183,11 +183,11 @@ export interface SerializedVoyage {
   pluginState: Record<string, unknown>;
   difficulty?: DifficultyId;
   tutorialInProgress?: boolean;
-  /** Optional: old archives omit it and restore to null (see voyageSave). */
+  /** Optional: missing or malformed restores to null (see voyageSave). */
   realmRequest?: RealmRequest | null;
-  /** Optional: old archives omit it and restore to null (see voyageSave). */
+  /** Optional: missing or malformed restores to null (see voyageSave). */
   chapter?: ChapterState | null;
-  /** Optional: old archives omit it and restore to [] (see voyageSave). */
+  /** Optional: missing restores to [] (see voyageSave). */
   journal?: JournalPage[];
 }
 

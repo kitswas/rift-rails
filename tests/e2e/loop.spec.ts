@@ -63,7 +63,7 @@ const JOURNAL_TAG = /^(Supply|Beasts|Ruins|Request)$/;
 
 async function settleJournalAnimation(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const panel = document.querySelector<HTMLElement>("#wreck-screen .wreck-panel");
+    const panel = document.querySelector<HTMLElement>("#journal-dialog .wreck-panel");
     const animations = panel?.getAnimations?.({ subtree: true }) ?? [];
     await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
     await new Promise(requestAnimationFrame);
@@ -72,7 +72,7 @@ async function settleJournalAnimation(page: Page): Promise<void> {
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const widths = await page.evaluate(() => {
-    const screen = document.getElementById("wreck-screen")!;
+    const screen = document.getElementById("journal-dialog")!;
     const panel = screen.querySelector<HTMLElement>(".wreck-panel")!;
     return {
       docScroll: document.documentElement.scrollWidth,
@@ -102,16 +102,16 @@ async function readJournalRows(page: Page): Promise<Record<string, string>> {
 
 async function journalAnimationName(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const leaf = document.querySelector<HTMLElement>("#wreck-screen .scrapbook-leaf");
+    const leaf = document.querySelector<HTMLElement>("#journal-dialog .scrapbook-leaf");
     if (leaf) return getComputedStyle(leaf).animationName;
-    const panel = document.querySelector<HTMLElement>("#wreck-screen .wreck-panel");
+    const panel = document.querySelector<HTMLElement>("#journal-dialog .wreck-panel");
     return panel ? getComputedStyle(panel).animationName : "";
   });
 }
 
 async function closeJournalWithContinue(page: Page): Promise<void> {
-  await page.locator("#btn-new-voyage").click();
-  await expect(page.locator("#wreck-screen")).toBeHidden();
+  await page.locator("#journal-continue").click();
+  await expect(page.locator("#journal-dialog")).toBeHidden();
 }
 
 async function jumpToWaypoint(page: Page, waypoint: number): Promise<void> {
@@ -179,7 +179,7 @@ async function openSyntheticChapter(page: Page): Promise<void> {
       lastTrait: "iron",
     });
   });
-  await expect(page.locator("#wreck-screen")).toBeVisible();
+  await expect(page.locator("#journal-dialog")).toBeVisible();
 }
 
 async function expectFullText(
@@ -194,7 +194,9 @@ async function expectFullText(
     range.selectNodeContents(el);
     const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
     const box = el.getBoundingClientRect();
-    const stage = document.getElementById("wreck-screen")?.getBoundingClientRect();
+    const stage =
+      node.closest("dialog")?.getBoundingClientRect() ??
+      document.getElementById("wreck-screen")?.getBoundingClientRect();
     return {
       text: el.textContent?.replace(/\s+/g, " ").trim() ?? "",
       display: style.display,
@@ -222,7 +224,7 @@ async function expectFullText(
 }
 
 async function expectContinueInView(page: Page): Promise<void> {
-  const info = await page.locator("#btn-new-voyage").evaluate((node) => {
+  const info = await page.locator("#journal-continue").evaluate((node) => {
     const el = node as HTMLButtonElement;
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -381,17 +383,36 @@ test.describe("Voyage Journal", () => {
     await spyTerminalCalls(page);
     for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
 
-    const screen = page.locator("#wreck-screen");
+    const screen = page.locator("#journal-dialog");
     await expect(screen).toBeVisible();
-    await expect(screen).toHaveAttribute("data-mode", "chapter");
-    await expect(screen).toHaveAttribute("role", "dialog");
-    await expect(screen).toHaveAttribute("aria-modal", "true");
-    await expect(screen).toHaveAttribute("aria-describedby", "wreck-cause chapter-close");
-    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
-    await expect(page.locator("#wreck-kicker")).toContainText("VOYAGE JOURNAL");
-    await expect(page.locator("#wreck-kicker")).not.toContainText("CHAPTER SUMMARY");
-    await expect(page.locator("#wreck-stamp")).toBeHidden();
-    await expect(page.locator("#wreck-ledger")).toBeHidden();
+    await expect(screen).toHaveAttribute("aria-labelledby", "journal-title");
+    await expect(screen).toHaveAttribute("aria-describedby", "journal-cause chapter-close");
+    await expect(screen).not.toHaveAttribute("role");
+    await expect(screen).not.toHaveAttribute("aria-modal");
+    expect(await screen.evaluate((node) => (node as HTMLDialogElement).matches(":modal"))).toBe(
+      true,
+    );
+    expect(
+      await screen.evaluate((node) => {
+        const dialogStyle = getComputedStyle(node);
+        const backdropStyle = getComputedStyle(node, "::backdrop");
+        return {
+          dialogOverscroll: dialogStyle.overscrollBehavior,
+          backdropOverflow: backdropStyle.overflow,
+          backdropOverscroll: backdropStyle.overscrollBehavior,
+        };
+      }),
+    ).toEqual({
+      dialogOverscroll: "contain",
+      backdropOverflow: "hidden",
+      backdropOverscroll: "contain",
+    });
+    await expect(page.locator("#wreck-screen")).toBeHidden();
+    await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#journal-kicker")).toContainText("VOYAGE JOURNAL");
+    await expect(page.locator("#journal-kicker")).not.toContainText("CHAPTER SUMMARY");
+    await expect(page.locator("#journal-dialog #wreck-stamp")).toHaveCount(0);
+    await expect(page.locator("#journal-dialog #wreck-ledger")).toHaveCount(0);
     await expect(page.locator("#chapter-ledger")).toBeVisible();
     await expect(page.locator("#journal-decor")).toBeVisible();
     await expect(page.locator("#journal-nav")).toBeVisible();
@@ -437,7 +458,7 @@ test.describe("Voyage Journal", () => {
     expect(journalArt.realm).toBe(rows["realm"]);
     expect(journalArt.fallbackDisplay).toBe("none");
     expect(journalArt.ariaHidden).toBe(true);
-    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     const copy = await screen.innerText();
     expect(copy).not.toMatch(/VOYAGE CLOSED/);
@@ -446,19 +467,39 @@ test.describe("Voyage Journal", () => {
     expect(copy).not.toContain("CHAPTER SUMMARY");
     expect(
       await page.locator("#game-container").evaluate((node) => (node as HTMLElement).inert),
-    ).toBe(true);
+    ).toBe(false);
     await expectContinueInView(page);
 
-    // Focus starts in the panel, Tab cannot leave it, and stray focus is pulled back.
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
-    await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
-    await page.keyboard.press("Shift+Tab");
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
-    await page.locator("#btn-explore").focus();
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    // Native modal focus starts on Continue; Tab can reach browser chrome but
+    // never the inert game behind the dialog.
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("journal-continue");
+    const tabStates: Array<{ id: string; inDialog: boolean; inBackground: boolean }> = [];
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      tabStates.push(
+        await page.evaluate(() => {
+          const active = document.activeElement as HTMLElement | null;
+          return {
+            id: active?.id ?? "",
+            inDialog: Boolean(active?.closest("#journal-dialog")),
+            inBackground: Boolean(active?.closest("#game-container")),
+          };
+        }),
+      );
+    }
+    expect(tabStates.every((state) => !state.inBackground)).toBe(true);
+    await page.evaluate(() => document.getElementById("btn-explore")?.focus());
+    expect(
+      await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        return {
+          id: active?.id ?? "",
+          inBackground: Boolean(active?.closest("#game-container")),
+        };
+      }),
+    ).toMatchObject({ id: "journal-continue", inBackground: false });
 
-    await page.locator("#btn-new-voyage").click();
+    await page.locator("#journal-continue").click();
     await expect(screen).toBeHidden();
     await expect(page.locator("#game-container")).not.toHaveAttribute("inert", "");
     expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.getPhase())).toBe(
@@ -478,9 +519,11 @@ test.describe("Voyage Journal", () => {
         id: active?.id ?? "",
         inHub: !!active?.closest("#pane-bridge"),
         inWreck: !!active?.closest("#wreck-screen"),
+        inJournal: !!active?.closest("#journal-dialog"),
       };
     });
     expect(focused.inWreck).toBe(false);
+    expect(focused.inJournal).toBe(false);
     expect(focused.inHub).toBe(true);
     expect(await terminalCalls(page)).toEqual([]);
     // recordVoyage writes rift.records only on the terminal wreck path.
@@ -499,16 +542,15 @@ test.describe("Voyage Journal", () => {
       win.__summaryDuringJumping = false;
       const tick = (): void => {
         const phase = win.__rift?.voyage.getPhase();
-        const screen = document.getElementById("wreck-screen");
-        if (phase === "JUMPING" && screen && !screen.hidden) win.__summaryDuringJumping = true;
+        const dialog = document.getElementById("journal-dialog") as HTMLDialogElement | null;
+        if (phase === "JUMPING" && dialog?.open) win.__summaryDuringJumping = true;
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
     for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
-    const screen = page.locator("#wreck-screen");
-    await expect(screen).toBeVisible();
-    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    const dialog = page.locator("#journal-dialog");
+    await expect(dialog).toBeVisible();
     expect(
       await page.evaluate(
         () => (window as DebugWindow & { __summaryDuringJumping?: boolean }).__summaryDuringJumping,
@@ -525,10 +567,10 @@ test.describe("Voyage Journal", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await departNormal(page);
     await setFuel(page, 100);
-    const screen = page.locator("#wreck-screen");
+    const dialog = page.locator("#journal-dialog");
     // First chapter closes at waypoint 5 so Manual Journal has a page to open.
     for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
-    await expect(screen).toBeVisible();
+    await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     await closeJournalWithContinue(page);
 
@@ -540,7 +582,7 @@ test.describe("Voyage Journal", () => {
     );
     await page.locator("#tab-manual").click();
     await page.locator("#btn-open-journal").click();
-    await expect(screen).toBeVisible();
+    await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     // Wait for the jump's landing phase while the manual journal stays open.
     await page.waitForFunction(() => (window as DebugWindow).__rift?.voyage.getPhase() === "IDLE");
@@ -551,13 +593,12 @@ test.describe("Voyage Journal", () => {
     ).toBe(2);
 
     // Closing the manual journal must surface the queued chapter page, not drop it.
-    await page.locator("#btn-new-voyage").click();
-    await expect(screen).toBeVisible();
-    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    await page.locator("#journal-continue").click();
+    await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 2");
-    await page.locator("#btn-new-voyage").click();
-    await expect(screen).toBeHidden();
+    await page.locator("#journal-continue").click();
+    await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.getPhase())).toBe(
       "IDLE",
     );
@@ -567,8 +608,9 @@ test.describe("Voyage Journal", () => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await departNormal(page);
     await openSyntheticChapter(page);
-    const screen = page.locator("#wreck-screen");
-    await expect(screen).toHaveAttribute("data-mode", "chapter");
+    const dialog = page.locator("#journal-dialog");
+    const wreck = page.locator("#wreck-screen");
+    await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-decor")).toBeVisible();
     await expect(page.locator("#journal-nav")).toBeVisible();
     // A plugin-style Hull grant kills the conductor while the journal dialog is open.
@@ -577,12 +619,15 @@ test.describe("Voyage Journal", () => {
       app?.voyage.adjustResource("hull", -100);
       app?.engine.notePluginMutation();
     });
-    await expect(screen).toHaveAttribute("data-mode", "wreck");
+    await expect(wreck).toBeVisible();
+    await expect(wreck).toHaveAttribute("data-mode", "wreck");
+    await expect(dialog).toBeHidden();
     await expect(page.locator("#wreck-title")).toHaveText("TRAIN WRECKED");
+    await expect(page.locator("#btn-new-voyage")).toBeVisible();
     await expect(page.locator("#journal-decor")).toBeHidden();
     await expect(page.locator("#journal-nav")).toBeHidden();
     await page.keyboard.press("Escape");
-    await expect(screen).toBeVisible();
+    await expect(wreck).toBeVisible();
     await expect(page.locator("#game-container")).toHaveAttribute("inert", "");
   });
 
@@ -595,8 +640,8 @@ test.describe("Voyage Journal", () => {
 
     // Wide (>=601): all journal rows visible, full prose, sticky Continue.
     await openSyntheticChapter(page);
-    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
-    await expect(page.locator("#wreck-kicker")).toContainText("VOYAGE JOURNAL");
+    await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#journal-kicker")).toContainText("VOYAGE JOURNAL");
     await expect(page.locator("#journal-decor")).toBeVisible();
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
@@ -607,7 +652,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator('#chapter-ledger [data-row="problem"] dd')).toHaveText(JOURNAL_TAG);
     expect(await journalAnimationName(page)).toBe("scrapbook-enter");
     const book = await page.evaluate(() => {
-      const panel = document.getElementById("wreck-panel")!;
+      const panel = document.getElementById("journal-panel")!;
       const left = document.querySelector<HTMLElement>(".scrapbook-page--left")!;
       const right = document.querySelector<HTMLElement>(".scrapbook-page--right")!;
       const spine = document.querySelector<HTMLElement>(".scrapbook-spine")!;
@@ -642,7 +687,7 @@ test.describe("Voyage Journal", () => {
     expect(book.panelShadow).not.toBe("none");
     expect(book.leftRadius).not.toBe(book.rightRadius);
     expect(book.photoWidth).toBeGreaterThan(120);
-    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
     await expectNoHorizontalOverflow(page);
@@ -650,12 +695,14 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-wide.png" });
     await page.keyboard.press("Escape");
-    await expect(page.locator("#wreck-screen")).toBeHidden();
-    expect(
-      await page.evaluate(() =>
-        Boolean((document.activeElement as HTMLElement | null)?.closest("#pane-bridge")),
-      ),
-    ).toBe(true);
+    await expect(page.locator("#journal-dialog")).toBeHidden();
+    await expect
+      .poll(async () =>
+        page.evaluate(() =>
+          Boolean((document.activeElement as HTMLElement | null)?.closest("#pane-bridge")),
+        ),
+      )
+      .toBe(true);
 
     // Mid width 452: single-column rows, nothing overflowing.
     await page.setViewportSize({ width: 452, height: 900 });
@@ -666,14 +713,14 @@ test.describe("Voyage Journal", () => {
         .locator('#chapter-ledger [data-row="waypoint"]')
         .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length),
     ).toBe(1);
-    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-mid.png" });
     await page.keyboard.press("Escape");
-    await expect(page.locator("#wreck-screen")).toBeHidden();
+    await expect(page.locator("#journal-dialog")).toBeHidden();
 
     // Narrow (<=600 width) at 844 height: single-column rows, nothing cut.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -684,7 +731,7 @@ test.describe("Voyage Journal", () => {
         .locator('#chapter-ledger [data-row="waypoint"]')
         .evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length),
     ).toBe(1);
-    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
     await expectNoHorizontalOverflow(page);
@@ -693,7 +740,7 @@ test.describe("Voyage Journal", () => {
       const left = document.querySelector<HTMLElement>(".scrapbook-page--left")!;
       const right = document.querySelector<HTMLElement>(".scrapbook-page--right")!;
       const spine = document.querySelector<HTMLElement>(".scrapbook-spine")!;
-      const panel = document.getElementById("wreck-panel")!;
+      const panel = document.getElementById("journal-panel")!;
       const leftRect = left.getBoundingClientRect();
       const rightRect = right.getBoundingClientRect();
       const spineRect = spine.getBoundingClientRect();
@@ -715,8 +762,8 @@ test.describe("Voyage Journal", () => {
     expect(stacked.spineTop).toBeLessThanOrEqual(stacked.rightTop);
     expect(stacked.spineBottom).toBeGreaterThanOrEqual(stacked.leftBottom);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-narrow.png" });
-    await page.locator("#btn-new-voyage").click();
-    await expect(page.locator("#wreck-screen")).toBeHidden();
+    await page.locator("#journal-continue").click();
+    await expect(page.locator("#journal-dialog")).toBeHidden();
 
     // 601px height: compaction has not begun yet.
     await page.setViewportSize({ width: 390, height: 601 });
@@ -725,7 +772,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator('#chapter-ledger [data-row="problem"]')).toBeVisible();
     await expect(page.locator('#chapter-ledger [data-row="realm"]')).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator("#wreck-screen")).toBeHidden();
+    await expect(page.locator("#journal-dialog")).toBeHidden();
 
     // <=600px height: compact cut order hides Difficulty -> Problem -> Realm only.
     await page.setViewportSize({ width: 390, height: 560 });
@@ -737,14 +784,14 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator('#chapter-ledger [data-row="steps"]')).toBeVisible();
     await expect(page.locator("#journal-nav")).toBeVisible();
     await expect(page.locator("#journal-page")).toBeVisible();
-    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expectContinueInView(page);
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-short.png" });
     await page.keyboard.press("Escape");
-    await expect(page.locator("#wreck-screen")).toBeHidden();
+    await expect(page.locator("#journal-dialog")).toBeHidden();
 
     // Resolved close wording is also full and unclipped.
     await page.setViewportSize({ width: 1200, height: 800 });
@@ -757,30 +804,31 @@ test.describe("Voyage Journal", () => {
         lastTrait: "solitude",
       });
     });
-    await expect(page.locator("#wreck-screen")).toBeVisible();
+    await expect(page.locator("#journal-dialog")).toBeVisible();
     await expectFullText(page, "#chapter-close", CLOSE_RESOLVED);
     await page.keyboard.press("Escape");
-    await expect(page.locator("#wreck-screen")).toBeHidden();
+    await expect(page.locator("#journal-dialog")).toBeHidden();
 
     // Reduced motion: page-turn animation is not declared at all.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openSyntheticChapter(page);
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
-    const motion = await page.locator("#btn-new-voyage").evaluate((node) => {
+    const motion = await page.locator("#journal-continue").evaluate((node) => {
       const style = getComputedStyle(node);
       const panel = getComputedStyle(node.closest(".wreck-panel") as HTMLElement);
       return {
         buttonTransition: parseFloat(style.transitionDuration) || 0,
         buttonAnimation: style.animationName,
         panelAnimation: panel.animationName,
-        leafCount: document.querySelectorAll("#wreck-screen .scrapbook-leaf").length,
+        leafCount: document.querySelectorAll("#journal-dialog .scrapbook-leaf").length,
       };
     });
-    expect(motion.buttonTransition).toBeLessThanOrEqual(0.001);
+    // Non-motion transitions stay enabled; page animations do not run.
+    expect(motion.buttonTransition).toBeGreaterThan(0);
     expect(motion.buttonAnimation).toBe("none");
     expect(motion.panelAnimation).toBe("none");
     expect(motion.leafCount).toBe(0);
-    await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
+    await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     await expect(page.locator("#journal-nav")).toBeVisible();
     await page.screenshot({ path: "artifacts/prototype-proof/journal-reduced-motion.png" });
@@ -795,21 +843,21 @@ test.describe("Voyage Journal", () => {
     await departNormal(page);
     await spyTerminalCalls(page);
     await setFuel(page, 50);
-    const screen = page.locator("#wreck-screen");
+    const screen = page.locator("#journal-dialog");
     await page.locator("#tab-manual").click();
     await expect(page.locator("#btn-open-journal")).toBeEnabled();
     await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
     await page.locator("#btn-open-journal").click();
     await expect(screen).toBeVisible();
-    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
-    await expect(page.locator("#wreck-cause")).toHaveText("No chapters recorded yet.");
+    await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#journal-cause")).toHaveText("No chapters recorded yet.");
     await expect(page.locator("#chapter-close")).toHaveText(
       "Close a Hub-to-Hub leg to press the first page.",
     );
     await expect(page.locator("#chapter-ledger")).toBeHidden();
     await expect(page.locator("#journal-nav")).toBeHidden();
     await expect(page.locator("#journal-chapter")).toBeHidden();
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("journal-continue");
     await settleJournalAnimation(page);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-empty.png" });
     await closeJournalWithContinue(page);
@@ -818,7 +866,7 @@ test.describe("Voyage Journal", () => {
 
     for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
     await expect(screen).toBeVisible();
-    await expect(page.locator("#wreck-title")).toHaveText(JOURNAL_TITLE);
+    await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
     expect(await journalAnimationName(page)).toBe("scrapbook-enter");
@@ -872,12 +920,12 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
     expect(await journalAnimationName(page)).toBe("scrapbook-turn-prev");
-    const leaf = await page.locator("#wreck-screen .scrapbook-leaf").evaluate((node) => {
+    const leaf = await page.locator("#journal-dialog .scrapbook-leaf").evaluate((node) => {
       const hold = node.parentElement?.querySelector<HTMLElement>(".scrapbook-hold");
       const cloneContinue = node.querySelector<HTMLButtonElement>(
         ".scrapbook-leaf-face--back .btn-start",
       );
-      const baseContinue = document.getElementById("btn-new-voyage");
+      const baseContinue = document.getElementById("journal-continue");
       const holdContinue = hold?.querySelector<HTMLButtonElement>(".btn-start");
       const controls = [...node.querySelectorAll<HTMLElement>("button, a[href]")];
       return {
@@ -923,7 +971,7 @@ test.describe("Voyage Journal", () => {
     expect(leaf.holdText).toContain("Waypoint 10");
     expect(leaf.holdText).toContain("Page 2 of 2");
     await settleJournalAnimation(page);
-    await expect(page.locator("#wreck-screen .scrapbook-leaf")).toHaveCount(0);
+    await expect(page.locator("#journal-dialog .scrapbook-leaf")).toHaveCount(0);
     expect(await readJournalRows(page)).toEqual(firstPage);
     const restoredArt = await page
       .locator("#journal-page-left .scrapbook-diorama img")
@@ -941,7 +989,7 @@ test.describe("Voyage Journal", () => {
     expect(await journalAnimationName(page)).toBe("scrapbook-turn-next");
     expect(await readJournalRows(page)).toEqual(secondPage);
     await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
-    const nextLeaf = await page.locator("#wreck-screen .scrapbook-leaf").evaluate((node) => {
+    const nextLeaf = await page.locator("#journal-dialog .scrapbook-leaf").evaluate((node) => {
       const hold = node.parentElement?.querySelector<HTMLElement>(".scrapbook-hold");
       return {
         offsetWidth: (node as HTMLElement).offsetWidth,
@@ -964,13 +1012,28 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-next")).toBeDisabled();
     await settleJournalAnimation(page);
 
-    const tabStops: string[] = [];
+    const tabStops: Array<{ id: string; inDialog: boolean; inBackground: boolean }> = [];
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press("Tab");
-      tabStops.push(await page.evaluate(() => document.activeElement?.id ?? ""));
+      tabStops.push(
+        await page.evaluate(() => {
+          const active = document.activeElement as HTMLElement | null;
+          return {
+            id: active?.id ?? "",
+            inDialog: Boolean(active?.closest("#journal-dialog")),
+            inBackground: Boolean(active?.closest("#game-container")),
+          };
+        }),
+      );
     }
+    expect(tabStops.every((state) => !state.inBackground)).toBe(true);
+    expect(tabStops.some((state) => state.id === "journal-continue")).toBe(true);
     expect(
-      tabStops.every((id) => ["btn-new-voyage", "journal-prev", "journal-next"].includes(id)),
+      tabStops.every(
+        (state) =>
+          state.id === "" ||
+          ["journal-continue", "journal-prev", "journal-next"].includes(state.id),
+      ),
     ).toBe(true);
 
     await page.keyboard.press("ArrowLeft");
@@ -986,10 +1049,13 @@ test.describe("Voyage Journal", () => {
     await expect(screen).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 2");
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("btn-new-voyage");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("journal-continue");
+    expect(await screen.evaluate((node) => (node as HTMLDialogElement).matches(":modal"))).toBe(
+      true,
+    );
     expect(
       await page.locator("#game-container").evaluate((node) => (node as HTMLElement).inert),
-    ).toBe(true);
+    ).toBe(false);
     await expect(page.locator("#journal-prev")).toBeEnabled();
     await page.locator("#journal-prev").click();
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");

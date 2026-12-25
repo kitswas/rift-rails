@@ -195,6 +195,14 @@ describe("migratePayload rejection", () => {
     expect(migratePayload({ ...validPayload(), mission: { ...mission, index: -1 } })).toBeNull();
   });
 
+  it("rejects pre-outfit payloads missing modules or carriages", () => {
+    for (const field of ["modules", "carriages"] as const) {
+      const legacy = { ...validPayload() };
+      delete legacy[field];
+      expect(migratePayload(legacy), field).toBeNull();
+    }
+  });
+
   it("rejects a version above SAVE_VERSION", () => {
     expect(migratePayload({ ...validPayload(), version: SAVE_VERSION + 1 })).toBeNull();
   });

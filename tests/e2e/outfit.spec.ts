@@ -86,20 +86,42 @@ test.describe("Multi-carriage outfitting", () => {
       "Install Cargo Carrier: choose a carriage to remove",
     );
     await expect(dialog.locator("#outfit-choices button")).toHaveText(["Greenhouse"]);
-    // Focus starts on the first choice; Cancel is reachable by keyboard.
-    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Greenhouse");
+    // Safe default focus: Cancel owns initial focus, not the destructive choice.
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("outfit-cancel");
     await expect(page.locator("#outfit-cancel")).toHaveText("Cancel");
+    expect(
+      await dialog.evaluate((node) => {
+        const dialogStyle = getComputedStyle(node);
+        const backdropStyle = getComputedStyle(node, "::backdrop");
+        return {
+          dialogOverscroll: dialogStyle.overscrollBehavior,
+          backdropOverflow: backdropStyle.overflow,
+          backdropOverscroll: backdropStyle.overscrollBehavior,
+        };
+      }),
+    ).toEqual({
+      dialogOverscroll: "contain",
+      backdropOverflow: "hidden",
+      backdropOverscroll: "contain",
+    });
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-yard-id"))).toBe(
+      "cargo",
+    );
     expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.state.flux)).toBe(500);
     expect(
       await page.evaluate(() => (window as DebugWindow).__rift?.voyage.state.carriages),
     ).toEqual([BASE, "Greenhouse"]);
 
     await page.locator('[data-yard-id="cargo"]').click();
+    await expect(page.locator("#outfit-cancel")).toBeFocused();
     await page.locator("#outfit-cancel").click();
     await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-yard-id"))).toBe(
+      "cargo",
+    );
     expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.state.flux)).toBe(500);
 
     // Confirming installs Cargo Carrier and removes Greenhouse.

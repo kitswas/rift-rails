@@ -26,10 +26,10 @@ function makeRoot(): HTMLElement {
           <span data-journal-ticket-waypoint></span>
         </span>
       </div>
-      <p id="wreck-kicker"></p>
+      <p id="journal-kicker"></p>
       <span id="journal-chapter" hidden></span>
-      <h1 id="wreck-title"></h1>
-      <p id="wreck-cause"></p>
+      <h1 id="journal-title"></h1>
+      <p id="journal-cause"></p>
     </div>
     <div class="scrapbook-page scrapbook-page--right">
       <dl id="chapter-ledger" hidden></dl>
@@ -40,7 +40,7 @@ function makeRoot(): HTMLElement {
           <span id="journal-page"></span>
           <button id="journal-next" type="button"></button>
         </nav>
-        <button id="btn-new-voyage" class="btn-start" type="button"></button>
+        <button id="journal-continue" class="btn-start" type="button"></button>
       </div>
     </div>
   `;
@@ -151,6 +151,7 @@ describe("Scrapbook component artwork", () => {
     const clonedContinue = nextLeaf.querySelector<HTMLButtonElement>(
       ".scrapbook-leaf-face--front .btn-start",
     );
+    expect(clonedContinue?.textContent).toBe("Continue Voyage");
     // Clones stay inert/keyboard-skipped without taking on disabled styling.
     expect(clonedContinue?.disabled).toBe(false);
     expect(clonedContinue?.tabIndex).toBe(-1);

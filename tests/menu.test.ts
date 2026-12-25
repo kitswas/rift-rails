@@ -86,12 +86,15 @@ describe("createMenu", () => {
     const tickets = Array.from(document.querySelectorAll<HTMLButtonElement>(".action-ticket"));
     expect(tickets[0]?.querySelector(".action-trait")?.textContent).toBe("◆");
     expect(tickets[0]?.querySelector(".action-trait-label")?.textContent).toBe("Salvage Melt");
-    expect(tickets[0]?.querySelector(".action-trait")?.getAttribute("aria-label")).toBe(
-      "Trait: Salvage Melt",
-    );
-    // Base trait: distinct glyph, no visible text label.
+    expect(tickets[0]?.querySelector(".action-trait")?.getAttribute("aria-hidden")).toBe("true");
+    expect(tickets[0]?.querySelector(".action-trait")?.getAttribute("aria-label")).toBeNull();
+    // Base trait: distinct glyph, no visible text label, labelled as an image.
     expect(tickets[1]?.querySelector(".action-trait-label")).toBeNull();
     expect(tickets[1]?.querySelector(".action-trait")?.textContent).not.toBe("◆");
+    expect(tickets[1]?.querySelector(".action-trait")?.getAttribute("role")).toBe("img");
+    expect(tickets[1]?.querySelector(".action-trait")?.getAttribute("aria-label")).toMatch(
+      /^Trait: /,
+    );
 
     // A second plugin label is visibly distinct from the first.
     const other = {

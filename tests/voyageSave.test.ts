@@ -180,6 +180,12 @@ describe("validateVoyageSave", () => {
     ["weaponTier", "above the cap", 101],
     ["seenCutscenes", "not an array", "wp1"],
     ["seenCutscenes", "a non-string entry", [7]],
+    ["modules", "missing", undefined],
+    ["modules", "not an array", "Astrolabe"],
+    ["modules", "a non-string entry", ["Astrolabe", 7]],
+    ["carriages", "missing", undefined],
+    ["carriages", "not an array", "Greenhouse"],
+    ["carriages", "a non-string entry", ["Greenhouse", {}]],
     [
       "storyProgress",
       "an unknown status",
@@ -574,7 +580,11 @@ describe("restoreVoyageSave fallbacks", () => {
     expect(restored.dimName).toBe("Scrapyard Outpost");
   });
 
-  it("restores omitted gear arrays to empty defaults", () => {
+  it("restores omitted gear arrays to empty defaults while validation rejects them", () => {
+    const missing = asPayload(validPayload());
+    delete missing["modules"];
+    delete missing["carriages"];
+    expect(validateVoyageSave(missing)).toBe(false);
     const restored = restoreVoyageSave({} as SerializedVoyage, makeContext());
     expect(restored.modules).toEqual([]);
     expect(restored.carriages).toEqual([]);

@@ -394,14 +394,19 @@ const motion = new RiftMotionService({
 let engine!: EngineService;
 
 // Voyage Journal opens on Hub arrival through VoyageHooks.onChapterClose. It
-// is a non-terminal dialog on the reused wreck shell: no records, no archive
-// clear, no death/lockdown, and storyline events wait until it is dismissed.
+// is a native modal dialog: no records, no archive clear, no death/lockdown,
+// and storyline events wait until it is dismissed.
 let chapterSummaryOpen = false;
 let chapterReturnFocus: HTMLElement | null = null;
 let pendingChapterSummary: { summary: ChapterSummary; page: JournalPage | undefined } | null = null;
 let journalPages: JournalPage[] = [];
 let journalIndex = 0;
+let ignoredJournalCloseEvents = 0;
 const pendingStoryEvents: Array<{ event: StoryEvent; payload: unknown }> = [];
+
+function journalDialog(): HTMLDialogElement | null {
+  return document.getElementById("journal-dialog") as HTMLDialogElement | null;
+}
 
 function chapterFocusTarget(): HTMLElement | null {
   const previous = chapterReturnFocus;
@@ -410,7 +415,7 @@ function chapterFocusTarget(): HTMLElement | null {
     previous &&
     previous !== document.body &&
     previous.isConnected &&
-    !previous.closest("#wreck-screen") &&
+    !previous.closest("#journal-dialog") &&
     !(previous as HTMLButtonElement).disabled &&
     previous.getClientRects().length > 0
   ) {
@@ -457,18 +462,17 @@ function renderJournalPage(direction: "enter" | "next" | "prev"): void {
 }
 
 function openJournal(pages: JournalPage[], index: number): void {
-  const screen = el("wreck-screen");
-  if (!screen) return;
+  const dialog = journalDialog();
+  if (!dialog) return;
   chapterReturnFocus =
     document.activeElement instanceof HTMLElement ? document.activeElement : null;
   journalPages = pages;
   journalIndex = pages.length === 0 ? -1 : Math.max(0, Math.min(pages.length - 1, index));
   chapterSummaryOpen = true;
   renderJournalPage("enter");
-  screen.scrollTop = 0;
-  screen.hidden = false;
-  el("game-container")?.setAttribute("inert", "");
-  btn("btn-new-voyage")?.focus();
+  dialog.scrollTop = 0;
+  if (!dialog.open) dialog.showModal();
+  btn("journal-continue")?.focus();
 }
 
 function flushPendingStoryEvents(): void {
@@ -488,20 +492,36 @@ function openPendingChapterSummary(): void {
   openChapterSummary(pending.summary, pending.page);
 }
 
-function closeChapterSummary(): void {
-  if (!chapterSummaryOpen) return;
+/** Finish closing the journal after the native dialog is already closed. */
+function finishJournalClose(): void {
   chapterSummaryOpen = false;
   journalPages = [];
   journalIndex = 0;
-  const screen = el("wreck-screen");
-  if (screen) screen.hidden = true;
-  el("game-container")?.removeAttribute("inert");
   syncJournalButton();
   // A summary that arrived while this journal was open (e.g. manually opened
   // during a jump to the Hub) reopens now that the previous dialog closed.
   openPendingChapterSummary();
   if (!chapterSummaryOpen) chapterFocusTarget()?.focus();
   flushPendingStoryEvents();
+}
+
+function closeChapterSummary(): void {
+  if (!chapterSummaryOpen) return;
+  const dialog = journalDialog();
+  if (dialog?.open) {
+    // Our own close() queues a close event; the close listener must not close
+    // a journal that pendingChapterSummary reopens in the same turn.
+    ignoredJournalCloseEvents++;
+    dialog.close();
+  }
+  finishJournalClose();
+}
+
+function dismissJournalDialog(): void {
+  const dialog = journalDialog();
+  if (!dialog?.open) return;
+  ignoredJournalCloseEvents++;
+  dialog.close();
 }
 
 function navigateJournal(delta: -1 | 1): void {
@@ -515,7 +535,7 @@ function navigateJournal(delta: -1 | 1): void {
   if (active instanceof HTMLButtonElement && active.disabled) {
     const other = direction === "next" ? btn("journal-prev") : btn("journal-next");
     const target =
-      other instanceof HTMLButtonElement && !other.disabled ? other : btn("btn-new-voyage");
+      other instanceof HTMLButtonElement && !other.disabled ? other : btn("journal-continue");
     target?.focus();
   }
 }
@@ -573,35 +593,6 @@ function syncJournalButton(): void {
   if (!open) return;
   open.textContent = content.text.journalOpen;
   open.disabled = false;
-}
-
-function trapChapterTab(event: KeyboardEvent): void {
-  const screen = el("wreck-screen");
-  if (!screen) return;
-  const focusables = Array.from(
-    screen.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((node) => !node.closest("[inert]") && node.getClientRects().length > 0);
-  if (focusables.length === 0) {
-    event.preventDefault();
-    return;
-  }
-  const first = focusables[0]!;
-  const last = focusables[focusables.length - 1]!;
-  const active = document.activeElement;
-  if (!screen.contains(active)) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-    return;
-  }
-  if (event.shiftKey && active === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && active === last) {
-    event.preventDefault();
-    first.focus();
-  }
 }
 
 cutscene = new CutsceneEngine({
@@ -847,7 +838,7 @@ const restorePendingFocus = (): void => {
   const target = pendingFocus;
   pendingFocus = null;
   if (chapterSummaryOpen) {
-    btn("btn-new-voyage")?.focus();
+    btn("journal-continue")?.focus();
     return;
   }
   if (!target) return;
@@ -1109,13 +1100,15 @@ const deps: EngineDeps = {
   disableAllButtons,
   showWreck: (message) => {
     // A terminal wreck always wins over an open or pending chapter summary:
-    // drop the journal dialog state so Escape cannot hide the wreck or clear inert.
+    // drop the journal state and close its native dialog so it cannot sit over
+    // the wreck or swallow Escape.
     chapterSummaryOpen = false;
     chapterReturnFocus = null;
     pendingChapterSummary = null;
     journalPages = [];
     journalIndex = 0;
     pendingStoryEvents.length = 0;
+    dismissJournalDialog();
     const snap = voyage.getSnapshot();
     const stranded = voyage.getPhase() === content.phases.stranded;
     // New-best is decided against the stored best before this voyage folds in.
@@ -1541,13 +1534,15 @@ function bind(): void {
     })();
   });
   btn("btn-new-voyage")?.addEventListener("click", () => {
-    const screen = el("wreck-screen");
-    // Chapter mode resumes play; only the terminal wreck path resets the run.
-    if (screen?.dataset.mode === "chapter") {
-      closeChapterSummary();
+    engine.resetGame(false);
+  });
+  btn("journal-continue")?.addEventListener("click", () => closeChapterSummary());
+  journalDialog()?.addEventListener("close", () => {
+    if (ignoredJournalCloseEvents > 0) {
+      ignoredJournalCloseEvents--;
       return;
     }
-    engine.resetGame(false);
+    if (chapterSummaryOpen) finishJournalClose();
   });
   btn("btn-open-journal")?.addEventListener("click", () => openJournalFromButton());
   btn("journal-prev")?.addEventListener("click", () => navigateJournal(-1));
@@ -1558,11 +1553,6 @@ function bind(): void {
   document.addEventListener("keydown", trapNavTab);
   document.addEventListener("keydown", (e) => {
     if (!chapterSummaryOpen) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      closeChapterSummary();
-      return;
-    }
     if (!e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
@@ -1575,28 +1565,10 @@ function bind(): void {
         return;
       }
     }
-    if (e.key === "Tab") trapChapterTab(e);
   });
   document.addEventListener("focusin", (e) => {
     cutscene.trapFocus(e);
-    if (!chapterSummaryOpen) return;
-    const screen = el("wreck-screen");
-    if (screen && e.target instanceof Node && !screen.contains(e.target)) {
-      btn("btn-new-voyage")?.focus();
-    }
   });
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (!chapterSummaryOpen) return;
-      const screen = el("wreck-screen");
-      if (screen && e.target instanceof Node && !screen.contains(e.target)) {
-        e.preventDefault();
-        btn("btn-new-voyage")?.focus();
-      }
-    },
-    true,
-  );
 
   const sel = document.getElementById("select-ambient-mode") as HTMLSelectElement | null;
   sel?.addEventListener("change", (e) => {

@@ -269,12 +269,15 @@ async function readScreen(page) {
     };
     const text = (id) => (document.getElementById(id)?.textContent ?? "").trim();
     const wreck = document.getElementById("wreck-screen");
+    const journal = document.getElementById("journal-dialog");
     const cutscene = document.getElementById("cutscene-overlay");
     const nav = document.getElementById("nav-screen");
+    const wreckVisible = visible(wreck);
+    const journalVisible = journal instanceof HTMLDialogElement && journal.open;
     return {
-      wreckVisible: visible(wreck),
-      wreckMode: wreck?.dataset.mode ?? null,
-      wreckTitle: text("wreck-title"),
+      wreckVisible: wreckVisible || journalVisible,
+      wreckMode: wreckVisible ? "wreck" : journalVisible ? "chapter" : null,
+      wreckTitle: wreckVisible ? text("wreck-title") : text("journal-title"),
       cutsceneVisible: visible(cutscene),
       navVisible: visible(nav),
       sector: text("stat-sector"),
@@ -364,19 +367,19 @@ async function handleOverlays(page, stats, friction) {
       continue;
     }
     if (screen.wreckVisible && screen.wreckMode === "chapter") {
-      const continueButton = page.locator("#btn-new-voyage");
+      const continueButton = page.locator("#journal-continue");
       if (!(await clickStep(continueButton))) {
-        friction.push("chapter summary Continue Voyage click failed");
+        friction.push("journal Continue Voyage click failed");
         return screen;
       }
       stats.chaptersClosed++;
       const closed = await waitUntil(
         page,
-        () => document.getElementById("wreck-screen")?.hidden === true,
+        () => !document.getElementById("journal-dialog")?.open,
         null,
         1200,
       );
-      if (!closed) friction.push("chapter summary did not close after Continue Voyage");
+      if (!closed) friction.push("journal did not close after Continue Voyage");
       continue;
     }
     if (screen.navVisible) {
@@ -1040,7 +1043,11 @@ function printSummary(report, outPath) {
     );
   }
   const issues = runs.filter(
-    (run) => run.friction.length > 0 || run.errors.page.length > 0 || run.error,
+    (run) =>
+      run.friction.length > 0 ||
+      run.errors.page.length > 0 ||
+      run.errors.console.length > 0 ||
+      run.error,
   );
   if (issues.length > 0) {
     lines.push("");
@@ -1048,6 +1055,7 @@ function printSummary(report, outPath) {
     for (const run of issues) {
       for (const item of run.friction) lines.push(`  run ${run.index + 1}: ${item}`);
       for (const item of run.errors.page) lines.push(`  run ${run.index + 1}: pageerror: ${item}`);
+      for (const item of run.errors.console) lines.push(`  run ${run.index + 1}: console: ${item}`);
       if (run.error) lines.push(`  run ${run.index + 1}: error: ${run.error}`);
     }
   }

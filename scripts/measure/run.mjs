@@ -193,12 +193,9 @@ function collectSnapshot() {
     "btn-burn-plating",
     "btn-new-voyage",
   ];
-  const primaryControls = {};
-  for (const id of keys) {
-    const node = document.getElementById(id);
-    if (!node || !visible(node)) continue;
+  const controlBox = (node) => {
     const rect = node.getBoundingClientRect();
-    primaryControls[id] = {
+    return {
       disabled: node instanceof HTMLButtonElement ? node.disabled : false,
       width: Math.round(rect.width),
       height: Math.round(rect.height),
@@ -208,7 +205,17 @@ function collectSnapshot() {
         rect.bottom <= window.innerHeight &&
         rect.right <= window.innerWidth,
     };
+  };
+  const primaryControls = {};
+  for (const id of keys) {
+    const node = document.getElementById(id);
+    if (!node || !visible(node)) continue;
+    primaryControls[id] = controlBox(node);
   }
+  const outfitButtons = [...document.querySelectorAll("#outfit-dialog button")].filter(visible);
+  outfitButtons.forEach((node, index) => {
+    primaryControls[node.id || `outfit-dialog-button-${index}`] = controlBox(node);
+  });
 
   const tickets = [...document.querySelectorAll("#encounter-choices button.action-ticket")].filter(
     visible,

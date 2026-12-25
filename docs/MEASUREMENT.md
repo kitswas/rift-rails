@@ -80,7 +80,9 @@ Every captured state runs `collectSnapshot` and records:
   `.nav-tab[aria-current="true"]` id.
 - `primaryControls` - visible entries from `btn-ignite`, `btn-new-game`,
   `btn-tutorial`, `btn-depart`, `btn-explore`, `btn-travel`, `btn-burn-plating`,
-  `#outfit-dialog button`, `btn-new-voyage` with `disabled`, `width`, `height`, and `inViewport`.
+  `btn-new-voyage`, plus visible buttons inside `#outfit-dialog` keyed by id
+  (`outfit-cancel`) or `outfit-dialog-button-<index>` for unnamed choices, each
+  with `disabled`, `width`, `height`, and `inViewport`.
 - `actionTickets` - visible `#encounter-choices button.action-ticket` entries:
   `count`, `enabled`, and how many show cost, gain, odds, fail, requirement, or
   a missing name.
@@ -136,7 +138,8 @@ chapters closed, Briefs shown and acted on, matched-vs-other Brief action
 clicks, distinct encounter verbs (ticket id with its `res_`/`hunt_`/`maze_`/
 `hub_` prefix and plugin namespace stripped, e.g. `res_siphon` -> `siphon`),
 clicks per action label, Burner feeds by kind, purchased depot items, final
-Hull/Fuel/Flux, friction notes and page errors. A Brief that appears while
+Hull/Fuel/Flux, friction notes, console errors, and page errors. A run with any
+console error is listed as an issue in the summary. A Brief that appears while
 every ticket is disabled is listed with its clue, kicker and ticket states
 instead of being clicked. Results go to
 `artifacts/playtest/playtest-<difficulty>-<burnOrder>[-shop].json`; a summary
