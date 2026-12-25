@@ -123,6 +123,8 @@ describe("createMentorTutorial", () => {
       flux: 0,
       rep: 0,
       mission: null,
+      modules: [] as string[],
+      carriages: [] as string[],
       completedMissions: [] as string[],
       seenCutscenes: [] as string[],
     } as unknown as SaveState;
@@ -256,7 +258,7 @@ describe("createMentorTutorial", () => {
     // The removed short-circuit completed at the old 6-Flux payout, before any
     // purchase. Standing at the depot is not buying, even with the exact price.
     state.flux = 6;
-    state.module = "None";
+    state.modules = [];
     emit("onEnter");
     expect(document.getElementById("mentor-request")?.textContent).toContain("Buy the Astrolabe");
     expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
@@ -266,7 +268,7 @@ describe("createMentorTutorial", () => {
     expect(document.getElementById("mentor-request")?.textContent).toContain("Buy the Astrolabe");
     expect(store.get(MENTOR_SEEN_KEY)).not.toBe("1");
 
-    state.module = "Astrolabe";
+    state.modules = ["Astrolabe"];
     emit("onEnter");
     expect(document.getElementById("mentor-step")?.textContent).toBe("Tutorial complete");
     expect(store.get(MENTOR_SEEN_KEY)).toBe("1");

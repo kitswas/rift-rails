@@ -58,7 +58,7 @@ describe("manifest validation", () => {
 
   it("rejects plugins using the removed pre-lifecycle API", () => {
     expect(() => parseManifest({ ...VALID_MANIFEST, minApi: 3 })).toThrow(
-      /minApi must be at least 5/,
+      /minApi must be at least 6/,
     );
     expect(isCompatible({ minApi: 3 })).toBe(false);
   });
@@ -143,9 +143,8 @@ function makeHost(
     energy: 2,
     engineTier: 0,
     weaponTier: 0,
-    module: "None",
-    carriage: "None",
-    crew: "None",
+    modules: [],
+    carriages: [],
     isSurveyed: false,
     seenCutscenes: [],
   };
@@ -536,6 +535,48 @@ describe("plugin registration", () => {
       repReq: 2,
       once: true,
     });
+  });
+
+  it("accepts and normalizes mission requiresCarriages", () => {
+    const { host, missions } = makeHost([]);
+    (
+      host as unknown as {
+        handleMessage(id: string, message: { type: string; def: unknown }): void;
+      }
+    ).handleMessage("test-plugin", {
+      type: "register-mission",
+      def: {
+        id: "carriage-run",
+        label: "Carriage Run",
+        steps: ["hunt"],
+        requiresCarriages: ["Passenger Carriage", "Greenhouse"],
+      },
+    });
+    expect(missions.get("test-plugin:carriage-run")).toMatchObject({
+      requiresCarriages: ["Passenger Carriage", "Greenhouse"],
+    });
+  });
+
+  it("rejects malformed mission requiresCarriages", () => {
+    for (const requiresCarriages of [
+      "Passenger Carriage",
+      [1],
+      [""],
+      ["Greenhouse", "Greenhouse"],
+      Array.from({ length: 17 }, (_, i) => `Carriage ${i}`),
+    ]) {
+      const { host, missions, logs } = makeHost([]);
+      (
+        host as unknown as {
+          handleMessage(id: string, message: { type: string; def: unknown }): void;
+        }
+      ).handleMessage("test-plugin", {
+        type: "register-mission",
+        def: { id: "bad", label: "Bad", steps: ["hunt"], requiresCarriages },
+      });
+      expect(missions.size).toBe(0);
+      expect(logs).toContain("[test-plugin] rejected mission: invalid definition");
+    }
   });
 
   it("rejects a mission with a non-boolean once flag", () => {

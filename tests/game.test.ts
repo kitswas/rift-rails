@@ -506,17 +506,17 @@ describe("voyage serialize", () => {
     const seen: string[] = [];
     voyage.hooks.onYardPurchase = (itemKey) => seen.push(itemKey);
     voyage.state.flux = 10;
-    expect(voyage.buyYardItem("astro")).toBe(true);
+    expect(voyage.buyYardItem("astro").status).toBe("installed");
     expect(seen).toEqual(["astro"]);
-    expect(voyage.state.module).toBe("Astrolabe");
+    expect(voyage.state.modules).toEqual(["Astrolabe"]);
   });
 
   it("refuses an already-owned yard item without charging Flux again", () => {
     const { voyage } = makeVoyage();
     voyage.state.flux = 50;
-    expect(voyage.buyYardItem("astro")).toBe(true);
+    expect(voyage.buyYardItem("astro").status).toBe("installed");
     const spent = voyage.state.flux;
-    expect(voyage.buyYardItem("astro")).toBe(false);
+    expect(voyage.buyYardItem("astro")).toEqual({ status: "unavailable", reason: "owned" });
     expect(voyage.state.flux).toBe(spent);
   });
 
@@ -525,7 +525,7 @@ describe("voyage serialize", () => {
     voyage.state.hull = 12;
     voyage.state.fuel = 7;
     voyage.state.engineTier = 1;
-    voyage.state.module = "Repair Rig";
+    voyage.state.modules = ["Repair Rig"];
     voyage.state.isSurveyed = true;
     voyage.state.storyProgress = {
       "plugin:story": { status: "active", nodeId: "signal", waiting: false, trace: [] },
@@ -840,7 +840,7 @@ describe("voyage Realm Request integration", () => {
     const { voyage } = makeVoyage();
     // Ruins (maze): blast costs 6 hull at tier 0, no Map => no viable actions.
     voyage.state.hull = 1;
-    voyage.state.module = "None";
+    voyage.state.modules = [];
     voyage.completeJump("maze", "Ruins");
     expect(voyage.state.dimId).toBe("maze");
     expect(voyage.state.realmRequest).toBeNull();

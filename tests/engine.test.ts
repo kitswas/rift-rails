@@ -508,7 +508,7 @@ describe("EngineService travel", () => {
     const astro = GAME_DATA.yard["astro"];
     if (!astro) throw new Error("astro yard item missing");
     h.voyage.state.jumpCount = 5;
-    h.voyage.state.module = astro.name;
+    h.voyage.state.modules = [astro.name];
     h.transitions.length = 0;
     const fuelBefore = h.voyage.state.fuel;
 

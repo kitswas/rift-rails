@@ -2,6 +2,7 @@
 // it is taken. Every number comes from the pre-action state snapshot; nothing
 // here mutates state, draws randomness, touches the DOM or reads global content.
 import type { DifficultyRules } from "./difficulty";
+import { BASE_CARRIAGE_NAME, maxCarriages } from "./outfitting";
 import { RequestDeck } from "./requests";
 import type { Fit } from "./requests";
 import type { Registry } from "./registry";
@@ -36,7 +37,13 @@ export interface QuoteRequirement {
 }
 
 /** Shop-surface state a quote reports; the UI owns every label. */
-export type QuoteStatus = "locked" | "short-fuel" | "route-active" | "owned";
+export type QuoteStatus =
+  | "locked"
+  | "short-fuel"
+  | "route-active"
+  | "owned"
+  | "carriage-full"
+  | "carriage-locked";
 
 /**
  * A fully resolved action offering. `odds` is the exact probability (null when
@@ -97,7 +104,9 @@ function mitigate(
   config: GameConfig,
   exoName: string | undefined,
 ): number {
-  if (res === "hull" && state.module === exoName) return Math.round(amount * config.EXO_DMG_MULT);
+  if (res === "hull" && exoName !== undefined && state.modules.includes(exoName)) {
+    return Math.round(amount * config.EXO_DMG_MULT);
+  }
   return amount;
 }
 
@@ -166,7 +175,9 @@ export function resolveActionQuote(ctx: ActionQuoteContext): ActionQuote {
       const met =
         typeof required === "number"
           ? typeof current === "number" && current >= required
-          : current === required;
+          : Array.isArray(current)
+            ? typeof required === "string" && (current as readonly unknown[]).includes(required)
+            : current === required;
       return { key: key as ResourceKey, required, current, met };
     },
   );
@@ -219,6 +230,8 @@ export interface YardQuoteContext {
   itemKey: string;
   item: DeepReadonly<YardItem>;
   state: SaveState;
+  /** Carriages an active mission reserves; never offered for replacement. */
+  protectedCarriages?: readonly string[];
 }
 
 /**
@@ -227,28 +240,60 @@ export interface YardQuoteContext {
  */
 export function resolveYardQuote(ctx: YardQuoteContext): ActionQuote {
   const { itemKey, item, state } = ctx;
-  const owned = state[item.type] === item.name;
+  const installed = item.type === "module" ? state.modules : state.carriages;
+  const owned = item.base === true || installed.includes(item.name);
   const affordable = state.flux >= item.cost;
-  const status: QuoteStatus | undefined = owned ? "owned" : undefined;
+  const protectedCarriages = ctx.protectedCarriages ?? [];
+  const removable = state.carriages.filter(
+    (name) => name !== BASE_CARRIAGE_NAME && !protectedCarriages.includes(name),
+  );
+  const carriageFull =
+    item.type === "carriage" &&
+    state.carriages.length >= maxCarriages(state.engineTier) &&
+    removable.length === 0;
+  const lockedCarriage =
+    carriageFull &&
+    state.carriages.some(
+      (name) => name !== BASE_CARRIAGE_NAME && protectedCarriages.includes(name),
+    );
+  const blocked = carriageFull && !owned;
+  const status: QuoteStatus | undefined = owned
+    ? "owned"
+    : blocked
+      ? lockedCarriage
+        ? "carriage-locked"
+        : "carriage-full"
+      : undefined;
   return {
     source: "yard",
     id: itemKey,
     label: item.name,
-    requirements: [{ key: item.type, required: item.name, current: state[item.type], met: !owned }],
+    requirements: [
+      {
+        key: item.type === "module" ? "modules" : "carriages",
+        required: item.name,
+        current: installed,
+        met: !owned,
+      },
+    ],
     costs: [{ res: "flux", amount: item.cost }],
     gains: [],
     failCosts: [],
     odds: null,
-    available: !owned && affordable,
+    available: !owned && affordable && !blocked,
     desc: item.desc,
     category: item.type,
     owned,
     ...(status === undefined ? {} : { status }),
     ...(owned
       ? { reason: "already equipped" }
-      : affordable
-        ? {}
-        : { reason: "cannot afford flux" }),
+      : !affordable
+        ? { reason: "cannot afford flux" }
+        : blocked
+          ? {
+              reason: lockedCarriage ? "carriages locked by active mission" : "carriage slots full",
+            }
+          : {}),
   };
 }
 
@@ -260,7 +305,10 @@ export interface MissionQuoteContext {
 /** Resolve a mission-board offering from the same snapshot the UI renders. */
 export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
   const { mission, state } = ctx;
-  const locked = mission.repReq > state.rep;
+  const requiredCarriages = mission.requiresCarriages ?? [];
+  const missingCarriages = requiredCarriages.filter((name) => !state.carriages.includes(name));
+  const repLocked = mission.repReq > state.rep;
+  const locked = repLocked || missingCarriages.length > 0;
   const short = mission.costFuel > state.fuel;
   const routeBusy = mission.steps.length > 0 && state.mission !== null;
   const status: QuoteStatus | undefined = locked
@@ -270,14 +318,29 @@ export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
       : routeBusy
         ? "route-active"
         : undefined;
+  const requirements: QuoteRequirement[] = [];
+  if (mission.repReq > 0) {
+    requirements.push({
+      key: "rep",
+      required: mission.repReq,
+      current: state.rep,
+      met: !repLocked,
+    });
+  }
+  for (const name of requiredCarriages) {
+    requirements.push({
+      key: "carriages",
+      required: name,
+      current: state.carriages,
+      met: state.carriages.includes(name),
+    });
+  }
+  const lockReason = repLocked ? "locked" : `requires ${missingCarriages.join(", ")}`;
   return {
     source: "mission",
     id: mission.id,
     label: mission.label,
-    requirements:
-      mission.repReq > 0
-        ? [{ key: "rep", required: mission.repReq, current: state.rep, met: !locked }]
-        : [],
+    requirements,
     costs: mission.costFuel > 0 ? [{ res: "fuel", amount: mission.costFuel }] : [],
     gains: [
       { res: "flux", amount: mission.rewardFlux },
@@ -290,7 +353,7 @@ export function resolveMissionQuote(ctx: MissionQuoteContext): ActionQuote {
     steps: mission.steps.length,
     ...(status === undefined ? {} : { status }),
     ...(locked
-      ? { reason: "locked" }
+      ? { reason: lockReason }
       : short
         ? { reason: "short on fuel" }
         : routeBusy

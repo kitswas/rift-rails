@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyBurnerOffer, isBurnerFeedKind, resolveBurnerOffers } from "../src/game/burner";
-import type { BurnerContext } from "../src/game/burner";
+import { applyBurnerOffer, isBurnerFeedKind, resolveBurnerOffers } from "../src/game/outfitting";
+import type { BurnerContext } from "../src/game/outfitting";
+import { BASE_CARRIAGE_NAME, planYardInstall, yardLookup } from "../src/game/outfitting";
 import { ConduitDeck } from "../src/game/conduit";
 import { DifficultyModule } from "../src/game/difficulty";
 import type { GameConfig } from "../src/game/types";
@@ -73,10 +74,14 @@ describe("resolveBurnerOffers", () => {
     ).toEqual(["plating"]);
   });
 
-  it("offers installed Module and Carriage with ceil(cost / divisor) Fuel", () => {
+  it("offers every installed module and burnable carriage with ceil(cost / divisor) Fuel", () => {
     const offers = resolveBurnerOffers(
       context({
-        state: makeState({ hull: 1, module: "Exoplating", carriage: "Greenhouse" }),
+        state: makeState({
+          hull: 1,
+          modules: ["Exoplating", "Astrolabe"],
+          carriages: [BASE_CARRIAGE_NAME, "Greenhouse", "Cargo Carrier"],
+        }),
       }),
     );
     expect(offers).toEqual([
@@ -87,87 +92,170 @@ describe("resolveBurnerOffers", () => {
         fuel: Math.ceil(24 / CONFIG.BURNER_PART_FUEL_DIVISOR),
       },
       {
+        kind: "module",
+        itemName: "Astrolabe",
+        hullCost: 0,
+        fuel: Math.ceil(10 / CONFIG.BURNER_PART_FUEL_DIVISOR),
+      },
+      {
         kind: "carriage",
         itemName: "Greenhouse",
         hullCost: 0,
         fuel: Math.ceil(36 / CONFIG.BURNER_PART_FUEL_DIVISOR),
+      },
+      {
+        kind: "carriage",
+        itemName: "Cargo Carrier",
+        hullCost: 0,
+        fuel: Math.ceil(32 / CONFIG.BURNER_PART_FUEL_DIVISOR),
       },
     ]);
 
     const divisor5: GameConfig = { ...CONFIG, BURNER_PART_FUEL_DIVISOR: 5 };
     const ceiled = resolveBurnerOffers(
       context({
-        state: makeState({ hull: 1, module: "Exoplating" }),
+        state: makeState({ hull: 1, modules: ["Exoplating"], carriages: [BASE_CARRIAGE_NAME] }),
         config: divisor5,
       }),
     );
     expect(ceiled[0]?.fuel).toBe(Math.ceil(24 / 5));
 
     const cheap = resolveBurnerOffers(
-      context({ state: makeState({ hull: 1, module: "Astrolabe" }) }),
+      context({ state: makeState({ hull: 1, modules: ["Astrolabe"] }) }),
     );
     expect(cheap[0]?.fuel).toBe(Math.ceil(10 / 3));
 
     const tiny = resolveBurnerOffers(
       context({
-        state: makeState({ hull: 1, module: "Astrolabe" }),
+        state: makeState({ hull: 1, modules: ["Astrolabe"] }),
         config: { ...CONFIG, BURNER_PART_FUEL_DIVISOR: 1000 },
       }),
     );
     expect(tiny[0]?.fuel).toBe(1);
   });
 
-  it('skips "None" and installed names missing from the yard', () => {
-    expect(resolveBurnerOffers(context({ state: makeState({ hull: 1 }) }))).toEqual([]);
+  it("skips base carriages and names missing from the yard", () => {
+    expect(
+      resolveBurnerOffers(context({ state: makeState({ hull: 1, modules: [], carriages: [] }) })),
+    ).toEqual([]);
     expect(
       resolveBurnerOffers(
         context({
-          state: makeState({ hull: 1, module: "Unknown Module", carriage: "Unknown Carriage" }),
+          state: makeState({
+            hull: 1,
+            modules: ["Unknown Module"],
+            carriages: [BASE_CARRIAGE_NAME, "Unknown Carriage"],
+          }),
         }),
       ),
     ).toEqual([]);
-  });
-
-  it("never offers Crew", () => {
     expect(
-      resolveBurnerOffers(context({ state: makeState({ hull: 1, crew: "Orc Gunner" }) })),
+      resolveBurnerOffers(
+        context({
+          state: makeState({ hull: 1, carriages: [BASE_CARRIAGE_NAME] }),
+        }),
+      ).filter((offer) => offer.kind === "carriage"),
     ).toEqual([]);
   });
 
-  it("orders offers plating, module, carriage", () => {
+  it("orders offers plating, then modules, then carriages", () => {
     const offers = resolveBurnerOffers(
       context({
-        state: makeState({ hull: 10, module: "Exoplating", carriage: "Greenhouse" }),
+        state: makeState({
+          hull: 10,
+          modules: ["Exoplating"],
+          carriages: [BASE_CARRIAGE_NAME, "Greenhouse"],
+        }),
       }),
     );
     expect(offers.map((offer) => offer.kind)).toEqual(["plating", "module", "carriage"]);
+    expect(offers.map((offer) => offer.itemName)).toEqual([null, "Exoplating", "Greenhouse"]);
   });
 });
 
 describe("applyBurnerOffer", () => {
-  it("deducts Hull, adds Fuel and clears the burned part slot", () => {
+  it("deducts Hull, adds Fuel and removes the exact module or carriage", () => {
     const platingState = makeState({ hull: 10, fuel: 1 });
-    applyBurnerOffer(platingState, resolveBurnerOffers(context({ state: platingState }))[0]!);
+    expect(
+      applyBurnerOffer(
+        platingState,
+        resolveBurnerOffers(context({ state: platingState }))[0]!,
+        YARD,
+      ),
+    ).toEqual({ status: "ready", removedModules: [] });
     expect(platingState.hull).toBe(8);
     expect(platingState.fuel).toBe(5);
 
-    const moduleState = makeState({ hull: 10, fuel: 1, module: "Exoplating" });
-    const moduleOffer = resolveBurnerOffers(
-      context({ state: moduleState, rules: rulesFor() }),
-    ).find((offer) => offer.kind === "module")!;
-    applyBurnerOffer(moduleState, moduleOffer);
-    expect(moduleState.hull).toBe(10);
-    expect(moduleState.module).toBe("None");
+    const moduleState = makeState({
+      hull: 10,
+      fuel: 1,
+      modules: ["Exoplating", "Astrolabe"],
+    });
+    const moduleOffer = resolveBurnerOffers(context({ state: moduleState })).find(
+      (offer) => offer.kind === "module" && offer.itemName === "Astrolabe",
+    )!;
+    expect(applyBurnerOffer(moduleState, moduleOffer, YARD)).toEqual({
+      status: "ready",
+      removedModules: [],
+    });
+    expect(moduleState.modules).toEqual(["Exoplating"]);
     expect(moduleState.fuel).toBe(1 + moduleOffer.fuel);
 
-    const carriageState = makeState({ hull: 10, fuel: 1, carriage: "Greenhouse" });
+    const carriageState = makeState({
+      hull: 10,
+      fuel: 1,
+      modules: ["Exoplating"],
+      carriages: [BASE_CARRIAGE_NAME, "Cargo Carrier"],
+    });
     const carriageOffer = resolveBurnerOffers(context({ state: carriageState })).find(
       (offer) => offer.kind === "carriage",
     )!;
-    applyBurnerOffer(carriageState, carriageOffer);
-    expect(carriageState.hull).toBe(10);
-    expect(carriageState.carriage).toBe("None");
+    expect(applyBurnerOffer(carriageState, carriageOffer, YARD)).toEqual({
+      status: "ready",
+      removedModules: [],
+    });
+    expect(carriageState.carriages).toEqual([BASE_CARRIAGE_NAME]);
+    expect(carriageState.modules).toEqual(["Exoplating"]);
     expect(carriageState.fuel).toBe(1 + carriageOffer.fuel);
+  });
+
+  it("asks which modules to remove when a burned carriage orphans them", () => {
+    const state = makeState({
+      hull: 10,
+      fuel: 0,
+      modules: ["Exoplating", "Astrolabe"],
+      carriages: [BASE_CARRIAGE_NAME, "Greenhouse"],
+    });
+    const offer = resolveBurnerOffers(context({ state })).find(
+      (candidate) => candidate.kind === "carriage" && candidate.itemName === "Greenhouse",
+    )!;
+    expect(applyBurnerOffer(state, offer, YARD)).toEqual({
+      status: "choose-module",
+      candidates: ["Exoplating", "Astrolabe"],
+      removeCount: 1,
+    });
+    expect(state.carriages).toEqual([BASE_CARRIAGE_NAME, "Greenhouse"]);
+    expect(state.fuel).toBe(0);
+
+    expect(applyBurnerOffer(state, offer, YARD, { removeModules: ["Astrolabe"] })).toEqual({
+      status: "ready",
+      removedModules: ["Astrolabe"],
+    });
+    expect(state.carriages).toEqual([BASE_CARRIAGE_NAME]);
+    expect(state.modules).toEqual(["Exoplating"]);
+    expect(state.fuel).toBe(offer.fuel);
+  });
+
+  it("never applies the protected base carriage offer", () => {
+    const state = makeState({ hull: 10, fuel: 0 });
+    const result = applyBurnerOffer(
+      state,
+      { kind: "carriage", itemName: BASE_CARRIAGE_NAME, hullCost: 0, fuel: 10 },
+      YARD,
+    );
+    expect(result).toEqual({ status: "unavailable" });
+    expect(state.carriages).toEqual([BASE_CARRIAGE_NAME]);
+    expect(state.fuel).toBe(0);
   });
 });
 
@@ -201,10 +289,20 @@ describe("Voyage.feedBurner phase and tutorial gates", () => {
       const voyage = makeVoyage();
       voyage.state.phase = phase;
       const fed = voyage.feedBurner("plating");
-      expect(fed?.kind).toBe("plating");
+      expect(fed?.status).toBe("ready");
+      expect(fed?.offer.kind).toBe("plating");
       expect(voyage.state.fuel).toBe(CONFIG.BURNER_PLATING_FUEL);
       expect(voyage.state.hull).toBe(CONFIG.MAX_HULL - CONFIG.BURNER_PLATING_HULL_COST);
     }
+  });
+
+  it("feeds a named part among several offers", () => {
+    const voyage = makeVoyage();
+    voyage.state.phase = "IDLE";
+    voyage.state.modules = ["Astrolabe", "Exoplating"];
+    const fed = voyage.feedBurner("module", "Exoplating");
+    expect(fed?.status).toBe("ready");
+    expect(voyage.state.modules).toEqual(["Astrolabe"]);
   });
 
   it("refuses every phase outside IDLE/ENCOUNTER", () => {
@@ -221,24 +319,31 @@ describe("Voyage.feedBurner phase and tutorial gates", () => {
     ]) {
       const voyage = makeVoyage();
       voyage.state.phase = phase;
-      voyage.state.module = "Astrolabe";
+      voyage.state.modules = ["Astrolabe"];
       expect(voyage.feedBurner("plating")).toBeNull();
       expect(voyage.feedBurner("module")).toBeNull();
       expect(voyage.state.fuel).toBe(0);
       expect(voyage.state.hull).toBe(CONFIG.MAX_HULL);
-      expect(voyage.state.module).toBe("Astrolabe");
+      expect(voyage.state.modules).toEqual(["Astrolabe"]);
     }
   });
 
   it("refuses feeds while the standalone tutorial is in progress", () => {
     const voyage = makeVoyage();
     voyage.state.phase = "IDLE";
-    voyage.state.module = "Astrolabe";
+    voyage.state.modules = ["Astrolabe"];
     voyage.state.tutorialInProgress = true;
     expect(voyage.feedBurner("plating")).toBeNull();
     expect(voyage.feedBurner("module")).toBeNull();
     expect(voyage.state.fuel).toBe(0);
-    expect(voyage.state.module).toBe("Astrolabe");
+    expect(voyage.state.modules).toEqual(["Astrolabe"]);
+  });
+
+  it("never offers the protected base carriage by name", () => {
+    const voyage = makeVoyage();
+    voyage.state.phase = "IDLE";
+    expect(voyage.feedBurner("carriage", BASE_CARRIAGE_NAME)).toBeNull();
+    expect(voyage.state.fuel).toBe(0);
   });
 });
 
@@ -247,9 +352,31 @@ describe("isBurnerFeedKind", () => {
     expect(isBurnerFeedKind("plating")).toBe(true);
     expect(isBurnerFeedKind("module")).toBe(true);
     expect(isBurnerFeedKind("carriage")).toBe(true);
-    expect(isBurnerFeedKind("crew")).toBe(false);
+    expect(isBurnerFeedKind("unknown")).toBe(false);
     expect(isBurnerFeedKind("desperate")).toBe(false);
     expect(isBurnerFeedKind(null)).toBe(false);
     expect(isBurnerFeedKind(1)).toBe(false);
+  });
+});
+
+describe("yardLookup and planYardInstall input checks", () => {
+  it("rejects duplicate or unaffordable items without charging", () => {
+    const lookup = yardLookup(YARD);
+    const astro = contentRegistry().getYardItem("astro")!;
+    const state = {
+      engineTier: 0,
+      modules: ["Astrolabe"],
+      carriages: [BASE_CARRIAGE_NAME],
+      flux: 100,
+    };
+    expect(planYardInstall(state, astro, lookup)).toEqual({
+      status: "unavailable",
+      reason: "owned",
+    });
+    const exo = contentRegistry().getYardItem("exo")!;
+    expect(planYardInstall({ ...state, modules: [], flux: exo.cost - 1 }, exo, lookup)).toEqual({
+      status: "unavailable",
+      reason: "flux",
+    });
   });
 });

@@ -50,9 +50,8 @@ function validPayload(): SerializedVoyage {
     energy: 3,
     engineTier: 1,
     weaponTier: 0,
-    module: "Repair Rig",
-    carriage: "None",
-    crew: "None",
+    modules: ["Repair Rig"],
+    carriages: ["Conductor's Carriage"],
     dimId: "hunt",
     dimName: "Wilds",
     isSurveyed: true,
@@ -466,8 +465,16 @@ describe("restoreVoyageSave idempotence", () => {
         weaponTier: -1,
       }),
     ],
-    ["huge strings", payloadWith({ module: "x".repeat(100_000), jumpCount: "9".repeat(100_000) })],
-    ["unicode", payloadWith({ dimId: "🚂🌌", dimName: "軌道", module: "修復", crew: "クルー" })],
+    ["huge strings", payloadWith({ modules: "x".repeat(100_000), jumpCount: "9".repeat(100_000) })],
+    [
+      "unicode",
+      payloadWith({
+        dimId: "🚂🌌",
+        dimName: "軌道",
+        modules: ["修復"],
+        carriages: ["Conductor's Carriage"],
+      }),
+    ],
     [
       "arrays where objects belong",
       payloadWith({ mission: [], storyProgress: [], pluginState: [] }),
@@ -536,9 +543,8 @@ describe("restoreVoyageSave fallbacks", () => {
       jumpCount: 5,
       hull: 10,
       energy: 4,
-      module: "Repair Rig",
-      carriage: "Hauler",
-      crew: "Scout",
+      modules: [],
+      carriages: [],
       dimId: "hub" as const,
       dimName: "Scrapyard Outpost",
     };
@@ -547,9 +553,8 @@ describe("restoreVoyageSave fallbacks", () => {
         jumpCount: Number.NaN,
         hull: Number.POSITIVE_INFINITY,
         energy: Number.NaN,
-        module: 42,
-        carriage: 42,
-        crew: 42,
+        modules: 42,
+        carriages: 42,
         dimId: 42,
         dimName: 42,
       } as unknown as SerializedVoyage,
@@ -558,11 +563,16 @@ describe("restoreVoyageSave fallbacks", () => {
     expect(restored.jumpCount).toBe(5);
     expect(restored.hull).toBe(10);
     expect(restored.energy).toBe(4);
-    expect(restored.module).toBe("Repair Rig");
-    expect(restored.carriage).toBe("Hauler");
-    expect(restored.crew).toBe("Scout");
+    expect(restored.modules).toEqual([]);
+    expect(restored.carriages).toEqual([]);
     expect(restored.dimId).toBe("hub");
     expect(restored.dimName).toBe("Scrapyard Outpost");
+  });
+
+  it("restores omitted gear arrays to empty defaults", () => {
+    const restored = restoreVoyageSave({} as SerializedVoyage, makeContext());
+    expect(restored.modules).toEqual([]);
+    expect(restored.carriages).toEqual([]);
   });
 
   it("keeps live ids when a saved id is empty", () => {
@@ -582,19 +592,29 @@ describe("restoreVoyageSave fallbacks", () => {
   it("keeps saved strings when they are present", () => {
     const restored = restoreVoyageSave(
       {
-        module: "M",
-        carriage: "C",
-        crew: "K",
+        modules: ["M", "N"],
+        carriages: ["C", "D"],
         dimId: "hunt",
         dimName: "Wilds",
       } as SerializedVoyage,
       makeContext(),
     );
-    expect(restored.module).toBe("M");
-    expect(restored.carriage).toBe("C");
-    expect(restored.crew).toBe("K");
+    expect(restored.modules).toEqual(["M", "N"]);
+    expect(restored.carriages).toEqual(["C", "D"]);
     expect(restored.dimId).toBe("hunt");
     expect(restored.dimName).toBe("Wilds");
+  });
+
+  it("drops non-string gear entries", () => {
+    const restored = restoreVoyageSave(
+      {
+        modules: ["Astrolabe", 7, null],
+        carriages: ["Conductor's Carriage", {}],
+      } as unknown as SerializedVoyage,
+      makeContext(),
+    );
+    expect(restored.modules).toEqual(["Astrolabe"]);
+    expect(restored.carriages).toEqual(["Conductor's Carriage"]);
   });
 
   it("keeps the live collections when saved collections are missing", () => {
@@ -654,9 +674,8 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
       energy: 1,
       engineTier: 1,
       weaponTier: 0,
-      module: "Repair Rig",
-      carriage: "None",
-      crew: "None",
+      modules: ["Exoplating", "Astrolabe"],
+      carriages: ["Conductor's Carriage", "Greenhouse"],
       dimId: "hunt",
       dimName: "Wilds",
       isSurveyed: true,
@@ -737,9 +756,8 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
       }),
       engineTier: fc.integer({ min: 0, max: TEST_CONTENT.config.MAX_TIER }),
       weaponTier: fc.integer({ min: 0, max: TEST_CONTENT.config.MAX_TIER }),
-      module: shortString,
-      carriage: shortString,
-      crew: shortString,
+      modules: fc.array(shortString, { maxLength: 4 }),
+      carriages: fc.array(shortString, { maxLength: 4 }),
       dimId: shortString,
       dimName: shortString,
       isSurveyed: fc.boolean(),

@@ -80,7 +80,7 @@
           <h1 id="start-title">Rift Rails</h1>
           <p class="ticket-sub">The Infinite Express</p>
           <p class="ticket-copy">
-            A crossing of infinite rails. Keep the Train fueled. Keep the Crew together.
+            A crossing of infinite rails. Keep the Train fueled and intact.
           </p>
           <p id="start-record" class="ticket-copy"></p>
           <p id="start-error" class="start-error" role="alert"></p>
@@ -426,11 +426,7 @@
               </div>
               <div id="burner-offers" class="burner-offers" hidden>
                 <p id="burner-title" class="burner-title"></p>
-                <div class="burner-buttons">
-                  <button id="btn-burn-plating" class="btn-burner" type="button"></button>
-                  <button id="btn-burn-module" class="btn-burner" type="button"></button>
-                  <button id="btn-burn-carriage" class="btn-burner" type="button"></button>
-                </div>
+                <div class="burner-buttons"></div>
               </div>
               <div class="decision-deck">
                 <div class="brief-slot" id="brief-slot" aria-live="polite" aria-atomic="true"></div>
@@ -453,21 +449,12 @@
                   <span id="equip-weapon"></span>
                 </button>
                 <button type="button" class="hud-cell" data-inspect="module">
-                  <span>Module</span>
+                  <span>Modules</span>
                   <span id="equip-module"></span>
                 </button>
                 <button type="button" class="hud-cell" data-inspect="carriage">
-                  <span>Carriage</span>
+                  <span>Carriages</span>
                   <span id="equip-carriage"></span>
-                </button>
-                <button
-                  type="button"
-                  class="hud-cell"
-                  style="grid-column: span 2"
-                  data-inspect="crew"
-                >
-                  <span>Crew</span>
-                  <span id="equip-crew"></span>
                 </button>
               </div>
 
@@ -520,6 +507,11 @@
                     • It also makes every <b>Rift Jump</b> cost more Fuel. Save Fuel before
                     improving it.
                   </p>
+                  <p>
+                    • Each Engine Tier adds one carriage slot. Carriages carry module mounts:
+                    Greenhouse 1, Passenger Carriage 2, Cargo Carrier 3. The Conductor's
+                    Carriage supplies the base module mount and cannot be sold or burned.
+                  </p>
                 </div>
 
                 <div class="manual-section">
@@ -527,7 +519,7 @@
                   <p>
                     • If you cannot pay for a Rift Jump, chop up the train and feed it to the
                     <b>Burner</b>: scrap <b>Hull plating</b>, or burn an installed <b>Module</b> or
-                    <b>Carriage</b>.
+                    <b>Carriage</b>. The <b>Conductor's Carriage</b> cannot be burned.
                   </p>
                 </div>
 
@@ -641,6 +633,17 @@
         </div>
       </div>
     </section>
+
+    <!-- OUTFIT OVERFLOW PICKER -->
+    <dialog id="outfit-dialog" aria-labelledby="outfit-dialog-title">
+      <div class="wreck-panel outfit-panel">
+        <h1 id="outfit-dialog-title"></h1>
+        <div id="outfit-choices" class="outfit-choices"></div>
+        <div class="outfit-actions">
+          <button id="outfit-cancel" class="btn-new-game" type="button"></button>
+        </div>
+      </div>
+    </dialog>
 
     <!-- UNFINISHED TUTORIAL GUARD -->
     <dialog

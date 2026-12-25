@@ -21,7 +21,7 @@ function entry(id: string): PluginRegistryEntry {
     source: `${id}.zip`,
     sha256: "0".repeat(64),
     bytes: 8,
-    minApi: 5,
+    minApi: 6,
     permissions: [],
   };
 }

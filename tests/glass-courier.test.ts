@@ -88,13 +88,13 @@ async function fireAction(listeners: Map<string, Listener[]>, actionId: string, 
 }
 
 describe("glass-courier manifest and bundle", () => {
-  it("declares a permission-free API v5 narrative plugin", () => {
+  it("declares a permission-free API v6 narrative plugin", () => {
     const parsed = parseManifest(manifest);
     expect(parsed).toMatchObject({
       id: PLUGIN_ID,
       name: "Glass Courier",
       version: "1.0.0",
-      minApi: 5,
+      minApi: 6,
       entry: "main.js",
       permissions: [],
     });

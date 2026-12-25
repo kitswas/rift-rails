@@ -18,9 +18,8 @@ const SNAPSHOT: StateSnapshot = {
   energy: 10,
   engineTier: 0,
   weaponTier: 0,
-  module: "None",
-  carriage: "None",
-  crew: "None",
+  modules: [],
+  carriages: [],
   isSurveyed: false,
   seenCutscenes: [],
 };

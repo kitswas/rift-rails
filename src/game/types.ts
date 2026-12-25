@@ -37,7 +37,7 @@ export function isNumericResource(value: unknown): value is NumericResource {
 }
 
 /** Equipment slots a yard item can occupy. */
-export type StringResource = "module" | "carriage" | "crew";
+export type StringResource = "module" | "carriage";
 
 /** Any field of the saved voyage state; requires gates may name any of them. */
 export type ResourceKey = keyof SaveState;
@@ -110,6 +110,8 @@ export interface MissionDefinition {
   rewardRep: number;
   /** Pay once per voyage; the board stops listing it after payout. */
   once?: boolean;
+  /** Carriages that must be installed to accept; also locked while active. */
+  requiresCarriages?: string[];
 }
 
 /** A hub-to-hub storyline route: fixed node steps plus the next step to visit. */
@@ -136,9 +138,8 @@ export interface SaveState {
   energy: number;
   engineTier: number;
   weaponTier: number;
-  module: string;
-  carriage: string;
-  crew: string;
+  modules: string[];
+  carriages: string[];
   dimId: DimId;
   dimName: string;
   targetDimId: string | null;
@@ -172,9 +173,8 @@ export interface SerializedVoyage {
   energy: number;
   engineTier: number;
   weaponTier: number;
-  module: string;
-  carriage: string;
-  crew: string;
+  modules: string[];
+  carriages: string[];
   dimId: DimId;
   dimName: string;
   isSurveyed: boolean;
@@ -240,8 +240,6 @@ export type GameConfig = {
   BURNER_PART_FUEL_DIVISOR: number;
   EXO_DMG_MULT: number;
   GREENHOUSE_FUEL_YIELD: number;
-  GOBLIN_HULL_YIELD: number;
-  ORC_WPN_BONUS: number;
   HUNT_SOLITARY_ENERGY: number;
   HUNT_SOLITARY_WIN_RATE: number;
   HUNT_SOLITARY_MAX_CHANCE: number;
@@ -322,6 +320,10 @@ export interface YardItem {
   type: StringResource;
   cost: number;
   desc: string;
+  /** Extra module mounts a carriage adds while installed. */
+  moduleSlots?: number;
+  /** Protected starting carriage: never sold, swapped or burned. */
+  base?: boolean;
 }
 
 export interface ActionRule {
@@ -378,7 +380,6 @@ export interface TextStrings {
   forgeMaxed: string;
   btnYardModules: string;
   btnYardCarriages: string;
-  btnYardCrew: string;
   btnYardLeave: string;
   btnYardBack: string;
   btnMissionLeave: string;
@@ -392,7 +393,12 @@ export interface TextStrings {
   logLocEnter: (name: string, label: string, jump: number) => string;
   logEncounterTitle: (label: string, desc: string) => string;
   logGreenhouse: (yieldAmount: number) => string;
-  logGoblin: (yieldAmount: number) => string;
+  logYardRemoved: (name: string) => string;
+  outfitReplaceCarriageTitle: (itemName: string) => string;
+  outfitOverflowModuleTitle: (itemName: string) => string;
+  outfitCancel: string;
+  formatModuleCapacity: (modules: readonly string[], capacity: number) => string;
+  formatCarriageCapacity: (carriages: readonly string[], capacity: number) => string;
   logMissionComplete?: (label: string, flux: number, rep: number) => string;
   logMissionAbandoned?: (label: string) => string;
   logMissionStep?: (label: string, done: number, total: number) => string;

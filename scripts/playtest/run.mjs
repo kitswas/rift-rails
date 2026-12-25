@@ -23,9 +23,9 @@ const BURN_ORDERS = {
   parts: ["module", "carriage", "plating"],
 };
 const BURN_BUTTONS = {
-  plating: "#btn-burn-plating",
-  module: "#btn-burn-module",
-  carriage: "#btn-burn-carriage",
+  plating: '#burner-offers [data-burn-kind="plating"]',
+  module: '#burner-offers [data-burn-kind="module"]',
+  carriage: '#burner-offers [data-burn-kind="carriage"]',
 };
 // Base action per Brief clue (the clue glyph's trait data); plugin actions match by id/label.
 const TRAIT_TO_ACTION = {
@@ -336,6 +336,16 @@ async function readWreck(page) {
 }
 
 /** Close cutscenes and Chapter Summary modals until no blocking overlay remains. */
+async function pickOutfitIfOpen(page) {
+  for (let step = 0; step < 8; step += 1) {
+    const dialog = page.locator("#outfit-dialog");
+    if (!(await dialog.isVisible().catch(() => false))) return;
+    const choice = dialog.locator("#outfit-choices button").first();
+    if (await choice.isVisible().catch(() => false)) await choice.click();
+    else await page.locator("#outfit-cancel").click();
+  }
+}
+
 async function handleOverlays(page, stats, friction) {
   for (let guard = 0; guard < 40; guard++) {
     const screen = await readScreen(page);
@@ -447,6 +457,7 @@ async function runDepotShop(page, stats, friction) {
       fail(`buy click failed for ${pick.name}`);
       break;
     }
+    await pickOutfitIfOpen(page);
     const confirmed = await page
       .locator(`#encounter-choices button[data-yard-id="${escapeAttr(pick.yardId)}"] .shop-status`)
       .filter({ hasText: "Aboard" })
@@ -762,6 +773,8 @@ async function runOnce(browser, baseUrl, opts, index) {
           const button = page.locator(BURN_BUTTONS[kind]);
           if ((await button.isVisible()) && (await button.isEnabled())) {
             if (await clickStep(button)) {
+              // A carriage burn that orphans modules opens the outfit picker.
+              await pickOutfitIfOpen(page);
               stats.burnerFeeds[kind]++;
               fed = true;
               break;

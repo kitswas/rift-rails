@@ -31,8 +31,7 @@ next action or jump does.
 
 +5 hull once per voyage is deliberately modest: it rescues a voyage that is
 about to hit the death threshold (0) or stranded threshold, but it does not
-replace repeatable repairs such as the hub rest (+6 hull for 4 flux, hub
-only) or the goblin engineer's trickle. The threshold (6) is the critical
+replace repeatable repairs such as the hub rest (+6 hull for 4 flux, hub only). The threshold (6) is the critical
 band: above it the stabilizer stays silent and useful time is never wasted
 while the hull is still comfortable.
 
@@ -45,7 +44,7 @@ while the hull is still comfortable.
   single self-contained ES module stored in the zip (the host inlines the
   entry into a blob worker, so the bundle must not import anything).
 - The entry default-exports a top-level `plugin` object with required
-  `mount(api)` and `unmount()` methods; host API v5.
+  `mount(api)` and `unmount()` methods; host API v6.
 
 ## Activation
 

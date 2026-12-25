@@ -18,7 +18,7 @@ function entry(id: string, defaultEnabled: boolean): PluginRegistryEntry {
     source: `./${id}.zip`,
     sha256: ZERO_HASH,
     bytes: 2048,
-    minApi: 5,
+    minApi: 6,
     permissions: [],
   };
 }
@@ -36,7 +36,7 @@ async function makeZip(id: string, permissions: string[] = []): Promise<ArrayBuf
       id,
       name: id,
       version: "1.0.0",
-      minApi: 5,
+      minApi: 6,
       entry: "main.js",
       permissions,
     }),

@@ -198,6 +198,17 @@ export function parseMissionDef(def: unknown): MissionDefinition | null {
       return null;
     }
   }
+  let requiresCarriages: string[] | undefined;
+  if (def.requiresCarriages !== undefined) {
+    if (!Array.isArray(def.requiresCarriages) || def.requiresCarriages.length > 16) return null;
+    const names: string[] = [];
+    for (const name of def.requiresCarriages) {
+      if (typeof name !== "string" || name.length === 0 || name.length > 128) return null;
+      if (names.includes(name)) return null;
+      names.push(name);
+    }
+    requiresCarriages = names;
+  }
   if (!isSerializable(def)) return null;
   return {
     id: def.id,
@@ -209,6 +220,7 @@ export function parseMissionDef(def: unknown): MissionDefinition | null {
     rewardFlux: typeof def.rewardFlux === "number" ? def.rewardFlux : 0,
     rewardRep: typeof def.rewardRep === "number" ? def.rewardRep : 0,
     once: def.once === true,
+    ...(requiresCarriages === undefined ? {} : { requiresCarriages }),
   };
 }
 

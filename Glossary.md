@@ -21,7 +21,7 @@ _Avoid_: engine, core.
 **Engine Tier**: How strong the Crucible Engine is. Higher tiers add Energy and Fuel cost per jump.
 _Avoid_: engine level, tier.
 
-**Weapon Tier**: How strong the Train's weapons are. Higher tiers help in fights. Crew helps.
+**Weapon Tier**: How strong the Train's weapons are. Higher tiers help in fights.
 _Avoid_: weapon level, attack.
 
 **Rift Jump**: Travel to a new Realm. It costs Fuel.
@@ -39,7 +39,7 @@ _Avoid_: sector, jump count, Major Outpost.
 **Difficulty Preset**: The balance tier chosen for a Voyage: Casual, Standard, or Survival.
 _Avoid_: mode, level, setting.
 
-**Mission Hub**: A safe depot for trade, repairs, crew, and contracts.
+**Mission Hub**: A safe depot for trade, repairs, and contracts.
 _Avoid_: station, outpost, hub.
 
 **Realm Request**: One non-Hub Realm's request, drawn on arrival and revealed by Survey. It names the problem and the action that resolves it.
@@ -71,14 +71,11 @@ _Avoid_: gold, credits.
 **Reputation**: How much the Mission Hubs trust you. It unlocks better contracts.
 _Avoid_: rep, favor, fame.
 
-**Module**: A Train addition that helps you explore or survive.
+**Module**: A Train addition that helps you explore or survive. Carriages carry the module mounts.
 _Avoid_: upgrade, perk.
 
-**Carriage**: A Train car that makes resources for you between jumps.
+**Carriage**: A Train car that adds module mounts or makes resources between jumps. The Conductor's Carriage is always installed and cannot be sold or burned.
 _Avoid_: wagon, car.
-
-**Crew**: People who repair the Train or help in fights.
-_Avoid_: party, companion.
 
 **Burner**: What the train feeds when Fuel is short: Hull plating, an installed Module, or a Carriage.
 _Avoid_: Desperate Measure, emergency refuel.

@@ -66,8 +66,7 @@ function makeMachine(options: MachineOptions = {}) {
     getSnapshot: vi.fn(() => snapshot),
     completeJump: vi.fn(() => ({
       jumpCount: 6,
-      greenhouseYield: 0,
-      goblinYield: 1,
+      greenhouseYield: 2,
       missionComplete: null,
       missionAbandoned: { id: "m1", label: "Supply Run" },
     })),
@@ -117,11 +116,10 @@ function makeMachine(options: MachineOptions = {}) {
 }
 
 describe("PhaseMachine jumping", () => {
-  it("logs goblin repair as percent and announces an abandoned route", () => {
+  it("logs the Greenhouse Fuel yield and announces an abandoned route", () => {
     const { machine, logs } = makeMachine();
     machine.hooks[PHASES.jumping]?.onEnter?.();
-    // 1 hull point of 20 max reads as +5%, never +1%.
-    expect(logs.some((line) => line.includes("Goblin Engineer repaired +5%"))).toBe(true);
+    expect(logs.some((line) => line.includes("Greenhouse made +2 Fuel."))).toBe(true);
     expect(logs).toContain("Route abandoned at the hub: Supply Run. No pay.");
   });
 });

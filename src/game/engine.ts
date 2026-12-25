@@ -7,7 +7,8 @@ import type { SoundFXService } from "./audio";
 import type { TransitionFXService } from "./fx";
 import type { DioramaPipelineService } from "./art";
 import type { DifficultyModule } from "./difficulty";
-import type { BurnerFeedKind } from "./burner";
+import type { BurnerFeedKind } from "./outfitting";
+import type { BurnerFeedOutcome } from "./voyage";
 import type { ActionQuote } from "./actionQuote";
 import { devLog } from "./devLog";
 import type {
@@ -292,9 +293,19 @@ export class EngineService {
     this.transitionTo(this.phaseOf("jumping"));
   }
 
-  feedBurner(kind: BurnerFeedKind): boolean {
-    const offer = this.voyage.feedBurner(kind);
-    if (!offer) return false;
+  feedBurner(
+    kind: BurnerFeedKind,
+    itemName?: string | null,
+    removeModules: readonly string[] = [],
+  ): BurnerFeedOutcome {
+    const outcome = this.voyage.feedBurner(kind, itemName, { removeModules });
+    if (!outcome)
+      return {
+        status: "unavailable",
+        offer: { kind, itemName: itemName ?? null, hullCost: 0, fuel: 0 },
+      };
+    if (outcome.status !== "ready") return outcome;
+    const offer = outcome.offer;
     const msg =
       offer.kind === "plating"
         ? (this.text?.logBurnPlating(offer.fuel) ??
@@ -302,14 +313,20 @@ export class EngineService {
         : (this.text?.logBurnPart(offer.itemName ?? "", offer.fuel) ??
           `BURNER: Fed ${offer.itemName ?? ""} to the Burner for ${offer.fuel} Fuel.`);
     this.log(msg, this.logClasses.logDamage);
+    for (const removed of outcome.removedModules) {
+      this.log(
+        this.text?.logYardRemoved(removed) ?? `Removed: ${removed}.`,
+        this.logClasses.logDamage,
+      );
+    }
     this.updateUI();
     this.evaluateSurvival();
-    return true;
+    return outcome;
   }
 
   /** Legacy plugin grant op: feed Hull plating to the Burner. */
   desperateScavenge(): boolean {
-    return this.feedBurner("plating");
+    return this.feedBurner("plating").status === "ready";
   }
 
   buildMenuButton(

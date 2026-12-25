@@ -75,7 +75,7 @@ describe("resolveActionQuote", () => {
 
   it("applies Exoplating to Hull costs and fail costs, never to gains", () => {
     const bare = quote("res_drill", { hull: 10, energy: 2 });
-    const exo = quote("res_drill", { hull: 10, energy: 2, module: "Exoplating" });
+    const exo = quote("res_drill", { hull: 10, energy: 2, modules: ["Exoplating"] });
 
     expect(bare.costs).toEqual([
       { res: "energy", amount: TEST_CONTENT.config.RES_DRILL_ENERGY },
@@ -87,7 +87,7 @@ describe("resolveActionQuote", () => {
     expect(exo.gains).toEqual(bare.gains);
 
     const hunt = quote("hunt_solitary", { energy: 1 });
-    const huntExo = quote("hunt_solitary", { energy: 1, module: "Exoplating" });
+    const huntExo = quote("hunt_solitary", { energy: 1, modules: ["Exoplating"] });
     expect(huntExo.failCosts[0]?.amount).toBe(
       Math.round((hunt.failCosts[0]?.amount ?? 0) * TEST_CONTENT.config.EXO_DMG_MULT),
     );
@@ -242,14 +242,14 @@ describe("resolveYardQuote", () => {
     const quote = resolveYardQuote({
       itemKey: "exo",
       item,
-      state: makeState({ flux: 999, module: item.name }),
+      state: makeState({ flux: 999, modules: [item.name] }),
     });
     expect(quote.available).toBe(false);
     expect(quote.owned).toBe(true);
     expect(quote.status).toBe("owned");
     expect(quote.reason).toBe("already equipped");
     expect(quote.requirements).toEqual([
-      { key: "module", required: item.name, current: item.name, met: false },
+      { key: "modules", required: item.name, current: [item.name], met: false },
     ]);
   });
 
@@ -293,14 +293,60 @@ describe("resolveMissionQuote", () => {
     expect(quote.reason).toBe("locked");
     expect(quote.requirements).toEqual([
       { key: "rep", required: locked.repReq, current: 0, met: false },
+      {
+        key: "carriages",
+        required: "Passenger Carriage",
+        current: ["Conductor's Carriage"],
+        met: false,
+      },
     ]);
   });
 
-  it("refuses a mission Fuel cannot cover", () => {
-    const quote = resolveMissionQuote({ mission: locked, state: makeState({ fuel: 0, rep: 5 }) });
+  it("refuses a mission Fuel cannot cover once requirements are met", () => {
+    const quote = resolveMissionQuote({
+      mission: locked,
+      state: makeState({
+        fuel: 0,
+        rep: 5,
+        carriages: ["Conductor's Carriage", "Passenger Carriage"],
+      }),
+    });
     expect(quote.available).toBe(false);
     expect(quote.status).toBe("short-fuel");
     expect(quote.reason).toBe("short on fuel");
+  });
+
+  it("locks a mission missing a required carriage even with enough Reputation", () => {
+    const quote = resolveMissionQuote({
+      mission: locked,
+      state: makeState({ fuel: 10, rep: 5 }),
+    });
+    expect(quote.available).toBe(false);
+    expect(quote.status).toBe("locked");
+    expect(quote.reason).toBe("requires Passenger Carriage");
+    expect(quote.requirements).toEqual([
+      { key: "rep", required: locked.repReq, current: 5, met: true },
+      {
+        key: "carriages",
+        required: "Passenger Carriage",
+        current: ["Conductor's Carriage"],
+        met: false,
+      },
+    ]);
+  });
+
+  it("offers a carriage-gated mission once the carriage is installed", () => {
+    const quote = resolveMissionQuote({
+      mission: locked,
+      state: makeState({
+        fuel: 10,
+        rep: 5,
+        carriages: ["Conductor's Carriage", "Passenger Carriage"],
+      }),
+    });
+    expect(quote.available).toBe(true);
+    expect(quote.status).toBeUndefined();
+    expect(quote.requirements.every((requirement) => requirement.met)).toBe(true);
   });
 
   it("refuses a route while another route is active", () => {

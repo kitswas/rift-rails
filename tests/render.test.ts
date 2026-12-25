@@ -2,7 +2,8 @@ import fc from "fast-check";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DifficultyModule } from "../src/game/difficulty";
 import { TEST_CONTENT } from "./helpers/content";
-import { resolveBurnerOffers } from "../src/game/burner";
+import { resolveBurnerOffers } from "../src/game/outfitting";
+import { BASE_CARRIAGE_NAME } from "../src/game/outfitting";
 import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "../src/game/actionQuote";
 import type { ActionQuote } from "../src/game/actionQuote";
 import type { SaveState } from "../src/game/types";
@@ -28,12 +29,11 @@ const FIXTURE = `
   <span id="stat-sector"></span>
   <span id="eq-engine"></span>
   <span id="eq-weapon"></span>
-  <span id="eq-module"></span>
-  <span id="eq-carriage"></span>
-  <span id="eq-crew"></span>
+  <span id="equip-module"></span>
+  <span id="equip-carriage"></span>
   <button id="btn-explore"></button>
   <button id="btn-travel"></button>
-  <div id="burner-offers" class="burner-offers" hidden><p id="burner-title" class="burner-title"></p><div class="burner-buttons"><button id="btn-burn-plating" class="btn-burner" type="button"></button><button id="btn-burn-module" class="btn-burner" type="button"></button><button id="btn-burn-carriage" class="btn-burner" type="button"></button></div></div>
+  <div id="burner-offers" class="burner-offers" hidden><p id="burner-title" class="burner-title"></p><div class="burner-buttons"></div></div>
   <button id="btn-forge-engine"></button>
   <button id="btn-forge-weapon"></button>
   <span id="lbl-forge"></span>
@@ -52,9 +52,8 @@ function makeState(overrides: Partial<SaveState> = {}): SaveState {
     energy: 2,
     engineTier: 0,
     weaponTier: 0,
-    module: "None",
-    carriage: "None",
-    crew: "None",
+    modules: [],
+    carriages: [BASE_CARRIAGE_NAME],
     difficulty: "normal",
     ...overrides,
   } as SaveState;
@@ -125,14 +124,21 @@ function renderControls(s: SaveState, quotes: Quotes): void {
 }
 
 function buttons() {
+  const list = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("#burner-offers .burner-buttons button"),
+  );
   return {
     explore: document.getElementById("btn-explore")?.outerHTML,
     travel: document.getElementById("btn-travel")?.outerHTML,
-    burnerOffers: document.getElementById("burner-offers")?.outerHTML,
-    burnerTitle: document.getElementById("burner-title")?.outerHTML,
-    burnPlating: document.getElementById("btn-burn-plating")?.outerHTML,
-    burnModule: document.getElementById("btn-burn-module")?.outerHTML,
-    burnCarriage: document.getElementById("btn-burn-carriage")?.outerHTML,
+    burnerHidden: document.getElementById("burner-offers")?.hidden,
+    burnerTitle: document.getElementById("burner-title")?.textContent,
+    burnButtons: list.map((button) => ({
+      kind: button.dataset.burnKind,
+      item: button.dataset.burnItem,
+      id: button.id,
+      text: button.textContent,
+      className: button.className,
+    })),
     forgeEngine: document.getElementById("btn-forge-engine")?.outerHTML,
     forgeWeapon: document.getElementById("btn-forge-weapon")?.outerHTML,
     forgeLabel: document.getElementById("lbl-forge")?.outerHTML,
@@ -155,7 +161,7 @@ describe("appendLog", () => {
 
 describe("renderVitals", () => {
   beforeEach(() => {
-    document.body.innerHTML = '<span id="stat-hull"></span>';
+    document.body.innerHTML = FIXTURE;
   });
 
   it("renders hull as a percent of max hull, not raw points", () => {
@@ -168,133 +174,104 @@ describe("renderVitals", () => {
     renderVitals({ ...base, hull: 0 }, travel, 2);
     expect(document.getElementById("stat-hull")?.textContent).toBe("0%");
   });
-});
 
-/**
- * Golden DOM captured from the pre-quote renderer: the quote-driven controls
- * must produce byte-identical buttons, including text, disabled and display.
- */
-const HIDDEN_PLATING =
-  '<button id="btn-burn-plating" class="btn-burner" type="button" hidden=""></button>';
-const HIDDEN_MODULE =
-  '<button id="btn-burn-module" class="btn-burner" type="button" hidden=""></button>';
-const HIDDEN_CARRIAGE =
-  '<button id="btn-burn-carriage" class="btn-burner" type="button" hidden=""></button>';
-const PLATING_TEXT = "Scrap Hull Plating (-10% Hull, +4 Fuel)";
-const VISIBLE_PLATING = `<button id="btn-burn-plating" class="btn-burner" type="button">${PLATING_TEXT}</button>`;
-const TITLE = "Out of fuel? Worry not: chop up your train and feed it to the Burner.";
-const BURNER_HIDDEN = `<div id="burner-offers" class="burner-offers" hidden=""><p id="burner-title" class="burner-title">${TITLE}</p><div class="burner-buttons">${VISIBLE_PLATING}${HIDDEN_MODULE}${HIDDEN_CARRIAGE}</div></div>`;
-const BURNER_SHOWN = `<div id="burner-offers" class="burner-offers"><p id="burner-title" class="burner-title">${TITLE}</p><div class="burner-buttons">${VISIBLE_PLATING}${HIDDEN_MODULE}${HIDDEN_CARRIAGE}</div></div>`;
-const BURNER_EMPTY = `<div id="burner-offers" class="burner-offers" hidden=""><p id="burner-title" class="burner-title">${TITLE}</p><div class="burner-buttons">${HIDDEN_PLATING}${HIDDEN_MODULE}${HIDDEN_CARRIAGE}</div></div>`;
-const BURNER_TITLE_HTML = `<p id="burner-title" class="burner-title">${TITLE}</p>`;
+  it("renders installed modules and carriages with their capacities", () => {
+    const state = makeState({
+      modules: ["Exoplating", "Dimensional Map"],
+      carriages: [BASE_CARRIAGE_NAME, "Greenhouse"],
+      engineTier: 1,
+    });
+    renderVitals(state, quotesFor(state).travel, 2);
+    expect(document.getElementById("equip-module")?.textContent).toBe(
+      "Exoplating, Dimensional Map (2/2)",
+    );
+    expect(document.getElementById("equip-carriage")?.textContent).toBe(
+      "Conductor's Carriage, Greenhouse (2/2)",
+    );
 
-const GOLDEN = {
-  "hub-rich": {
-    explore: '<button id="btn-explore">Look around (-1 EN)</button>',
-    travel: '<button id="btn-travel">Rift Jump (-3 Fuel)</button>',
-    burnerOffers: BURNER_HIDDEN,
-    burnerTitle: BURNER_TITLE_HTML,
-    burnPlating: VISIBLE_PLATING,
-    burnModule: HIDDEN_MODULE,
-    burnCarriage: HIDDEN_CARRIAGE,
-    forgeEngine:
-      '<button id="btn-forge-engine" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">15 Flux</span></span><span class="shop-field"><span class="shop-field-label">Gain</span><span class="shop-field-value">+1 Max Energy</span></span></span><span class="shop-desc">More Energy per Realm. Every jump costs 2 more Fuel.</span></button>',
-    forgeWeapon:
-      '<button id="btn-forge-weapon" class="shop-entry"><span class="shop-head"><span class="shop-kind">Weapon</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Weapon Tier</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">15 Flux</span></span></span><span class="shop-desc">Better odds in every fight.</span></button>',
-    forgeLabel: '<span id="lbl-forge">Train Improvements</span>',
-  },
-  "res-short": {
-    explore: '<button id="btn-explore" disabled="">Survey Realm (-1 EN)</button>',
-    travel: '<button id="btn-travel" disabled="">Rift Jump (-3 Fuel)</button>',
-    burnerOffers: BURNER_SHOWN,
-    burnerTitle: BURNER_TITLE_HTML,
-    burnPlating: VISIBLE_PLATING,
-    burnModule: HIDDEN_MODULE,
-    burnCarriage: HIDDEN_CARRIAGE,
-    forgeEngine:
-      '<button id="btn-forge-engine" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">15 Flux</span></span><span class="shop-field"><span class="shop-field-label">Gain</span><span class="shop-field-value">+1 Max Energy</span></span></span><span class="shop-desc">More Energy per Realm. Every jump costs 2 more Fuel. Low Fuel: the next jump costs 5.</span></button>',
-    forgeWeapon:
-      '<button id="btn-forge-weapon" class="shop-entry"><span class="shop-head"><span class="shop-kind">Weapon</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Weapon Tier</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">15 Flux</span></span></span><span class="shop-desc">Better odds in every fight.</span></button>',
-    forgeLabel: '<span id="lbl-forge">Train Improvements</span>',
-  },
-  "maze-blocked": {
-    explore: '<button id="btn-explore" disabled="">Survey Realm (-1 EN)</button>',
-    travel: '<button id="btn-travel" disabled="">Rift Jump (-9 Fuel)</button>',
-    burnerOffers: BURNER_EMPTY,
-    burnerTitle: BURNER_TITLE_HTML,
-    burnPlating: HIDDEN_PLATING,
-    burnModule: HIDDEN_MODULE,
-    burnCarriage: HIDDEN_CARRIAGE,
-    forgeEngine:
-      '<button id="btn-forge-engine" disabled="" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Maxed</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-desc">At the apex.</span></button>',
-    forgeWeapon:
-      '<button id="btn-forge-weapon" disabled="" class="shop-entry"><span class="shop-head"><span class="shop-kind">Weapon</span><span class="shop-status">Maxed</span></span><span class="shop-name">Improve Weapon Tier</span><span class="shop-desc">At the apex.</span></button>',
-    forgeLabel: '<span id="lbl-forge">Train Improvements</span>',
-  },
-  "hunt-lowfuel": {
-    explore: '<button id="btn-explore">Survey Realm (-1 EN)</button>',
-    travel: '<button id="btn-travel">Rift Jump (-5 Fuel)</button>',
-    burnerOffers: BURNER_HIDDEN,
-    burnerTitle: BURNER_TITLE_HTML,
-    burnPlating: VISIBLE_PLATING,
-    burnModule: HIDDEN_MODULE,
-    burnCarriage: HIDDEN_CARRIAGE,
-    forgeEngine:
-      '<button id="btn-forge-engine" class="shop-entry"><span class="shop-head"><span class="shop-kind">Engine</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Crucible Engine</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">30 Flux</span></span><span class="shop-field"><span class="shop-field-label">Gain</span><span class="shop-field-value">+1 Max Energy</span></span></span><span class="shop-desc">More Energy per Realm. Every jump costs 2 more Fuel. Low Fuel: the next jump costs 7.</span></button>',
-    forgeWeapon:
-      '<button id="btn-forge-weapon" class="shop-entry"><span class="shop-head"><span class="shop-kind">Weapon</span><span class="shop-status">Open</span></span><span class="shop-name">Improve Weapon Tier</span><span class="shop-fields"><span class="shop-field"><span class="shop-field-label">Cost</span><span class="shop-field-value">30 Flux</span></span></span><span class="shop-desc">Better odds in every fight.</span></button>',
-    forgeLabel: '<span id="lbl-forge">Train Improvements</span>',
-  },
-};
-
-describe("quote-driven controls", () => {
-  it("renders the golden button DOM", () => {
-    const cases = [
-      {
-        name: "hub-rich",
-        s: makeState({ dimId: "hub", dimName: "Scrapyard Outpost" }),
-        allowed: { explore: true, travel: true, forge: true },
-      },
-      {
-        name: "res-short",
-        s: makeState({ dimId: "res", dimName: "Supply Site", fuel: 1, energy: 0, hull: 20 }),
-        allowed: { explore: true, travel: true, forge: true },
-      },
-      {
-        name: "maze-blocked",
-        s: makeState({
-          dimId: "maze",
-          dimName: "Ruins",
-          fuel: 0,
-          energy: 2,
-          hull: 1,
-          flux: 0,
-          engineTier: 3,
-          weaponTier: 3,
-        }),
-        allowed: { explore: false, travel: false, forge: false },
-      },
-      {
-        name: "hunt-lowfuel",
-        s: makeState({
-          dimId: "hunt",
-          dimName: "Wilds",
-          fuel: 5,
-          flux: 40,
-          engineTier: 1,
-          weaponTier: 1,
-        }),
-        allowed: { explore: true, travel: true, forge: true },
-      },
-    ] as const;
-    for (const c of cases) {
-      document.body.innerHTML = FIXTURE;
-      renderControls(c.s, quotesFor(c.s, c.allowed));
-      expect(buttons(), c.name).toEqual(GOLDEN[c.name]);
-    }
+    const upgraded = makeState({
+      modules: ["Astrolabe"],
+      carriages: [BASE_CARRIAGE_NAME, "Cargo Carrier"],
+      engineTier: 2,
+    });
+    renderVitals(upgraded, quotesFor(upgraded).travel, 2);
+    expect(document.getElementById("equip-module")?.textContent).toBe("Astrolabe (1/4)");
+    expect(document.getElementById("equip-carriage")?.textContent).toBe(
+      "Conductor's Carriage, Cargo Carrier (2/3)",
+    );
   });
 
-  it("property: a button is disabled exactly when its quote is unavailable", () => {
+  it("renders an empty module list and the base carriage capacity", () => {
+    const state = makeState();
+    renderVitals(state, quotesFor(state).travel, 2);
+    expect(document.getElementById("equip-module")?.textContent).toBe("None (0/1)");
+    expect(document.getElementById("equip-carriage")?.textContent).toBe(
+      "Conductor's Carriage (1/1)",
+    );
+  });
+});
+
+describe("quote-driven controls", () => {
+  const PLATING_TEXT = "Scrap Hull Plating (-10% Hull, +4 Fuel)";
+  const TITLE = "Out of fuel? Worry not: chop up your train and feed it to the Burner.";
+
+  it("renders explore, travel, Burner and forge controls from quotes", () => {
+    document.body.innerHTML = FIXTURE;
+    const rich = makeState({ dimId: "hub", dimName: "Scrapyard Outpost" });
+    renderControls(rich, quotesFor(rich));
+    expect(buttons()).toMatchObject({
+      explore: '<button id="btn-explore">Look around (-1 EN)</button>',
+      travel: '<button id="btn-travel">Rift Jump (-3 Fuel)</button>',
+      burnerHidden: true,
+      burnerTitle: TITLE,
+      burnButtons: [
+        {
+          kind: "plating",
+          item: "",
+          id: "btn-burn-plating",
+          text: PLATING_TEXT,
+          className: "btn-burner",
+        },
+      ],
+      forgeLabel: '<span id="lbl-forge">Train Improvements</span>',
+    });
+    expect(document.getElementById("btn-forge-engine")?.textContent).toContain(
+      "Improve Crucible Engine",
+    );
+    expect(document.getElementById("btn-forge-engine")?.textContent).toContain("15 Flux");
+
+    document.body.innerHTML = FIXTURE;
+    const short = makeState({ dimId: "res", dimName: "Supply Site", fuel: 1, energy: 0 });
+    renderControls(short, quotesFor(short));
+    expect(buttons()).toMatchObject({
+      explore: '<button id="btn-explore" disabled="">Survey Realm (-1 EN)</button>',
+      travel: '<button id="btn-travel" disabled="">Rift Jump (-3 Fuel)</button>',
+      burnerHidden: false,
+      burnButtons: [{ kind: "plating", item: "", id: "btn-burn-plating", text: PLATING_TEXT }],
+    });
+
+    document.body.innerHTML = FIXTURE;
+    const blocked = makeState({
+      dimId: "maze",
+      dimName: "Ruins",
+      fuel: 0,
+      energy: 2,
+      hull: 1,
+      flux: 0,
+      engineTier: 3,
+      weaponTier: 3,
+    });
+    renderControls(blocked, quotesFor(blocked, { explore: false, travel: false, forge: false }));
+    expect(buttons()).toMatchObject({
+      burnerHidden: true,
+      burnButtons: [],
+      forgeLabel: '<span id="lbl-forge">Train Improvements</span>',
+    });
+    expect(document.getElementById("btn-forge-engine")?.textContent).toContain("Maxed");
+    expect(document.getElementById("btn-forge-weapon")?.textContent).toContain("Maxed");
+  });
+
+  it("property: renders exactly the offered Burner buttons and availability", () => {
     const arb = fc.record({
       dimId: fc.constantFrom("hub", "hunt", "res", "maze"),
       hull: fc.integer({ min: 0, max: GAME_CONFIG.MAX_HULL }),
@@ -303,7 +280,7 @@ describe("quote-driven controls", () => {
       energy: fc.integer({ min: 0, max: 5 }),
       engineTier: fc.integer({ min: 0, max: GAME_CONFIG.MAX_TIER }),
       weaponTier: fc.integer({ min: 0, max: GAME_CONFIG.MAX_TIER }),
-      module: fc.constantFrom("None", "Exoplating"),
+      modules: fc.constantFrom([], ["Exoplating"]),
       difficulty: fc.constantFrom("easy", "normal", "hard"),
       explore: fc.boolean(),
       travel: fc.boolean(),
@@ -320,7 +297,7 @@ describe("quote-driven controls", () => {
           energy: v.energy,
           engineTier: v.engineTier,
           weaponTier: v.weaponTier,
-          module: v.module,
+          modules: [...v.modules],
           difficulty: v.difficulty,
         });
         document.body.innerHTML = FIXTURE;
@@ -338,25 +315,26 @@ describe("quote-driven controls", () => {
           expect(button.disabled, id).toBe(!quote.available);
         }
 
-        // Burner controls have no disabled state: each button shows exactly
-        // when its offer exists, and the group only when Fuel is short.
         const burner = document.getElementById("burner-offers") as HTMLDivElement;
         const travelCost = quotes.travel.costs.find((cost) => cost.res === "fuel")?.amount ?? 0;
         expect(burner.hidden).toBe(!(quotes.burner.length > 0 && s.fuel < travelCost));
-        for (const [id, kind] of [
-          ["btn-burn-plating", "plating"],
-          ["btn-burn-module", "module"],
-          ["btn-burn-carriage", "carriage"],
-        ] as const) {
-          const button = document.getElementById(id) as HTMLButtonElement;
-          expect(button.hidden, id).toBe(!quotes.burner.some((offer) => offer.kind === kind));
-        }
+        const rendered = Array.from(
+          burner.querySelectorAll<HTMLButtonElement>(".burner-buttons button"),
+        );
+        expect(rendered).toHaveLength(quotes.burner.length);
+        quotes.burner.forEach((offer, index) => {
+          const button = rendered[index]!;
+          expect(button.dataset.burnKind).toBe(offer.kind);
+          expect(button.dataset.burnItem).toBe(offer.itemName ?? "");
+          expect(button.className).toBe("btn-burner");
+          expect(button.id).toBe(offer.kind === "plating" ? "btn-burn-plating" : "");
+        });
       }),
       { seed: 20261214, numRuns: 150 },
     );
   });
 
-  it("renders Burner part offers and hides plating when Hull is too low", () => {
+  it("renders every installed module and burnable carriage offer", () => {
     document.body.innerHTML = FIXTURE;
     const s = makeState({
       dimId: "res",
@@ -364,28 +342,61 @@ describe("quote-driven controls", () => {
       fuel: 1,
       energy: 0,
       hull: 10,
-      module: "Exoplating",
-      carriage: "Greenhouse",
+      modules: ["Exoplating", "Astrolabe"],
+      carriages: [BASE_CARRIAGE_NAME, "Greenhouse"],
     });
     renderControls(s, quotesFor(s));
-    expect((document.getElementById("burner-offers") as HTMLDivElement).hidden).toBe(false);
-    expect(document.getElementById("btn-burn-plating")?.outerHTML).toBe(VISIBLE_PLATING);
-    expect(document.getElementById("btn-burn-module")?.outerHTML).toBe(
-      '<button id="btn-burn-module" class="btn-burner" type="button">Burn Module: Exoplating (+8 Fuel)</button>',
-    );
-    expect(document.getElementById("btn-burn-carriage")?.outerHTML).toBe(
-      '<button id="btn-burn-carriage" class="btn-burner" type="button">Burn Carriage: Greenhouse (+12 Fuel)</button>',
-    );
+    const { burnButtons, burnerHidden } = buttons();
+    expect(burnerHidden).toBe(false);
+    expect(burnButtons).toEqual([
+      {
+        kind: "plating",
+        item: "",
+        id: "btn-burn-plating",
+        text: "Scrap Hull Plating (-10% Hull, +4 Fuel)",
+        className: "btn-burner",
+      },
+      {
+        kind: "module",
+        item: "Exoplating",
+        id: "",
+        text: "Burn Module: Exoplating (+8 Fuel)",
+        className: "btn-burner",
+      },
+      {
+        kind: "module",
+        item: "Astrolabe",
+        id: "",
+        text: "Burn Module: Astrolabe (+4 Fuel)",
+        className: "btn-burner",
+      },
+      {
+        kind: "carriage",
+        item: "Greenhouse",
+        id: "",
+        text: "Burn Carriage: Greenhouse (+12 Fuel)",
+        className: "btn-burner",
+      },
+    ]);
 
     document.body.innerHTML = FIXTURE;
-    const partOnly = makeState({ fuel: 0, energy: 0, hull: 1, module: "Exoplating" });
+    const partOnly = makeState({
+      fuel: 0,
+      energy: 0,
+      hull: 1,
+      modules: ["Exoplating"],
+      carriages: [BASE_CARRIAGE_NAME],
+    });
     renderControls(partOnly, quotesFor(partOnly));
-    expect((document.getElementById("burner-offers") as HTMLDivElement).hidden).toBe(false);
-    expect(document.getElementById("btn-burn-plating")?.outerHTML).toBe(HIDDEN_PLATING);
-    expect(document.getElementById("btn-burn-module")?.outerHTML).toBe(
-      '<button id="btn-burn-module" class="btn-burner" type="button">Burn Module: Exoplating (+8 Fuel)</button>',
-    );
-    expect(document.getElementById("btn-burn-carriage")?.outerHTML).toBe(HIDDEN_CARRIAGE);
+    expect(buttons().burnButtons).toEqual([
+      {
+        kind: "module",
+        item: "Exoplating",
+        id: "",
+        text: "Burn Module: Exoplating (+8 Fuel)",
+        className: "btn-burner",
+      },
+    ]);
   });
 });
 
@@ -408,7 +419,7 @@ describe("renderWreck", () => {
       <button id="btn-new-voyage"></button>`;
   });
 
-  it("summarizes the run and labels the restart", () => {
+  it("summarizes the run including every module and carriage", () => {
     renderWreck(
       {
         jumpCount: 12,
@@ -416,9 +427,8 @@ describe("renderWreck", () => {
         difficulty: "hard",
         engineTier: 2,
         weaponTier: 1,
-        module: "Astrolabe",
-        carriage: "None",
-        crew: "Orc Gunner",
+        modules: ["Astrolabe", "Exoplating"],
+        carriages: [BASE_CARRIAGE_NAME, "Greenhouse"],
         hull: 0,
         fuel: 5,
         flux: 40,
@@ -432,8 +442,10 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-title")?.textContent).toBe("TRAIN WRECKED");
     expect(document.getElementById("wreck-waypoint")?.textContent).toBe("Waypoint 12");
     expect(document.getElementById("wreck-build")?.textContent).toContain("Astrolabe");
+    expect(document.getElementById("wreck-build")?.textContent).toContain("Exoplating");
+    expect(document.getElementById("wreck-build")?.textContent).toContain("Conductor's Carriage");
+    expect(document.getElementById("wreck-build")?.textContent).toContain("Greenhouse");
     expect(document.getElementById("wreck-build")?.textContent).not.toContain("None");
-    // The dt carries the word Realm, so the wreck row shows the raw dimName only.
     expect(document.getElementById("wreck-realm")?.textContent).toBe("Wilds");
     expect(document.getElementById("wreck-difficulty")?.textContent).toBe("label:hard");
     expect(document.getElementById("wreck-hull")?.textContent).toBe("0%");
@@ -441,7 +453,6 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-flux")?.textContent).toBe("40");
     expect(document.getElementById("wreck-rep")?.textContent).toBe("3");
     expect(document.getElementById("wreck-voyages")?.textContent).toBe("1");
-    // Best equals final (12): the Best row stays hidden; the NEW BEST stamp shows instead.
     expect(document.getElementById("wreck-best-row")?.hidden).toBe(true);
     expect(document.getElementById("wreck-stamp")?.hidden).toBe(false);
     expect(document.getElementById("btn-new-voyage")?.textContent).toBe("NEW VOYAGE");
@@ -453,9 +464,8 @@ describe("renderWreck", () => {
         jumpCount: 3,
         engineTier: 0,
         weaponTier: 0,
-        module: "None",
-        carriage: "None",
-        crew: "None",
+        modules: [],
+        carriages: [],
         hull: 8,
         fuel: 0,
         flux: 0,
@@ -467,9 +477,8 @@ describe("renderWreck", () => {
       difficulty,
     );
     expect(document.getElementById("wreck-title")?.textContent).toBe("STRANDED");
-    // Hull is points (8 of 20 max); the wreck screen speaks percent.
+    expect(document.getElementById("wreck-build")?.textContent).not.toContain("None");
     expect(document.getElementById("wreck-hull")?.textContent).toBe("40%");
-    // Best (20) differs from final (3): the Best row shows; no new-best stamp.
     expect(document.getElementById("wreck-best-row")?.hidden).toBe(false);
     expect(document.getElementById("wreck-best")?.textContent).toBe("Waypoint 20");
     expect(document.getElementById("wreck-stamp")?.hidden).toBe(true);

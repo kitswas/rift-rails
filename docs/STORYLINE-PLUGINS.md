@@ -80,7 +80,8 @@ Example (`rail-keeper`):
 ## Missions
 
 `api.registerMission(def)` adds a route to the Mission Hub board. The board lists
-it once the player's Reputation meets `repReq`. Accepting it starts a fixed route
+it once the player's Reputation meets `repReq` and every `requiresCarriages`
+carriage is installed. Accepting it starts a fixed route
 of nodes for the next jumps; instant contracts (empty `steps`) are core data only
 and cannot be registered by plugins.
 
@@ -93,6 +94,7 @@ and cannot be registered by plugins.
 | `costFuel`                | optional non-negative Fuel paid on acceptance                            |
 | `steps`                   | 1–100 node ids, each 1–128 chars                                            |
 | `once`                    | optional boolean; pay once per voyage, then leave the board                 |
+| `requiresCarriages`       | optional array (max 16) of unique carriage names required to accept and kept protected while the mission is active |
 | `rewardFlux`, `rewardRep` | optional non-negative integers, paid when the route completes               |
 
 Steps are used verbatim. Write base nodes as `hunt`, `res`, `maze` or `hub`, and your
@@ -147,7 +149,7 @@ Citations give the date (IST) each decision was recorded in session.
 ## Adding a plugin
 
 1. Create `packages/<id>/manifest.json`:
-   `{ "id": "<id>", "name": "...", "version": "1.0.0", "minApi": 5,
+   `{ "id": "<id>", "name": "...", "version": "1.0.0", "minApi": 6,
    "entry": "main.js", "permissions": [], "description": "...",
    "defaultEnabled": false }`. `pnpm plugins:build` copies these fields into
    the registry and computes the zip's SHA-256.

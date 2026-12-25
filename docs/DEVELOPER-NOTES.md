@@ -83,7 +83,7 @@ ruling yet). Citations give the date (IST) each decision was recorded.
 - **Hull is a percentage.** From the root commit (`8d792e7` renders `100%` and
   "-25% Hull"). Reaffirmed 2026-12-10. The rescale set
   `MAX_HULL` to 20 without updating the percent rendering; HUD, wreck screen,
-  Burner, and Goblin Engineer logs all convert points to
+  Burner, and module-log lines all convert points to
   `hull / MAX_HULL × 100` since 2026-12-10. Status: user-explicit.
 - **Integers only, user-facing.** No decimals in player-facing numbers
   (2026-12-07; `0ff5623`, `66d89e9`). Status: user-explicit.
@@ -93,9 +93,8 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   (2026-12-07). Status: user-explicit. No timer metric exists in
   the balance harness yet; waypoint counts are the current proxy.
 - **Economy items are genesis-era; prices were rescaled once.** Exoplating,
-  Dimensional Map, Greenhouse, Orc Gunner, Goblin Engineer, and Desperate
-  Measure all appear in the POC `8d792e7`; the Astrolabe module followed a
-  day later in `2efa2d0`. No commit between 2026-08-16 and 2026-12-05 revises
+  Dimensional Map, and Greenhouse all appear in the POC `8d792e7`; the
+  Astrolabe module followed a day later in `2efa2d0`. No commit between 2026-08-16 and 2026-12-05 revises
   yard items, forge costs, or hub prices; `b9f3bc4` then rescaled every
   number ÷5 (forge base cost 75→15, hub repair 20→4). A 2026-12-06 audit found
   Deep Drill strictly dominated by Safe Harvest: 2 Energy + 3 Hull bought

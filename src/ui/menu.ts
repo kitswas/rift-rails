@@ -90,6 +90,8 @@ export function createMenu(deps: MenuDeps): MenuModule {
     "short-fuel": "Short on Fuel",
     "route-active": "Route active",
     owned: "Aboard",
+    "carriage-full": "Slots full",
+    "carriage-locked": "Locked by mission",
   };
 
   const formatAmount = (amount: QuoteAmount): string =>
@@ -211,22 +213,25 @@ export function createMenu(deps: MenuDeps): MenuModule {
         });
       }
     } else if (snap.phase === yardCategory) {
+      const protectedCarriages = snap.mission
+        ? (registry.getMission(snap.mission.id)?.requiresCarriages ?? [])
+        : [];
       for (const b of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
         const yardId = b.dataset.yardId;
         if (!yardId) continue;
         const item = registry.getYardItem(yardId);
         if (!item) continue;
-        const quote = resolveYardQuote({ itemKey: yardId, item, state: snap });
+        const quote = resolveYardQuote({
+          itemKey: yardId,
+          item,
+          state: snap,
+          protectedCarriages,
+        });
         b.disabled = !quote.available;
-        const current = quote.requirements.find((req) => req.key === quote.category)?.current;
-        const replaces =
-          !quote.owned && current !== undefined && current !== text.noneState
-            ? ` Replaces ${current}.`
-            : "";
         renderShopEntry(b, {
           kind: resources[quote.category ?? ""] ?? quote.category ?? "",
           name: quote.label,
-          ...(quote.desc === undefined ? {} : { desc: `${quote.desc}${replaces}` }),
+          ...(quote.desc === undefined ? {} : { desc: quote.desc }),
           cost: formatCosts(quote.costs),
           ...(quote.status === undefined ? {} : { status: STATUS_LABELS[quote.status] }),
         });

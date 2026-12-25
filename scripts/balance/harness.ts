@@ -18,7 +18,7 @@ import type {
   YardKey,
 } from "../../src/game/types";
 import { isNumericResource } from "../../src/game/types";
-import type { BurnerFeedKind } from "../../src/game/burner";
+import type { BurnerFeedKind } from "../../src/game/outfitting";
 import {
   resolveForgeQuote,
   resolveMissionQuote,
@@ -82,7 +82,7 @@ export interface MenuEntry {
 export type LegalAction =
   | { kind: "explore" }
   | { kind: "jump" }
-  | { kind: "burn"; feed: BurnerFeedKind }
+  | { kind: "burn"; feed: BurnerFeedKind; itemName: string | null }
   | { kind: "forge"; tier: TierKey }
   | { kind: "menu"; index: number }
   | { kind: "vector"; index: number };
@@ -288,7 +288,6 @@ export class BalanceDriver {
       resources: {
         module: this.content.resources.module ?? "module",
         carriage: this.content.resources.carriage ?? "carriage",
-        crew: this.content.resources.crew ?? "crew",
       },
       classes: {
         btnBurner: this.content.dom.classes.btnBurner ?? "btn-burner",
@@ -298,6 +297,7 @@ export class BalanceDriver {
       },
       fx: fxStub(),
       sound: soundStub(),
+      chooseRemoval: async (_dialog, request) => request.candidates[0] ?? null,
     });
     this.engine.attachHooks(phaseMachine.hooks);
     this.engine.ignite(options.difficulty);
@@ -310,9 +310,8 @@ export class BalanceDriver {
     }
     if (options.initialYard) {
       const item = this.registry.getYardItem(options.initialYard);
-      if (item) {
-        this.voyage.state[item.type] = item.name;
-      }
+      if (item && item.type === "module") this.voyage.state.modules.push(item.name);
+      else if (item && item.type === "carriage") this.voyage.state.carriages.push(item.name);
     }
     this.voyage.enforceStateBounds();
   }
@@ -409,7 +408,15 @@ export class BalanceDriver {
           return;
         }
         const item = this.registry.getYardItem(entry.yardId);
-        if (item && resolveYardQuote({ itemKey: entry.yardId, item, state: snap }).available) {
+        if (
+          item &&
+          resolveYardQuote({
+            itemKey: entry.yardId,
+            item,
+            state: snap,
+            protectedCarriages: this.voyage.getProtectedCarriages(),
+          }).available
+        ) {
           actions.push({ kind: "menu", index });
         }
       });
@@ -435,7 +442,7 @@ export class BalanceDriver {
     if (permissions?.travel && travel.available) actions.push({ kind: "jump" });
     if (permissions?.travel && !travel.available) {
       for (const offer of this.voyage.getBurnerOffers()) {
-        actions.push({ kind: "burn", feed: offer.kind });
+        actions.push({ kind: "burn", feed: offer.kind, itemName: offer.itemName });
       }
     }
     if (permissions?.forge) {
@@ -471,9 +478,15 @@ export class BalanceDriver {
         this.engine.initiateTravel();
         this.servicesThisHub = 0;
         break;
-      case "burn":
-        this.engine.feedBurner(action.feed);
+      case "burn": {
+        let removeModules: string[] = [];
+        for (;;) {
+          const outcome = this.engine.feedBurner(action.feed, action.itemName, removeModules);
+          if (outcome.status !== "choose-module") break;
+          removeModules = [...removeModules, ...outcome.candidates.slice(0, outcome.removeCount)];
+        }
         break;
+      }
       case "forge":
         this.engine.forgeUpgrade(action.tier);
         break;

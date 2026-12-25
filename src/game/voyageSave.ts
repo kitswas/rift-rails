@@ -318,20 +318,15 @@ export const VOYAGE_SAVE_FIELDS = {
       clampNum(Math.floor(finiteNum(v, current.weaponTier)), 0, config.MAX_TIER),
     pick: (state) => state.weaponTier,
   },
-  module: {
-    validate: () => true,
-    restore: (v, { current }) => (typeof v === "string" ? v : current.module),
-    pick: (state) => state.module,
+  modules: {
+    validate: (v) => v === undefined || isStringArray(v, MAX_ARRAY_LEN),
+    restore: (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []),
+    pick: (state) => [...state.modules],
   },
-  carriage: {
-    validate: () => true,
-    restore: (v, { current }) => (typeof v === "string" ? v : current.carriage),
-    pick: (state) => state.carriage,
-  },
-  crew: {
-    validate: () => true,
-    restore: (v, { current }) => (typeof v === "string" ? v : current.crew),
-    pick: (state) => state.crew,
+  carriages: {
+    validate: (v) => v === undefined || isStringArray(v, MAX_ARRAY_LEN),
+    restore: (v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []),
+    pick: (state) => [...state.carriages],
   },
   dimId: {
     validate: () => true,

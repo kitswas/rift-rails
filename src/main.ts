@@ -5,7 +5,6 @@ import { isOwnedBy, parsePluginKey, pluginKey } from "./game/pluginKey";
 import { Registry } from "./game/registry";
 import { ConduitDeck } from "./game/conduit";
 import { Voyage } from "./game/voyage";
-import type { BurnerFeedKind } from "./game/burner";
 import { resolveForgeQuote, resolveSurveyQuote, resolveTravelQuote } from "./game/actionQuote";
 import { blockedGrantPhases, PluginHost } from "./game/host";
 import type { HostDeps } from "./game/workerProtocol";
@@ -23,6 +22,7 @@ import { isDifficultyId } from "./game/types";
 import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
+import { chooseOutfitRemoval } from "./ui/outfitDialog";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
 import { describeDifficulty } from "./ui/difficulty";
@@ -1230,7 +1230,6 @@ const phaseMachine = new PhaseMachine({
   resources: {
     module: content.resources.module ?? "module",
     carriage: content.resources.carriage ?? "carriage",
-    crew: content.resources.crew ?? "crew",
   },
   classes: {
     btnBurner: content.dom.classes.btnBurner,
@@ -1337,16 +1336,37 @@ function bind(): void {
     const explore = btn("btn-explore") as HTMLButtonElement | null;
     if (explore && !explore.disabled) explore.focus();
   };
-  const burnButtons: Array<[string, BurnerFeedKind]> = [
-    ["btn-burn-plating", "plating"],
-    ["btn-burn-module", "module"],
-    ["btn-burn-carriage", "carriage"],
-  ];
-  for (const [id, kind] of burnButtons) {
-    btn(id)?.addEventListener("click", () => {
-      if (engine.feedBurner(kind)) focusAfterBurner();
-    });
-  }
+  el("burner-offers")?.addEventListener("click", (event) => {
+    const target =
+      event.target instanceof Element
+        ? event.target.closest<HTMLButtonElement>("button[data-burn-kind]")
+        : null;
+    if (!target) return;
+    const kind = target.dataset.burnKind;
+    if (kind !== "plating" && kind !== "module" && kind !== "carriage") return;
+    const itemName = target.dataset.burnItem || null;
+    void (async () => {
+      let removeModules: string[] = [];
+      for (;;) {
+        const outcome = engine.feedBurner(kind, itemName, removeModules);
+        if (outcome.status === "choose-module") {
+          const pick = await chooseOutfitRemoval(
+            document.getElementById("outfit-dialog") as HTMLDialogElement | null,
+            {
+              title: content.text.outfitOverflowModuleTitle(outcome.offer.itemName ?? ""),
+              candidates: outcome.candidates,
+              cancelLabel: content.text.outfitCancel,
+            },
+          );
+          if (pick === null) return;
+          removeModules = [...removeModules, pick];
+          continue;
+        }
+        if (outcome.status === "ready") focusAfterBurner();
+        return;
+      }
+    })();
+  });
   btn("btn-forge-engine")?.addEventListener("click", () => engine.forgeUpgrade("engineTier"));
   btn("btn-forge-weapon")?.addEventListener("click", () => engine.forgeUpgrade("weaponTier"));
   btn("btn-reset-save")?.addEventListener("click", () => {
