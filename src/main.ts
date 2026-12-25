@@ -582,7 +582,7 @@ function trapChapterTab(event: KeyboardEvent): void {
     screen.querySelectorAll<HTMLElement>(
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ),
-  ).filter((node) => node.getClientRects().length > 0);
+  ).filter((node) => !node.closest("[inert]") && node.getClientRects().length > 0);
   if (focusables.length === 0) {
     event.preventDefault();
     return;

@@ -23,7 +23,7 @@ export interface ScrapbookModule {
 }
 
 const ENTER_CLASS = "scrapbook-enter";
-const LEAF_FALLBACK_MS = 800;
+const LEAF_FALLBACK_MS = 900;
 
 export function createScrapbook(
   root: HTMLElement,
@@ -38,6 +38,7 @@ export function createScrapbook(
   let rendered = false;
   let hadPage = false;
   let currentLeaf: HTMLElement | null = null;
+  let currentHold: HTMLElement | null = null;
   let leafTimer: ReturnType<typeof window.setTimeout> | undefined;
 
   function byId<E extends HTMLElement>(key: string): E | null {
@@ -112,10 +113,10 @@ export function createScrapbook(
     clone.setAttribute("inert", "");
     clone.classList.add("scrapbook-page--clone");
     for (const node of clone.querySelectorAll<HTMLElement>("[id]")) node.removeAttribute("id");
-    for (const control of clone.querySelectorAll<HTMLButtonElement>("button")) {
-      control.disabled = true;
+    // Inert removes the cloned page from interaction without changing how its
+    // controls look; disabling them would paint faded buttons on the turning paper.
+    for (const control of clone.querySelectorAll<HTMLButtonElement>("button"))
       control.tabIndex = -1;
-    }
     for (const link of clone.querySelectorAll<HTMLAnchorElement>("a[href]")) {
       link.tabIndex = -1;
     }
@@ -129,11 +130,17 @@ export function createScrapbook(
       leafTimer = undefined;
     }
     leaf.remove();
+    currentHold?.remove();
     currentLeaf = null;
+    currentHold = null;
   }
 
   function clearLeaf(): void {
     if (currentLeaf) removeLeaf(currentLeaf);
+    else {
+      currentHold?.remove();
+      currentHold = null;
+    }
   }
 
   function playTurn(
@@ -163,17 +170,30 @@ export function createScrapbook(
       backSpread.append(cloneLeafPage(newLeft), cloneLeafPage(newRight));
       front.append(frontSpread);
       back.append(backSpread);
-    } else if (direction === "next") {
-      // The outgoing right page turns over the spine; its back is the new left page.
-      front.append(oldRight);
-      back.append(cloneLeafPage(newLeft));
+      leaf.append(front, back);
+      root.append(leaf);
     } else {
-      // The outgoing left page turns back to the right; its back is the new right page.
-      front.append(oldLeft);
-      back.append(cloneLeafPage(newRight));
+      // The stationary half keeps the old spread visible until the turning leaf
+      // covers it; only then may the incoming base page show through.
+      const hold = document.createElement("div");
+      hold.setAttribute("aria-hidden", "true");
+      if (direction === "next") {
+        // Right page (front R) flips over the spine to become the next left page (back L).
+        hold.className = "scrapbook-hold scrapbook-hold--left";
+        hold.append(oldLeft);
+        front.append(oldRight);
+        back.append(cloneLeafPage(newLeft));
+      } else {
+        // Left page (front L) flips back across the spine to become the prior right page (back R).
+        hold.className = "scrapbook-hold scrapbook-hold--right";
+        hold.append(oldRight);
+        front.append(oldLeft);
+        back.append(cloneLeafPage(newRight));
+      }
+      leaf.append(front, back);
+      root.append(hold, leaf);
+      currentHold = hold;
     }
-    leaf.append(front, back);
-    root.append(leaf);
     currentLeaf = leaf;
     leaf.addEventListener("animationend", (event) => {
       if (event.target === leaf) removeLeaf(leaf);

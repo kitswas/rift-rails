@@ -2501,6 +2501,22 @@ h2 {
 }
 
 .scrapbook-leaf {
+  --leaf-face-front-radius: 0 6px 6px 0;
+  --leaf-face-back-radius: 6px 0 0 6px;
+  --leaf-shade-front: linear-gradient(
+    90deg,
+    rgb(52 40 28 / 20%) 0%,
+    transparent 14%,
+    transparent 82%,
+    rgb(0 0 0 / 13%) 100%
+  );
+  --leaf-shade-back: linear-gradient(
+    270deg,
+    rgb(52 40 28 / 20%) 0%,
+    transparent 14%,
+    transparent 82%,
+    rgb(0 0 0 / 13%) 100%
+  );
   position: absolute;
   top: var(--book-cover);
   bottom: var(--book-cover);
@@ -2513,6 +2529,28 @@ h2 {
   pointer-events: none;
 }
 
+/* Previous turns the left page around the spine's right edge, not the right page. */
+.scrapbook-leaf--prev {
+  --leaf-face-front-radius: 6px 0 0 6px;
+  --leaf-face-back-radius: 0 6px 6px 0;
+  --leaf-shade-front: linear-gradient(
+    270deg,
+    rgb(52 40 28 / 20%) 0%,
+    transparent 14%,
+    transparent 82%,
+    rgb(0 0 0 / 13%) 100%
+  );
+  --leaf-shade-back: linear-gradient(
+    90deg,
+    rgb(52 40 28 / 20%) 0%,
+    transparent 14%,
+    transparent 82%,
+    rgb(0 0 0 / 13%) 100%
+  );
+  left: var(--book-cover);
+  transform-origin: right center;
+}
+
 .scrapbook-leaf--next,
 .scrapbook-leaf--prev {
   display: block;
@@ -2522,14 +2560,14 @@ h2 {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 0 6px 6px 0;
+  border-radius: var(--leaf-face-front-radius);
   background: var(--panel-bg);
   backface-visibility: hidden;
   box-shadow: 0 0 18px rgb(0 0 0 / 28%);
 }
 
 .scrapbook-leaf-face--back {
-  border-radius: 6px 0 0 6px;
+  border-radius: var(--leaf-face-back-radius);
   transform: rotateY(180deg);
 }
 
@@ -2538,27 +2576,46 @@ h2 {
   position: absolute;
   inset: 0;
   z-index: 9;
-  background: linear-gradient(
-    90deg,
-    rgb(52 40 28 / 20%) 0%,
-    transparent 14%,
-    transparent 82%,
-    rgb(0 0 0 / 13%) 100%
-  );
+  background: var(--leaf-shade-front);
   pointer-events: none;
 }
 
 .scrapbook-leaf-face--back::after {
-  background: linear-gradient(
-    270deg,
-    rgb(52 40 28 / 20%) 0%,
-    transparent 14%,
-    transparent 82%,
-    rgb(0 0 0 / 13%) 100%
-  );
+  background: var(--leaf-shade-back);
 }
 
 .scrapbook-leaf .scrapbook-page--clone {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+/* Keep the stationary page's old content visible until the leaf covers it. */
+.scrapbook-hold {
+  position: absolute;
+  top: var(--book-cover);
+  bottom: var(--book-cover);
+  z-index: 2;
+  width: calc(50% - var(--book-cover));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scrapbook-hold--left {
+  left: var(--book-cover);
+  border-radius: 6px 0 0 6px;
+}
+
+.scrapbook-hold--right {
+  left: 50%;
+  border-radius: 0 6px 6px 0;
+}
+
+.scrapbook-hold .scrapbook-page--clone {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2646,6 +2703,22 @@ h2 {
   }
 
   .scrapbook-leaf {
+    --leaf-face-front-radius: 6px;
+    --leaf-face-back-radius: 6px;
+    --leaf-shade-front: linear-gradient(
+      180deg,
+      rgb(52 40 28 / 16%) 0%,
+      transparent 12%,
+      transparent 84%,
+      rgb(0 0 0 / 12%) 100%
+    );
+    --leaf-shade-back: linear-gradient(
+      180deg,
+      rgb(52 40 28 / 16%) 0%,
+      transparent 12%,
+      transparent 84%,
+      rgb(0 0 0 / 12%) 100%
+    );
     top: var(--book-cover);
     right: var(--book-cover);
     bottom: var(--book-cover);
@@ -2654,23 +2727,12 @@ h2 {
     transform-origin: center top;
   }
 
-  .scrapbook-leaf-face {
-    border-radius: 6px;
-  }
-
   .scrapbook-leaf-face--back {
     transform: rotateX(180deg);
   }
 
-  .scrapbook-leaf-face::after,
-  .scrapbook-leaf-face--back::after {
-    background: linear-gradient(
-      180deg,
-      rgb(52 40 28 / 16%) 0%,
-      transparent 12%,
-      transparent 84%,
-      rgb(0 0 0 / 12%) 100%
-    );
+  .scrapbook-hold {
+    display: none;
   }
 
   .scrapbook-photo {
@@ -2736,11 +2798,11 @@ h2 {
   }
 
   .scrapbook-leaf--next {
-    animation: scrapbook-turn-next 560ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+    animation: scrapbook-turn-next 600ms cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 
   .scrapbook-leaf--prev {
-    animation: scrapbook-turn-prev 560ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+    animation: scrapbook-turn-prev 600ms cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 
   @media (max-width: 760px) {

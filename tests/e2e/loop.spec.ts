@@ -872,23 +872,56 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
     expect(await journalAnimationName(page)).toBe("scrapbook-turn-prev");
-    const leaf = await page.locator("#wreck-screen .scrapbook-leaf").evaluate((node) => ({
-      ariaHidden: node.getAttribute("aria-hidden"),
-      ids: node.querySelectorAll("[id]").length,
-      enabledButtons: [...node.querySelectorAll("button")].filter((b) => !b.disabled).length,
-      inertClones: node.querySelectorAll("[inert]").length,
-      backface: getComputedStyle(node.querySelector<HTMLElement>(".scrapbook-leaf-face")!)
-        .backfaceVisibility,
-      artImages: node.querySelectorAll(".scrapbook-diorama img").length,
-    }));
-    expect(leaf).toEqual({
+    const leaf = await page.locator("#wreck-screen .scrapbook-leaf").evaluate((node) => {
+      const hold = node.parentElement?.querySelector<HTMLElement>(".scrapbook-hold");
+      const cloneContinue = node.querySelector<HTMLButtonElement>(
+        ".scrapbook-leaf-face--back .btn-start",
+      );
+      const baseContinue = document.getElementById("btn-new-voyage");
+      const holdContinue = hold?.querySelector<HTMLButtonElement>(".btn-start");
+      const controls = [...node.querySelectorAll<HTMLElement>("button, a[href]")];
+      return {
+        ariaHidden: node.getAttribute("aria-hidden"),
+        ids: node.querySelectorAll("[id]").length,
+        tabbableControls: controls.filter(
+          (control) => control.tabIndex >= 0 && !(control as HTMLButtonElement).disabled,
+        ).length,
+        inertClones: node.querySelectorAll("[inert]").length,
+        backface: getComputedStyle(node.querySelector<HTMLElement>(".scrapbook-leaf-face")!)
+          .backfaceVisibility,
+        artImages: node.querySelectorAll(".scrapbook-diorama img").length,
+        offsetWidth: (node as HTMLElement).offsetWidth,
+        originX: parseFloat(getComputedStyle(node).transformOrigin.split(" ")[0] ?? "0"),
+        frontText: node.querySelector(".scrapbook-leaf-face--front")?.textContent ?? "",
+        backText: node.querySelector(".scrapbook-leaf-face--back")?.textContent ?? "",
+        holdClass: hold?.className ?? "",
+        holdText: hold?.textContent ?? "",
+        continueDisabled: cloneContinue?.disabled,
+        continueBackground: cloneContinue ? getComputedStyle(cloneContinue).backgroundColor : "",
+        baseContinueBackground: baseContinue ? getComputedStyle(baseContinue).backgroundColor : "",
+        holdContinueDisabled: holdContinue?.disabled,
+      };
+    });
+    expect(leaf).toMatchObject({
       ariaHidden: "true",
       ids: 0,
-      enabledButtons: 0,
+      tabbableControls: 0,
       inertClones: 2,
       backface: "hidden",
       artImages: 1,
+      holdClass: "scrapbook-hold scrapbook-hold--right",
+      continueDisabled: false,
+      holdContinueDisabled: false,
     });
+    expect(leaf.continueBackground).toBe(leaf.baseContinueBackground);
+    // Previous lifts the old left page around the spine's right edge; its back is the new right page.
+    expect(leaf.originX).toBeCloseTo(leaf.offsetWidth, 0);
+    expect(leaf.frontText).toContain("Waypoint 10");
+    expect(leaf.frontText).toContain("Chapter 2");
+    expect(leaf.backText).toContain("Waypoint 5");
+    expect(leaf.backText).toContain("Page 1 of 2");
+    expect(leaf.holdText).toContain("Waypoint 10");
+    expect(leaf.holdText).toContain("Page 2 of 2");
     await settleJournalAnimation(page);
     await expect(page.locator("#wreck-screen .scrapbook-leaf")).toHaveCount(0);
     expect(await readJournalRows(page)).toEqual(firstPage);
@@ -908,7 +941,28 @@ test.describe("Voyage Journal", () => {
     expect(await journalAnimationName(page)).toBe("scrapbook-turn-next");
     expect(await readJournalRows(page)).toEqual(secondPage);
     await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
+    const nextLeaf = await page.locator("#wreck-screen .scrapbook-leaf").evaluate((node) => {
+      const hold = node.parentElement?.querySelector<HTMLElement>(".scrapbook-hold");
+      return {
+        offsetWidth: (node as HTMLElement).offsetWidth,
+        originX: parseFloat(getComputedStyle(node).transformOrigin.split(" ")[0] ?? "0"),
+        frontText: node.querySelector(".scrapbook-leaf-face--front")?.textContent ?? "",
+        backText: node.querySelector(".scrapbook-leaf-face--back")?.textContent ?? "",
+        holdClass: hold?.className ?? "",
+        holdText: hold?.textContent ?? "",
+      };
+    });
+    // Next lifts the old right page around the spine's left edge; its back is the new left page.
+    expect(nextLeaf.originX).toBeCloseTo(0, 0);
+    expect(nextLeaf.offsetWidth).toBeGreaterThan(0);
+    expect(nextLeaf.frontText).toContain("Waypoint 5");
+    expect(nextLeaf.frontText).toContain("Page 1 of 2");
+    expect(nextLeaf.backText).toContain("Waypoint 10");
+    expect(nextLeaf.backText).toContain("Chapter 2");
+    expect(nextLeaf.holdClass).toBe("scrapbook-hold scrapbook-hold--left");
+    expect(nextLeaf.holdText).toContain("Waypoint 5");
     await expect(page.locator("#journal-next")).toBeDisabled();
+    await settleJournalAnimation(page);
 
     const tabStops: string[] = [];
     for (let i = 0; i < 4; i++) {

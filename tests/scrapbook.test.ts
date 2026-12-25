@@ -40,7 +40,7 @@ function makeRoot(): HTMLElement {
           <span id="journal-page"></span>
           <button id="journal-next" type="button"></button>
         </nav>
-        <button id="btn-new-voyage" type="button"></button>
+        <button id="btn-new-voyage" class="btn-start" type="button"></button>
       </div>
     </div>
   `;
@@ -125,6 +125,56 @@ describe("Scrapbook component artwork", () => {
     scrapbook.render(null, 0, 0, DIFFICULTY);
     expect(host.classList.contains("has-art")).toBe(false);
     expect(host.dataset.journalArtRealm).toBeUndefined();
+  });
+
+  it("turns the right page forward and the left page backward, holding the old spread", () => {
+    const root = makeRoot();
+    const scrapbook = createScrapbook(root, TEST_CONTENT, {
+      render: () => "",
+    });
+    const first = page({ chapter: 1, waypoint: 5, realm: "Overgrown Haven" });
+    const second = page({ chapter: 2, waypoint: 10, realm: "Frozen Haven" });
+
+    scrapbook.render(first, 0, 2, DIFFICULTY);
+    scrapbook.render(second, 1, 2, DIFFICULTY, "next");
+    const nextLeaf = root.querySelector<HTMLElement>(".scrapbook-leaf")!;
+    expect(nextLeaf.classList.contains("scrapbook-leaf--next")).toBe(true);
+    expect(nextLeaf.querySelector(".scrapbook-leaf-face--front")?.textContent).toContain(
+      "Overgrown Haven",
+    );
+    expect(nextLeaf.querySelector(".scrapbook-leaf-face--front")?.textContent).not.toContain(
+      "Frozen Haven",
+    );
+    expect(nextLeaf.querySelector(".scrapbook-leaf-face--back")?.textContent).toContain(
+      "Frozen Haven",
+    );
+    const clonedContinue = nextLeaf.querySelector<HTMLButtonElement>(
+      ".scrapbook-leaf-face--front .btn-start",
+    );
+    // Clones stay inert/keyboard-skipped without taking on disabled styling.
+    expect(clonedContinue?.disabled).toBe(false);
+    expect(clonedContinue?.tabIndex).toBe(-1);
+    const nextHold = root.querySelector<HTMLElement>(".scrapbook-hold")!;
+    expect(nextHold.classList.contains("scrapbook-hold--left")).toBe(true);
+    expect(nextHold.textContent).toContain("Overgrown Haven");
+    expect(nextHold.textContent).not.toContain("Frozen Haven");
+
+    scrapbook.render(first, 0, 2, DIFFICULTY, "prev");
+    const prevLeaf = root.querySelector<HTMLElement>(".scrapbook-leaf")!;
+    expect(prevLeaf.classList.contains("scrapbook-leaf--prev")).toBe(true);
+    expect(prevLeaf.querySelector(".scrapbook-leaf-face--front")?.textContent).toContain(
+      "Frozen Haven",
+    );
+    expect(prevLeaf.querySelector(".scrapbook-leaf-face--front")?.textContent).not.toContain(
+      "Overgrown Haven",
+    );
+    expect(prevLeaf.querySelector(".scrapbook-leaf-face--back")?.textContent).toContain(
+      "Overgrown Haven",
+    );
+    const prevHold = root.querySelector<HTMLElement>(".scrapbook-hold")!;
+    expect(prevHold.classList.contains("scrapbook-hold--right")).toBe(true);
+    expect(prevHold.textContent).toContain("Frozen Haven");
+    expect(prevHold.textContent).not.toContain("Overgrown Haven");
   });
 
   it("paints pending art into the turning leaf's new page", () => {
