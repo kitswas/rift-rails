@@ -124,9 +124,14 @@ function isRealmRequest(v: unknown): v is RealmRequest {
   if (!isNonEmptyTag(v["problemTag"]) || !isNonEmptyTag(v["constraintTag"])) return false;
   if (!isNonEmptyTag(v["trait"]) || !isNonEmptyTag(v["targetActionId"])) return false;
   if (!isKnownActionOrPlugin(v["targetActionId"])) return false;
-  // The trait is derived from the target action (base table or the action id
-  // itself for plugin/unknown actions), never an arbitrary hostile key.
-  if (v["trait"] !== (actionTrait(v["targetActionId"]) ?? v["targetActionId"])) return false;
+  // Base actions keep a fixed mechanical trait. Plugin/unknown actions carry a
+  // readable label (or the action id), bounded but not constrained to the id.
+  const baseTrait = actionTrait(v["targetActionId"]);
+  if (baseTrait !== undefined) {
+    if (v["trait"] !== baseTrait) return false;
+  } else if (!isNonEmptyTag(v["trait"])) {
+    return false;
+  }
   if (typeof v["direct"] !== "boolean") return false;
   if (v["status"] !== "open" && v["status"] !== "resolved") return false;
   if (!inStepRange(v["step"])) return false;

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { RequestDeck, traitLabel } from "../src/game/requests";
-import type { ChapterState, NarrativeTemplate, RealmRequest } from "../src/game/requests";
+import type {
+  ArriveResult,
+  ChapterState,
+  NarrativeTemplate,
+  RealmRequest,
+} from "../src/game/requests";
 import { TEST_CONTENT } from "./helpers/content";
 import { contentRegistry } from "./helpers/contentRegistry";
 import { ConduitDeck } from "../src/game/conduit";
@@ -69,10 +74,10 @@ function arrive(
   chapter: ChapterState | null,
   random: () => number = () => 0.5,
   templates: readonly NarrativeTemplate[] = [],
-) {
+): ArriveResult {
   const node = REGISTRY.getNode(nodeId);
   if (!node) throw new Error(`missing node ${nodeId}`);
-  return RequestDeck.arrive({
+  const result = RequestDeck.arrive({
     state,
     nodeId,
     actions: node.actions,
@@ -81,6 +86,8 @@ function arrive(
     templates,
     random,
   });
+  if (!result) throw new Error("expected arrive result");
+  return result;
 }
 
 describe("RequestDeck.arrive determinism and shape", () => {
@@ -113,6 +120,35 @@ describe("RequestDeck.arrive determinism and shape", () => {
     expect(low.request.targetActionId).not.toBe(high.request.targetActionId);
     expect(low.request.trait).toBe("solitude");
     expect(high.request.trait).toBe("deep");
+  });
+
+  it("returns null when viableActions is explicitly empty (cornered arrival)", () => {
+    const state = arrivalState();
+    const node = REGISTRY.getNode("maze");
+    if (!node) throw new Error("missing maze");
+    expect(
+      RequestDeck.arrive({
+        state,
+        nodeId: "maze",
+        actions: node.actions,
+        viableActions: [],
+        chapter: null,
+        templates: [],
+        random: () => 0,
+      }),
+    ).toBeNull();
+    // Empty candidates with explicit viableActions is also cornered.
+    expect(
+      RequestDeck.arrive({
+        state,
+        nodeId: "maze",
+        actions: [],
+        viableActions: [],
+        chapter: null,
+        templates: [],
+        random: () => 0,
+      }),
+    ).toBeNull();
   });
 
   it("marks a one-viable-action arrival direct and never targets outside the viable set", () => {
@@ -148,7 +184,7 @@ describe("RequestDeck.arrive determinism and shape", () => {
       actions: ["hunt_solitary"],
     });
     try {
-      const { request, chapter } = RequestDeck.arrive({
+      const arrived = RequestDeck.arrive({
         state,
         nodeId,
         actions: ["hunt_solitary"],
@@ -159,6 +195,8 @@ describe("RequestDeck.arrive determinism and shape", () => {
         ],
         random: () => Number.NaN,
       });
+      if (!arrived) throw new Error("expected arrive result");
+      const { request, chapter } = arrived;
       expect(request.nodeId.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
       expect(request.problemTag.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
       expect(request.trait.length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
@@ -182,12 +220,52 @@ describe("RequestDeck.arrive determinism and shape", () => {
     expect(traitLabel("x".repeat(200)).length).toBeLessThanOrEqual(MAX_REQUEST_TAG_CHARS);
   });
 
+  it("uses getActionLabel for plugin/unknown actions and keeps base traits", () => {
+    const state = arrivalState();
+    const result = RequestDeck.arrive({
+      state,
+      nodeId: "res",
+      actions: ["plugin:salvage"],
+      viableActions: ["plugin:salvage"],
+      chapter: null,
+      templates: [],
+      random: () => 0,
+      getActionLabel: (id) => (id === "plugin:salvage" ? "Salvage Melt" : undefined),
+    });
+    expect(result?.request.trait).toBe("Salvage Melt");
+    expect(result?.request.constraintTag).toBe("Salvage Melt");
+    expect(result?.request.targetActionId).toBe("plugin:salvage");
+    // Unknown action with no label falls back to action id.
+    const fallback = RequestDeck.arrive({
+      state,
+      nodeId: "res",
+      actions: ["plugin:other"],
+      viableActions: ["plugin:other"],
+      chapter: null,
+      templates: [],
+      random: () => 0,
+    });
+    expect(fallback?.request.trait).toBe("plugin:other");
+    // Base trait wins over label.
+    const base = RequestDeck.arrive({
+      state,
+      nodeId: "hunt",
+      actions: ["hunt_solitary"],
+      viableActions: ["hunt_solitary"],
+      chapter: null,
+      templates: [],
+      random: () => 0,
+      getActionLabel: () => "Wrong Label",
+    });
+    expect(base?.request.trait).toBe("solitude");
+  });
+
   it("reads prototype-named traits, nodes and actions as plain strings", () => {
     for (const key of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
       expect(traitLabel(key)).toBe(key);
     }
     const state = arrivalState();
-    const { request, chapter } = RequestDeck.arrive({
+    const arrived = RequestDeck.arrive({
       state,
       nodeId: "__proto__",
       actions: ["toString", "__proto__"],
@@ -196,6 +274,8 @@ describe("RequestDeck.arrive determinism and shape", () => {
       templates: [],
       random: () => 0,
     });
+    if (!arrived) throw new Error("expected arrive result");
+    const { request, chapter } = arrived;
     expect(request.nodeId).toBe("__proto__");
     expect(request.problemTag).toBe("__proto__");
     expect(request.targetActionId).toBe("toString");

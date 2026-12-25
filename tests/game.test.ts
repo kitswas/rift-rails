@@ -834,6 +834,24 @@ describe("voyage Realm Request integration", () => {
     expect(voyage.state.chapter).toBeNull();
   });
 
+  it("draws no Brief on a cornered arrival but draws normally when viable", () => {
+    const { voyage } = makeVoyage();
+    // Ruins (maze): blast costs 6 hull at tier 0, no Map => no viable actions.
+    voyage.state.hull = 1;
+    voyage.state.module = "None";
+    voyage.completeJump("maze", "Ruins");
+    expect(voyage.state.dimId).toBe("maze");
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toBeNull();
+
+    // Normal arrival still draws a request.
+    const normal = makeVoyage().voyage;
+    normal.completeJump("maze", "Ruins");
+    expect(normal.state.realmRequest).not.toBeNull();
+    expect(normal.state.realmRequest?.nodeId).toBe("maze");
+    expect(normal.state.chapter?.step).toBe(1);
+  });
+
   it("judges settlement against the current request rather than a stale quote.fit", () => {
     const { voyage } = makeVoyage({ random: () => 0 });
     voyage.completeJump("hunt", "Wilds");
@@ -918,6 +936,53 @@ describe("voyage Realm Request integration", () => {
     expect(voyage.state.chapter).toBeNull();
   });
 
+  it("labels plugin action requests with the action label and round-trips saves", () => {
+    const { registry, voyage } = makeVoyage();
+    registry.registerAction("test-plugin:salvage", {
+      label: "Salvage Melt",
+      requires: {},
+      consumes: [{ res: "energy", amount: () => 1 }],
+      produces: [{ res: "flux", amount: () => 4 }],
+      logSuccess: "ok",
+    });
+    registry.registerNode("test-plugin:yard", {
+      id: "test-plugin:yard",
+      label: "Yard",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: ["test-plugin:salvage"],
+    });
+    voyage.completeJump("test-plugin:yard", "Yard");
+    expect(voyage.state.realmRequest).toMatchObject({
+      nodeId: "test-plugin:yard",
+      targetActionId: "test-plugin:salvage",
+      trait: "Salvage Melt",
+      direct: true,
+    });
+
+    const saved = voyage.serialize();
+    const { registry: reg2, voyage: v2 } = makeVoyage();
+    reg2.registerAction("test-plugin:salvage", {
+      label: "Salvage Melt",
+      requires: {},
+      consumes: [{ res: "energy", amount: () => 1 }],
+      produces: [{ res: "flux", amount: () => 4 }],
+      logSuccess: "ok",
+    });
+    reg2.registerNode("test-plugin:yard", {
+      id: "test-plugin:yard",
+      label: "Yard",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: ["test-plugin:salvage"],
+    });
+    v2.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
+    expect(v2.state.realmRequest?.trait).toBe("Salvage Melt");
+    expect(v2.state.realmRequest?.targetActionId).toBe("test-plugin:salvage");
+  });
+
   it("keeps the arrival request target viable after the node's other actions", () => {
     const { registry, voyage } = makeVoyage();
     registry.registerAction("enabled:spend_fuel", {
@@ -945,7 +1010,7 @@ describe("voyage Realm Request integration", () => {
     expect(voyage.state.realmRequest).toMatchObject({
       nodeId: "enabled:works",
       targetActionId: "enabled:spend_fuel",
-      trait: "enabled:spend_fuel",
+      trait: "Spend Fuel",
       direct: true,
     });
   });

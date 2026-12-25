@@ -7,7 +7,8 @@
 // precomputes the affordable, requirement-met, non-menu actions with
 // resolveActionQuote on a post-Survey clone and passes them as viableActions.
 // This module picks among what it is handed, guaranteeing the drawn target is
-// in that viable set whenever the set is non-empty.
+// in that viable set whenever the set is non-empty. When viableActions is
+// explicitly provided and empty, arrive returns null (no disabled Brief).
 import type { ActionId, NodeId, SaveState } from "./types";
 import { MAX_CHAPTER_STEPS, MAX_REQUEST_TAG_CHARS } from "./policy";
 
@@ -149,6 +150,8 @@ export interface ArriveInput {
   templates: readonly NarrativeTemplate[];
   /** Injected randomness; the deck never reads module-global randomness. */
   random: () => number;
+  /** Readable label for plugin/unknown actions; base traits come from the table. */
+  getActionLabel?: (actionId: ActionId) => string | undefined;
 }
 
 export interface ArriveResult {
@@ -156,7 +159,7 @@ export interface ArriveResult {
   chapter: ChapterState;
 }
 
-function arriveImpl(input: ArriveInput): ArriveResult {
+function arriveImpl(input: ArriveInput): ArriveResult | null {
   const { nodeId, actions, chapter, templates, random } = input;
   const candidates = actions.filter((id) => typeof id === "string" && id.length > 0);
   const viable =
@@ -164,10 +167,13 @@ function arriveImpl(input: ArriveInput): ArriveResult {
       ? input.viableActions.filter((id) => candidates.includes(id))
       : candidates;
 
-  // A request never names an affordable-looking option outside the viable set.
-  // With zero viable actions (a cornered arrival) the first candidate is the
-  // direct fallback; jump remains allowed and never blocks on the request.
-  const pool = viable.length > 0 ? viable : candidates.slice(0, 1);
+  // A request never names a disabled action. When the caller supplied a
+  // post-Survey viable set and nothing in it is affordable (cornered arrival,
+  // or no candidates), there is no Request; the jump remains allowed.
+  if (input.viableActions !== undefined && viable.length === 0) return null;
+
+  // viableActions omitted: default to every candidate (legacy/unspecified).
+  const pool = viable;
   const direct = pool.length <= 1;
 
   let targetActionId = pool[0] ?? boundedTag(nodeId, "none");
@@ -175,7 +181,10 @@ function arriveImpl(input: ArriveInput): ArriveResult {
     targetActionId = pool[pickIndex(pool.length, random?.())] ?? targetActionId;
   }
 
-  const trait = boundedTag(ACTION_TRAITS.get(targetActionId), boundedTag(targetActionId, "none"));
+  const trait = boundedTag(
+    ACTION_TRAITS.get(targetActionId) ?? input.getActionLabel?.(targetActionId),
+    boundedTag(targetActionId, "none"),
+  );
   const problemTag = boundedTag(
     chapter?.problemTag,
     boundedTag(NODE_PROBLEM_TAGS.get(nodeId), boundedTag(nodeId, "none")),
@@ -256,7 +265,7 @@ function closeChapterImpl(
 }
 
 export interface RequestDeck {
-  arrive(input: ArriveInput): ArriveResult;
+  arrive(input: ArriveInput): ArriveResult | null;
   judge(request: RealmRequest | null | undefined, actionId: ActionId): Fit;
   closeChapter(
     chapter: ChapterState | null | undefined,

@@ -959,7 +959,12 @@ describe("voyage save Realm Request and Chapter codecs", () => {
       targetActionId: "other:strike",
       trait: "other:strike",
     };
-    for (const realmRequest of [unknownNode, unknownAction]) {
+    const labeledPluginAction = {
+      ...validRequest,
+      targetActionId: "other:strike",
+      trait: "Salvage Melt",
+    };
+    for (const realmRequest of [unknownNode, unknownAction, labeledPluginAction]) {
       expect(validateVoyageSave(payloadWith({ realmRequest }))).toBe(true);
       expect(
         restoreVoyageSave({ realmRequest } as SerializedVoyage, makeContext()).realmRequest,
@@ -975,6 +980,10 @@ describe("voyage save Realm Request and Chapter codecs", () => {
     expect(
       restoreVoyageSave({ realmRequest: unknownAction } as SerializedVoyage, ctx).realmRequest,
     ).toEqual(unknownAction);
+    expect(
+      restoreVoyageSave({ realmRequest: labeledPluginAction } as SerializedVoyage, ctx)
+        .realmRequest,
+    ).toEqual(labeledPluginAction);
   });
 
   it("structuredClones request and chapter on pick so serialization never aliases live state", () => {
