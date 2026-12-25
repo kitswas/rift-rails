@@ -37,6 +37,7 @@ pnpm test:mutation # Stryker pilot over src/game/odds.ts and src/ui/cratePacking
 pnpm balance      # headless player-model balance report; see docs/DIFFICULTY.md
 pnpm measure --label <name> # UI metric and screenshot snapshot; see docs/MEASUREMENT.md
 pnpm measure:compare <before> <after> # metric deltas and screenshot pairs
+pnpm playtest --runs 5 --difficulty normal # browser-driven playtest; see docs/MEASUREMENT.md
 pnpm build        # output in dist/
 ```
 

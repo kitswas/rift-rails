@@ -95,3 +95,39 @@ Every captured state runs `collectSnapshot` and records:
 - `reduced-motion.flows.paneSwitch` - counts `scroll` events on `#snap-slider`
   during a `#tab-forge` click and 700ms wait. One event means an instant jump;
   many events mean an animated scroll.
+
+## Playtest
+
+```sh
+pnpm playtest [--runs N] [--seed S] [--difficulty normal|easy|hard] \
+  [--burn-order plating|parts] [--concurrency N] [--max-jumps N]
+```
+
+A player-facing engagement run: Playwright Chromium drives the real UI through
+visible controls only (no state injection, no `window.__rift`), against a Vite
+dev server the script spawns on a free port and kills when done. Defaults:
+3 runs, `normal`, `plating`, seed `24301`, concurrency 3, jump cap 120.
+
+Each run gets a fresh browser context with a seeded `Math.random`, clicks New
+Game, picks the difficulty radio on the Departure Manifest, and departs. It
+then loops like an engaged player: close Chapter Summary (`Continue Voyage`)
+and cutscene overlays; Survey when enabled; read the Brief (clue, step,
+resolved state) and click the matching `#encounter-choices` ticket when offered,
+otherwise the first enabled non-menu ticket; on the Hub (no Brief) repair only
+when Hull is below 100%, else refuel, else skip. Menu tickets (`Visit the depot`,
+`Visit the mission board`) are never clicked. When no energy remains it travels
+and waits for the sector to change; when travel is unaffordable it feeds the
+Burner in `--burn-order` preference (`plating` = plating, module, carriage;
+`parts` = module, carriage, plating). A visible wreck shell ends the run; a run
+that reaches the jump or step cap, or finds no enabled control, is a `timeout`.
+
+Each run records ending (`wreck`, `stranded`, `timeout`), waypoint, jumps,
+chapters closed, Briefs shown and acted on, matched-vs-other Brief action
+clicks, distinct encounter verbs (ticket id with its `res_`/`hunt_`/`maze_`/
+`hub_` prefix and plugin namespace stripped, e.g. `res_siphon` -> `siphon`),
+clicks per action label, Burner feeds by kind, final Hull/Fuel/Flux, friction
+notes and page errors. A Brief that appears while every ticket is disabled is
+listed with its clue, kicker and ticket states instead of being clicked.
+Results go to `artifacts/playtest/playtest-<difficulty>-<burnOrder>.json`; a
+summary table is printed to stdout. Matching is the script's reading of the
+Brief clue; it is not a pass/fail gate.

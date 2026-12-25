@@ -26,7 +26,8 @@
     "check:docs": "node scripts/check-docs.mjs",
     "balance": "node scripts/balance/run.mjs",
     "measure": "node scripts/measure/run.mjs",
-    "measure:compare": "node scripts/measure/compare.mjs"
+    "measure:compare": "node scripts/measure/compare.mjs",
+    "playtest": "node scripts/playtest/run.mjs"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
