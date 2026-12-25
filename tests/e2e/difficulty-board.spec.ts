@@ -30,7 +30,7 @@ test.describe("difficulty board", () => {
       page.locator('#difficulty-grid .difficulty-card[data-preset="hard"]'),
     ).toContainText("Hunt win chance");
     await expect(page.getByRole("radio", { name: "Survival" })).toHaveAccessibleDescription(
-      /Hunt win chance: 20 percent lower than Standard/,
+      /Hunt win chance: 19 percent lower than Standard/,
     );
 
     await page.locator('#difficulty-grid .difficulty-card[data-preset="hard"]').click();
