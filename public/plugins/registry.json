@@ -8,8 +8,8 @@
       "description": "Escort Master Corvus to the Sanctuary; the core mentor panel guides the standalone tutorial voyage.",
       "defaultEnabled": false,
       "source": "./corvus-tutorial.zip",
-      "sha256": "f1bb7023e7cd04e743c981b849b6d68d72f748f14711d14776f00327c1079a39",
-      "bytes": 705,
+      "sha256": "12d1e8e537d33ba0aaf5fe8b7d1152d54c11115d58dd8191957ced903d243a4a",
+      "bytes": 701,
       "minApi": 6,
       "permissions": [],
       "hidden": true,
@@ -22,8 +22,8 @@
       "description": "Deploys a single-use emergency hull stabilizer when hull is critical.",
       "defaultEnabled": true,
       "source": "./field-repair.zip",
-      "sha256": "213f53c6f038b95745417988ab015ff054342d0e6babfaf218ca112e74ad04c9",
-      "bytes": 1341,
+      "sha256": "32a2a4a69a1fc0e23a8a9f03be0af9643cd6779f7451e636b33da11378661c06",
+      "bytes": 1337,
       "minApi": 6,
       "permissions": [
         "voyage:adjustResource"
@@ -36,8 +36,8 @@
       "description": "Narrative storyline about Courier Sable and an unclaimed depot crate.",
       "defaultEnabled": false,
       "source": "./glass-courier.zip",
-      "sha256": "32b72c025475502ca443fdcab2611480a2b125b43657bf6caa9ebfce96962c9b",
-      "bytes": 1670,
+      "sha256": "d43b6d05e30858f8d30da218e7091251aa0be811d2622b4e66e99131710669e7",
+      "bytes": 1667,
       "minApi": 6,
       "permissions": []
     },
@@ -48,8 +48,8 @@
       "description": "Narrative storyline about Keeper Halden and the damaged rail line.",
       "defaultEnabled": false,
       "source": "./rail-keeper.zip",
-      "sha256": "98ea996b6c90f08e20047efa84ac44a7429b7d6f8abd019ba1d9e497bc960a09",
-      "bytes": 1717,
+      "sha256": "f41feed3cbf8365a84482805ec347170ac6424e604bffaf3da5aaf8246bb2a04",
+      "bytes": 1714,
       "minApi": 6,
       "permissions": []
     },
@@ -60,8 +60,8 @@
       "description": "Adds a Salvage Yard and a Salvage Melt action that turns fuel into flux.",
       "defaultEnabled": true,
       "source": "./rift-salvager.zip",
-      "sha256": "3c387ca5a0bd22e17966cae59dc859cbc508de08d617589315162f4d8b4a2935",
-      "bytes": 1199,
+      "sha256": "e051c1fbf70bf94a4db3a554daa0896f981913b6bc5fd2a8014de2e630c4fe5c",
+      "bytes": 1195,
       "minApi": 6,
       "permissions": []
     }

@@ -46,7 +46,10 @@ const ids = readdirSync("packages")
 
 const plugins = [];
 for (const id of ids) {
-  const manifest = readFileSync(join("packages", id, "manifest.json"), "utf8");
+  const manifest = readFileSync(join("packages", id, "manifest.json"), "utf8").replace(
+    /\r\n/g,
+    "\n",
+  );
   const meta = JSON.parse(manifest);
   if (meta.id !== id) {
     throw new Error(`manifest id "${meta.id}" does not match directory "${id}"`);
