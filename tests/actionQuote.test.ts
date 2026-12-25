@@ -100,10 +100,10 @@ describe("resolveActionQuote", () => {
 
     expect(normal.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST);
     expect(easy.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST - 1);
-    expect(hard.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 2);
-    expect(quote("hunt_solitary", { energy: 1 }, "normal").odds).toBe(0.71);
+    expect(hard.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 4);
+    expect(quote("hunt_solitary", { energy: 1 }, "normal").odds).toBe(0.81);
     expect(quote("hunt_solitary", { energy: 1 }, "easy").odds).toBe(0.79);
-    expect(quote("hunt_solitary", { energy: 1 }, "hard").odds).toBe(0.41);
+    expect(quote("hunt_solitary", { energy: 1 }, "hard").odds).toBe(0.35);
   });
 
   it("reports unmet requirements without blocking the other fields", () => {

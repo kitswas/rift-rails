@@ -136,3 +136,17 @@ ruling yet). Citations give the date (IST) each decision was recorded.
   config numbers changed; exact 20/50 for all three is blocked by median
   quantization. Status: agent-accepted under maintainer recalibration
   instruction.
+- **Maze-blast Standard verb calibration.** 2026-12-25: Standard d1 used only
+  two encounter verbs, so `MAZE_BLAST_BASE_DMG` moved 6→3 to make
+  `maze_blast` a third Standard verb, with measured one-field preset
+  compensations: Casual `burnerHullCostDelta` 1, Standard `huntWinRateDelta`
+  0.11→0.21, Survival `hubCostDelta` 2→4 and `huntWinRateDelta`
+  -0.19→-0.25. Verified at 1000 runs seed 1: Casual d0 19/48.1%, Standard d1
+  19/49.7% with 3 active encounter verbs (res_siphon 2.065, hunt_solitary
+  1.96, maze_blast 0.132/run; wreck 177 / stranded 823), Survival d2 20/51.3%
+  (wreck 437 / stranded 511 / stalled 52). Side effect: request-aware policy
+  measured 27/84.0% at 500 runs, recorded as a measured tradeoff rather than
+  a target change. Provenance: measured hunt-delta/preset calibration applied
+  via `--set` and `--preset-set`; this supersedes the 2026-12-25 Burner
+  recalibration numbers above, which remain as history. Status:
+  agent-accepted under maintainer recalibration instruction.

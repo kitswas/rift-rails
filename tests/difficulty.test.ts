@@ -43,7 +43,7 @@ describe("difficulty presets", () => {
     const preset = TEST_CONTENT.difficulties.normal;
     expect(preset.startFuel).toBeUndefined();
     expect(preset.startHull).toBeUndefined();
-    expect(preset.huntWinRateDelta).toBe(0.11);
+    expect(preset.huntWinRateDelta).toBe(0.21);
     expect(preset.hullDamageDelta ?? 0).toBe(0);
     expect(preset.hubCostDelta ?? 0).toBe(0);
     expect(preset.burnerHullCostDelta ?? 0).toBe(0);
@@ -95,9 +95,9 @@ describe("difficulty presets", () => {
       voyage.state.difficulty = difficulty;
       return action.probability!(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
     };
-    expect(odds("normal")).toBe(0.71);
+    expect(odds("normal")).toBe(0.81);
     expect(odds("easy")).toBe(0.79);
-    expect(odds("hard")).toBe(0.41);
+    expect(odds("hard")).toBe(0.35);
   });
 
   it("hazard Hull damage, Hub service costs, and Burner plating cost follow difficulty levers", () => {
@@ -115,10 +115,11 @@ describe("difficulty presets", () => {
 
     voyage.resetState("easy");
     expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST - 1);
+    expect(burnerHull()).toBe(TEST_CONTENT.config.BURNER_PLATING_HULL_COST + 1);
 
     voyage.resetState("hard");
     expect(blastHull()).toBe(TEST_CONTENT.config.MAZE_BLAST_BASE_DMG + 2);
-    expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 2);
+    expect(restFlux()).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 4);
     expect(burnerHull()).toBe(TEST_CONTENT.config.BURNER_PLATING_HULL_COST);
   });
 

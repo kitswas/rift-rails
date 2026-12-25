@@ -75,15 +75,15 @@ describe("DifficultyModule", () => {
       huntWinRateDelta: 0.19,
       hullDamageDelta: 0,
       hubCostDelta: -1,
-      burnerHullCostDelta: 0,
+      burnerHullCostDelta: 1,
       sectorPoolCounts: { res: 4, hunt: 3, maze: 2 },
     });
     expect(module.rules("hard")).toMatchObject({
       id: "hard",
       startFuel: 5,
-      huntWinRateDelta: -0.19,
+      huntWinRateDelta: -0.25,
       hullDamageDelta: 2,
-      hubCostDelta: 2,
+      hubCostDelta: 4,
     });
   });
 
