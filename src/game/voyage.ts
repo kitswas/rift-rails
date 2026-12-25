@@ -330,8 +330,8 @@ export class Voyage {
     const node = this.registry.getNode(nodeId);
     if (!node || node.isHub === true || node.actions.length === 0) return null;
     const viable = this.viableAfterSurvey(nodeId, node.actions, state);
-    // Empty viable can mean Survey failed (no request at all) or an affordable
-    // Survey with no affordable action (RequestDeck's documented fallback).
+    // Empty viable can mean Survey is unaffordable (no request) or affordable
+    // but no action is viable (cornered arrival) - RequestDeck returns null.
     if (viable.length === 0 && !this.postSurveyState(nodeId, state)) return null;
     const robust = viable.length > 0 ? this.robustAfterSurvey(nodeId, node.actions, state) : [];
     return RequestDeck.arrive({
@@ -342,6 +342,7 @@ export class Voyage {
       chapter: state.chapter,
       templates: [],
       random,
+      getActionLabel: (id) => this.registry.getAction(id)?.label,
     });
   }
 
