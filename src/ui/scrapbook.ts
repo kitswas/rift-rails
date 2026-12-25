@@ -8,6 +8,10 @@ export type JournalDirection = "enter" | "next" | "prev";
 
 export type ScrapbookContent = DeepReadonly<Pick<GameData, "dom" | "text">>;
 
+export interface ScrapbookArt {
+  render(dimName: string, callback?: (markup: string) => void): string;
+}
+
 export interface ScrapbookModule {
   render(
     page: JournalPage | null,
@@ -21,11 +25,16 @@ export interface ScrapbookModule {
 const ENTER_CLASS = "scrapbook-enter";
 const LEAF_FALLBACK_MS = 800;
 
-export function createScrapbook(root: HTMLElement, content: ScrapbookContent): ScrapbookModule {
+export function createScrapbook(
+  root: HTMLElement,
+  content: ScrapbookContent,
+  art?: ScrapbookArt,
+): ScrapbookModule {
   const ids = content.dom.ids;
   const text = content.text;
   const leftPage = root.querySelector<HTMLElement>(".scrapbook-page--left");
   const rightPage = root.querySelector<HTMLElement>(".scrapbook-page--right");
+  const artHost = leftPage?.querySelector<HTMLElement>("[data-journal-art]") ?? null;
   let rendered = false;
   let hadPage = false;
   let currentLeaf: HTMLElement | null = null;
@@ -44,6 +53,42 @@ export function createScrapbook(root: HTMLElement, content: ScrapbookContent): S
   function decorField(selector: string, value: string): void {
     const node = root.querySelector<HTMLElement>(selector);
     if (node) node.textContent = value;
+  }
+
+  function clearArtHost(host: HTMLElement): void {
+    for (const image of host.querySelectorAll("img.scrapbook-art-image")) image.remove();
+    host.classList.remove("has-art");
+    delete host.dataset.journalArtRealm;
+  }
+
+  /** Paint the shared waypoint artwork into the live photo and any leaf clone. */
+  function applyArt(realm: string, markup: string): void {
+    if (!markup) return;
+    const template = document.createElement("template");
+    template.innerHTML = markup;
+    const source = template.content.querySelector<HTMLImageElement>("img");
+    const src = source?.getAttribute("src") ?? "";
+    if (!/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/i.test(src)) return;
+    for (const host of root.querySelectorAll<HTMLElement>("[data-journal-art]")) {
+      if (host.dataset.journalArtRealm !== realm) continue;
+      host.classList.add("has-art");
+      if (host.querySelector("img.scrapbook-art-image")) continue;
+      const image = document.createElement("img");
+      image.className = "scrapbook-art-image";
+      image.src = src;
+      image.alt = "";
+      host.append(image);
+    }
+  }
+
+  function requestArt(realm: string): void {
+    if (!artHost) return;
+    clearArtHost(artHost);
+    if (!realm) return;
+    artHost.dataset.journalArtRealm = realm;
+    if (!art) return;
+    const cached = art.render(realm, (markup) => applyArt(realm, markup));
+    if (cached) applyArt(realm, cached);
   }
 
   function motionAllowed(): boolean {
@@ -164,6 +209,7 @@ export function createScrapbook(root: HTMLElement, content: ScrapbookContent): S
     if (ticket) ticket.hidden = true;
     decorField("[data-journal-photo-realm]", "");
     decorField("[data-journal-photo-waypoint]", "");
+    requestArt("");
   }
 
   function renderPage(
@@ -246,6 +292,7 @@ export function createScrapbook(root: HTMLElement, content: ScrapbookContent): S
     decorField("[data-journal-photo-waypoint]", waypoint);
     decorField("[data-journal-ticket-chapter]", text.formatJournalChapter(page.chapter));
     decorField("[data-journal-ticket-waypoint]", waypoint);
+    requestArt(page.realm);
   }
 
   return {

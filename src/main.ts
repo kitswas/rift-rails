@@ -54,7 +54,10 @@ const {
   renderForge,
   renderVitals,
   renderWreck,
-} = createRender(content);
+} = createRender(content, {
+  // Lazy closure: vectorArt is constructed below with the rest of the boot services.
+  art: { render: (dimName, callback) => vectorArt.render(dimName, callback) },
+});
 
 const bus = {
   listeners: new Map<string, Set<(payload: unknown) => void>>(),

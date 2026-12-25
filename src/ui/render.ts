@@ -9,7 +9,7 @@ import { MAX_LOG_ENTRIES } from "../game/policy";
 import { isKnownTrait, traitGlyph, traitLabel } from "../game/requests";
 import type { JournalPage } from "../game/requests";
 import { createScrapbook } from "./scrapbook";
-import type { JournalDirection, ScrapbookModule } from "./scrapbook";
+import type { JournalDirection, ScrapbookArt, ScrapbookModule } from "./scrapbook";
 import { renderShopEntry } from "./shopEntry";
 
 /** Content slices the renderer reads; main.ts passes them from the content graph. */
@@ -59,8 +59,12 @@ export interface RenderModule {
   appendLog(message: string, styleClass?: string): void;
 }
 
+export interface RenderOptions {
+  art?: ScrapbookArt;
+}
+
 /** Binds the renderer to one content graph; nothing is captured at module scope. */
-export function createRender(content: RenderContent): RenderModule {
+export function createRender(content: RenderContent, options: RenderOptions = {}): RenderModule {
   const ids = content.dom.ids;
   const cls = content.dom.classes;
   const text = content.text;
@@ -168,7 +172,7 @@ export function createRender(content: RenderContent): RenderModule {
     if (stamp) stamp.hidden = true;
     const root = el("wreckPanel");
     if (!root) return;
-    scrapbook ??= createScrapbook(root, content);
+    scrapbook ??= createScrapbook(root, content, options.art);
     scrapbook.render(page, pageIndex, totalPages, difficulty, direction);
   }
 

@@ -416,6 +416,27 @@ test.describe("Voyage Journal", () => {
     expect(rows["problem"] ?? "").toMatch(JOURNAL_TAG);
     expect(rows["waypoint"] ?? "").toMatch(/^Waypoint \d+$/);
     expect(rows["difficulty"] ?? "").toBe("Standard");
+    await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
+    const journalArt = await page
+      .locator("#journal-page-left .scrapbook-diorama img")
+      .evaluate((node) => {
+        const host = node.closest<HTMLElement>(".scrapbook-diorama")!;
+        return {
+          src: node.getAttribute("src") ?? "",
+          alt: node.getAttribute("alt"),
+          realm: host.closest(".scrapbook-page--left")!.querySelector("[data-journal-photo-realm]")
+            ?.textContent,
+          fallbackDisplay: getComputedStyle(
+            host.querySelector<HTMLElement>(".scrapbook-diorama-fallback")!,
+          ).display,
+          ariaHidden: host.closest('[aria-hidden="true"]') !== null,
+        };
+      });
+    expect(journalArt.src).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(journalArt.alt).toBe("");
+    expect(journalArt.realm).toBe(rows["realm"]);
+    expect(journalArt.fallbackDisplay).toBe("none");
+    expect(journalArt.ariaHidden).toBe(true);
     await expectFullText(page, "#wreck-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
     const copy = await screen.innerText();
@@ -626,6 +647,7 @@ test.describe("Voyage Journal", () => {
     await expectContinueInView(page);
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
+    await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-wide.png" });
     await page.keyboard.press("Escape");
     await expect(page.locator("#wreck-screen")).toBeHidden();
@@ -801,6 +823,15 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
     expect(await journalAnimationName(page)).toBe("scrapbook-enter");
     const firstPage = await readJournalRows(page);
+    await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
+    const firstArt = await page
+      .locator("#journal-page-left .scrapbook-diorama img")
+      .evaluate((node) => ({
+        src: node.getAttribute("src") ?? "",
+        realm: document.querySelector("[data-journal-photo-realm]")?.textContent,
+      }));
+    expect(firstArt.src).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(firstArt.realm).toBe(firstPage["realm"]);
     const firstWaypoint = firstPage["waypoint"];
     await expectContinueInView(page);
 
@@ -825,6 +856,15 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-prev")).toBeEnabled();
     await expect(page.locator("#journal-next")).toBeDisabled();
     const secondPage = await readJournalRows(page);
+    await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
+    const secondArt = await page
+      .locator("#journal-page-left .scrapbook-diorama img")
+      .evaluate((node) => ({
+        src: node.getAttribute("src") ?? "",
+        realm: document.querySelector("[data-journal-photo-realm]")?.textContent,
+      }));
+    expect(secondArt.src).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(secondArt.realm).toBe(secondPage["realm"]);
     expect(secondPage["waypoint"]).not.toBe(firstWaypoint);
     expect(secondPage["waypoint"]).toBe("Waypoint 10");
 
@@ -839,6 +879,7 @@ test.describe("Voyage Journal", () => {
       inertClones: node.querySelectorAll("[inert]").length,
       backface: getComputedStyle(node.querySelector<HTMLElement>(".scrapbook-leaf-face")!)
         .backfaceVisibility,
+      artImages: node.querySelectorAll(".scrapbook-diorama img").length,
     }));
     expect(leaf).toEqual({
       ariaHidden: "true",
@@ -846,10 +887,18 @@ test.describe("Voyage Journal", () => {
       enabledButtons: 0,
       inertClones: 2,
       backface: "hidden",
+      artImages: 1,
     });
     await settleJournalAnimation(page);
     await expect(page.locator("#wreck-screen .scrapbook-leaf")).toHaveCount(0);
     expect(await readJournalRows(page)).toEqual(firstPage);
+    const restoredArt = await page
+      .locator("#journal-page-left .scrapbook-diorama img")
+      .evaluate((node) => ({
+        src: node.getAttribute("src") ?? "",
+        realm: document.querySelector("[data-journal-photo-realm]")?.textContent,
+      }));
+    expect(restoredArt).toEqual(firstArt);
     await expect(page.locator("#journal-prev")).toBeDisabled();
     await expect(page.locator("#journal-next")).toBeEnabled();
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("journal-next");
@@ -858,6 +907,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
     expect(await journalAnimationName(page)).toBe("scrapbook-turn-next");
     expect(await readJournalRows(page)).toEqual(secondPage);
+    await expect(page.locator("#journal-page-left .scrapbook-diorama img")).toHaveCount(1);
     await expect(page.locator("#journal-next")).toBeDisabled();
 
     const tabStops: string[] = [];

@@ -1966,6 +1966,26 @@ h2 {
     );
 }
 
+.scrapbook-diorama-fallback {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.scrapbook-diorama.has-art .scrapbook-diorama-fallback {
+  display: none;
+}
+
+.scrapbook-diorama img.scrapbook-art-image {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .diorama-sun {
   position: absolute;
   top: 14%;
