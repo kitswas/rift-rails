@@ -81,7 +81,7 @@ export function buildGameData(overrides?: {
     RES_DRILL_FLUX: 15,
 
     MAZE_BLAST_ENERGY: 1,
-    MAZE_BLAST_BASE_DMG: 6,
+    MAZE_BLAST_BASE_DMG: 3,
     MAZE_BLAST_TIER_REDUC: 1,
     MAZE_BLAST_FLUX: 8,
     MAZE_MAP_ENERGY: 1,
@@ -371,7 +371,7 @@ export function buildGameData(overrides?: {
       id: "normal",
       label: "Standard",
       identity: "Baseline Roguelike Balance",
-      huntWinRateDelta: 0.11,
+      huntWinRateDelta: 0.21,
       ...overrides?.difficulties?.normal,
     },
     easy: {
@@ -381,6 +381,7 @@ export function buildGameData(overrides?: {
       startFuel: 13,
       huntWinRateDelta: 0.19,
       hubCostDelta: -1,
+      burnerHullCostDelta: 1,
       sectorPoolCounts: { res: 4, hunt: 3, maze: 2 },
       ...overrides?.difficulties?.easy,
     },
@@ -389,9 +390,9 @@ export function buildGameData(overrides?: {
       label: "Survival",
       identity: "High-Pressure",
       startFuel: 5,
-      huntWinRateDelta: -0.19,
+      huntWinRateDelta: -0.25,
       hullDamageDelta: 2,
-      hubCostDelta: 2,
+      hubCostDelta: 4,
       ...overrides?.difficulties?.hard,
     },
   };

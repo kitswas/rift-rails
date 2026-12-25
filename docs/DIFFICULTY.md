@@ -9,7 +9,7 @@ Three presets, chosen on the Departure Manifest and stored per Voyage.
 | Survival | `hard` | High-pressure |
 
 Standard is the configured baseline with one calibrated override,
-`huntWinRateDelta` 0.11 (see Current state). Ids stay `easy`/`normal`/`hard`;
+`huntWinRateDelta` 0.21 (see Current state). Ids stay `easy`/`normal`/`hard`;
 they are stable identifiers, not player-facing text - only the labels changed.
 There is no Iron Rail preset.
 
@@ -57,41 +57,42 @@ numeric and is measured by running the whole preset.
 
 ## Current state
 
-Final, 1000 runs, seed 1, with `TRAVEL_BASE_FUEL_COST` 3:
+Final, 1000 runs, seed 1, with `TRAVEL_BASE_FUEL_COST` 3 and
+`MAZE_BLAST_BASE_DMG` 3:
 
 | Cell | Median | wp20 | Cause split |
 | --- | --- | --- | --- |
-| Casual d0 | 19 | 49.1% | 652 stranded, 348 wreck |
-| Standard d1 | 19 | 49.7% | 776 stranded, 224 wreck |
-| Survival d2 | 20 | 50.0% | 571 stranded, 408 wreck, 21 stalled |
+| Casual d0 | 19 | 48.1% | 716 stranded, 284 wreck |
+| Standard d1 | 19 | 49.7% | 823 stranded, 177 wreck; 3 active encounter verbs (res_siphon 2.065, hunt_solitary 1.96, maze_blast 0.132/run) |
+| Survival d2 | 20 | 51.3% | 511 stranded, 437 wreck, 52 stalled |
 
-All matched cells are within one waypoint and 1.5 points of the target.
+All matched cells are within one waypoint and 1.9 points of the target.
 
 Preset values:
 
 - Casual: `startFuel` 13, `huntWinRateDelta` 0.19, `hubCostDelta` -1,
-  `sectorPoolCounts` 4/3/2.
-- Standard: `huntWinRateDelta` 0.11.
-- Survival: `startFuel` 5, `huntWinRateDelta` -0.19, `hullDamageDelta` 2,
-  `hubCostDelta` 2.
+  `burnerHullCostDelta` 1, `sectorPoolCounts` 4/3/2.
+- Standard: `huntWinRateDelta` 0.21.
+- Survival: `startFuel` 5, `huntWinRateDelta` -0.25, `hullDamageDelta` 2,
+  `hubCostDelta` 4.
 
-Base: `TRAVEL_BASE_FUEL_COST` 3. After the 2026-12-25 Burner overhaul
-replaced Desperate Measure, Standard measured 19 / 43.7% because the Burner
-kept the old plating numbers; one preset field, `huntWinRateDelta` 0.11
-(plain +0.11 lands 60% → 71%; 0.12 overshoots median 21), moved Standard to
-19 / 49.7% without touching Casual or Survival. Survival's `huntWinRateDelta`
-moved -0.2 → -0.19 (one field, Survival only) → 20 / 50.0%; no global
-config lever was needed. Tested config candidates (`START_FUEL` 11,
-`RES_SIPHON_FUEL` 6, `HUB_REST_FLUX_COST` 2) overshot wp20 or shifted other
-presets. Median is quantized at this boundary: Standard's histogram has
-wp19 228, wp20 0, wp21 36, so crossing 50% jumps median 19 → 21; exact
-20/50 for all three cells is not reachable without overshooting the others.
+Base: `TRAVEL_BASE_FUEL_COST` 3, `MAZE_BLAST_BASE_DMG` 3. After the
+2026-12-25 Burner overhaul replaced Desperate Measure, Standard measured
+19 / 43.7% with only two encounter verbs; `MAZE_BLAST_BASE_DMG` 6→3 enables
+`maze_blast` as a third Standard verb at 0.132/run, and one-field preset
+offsets keep all three cells near target: Standard's `huntWinRateDelta` 0.21
+lands 19 / 49.7%, Survival adds `huntWinRateDelta` -0.25, `hubCostDelta` 4 and
+`hullDamageDelta` 2 for 20 / 51.3%, and Casual adds `burnerHullCostDelta` 1
+for 19 / 48.1% with its existing `startFuel` 13, `huntWinRateDelta` 0.19,
+`hubCostDelta` -1 and 4/3/2 mix. All verified at 1000 runs, seed 1. Median is
+quantized at this boundary: crossing 50% jumps 19 → 21, so exact 20/50 for
+all three cells is not reachable without overshooting the others.
 
 Lever notes:
 
-- Burner plating cost dominates Survival: `burnerHullCostDelta` 1 vs 0 was
-  17/28.6% vs 26/73.2% at 500 runs. Survival keeps it at 0 and taxes start Fuel,
-  hunts and Hubs instead.
+- Burner plating cost is a strong Survival lever: Survival keeps
+  `burnerHullCostDelta` 0 and taxes start Fuel, hunts, Hull damage and Hubs
+  instead; Casual carries +1 Hull on Burner plating as its preset offset.
 - Hub cost, hull damage and start Fuel are not monotonic under the player
   model. Measure whole presets, not one-field guesses.
 

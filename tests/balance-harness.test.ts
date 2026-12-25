@@ -227,7 +227,8 @@ describe("balance harness", () => {
       }
       return waypoints.reduce((sum, value) => sum + value, 0) / waypoints.length;
     };
-    const scripted = run(new ScriptedPolicy({ hubServices: true }));
+    // The bare early line; the hub-services line is exercised by the competent floor test.
+    const scripted = run(new ScriptedPolicy());
     const normal = run(new LookaheadPolicy({ depth: 1 }));
     expect(normal).toBeGreaterThanOrEqual(scripted);
   });
