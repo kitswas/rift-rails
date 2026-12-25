@@ -11,7 +11,7 @@ import type { DifficultyId, DifficultyPreset, GameConfig, GameData } from "../..
 import { DIFFICULTY_IDS, isDifficultyId } from "../../src/game/types";
 import { BalanceDriver, flushPlugins } from "./harness";
 import type { LegalAction } from "./harness";
-import type { Policy } from "./policies";
+import type { BurnOrder, Policy } from "./policies";
 import {
   BAND_DEPTHS,
   CompetentPolicy,
@@ -57,6 +57,7 @@ interface Args {
   shop: boolean;
   /** Hull points kept in reserve after a matching action's worst case. */
   requestHullReserve?: number;
+  burnOrder: BurnOrder;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -69,6 +70,7 @@ function parseArgs(argv: string[]): Args {
     samples: 1,
     report: "summary",
     shop: true,
+    burnOrder: "plating",
   };
   const tokens = argv.filter((token) => token !== "--");
   const num = (raw: string, flag: string): number => {
@@ -106,7 +108,10 @@ function parseArgs(argv: string[]): Args {
     else if (key === "--yard") args.yard = value;
     else if (key === "--shop") args.shop = value !== "off";
     else if (key === "--request-hull-reserve") args.requestHullReserve = num(value, key);
-    else throw new Error(`unknown option: ${key}`);
+    else if (key === "--burn-order") {
+      if (value !== "plating" && value !== "parts") throw new Error(`unknown burn order: ${value}`);
+      args.burnOrder = value;
+    } else throw new Error(`unknown option: ${key}`);
   }
   return args;
 }
@@ -149,18 +154,24 @@ type ContentFactory = (
 function makePolicy(args: Args, seed: number): Policy {
   if (args.policy === "random") return new RandomPolicy(seed + 2);
   if (args.policy === "competent") {
-    return new CompetentPolicy({ shop: args.shop && args.yard === undefined });
+    return new CompetentPolicy({
+      shop: args.shop && args.yard === undefined,
+      burnOrder: args.burnOrder,
+    });
   }
-  if (args.policy === "scripted") return new ScriptedPolicy();
+  if (args.policy === "scripted") return new ScriptedPolicy({ burnOrder: args.burnOrder });
   if (args.policy === "request") {
     return new RequestAwarePolicy({
       depth: BAND_DEPTHS.normal ?? 1,
       samples: args.samples,
       hullReserve: args.requestHullReserve,
+      burnOrder: args.burnOrder,
     });
   }
   const depth = BAND_DEPTHS[args.policy];
-  if (depth !== undefined) return new LookaheadPolicy({ depth, samples: args.samples });
+  if (depth !== undefined) {
+    return new LookaheadPolicy({ depth, samples: args.samples, burnOrder: args.burnOrder });
+  }
   throw new Error(`unknown policy: ${args.policy}`);
 }
 
@@ -418,6 +429,10 @@ function reportLoop(results: RunResult[]): void {
   console.log(
     `  all encounter verbs: ${verbs.map(([label, count]) => `${label} ${count}`).join(", ") || "none"}`,
   );
+  const burnFeeds = (["plating", "module", "carriage"] as const)
+    .map((feed) => `burn:${feed} ${((totals[`burn:${feed}`] ?? 0) / n).toFixed(2)}`)
+    .join(" · ");
+  console.log(`  burner ${burnFeeds}`);
 }
 
 function reportRuns(label: string, results: RunResult[]): void {
@@ -598,7 +613,7 @@ async function main(): Promise<void> {
 
   console.log("Rift Rails balance report");
   console.log(
-    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"} · tiers ${args.engineTier ?? 0}/${args.weaponTier ?? 0} · yard ${args.yard ?? "none"}`,
+    `policy ${args.policy} · runs ${args.runs} · seed ${args.seed} · plugins ${args.plugins.join(",") || "none"} · difficulty ${args.difficulty ?? "normal"} · burn ${args.burnOrder} · tiers ${args.engineTier ?? 0}/${args.weaponTier ?? 0} · yard ${args.yard ?? "none"}`,
   );
 
   if (args.sweep) {

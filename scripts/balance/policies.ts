@@ -5,6 +5,7 @@
 // player plans before committing. Depth 0 is the myopic "easy" player, who only
 // values the action in front of them; higher depths model sharper players.
 import type { ActionId, GameConfig, YardItem } from "../../src/game/types";
+import type { BurnerFeedKind } from "../../src/game/burner";
 import { resolveForgeQuote, resolveTravelQuote } from "../../src/game/actionQuote";
 import { RequestDeck } from "../../src/game/requests";
 import type { BalanceDriver, LegalAction } from "./harness";
@@ -65,12 +66,24 @@ const NODE_ACTION_PREFERENCE: Record<string, ActionId[]> = {
   hub: ["hub_fuel", "hub_rest"],
 };
 
-/** Burner feed choice: Hull plating first, then any other offered part. */
-function pickBurn(actions: LegalAction[]): LegalAction | undefined {
-  return (
-    actions.find((action) => action.kind === "burn" && action.feed === "plating") ??
-    actions.find((action) => action.kind === "burn")
-  );
+/** Order in which the Burner prefers feeds: default plating first, or parts first. */
+export type BurnOrder = "plating" | "parts";
+
+const BURN_FEED_ORDER: Record<BurnOrder, readonly BurnerFeedKind[]> = {
+  plating: ["plating", "module", "carriage"],
+  parts: ["module", "carriage", "plating"],
+};
+
+/** Burner feed choice in the given order, falling back to any other offered part. */
+export function pickBurn(
+  actions: LegalAction[],
+  order: BurnOrder = "plating",
+): LegalAction | undefined {
+  for (const feed of BURN_FEED_ORDER[order]) {
+    const match = actions.find((action) => action.kind === "burn" && action.feed === feed);
+    if (match) return match;
+  }
+  return actions.find((action) => action.kind === "burn");
 }
 
 /** In the depot, always head for the exit: yard menus have no other terminal. */
@@ -87,6 +100,8 @@ function yardExit(actions: LegalAction[], driver: BalanceDriver): LegalAction | 
 export interface ScriptedOptions {
   /** Explore and use hub services. Off keeps hubs out of drift measurements. */
   hubServices?: boolean;
+  /** Burner feed preference; defaults to plating first. */
+  burnOrder?: BurnOrder;
 }
 
 /** Per-visit cap so service loops always end. */
@@ -99,9 +114,11 @@ const MAX_HUB_SERVICES = 2;
 export class ScriptedPolicy implements Policy {
   readonly name = "scripted";
   private readonly hubServices: boolean;
+  private readonly burnOrder: BurnOrder;
 
   constructor(options: ScriptedOptions = {}) {
     this.hubServices = options.hubServices ?? false;
+    this.burnOrder = options.burnOrder ?? "plating";
   }
 
   choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
@@ -129,7 +146,7 @@ export class ScriptedPolicy implements Policy {
     }
     // Short on fuel: feeding the Burner is the only refill, and it beats looping
     // through an empty depot.
-    const burn = pickBurn(actions);
+    const burn = pickBurn(actions, this.burnOrder);
     if (burn) return burn;
     if (menuActions[0]) return menuActions[0];
     if (jump) return jump;
@@ -158,18 +175,22 @@ const YARD_PRIORITY: Record<string, number> = {
  * repairs when Hull is low, and Forge upgrades when affordable. Still myopic
  * (one node at a time), so it is a floor for a thinking player, not a ceiling.
  */
-interface CompetentOptions {
+export interface CompetentOptions {
   /** Off during per-item A/B, so the tested item is not replaced at the first hub. */
   shop?: boolean;
+  /** Burner feed preference; defaults to plating first. */
+  burnOrder?: BurnOrder;
 }
 
 export class CompetentPolicy implements Policy {
   readonly name = "competent";
   private readonly shop: boolean;
+  private readonly burnOrder: BurnOrder;
   private lastForgeWaypoint = -1;
 
   constructor(options: CompetentOptions = {}) {
     this.shop = options.shop ?? true;
+    this.burnOrder = options.burnOrder ?? "plating";
   }
 
   choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
@@ -209,7 +230,7 @@ export class CompetentPolicy implements Policy {
     }
 
     const jump = actions.find((action) => action.kind === "jump");
-    const burn = pickBurn(actions);
+    const burn = pickBurn(actions, this.burnOrder);
     const explore = actions.find((action) => action.kind === "explore");
 
     if (phase === "MISSION_BOARD") {
@@ -500,6 +521,8 @@ export interface LookaheadOptions {
   depth: number;
   /** Paired trials per candidate action. */
   samples?: number;
+  /** Burner feed preference; defaults to plating first. */
+  burnOrder?: BurnOrder;
 }
 
 export interface ActionScore {
@@ -521,11 +544,14 @@ export class LookaheadPolicy implements Policy {
   readonly name: string;
   private readonly depth: number;
   private readonly samples: number;
-  private readonly base = new ScriptedPolicy({ hubServices: true });
+  private readonly burnOrder: BurnOrder;
+  private readonly base: ScriptedPolicy;
 
   constructor(options: LookaheadOptions) {
     this.depth = options.depth;
     this.samples = options.samples ?? 1;
+    this.burnOrder = options.burnOrder ?? "plating";
+    this.base = new ScriptedPolicy({ hubServices: true, burnOrder: this.burnOrder });
     this.name =
       BAND_NAMES[Math.min(options.depth, BAND_NAMES.length - 1)] ?? `depth${options.depth}`;
   }
@@ -542,7 +568,8 @@ export class LookaheadPolicy implements Policy {
       driver.registry.getNode(snap.dimId)?.isHub === true &&
       driver.servicesThisHub >= MAX_HUB_SERVICES
     ) {
-      const leave = actions.find((action) => action.kind === "jump") ?? pickBurn(actions);
+      const leave =
+        actions.find((action) => action.kind === "jump") ?? pickBurn(actions, this.burnOrder);
       if (leave) return leave;
     }
     if (actions.length === 1) return actions[0] as LegalAction;
@@ -583,7 +610,7 @@ export class LookaheadPolicy implements Policy {
     }
     // Short on fuel: feeding the Burner is the only refill, and it beats looping
     // through an empty depot.
-    const burn = pickBurn(actions);
+    const burn = pickBurn(actions, this.burnOrder);
     if (burn) return burn;
     const micro = bestMicroAction(driver);
     if (micro) return micro;
