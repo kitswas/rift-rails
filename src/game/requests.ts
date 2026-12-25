@@ -10,7 +10,7 @@
 // in that viable set whenever the set is non-empty. When viableActions is
 // explicitly provided and empty, arrive returns null (no disabled Brief).
 import type { ActionId, DifficultyId, NodeId, SaveState } from "./types";
-import { MAX_CHAPTER_STEPS, MAX_REQUEST_TAG_CHARS } from "./policy";
+import { MAX_CHAPTER_STEPS, MAX_REQUEST_ID_CHARS, MAX_REQUEST_TAG_CHARS } from "./policy";
 
 export type RequestStatus = "open" | "resolved";
 
@@ -121,6 +121,11 @@ export function traitGlyph(trait: string): string {
   return TRAIT_GLYPHS.get(trait) ?? TRAIT_GLYPH_FALLBACK;
 }
 
+/** True when the trait has its own glyph in the shipped table. */
+export function isKnownTrait(trait: string): boolean {
+  return TRAIT_GLYPHS.has(trait);
+}
+
 const NODE_PROBLEM_TAGS: ReadonlyMap<string, string> = new Map([
   ["hunt", "beasts"],
   ["res", "supply"],
@@ -141,6 +146,12 @@ export function isKnownRealmNode(nodeId: string): boolean {
 function boundedTag(value: string | null | undefined, fallback: string): string {
   return typeof value === "string" && value.length > 0
     ? value.slice(0, MAX_REQUEST_TAG_CHARS)
+    : fallback;
+}
+
+function boundedId(value: string | null | undefined, fallback: string): string {
+  return typeof value === "string" && value.length > 0
+    ? value.slice(0, MAX_REQUEST_ID_CHARS)
     : fallback;
 }
 
@@ -209,7 +220,7 @@ function arriveImpl(input: ArriveInput): ArriveResult | null {
   const pool = viable;
   const direct = pool.length <= 1;
 
-  let targetActionId = pool[0] ?? boundedTag(nodeId, "none");
+  let targetActionId = pool[0] ?? boundedId(nodeId, "none");
   if (!direct) {
     targetActionId = pool[pickIndex(pool.length, random?.())] ?? targetActionId;
   }
@@ -245,11 +256,11 @@ function arriveImpl(input: ArriveInput): ArriveResult | null {
   const step = Math.min(MAX_CHAPTER_STEPS, count(chapter?.step) + 1);
 
   const request: RealmRequest = {
-    nodeId: boundedTag(nodeId, "none"),
+    nodeId: boundedId(nodeId, "none"),
     problemTag,
     constraintTag: trait,
     trait,
-    targetActionId: boundedTag(targetActionId, ""),
+    targetActionId: boundedId(targetActionId, ""),
     direct,
     status: "open",
     step,
@@ -297,6 +308,37 @@ function closeChapterImpl(
   };
 }
 
+/**
+ * Revalidate an open request against a fresh viable action set (same bound as
+ * arrive) without advancing the chapter step: keep the target when it is still
+ * viable, swap to the first viable action otherwise, or return null when none
+ * remain so the Brief clears.
+ */
+function retargetImpl(
+  request: RealmRequest,
+  viableActions: readonly ActionId[],
+  getActionLabel?: (actionId: ActionId) => string | undefined,
+): RealmRequest | null {
+  const viable = viableActions.filter((id) => typeof id === "string" && id.length > 0);
+  if (viable.length === 0) return null;
+  const direct = viable.length <= 1;
+  if (viable.includes(request.targetActionId)) {
+    return direct === request.direct ? request : { ...request, direct };
+  }
+  const targetActionId = viable[0]!;
+  const trait = boundedTag(
+    ACTION_TRAITS.get(targetActionId) ?? getActionLabel?.(targetActionId),
+    boundedId(targetActionId, "none"),
+  );
+  return {
+    ...request,
+    targetActionId: boundedId(targetActionId, ""),
+    trait,
+    constraintTag: trait,
+    direct,
+  };
+}
+
 export interface RequestDeck {
   arrive(input: ArriveInput): ArriveResult | null;
   judge(request: RealmRequest | null | undefined, actionId: ActionId): Fit;
@@ -304,10 +346,16 @@ export interface RequestDeck {
     chapter: ChapterState | null | undefined,
     request: RealmRequest | null | undefined,
   ): ChapterSummary;
+  retarget(
+    request: RealmRequest,
+    viableActions: readonly ActionId[],
+    getActionLabel?: (actionId: ActionId) => string | undefined,
+  ): RealmRequest | null;
 }
 
 export const RequestDeck: RequestDeck = {
   arrive: arriveImpl,
   judge: judgeFit,
   closeChapter: closeChapterImpl,
+  retarget: retargetImpl,
 };

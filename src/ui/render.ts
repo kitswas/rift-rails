@@ -6,7 +6,7 @@ import type { ActionQuote } from "../game/actionQuote";
 import type { DeepReadonly, GameData, SaveState } from "../game/types";
 import { hullPercent } from "../game/voyage";
 import { MAX_LOG_ENTRIES } from "../game/policy";
-import { traitGlyph, traitLabel } from "../game/requests";
+import { isKnownTrait, traitGlyph, traitLabel } from "../game/requests";
 import type { JournalPage } from "../game/requests";
 import { renderShopEntry } from "./shopEntry";
 
@@ -173,15 +173,23 @@ export function createRender(content: RenderContent): RenderModule {
     if (ledger) {
       ledger.replaceChildren();
       const rows: Array<{ row: string; label: string; value: string }> = [
-        { row: "waypoint", label: "Waypoint", value: waypoint },
-        { row: "problem", label: "Problem", value: text.formatProblemTag(page.problemTag) },
+        { row: "waypoint", label: text.journalRowWaypoint, value: waypoint },
+        {
+          row: "problem",
+          label: text.journalRowProblem,
+          value: text.formatProblemTag(page.problemTag),
+        },
         {
           row: "steps",
-          label: "Steps resolved",
-          value: `${page.stepsResolved} of ${page.stepsTotal}`,
+          label: text.journalRowSteps,
+          value: text.formatJournalSteps(page.stepsResolved, page.stepsTotal),
         },
-        { row: "realm", label: "Realm", value: page.realm || text.noneState },
-        { row: "difficulty", label: "Difficulty", value: difficulty.label(page.difficulty) },
+        { row: "realm", label: text.journalRowRealm, value: page.realm || text.noneState },
+        {
+          row: "difficulty",
+          label: text.journalRowDifficulty,
+          value: difficulty.label(page.difficulty),
+        },
       ];
       for (const item of rows) {
         const wrap = document.createElement("div");
@@ -263,7 +271,16 @@ export function createRender(content: RenderContent): RenderModule {
     const problemLine = document.createElement("p");
     problemLine.className = "brief-problem";
     problemLine.textContent = text.formatBriefProblem(request.problemTag);
-    ask.append(clue, problemLine);
+    ask.append(clue);
+    // Base traits stay glyph-only; unknown plugin traits carry a readable name
+    // so two fallback glyphs never look identical.
+    if (!isKnownTrait(request.trait)) {
+      const name = document.createElement("span");
+      name.className = "trait-name";
+      name.textContent = traitLabel(request.trait);
+      ask.append(name);
+    }
+    ask.append(problemLine);
     main.append(title, kicker, ask);
     if (request.status === "resolved") {
       const resolved = document.createElement("p");

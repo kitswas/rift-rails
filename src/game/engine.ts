@@ -85,7 +85,7 @@ export interface EngineServiceDeps {
   sound?: SoundFXService;
   fx?: TransitionFXService;
   art?: DioramaPipelineService;
-  text?: TextStrings;
+  text: TextStrings;
   glossary?: Record<string, string>;
   transitions: Record<string, readonly Phase[]>;
   phases: GamePhaseNames;
@@ -105,7 +105,7 @@ export class EngineService {
   private readonly sound: SoundFXService | undefined;
   private readonly fx: TransitionFXService | undefined;
   private readonly art: DioramaPipelineService | undefined;
-  private readonly text: TextStrings | undefined;
+  private readonly text: TextStrings;
   private readonly glossary: Record<string, string> | undefined;
   private readonly transitions: Record<string, readonly Phase[]>;
   private readonly phases: GamePhaseNames;
@@ -308,16 +308,11 @@ export class EngineService {
     const offer = outcome.offer;
     const msg =
       offer.kind === "plating"
-        ? (this.text?.logBurnPlating(offer.fuel) ??
-          `BURNER: Scrapped Hull plating for ${offer.fuel} Fuel.`)
-        : (this.text?.logBurnPart(offer.itemName ?? "", offer.fuel) ??
-          `BURNER: Fed ${offer.itemName ?? ""} to the Burner for ${offer.fuel} Fuel.`);
+        ? this.text.logBurnPlating(offer.fuel)
+        : this.text.logBurnPart(offer.itemName ?? "", offer.fuel);
     this.log(msg, this.logClasses.logDamage);
     for (const removed of outcome.removedModules) {
-      this.log(
-        this.text?.logYardRemoved(removed) ?? `Removed: ${removed}.`,
-        this.logClasses.logDamage,
-      );
+      this.log(this.text.logYardRemoved(removed), this.logClasses.logDamage);
     }
     this.updateUI();
     this.evaluateSurvival();

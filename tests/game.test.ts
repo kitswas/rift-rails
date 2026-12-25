@@ -6,6 +6,7 @@ import { contentRegistry } from "./helpers/contentRegistry";
 import { Voyage } from "../src/game/voyage";
 import type { VoyageHooks } from "../src/game/voyage";
 import type { MissionDefinition } from "../src/game/types";
+import { RequestDeck } from "../src/game/requests";
 import type { ChapterSummary, JournalPage } from "../src/game/requests";
 import { MAX_JOURNAL_PAGES } from "../src/game/policy";
 
@@ -983,6 +984,111 @@ describe("voyage Realm Request integration", () => {
     v2.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
     expect(v2.state.realmRequest?.trait).toBe("Salvage Melt");
     expect(v2.state.realmRequest?.targetActionId).toBe("test-plugin:salvage");
+  });
+
+  it("keeps long namespaced plugin node/action ids through arrival, judge and save roundtrip", () => {
+    const pluginId = "long-plugin-".repeat(6).slice(0, 64);
+    const nodeId = `${pluginId}:${"n".repeat(64)}`;
+    const actionId = `${pluginId}:${"a".repeat(64)}`;
+    expect(nodeId.length).toBeGreaterThan(128);
+    expect(actionId.length).toBeGreaterThan(128);
+    const { registry, voyage } = makeVoyage();
+    const action = {
+      label: "Long Salvage",
+      requires: {},
+      consumes: [{ res: "energy" as const, amount: () => 1 }],
+      produces: [{ res: "flux" as const, amount: () => 2 }],
+      logSuccess: "ok",
+    };
+    registry.registerAction(actionId, action);
+    registry.registerNode(nodeId, {
+      id: nodeId,
+      label: "Long Yard",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: [actionId],
+    });
+    voyage.completeJump(nodeId, "Long Yard");
+    expect(voyage.state.realmRequest).toMatchObject({
+      nodeId,
+      targetActionId: actionId,
+      trait: "Long Salvage",
+    });
+    expect(voyage.getQuote(actionId).fit).toEqual({ kind: "match" });
+
+    const saved = voyage.serialize();
+    const { registry: reg2, voyage: v2 } = makeVoyage();
+    reg2.registerAction(actionId, action);
+    reg2.registerNode(nodeId, {
+      id: nodeId,
+      label: "Long Yard",
+      desc: "",
+      exploreCost: 1,
+      isHub: false,
+      actions: [actionId],
+    });
+    v2.loadState(JSON.parse(JSON.stringify(saved)) as typeof saved);
+    expect(v2.state.realmRequest).toMatchObject({
+      nodeId,
+      targetActionId: actionId,
+      trait: "Long Salvage",
+    });
+  });
+
+  it("replaces a pre-Survey request target when a Burner feed removes its Map", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.hull = 10;
+    voyage.state.energy = 5;
+    voyage.state.fuel = 0;
+    voyage.state.modules = ["Dimensional Map"];
+    voyage.completeJump("maze", "Ruins");
+    voyage.setPhase("IDLE");
+    const request = voyage.state.realmRequest;
+    if (!request) throw new Error("expected arrival request");
+    voyage.state.realmRequest = {
+      ...request,
+      targetActionId: "maze_map_fuel",
+      trait: "core",
+      constraintTag: "core",
+      direct: false,
+    };
+    const stepBefore = voyage.state.chapter?.step;
+    const fed = voyage.feedBurner("module", "Dimensional Map");
+    expect(fed?.status).toBe("ready");
+    expect(voyage.state.realmRequest).toMatchObject({
+      nodeId: "maze",
+      targetActionId: "maze_blast",
+      trait: "force",
+      constraintTag: "force",
+      direct: true,
+      step: request.step,
+    });
+    expect(voyage.state.chapter?.step).toBe(stepBefore);
+    expect(RequestDeck.judge(voyage.state.realmRequest, "maze_blast")).toEqual({ kind: "match" });
+  });
+
+  it("clears a Map-only pre-Survey request when the Burner removes its last viable action", () => {
+    const { voyage } = makeVoyage();
+    voyage.state.hull = 1;
+    voyage.state.energy = 5;
+    voyage.state.fuel = 0;
+    voyage.state.modules = ["Dimensional Map"];
+    voyage.completeJump("maze", "Ruins");
+    voyage.setPhase("IDLE");
+    const request = voyage.state.realmRequest;
+    if (!request) throw new Error("expected arrival request");
+    voyage.state.realmRequest = {
+      ...request,
+      targetActionId: "maze_map_flux",
+      trait: "artifact",
+      constraintTag: "artifact",
+    };
+    const chapterBefore = structuredClone(voyage.state.chapter);
+    const fed = voyage.feedBurner("module", "Dimensional Map");
+    expect(fed?.status).toBe("ready");
+    expect(voyage.state.realmRequest).toBeNull();
+    expect(voyage.state.chapter).toEqual(chapterBefore);
   });
 
   it("keeps the arrival request target viable after the node's other actions", () => {

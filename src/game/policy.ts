@@ -99,8 +99,11 @@ export const MAX_STORY_KEYS = 32;
 /** Longest choice trace kept per storyline; 16 matches the node cap so a valid route fits. */
 export const MAX_STORY_TRACE = 16;
 
-/** Longest tag/key string stored on a Realm Request or Chapter; 64 covers action ids and trait keys. */
+/** Longest free-text tag/key string stored on a Realm Request or Chapter; 64 covers trait keys and templates. */
 export const MAX_REQUEST_TAG_CHARS = 64;
+
+/** Longest node/action id stored on a Realm Request; namespaced plugin ids can exceed 128 chars. */
+export const MAX_REQUEST_ID_CHARS = 256;
 
 /** Most steps a Chapter may count; 1000 bounds a corrupt counter far beyond any Hub-to-Hub leg. */
 export const MAX_CHAPTER_STEPS = 1000;

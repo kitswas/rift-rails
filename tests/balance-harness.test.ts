@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildGameData } from "../src/game/data";
 import { BalanceDriver } from "../scripts/balance/harness";
+import type { LegalAction } from "../scripts/balance/harness";
 import type { Policy } from "../scripts/balance/policies";
 import {
   CompetentPolicy,
@@ -348,5 +349,54 @@ describe("balance harness", () => {
     const expected = fallback.choose(driver.legalActions(), driver);
     const actual = policy.choose(driver.legalActions(), driver);
     expect(actual).toEqual(expected);
+  });
+
+  it("request-aware policy hides a hull-rejected match from the fallback policy", () => {
+    const driver = new BalanceDriver({ content: CONTENT, seed: 1, initialEngineTier: 1 });
+    driver.apply({ kind: "jump" });
+    driver.apply({ kind: "explore" });
+    expect(driver.phase()).toBe("ENCOUNTER");
+    driver.voyage.state.realmRequest = {
+      nodeId: "res",
+      problemTag: "supply",
+      constraintTag: "iron",
+      trait: "iron",
+      targetActionId: "res_drill",
+      direct: false,
+      status: "open",
+      step: 1,
+      actorKey: null,
+      targetKey: null,
+      templateKey: null,
+    };
+    driver.voyage.state.hull = 9;
+    const actions = driver.legalActions();
+    const policy = new RequestAwarePolicy({ depth: 1 });
+    const inner = (
+      policy as unknown as {
+        inner: { choose: (a: LegalAction[], d: BalanceDriver) => LegalAction };
+      }
+    ).inner;
+    const seen: LegalAction[][] = [];
+    const original = inner.choose.bind(inner);
+    inner.choose = (list, d) => {
+      seen.push(list);
+      return original(list, d);
+    };
+    const chosen = policy.choose(actions, driver);
+    const remaining = actions.filter(
+      (action) => !(action.kind === "menu" && driver.menu[action.index]?.actId === "res_drill"),
+    );
+    expect(remaining.length).toBeGreaterThan(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toEqual(remaining);
+    expect(
+      seen[0]?.some(
+        (action) => action.kind === "menu" && driver.menu[action.index]?.actId === "res_drill",
+      ),
+    ).toBe(false);
+    const chooseId = (action: LegalAction): string | undefined =>
+      action.kind === "menu" ? driver.menu[action.index]?.actId : undefined;
+    expect(chooseId(chosen)).not.toBe("res_drill");
   });
 });

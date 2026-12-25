@@ -440,6 +440,12 @@ export interface TextStrings {
   formatChapterPremise: (realm: string, waypoint: string) => string;
   chapterCloseResolved: string;
   chapterCloseUnresolved: string;
+  journalRowWaypoint: string;
+  journalRowProblem: string;
+  journalRowSteps: string;
+  journalRowRealm: string;
+  journalRowDifficulty: string;
+  formatJournalSteps: (resolved: number, total: number) => string;
 }
 
 /** Canonical phase names. Every consumer reads this record; none re-defaults it. */

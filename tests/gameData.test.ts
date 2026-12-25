@@ -111,6 +111,16 @@ describe("buildGameData", () => {
     expect(text.formatBriefProblem("__proto__")).toBe("A local request waits for an answer.");
   });
 
+  it("sources journal ledger row copy from the text strings", () => {
+    const text = TEST_CONTENT.text;
+    expect(text.journalRowWaypoint).toBe("Waypoint");
+    expect(text.journalRowProblem).toBe("Problem");
+    expect(text.journalRowSteps).toBe("Steps resolved");
+    expect(text.journalRowRealm).toBe("Realm");
+    expect(text.journalRowDifficulty).toBe("Difficulty");
+    expect(text.formatJournalSteps(2, 5)).toBe("2 of 5");
+  });
+
   it("seeds a Registry from content", () => {
     const registry = Registry.from(TEST_CONTENT);
     expect(registry.getAction("hunt_solitary")).toBe(TEST_CONTENT.actions.hunt_solitary);

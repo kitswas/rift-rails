@@ -10,6 +10,7 @@ import {
   MAX_JOURNAL_PAGES,
   MAX_PLUGIN_FIELD_BYTES,
   MAX_PLUGIN_STATE_KEYS,
+  MAX_REQUEST_ID_CHARS,
   MAX_REQUEST_TAG_CHARS,
   MAX_STORY_KEYS,
   MAX_STORY_TRACE,
@@ -103,6 +104,10 @@ function isNonEmptyTag(v: unknown): v is string {
   return isTag(v) && v.length > 0;
 }
 
+function isNonEmptyId(v: unknown): v is string {
+  return typeof v === "string" && v.length > 0 && v.length <= MAX_REQUEST_ID_CHARS;
+}
+
 function isNullableKey(v: unknown): boolean {
   return v === null || isNonEmptyTag(v);
 }
@@ -121,9 +126,9 @@ function isKnownActionOrPlugin(id: string): boolean {
 
 function isRealmRequest(v: unknown): v is RealmRequest {
   if (!isRecord(v)) return false;
-  if (!isNonEmptyTag(v["nodeId"]) || !isKnownRequestNode(v["nodeId"])) return false;
+  if (!isNonEmptyId(v["nodeId"]) || !isKnownRequestNode(v["nodeId"])) return false;
   if (!isNonEmptyTag(v["problemTag"]) || !isNonEmptyTag(v["constraintTag"])) return false;
-  if (!isNonEmptyTag(v["trait"]) || !isNonEmptyTag(v["targetActionId"])) return false;
+  if (!isNonEmptyTag(v["trait"]) || !isNonEmptyId(v["targetActionId"])) return false;
   if (!isKnownActionOrPlugin(v["targetActionId"])) return false;
   // Base actions keep a fixed mechanical trait. Plugin/unknown actions carry a
   // readable label (or the action id), bounded but not constrained to the id.

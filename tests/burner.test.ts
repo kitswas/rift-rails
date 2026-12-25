@@ -345,6 +345,32 @@ describe("Voyage.feedBurner phase and tutorial gates", () => {
     expect(voyage.feedBurner("carriage", BASE_CARRIAGE_NAME)).toBeNull();
     expect(voyage.state.fuel).toBe(0);
   });
+
+  it("treats Burner offers as survival only where they can be fed", () => {
+    // Offers exist (plating: Hull 10 > cost 2) but the tutorial refuses feeds.
+    const tutorial = makeVoyage();
+    tutorial.state.hull = 10;
+    tutorial.state.fuel = 0;
+    tutorial.state.energy = 0;
+    tutorial.state.phase = "IDLE";
+    tutorial.state.tutorialInProgress = true;
+    expect(tutorial.getBurnerOffers().length).toBeGreaterThan(0);
+    expect(tutorial.canSurvive()).toBe(false);
+    expect(tutorial.evaluateSurvival()).toBe("STRANDED");
+
+    // Non-tutorial IDLE with the same offers survives by feeding the Burner.
+    const idle = makeVoyage();
+    idle.state.hull = 10;
+    idle.state.fuel = 0;
+    idle.state.energy = 0;
+    idle.state.phase = "IDLE";
+    expect(idle.canSurvive()).toBe(true);
+    expect(idle.evaluateSurvival()).toBeNull();
+
+    // ENCOUNTER (where YARD/MISSION_BOARD exits land) also counts the offers.
+    idle.state.phase = "ENCOUNTER";
+    expect(idle.canSurvive()).toBe(true);
+  });
 });
 
 describe("isBurnerFeedKind", () => {

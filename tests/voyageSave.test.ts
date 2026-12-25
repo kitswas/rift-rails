@@ -2,7 +2,12 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TEST_CONTENT } from "./helpers/content";
 import { MAX_PERSISTED_RESOURCE } from "../src/game/resources";
-import { MAX_CHAPTER_STEPS, MAX_JOURNAL_PAGES, MAX_REQUEST_TAG_CHARS } from "../src/game/policy";
+import {
+  MAX_CHAPTER_STEPS,
+  MAX_JOURNAL_PAGES,
+  MAX_REQUEST_ID_CHARS,
+  MAX_REQUEST_TAG_CHARS,
+} from "../src/game/policy";
 import type { SaveState, SerializedVoyage } from "../src/game/types";
 import type { ChapterState, JournalPage, RealmRequest } from "../src/game/requests";
 import { DIFFICULTY_IDS } from "../src/game/types";
@@ -881,6 +886,37 @@ describe("voyage save Realm Request and Chapter codecs", () => {
     expect(restored.chapter).toEqual(validChapter);
   });
 
+  it("keeps long namespaced plugin ids while free-text tags stay capped at 64", () => {
+    const nodeId = `${"p".repeat(64)}:${"n".repeat(64)}`;
+    const actionId = `${"p".repeat(64)}:${"a".repeat(64)}`;
+    expect(nodeId.length).toBeGreaterThan(MAX_REQUEST_TAG_CHARS);
+    expect(actionId.length).toBeGreaterThan(MAX_REQUEST_TAG_CHARS);
+    const request: RealmRequest = {
+      ...validRequest,
+      nodeId,
+      targetActionId: actionId,
+      trait: "Long Salvage",
+      constraintTag: "Long Salvage",
+    };
+    expect(validateVoyageSave(payloadWith({ realmRequest: request }))).toBe(true);
+    const ctx = makeContext({
+      hasNode: (id) => id === nodeId,
+      hasAction: (id) => id === actionId,
+    });
+    const restored = restoreVoyageSave({ realmRequest: request } as SerializedVoyage, ctx);
+    expect(restored.realmRequest).toEqual(request);
+    // Free-text tags still obey the 64-char limit.
+    for (const field of ["problemTag", "constraintTag", "trait"] as const) {
+      const over = { ...request, [field]: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) };
+      expect(validateVoyageSave(payloadWith({ realmRequest: over }))).toBe(false);
+    }
+    const longNode = {
+      ...request,
+      nodeId: `${"p".repeat(64)}:${"n".repeat(MAX_REQUEST_ID_CHARS)}`,
+    };
+    expect(validateVoyageSave(payloadWith({ realmRequest: longNode }))).toBe(false);
+  });
+
   it("restores missing or explicit null fields to null", () => {
     const missing = restoreVoyageSave({} as SerializedVoyage, makeContext());
     expect(missing.realmRequest).toBeNull();
@@ -917,7 +953,7 @@ describe("voyage save Realm Request and Chapter codecs", () => {
       [],
       "request",
       { ...validRequest, nodeId: "" },
-      { ...validRequest, nodeId: "x".repeat(MAX_REQUEST_TAG_CHARS + 1) },
+      { ...validRequest, nodeId: "x".repeat(MAX_REQUEST_ID_CHARS + 1) },
       { ...validRequest, nodeId: "missing" },
       { ...validRequest, nodeId: "__proto__" },
       { ...validRequest, nodeId: "constructor" },

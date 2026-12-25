@@ -476,6 +476,23 @@ function openJournal(pages: JournalPage[], index: number): void {
   btn("btn-new-voyage")?.focus();
 }
 
+function flushPendingStoryEvents(): void {
+  // Storyline events wait until every queued chapter summary is dismissed so
+  // they observe the final journal state in order.
+  if (chapterSummaryOpen || pendingChapterSummary) return;
+  for (const { event, payload } of pendingStoryEvents.splice(0)) {
+    storylineService?.handleEvent(event, payload);
+  }
+}
+
+function openPendingChapterSummary(): void {
+  const pending = pendingChapterSummary;
+  if (!pending) return;
+  const phase = voyage.getPhase();
+  if (phase !== content.phases.idle && phase !== content.phases.encounter) return;
+  openChapterSummary(pending.summary, pending.page);
+}
+
 function closeChapterSummary(): void {
   if (!chapterSummaryOpen) return;
   chapterSummaryOpen = false;
@@ -488,10 +505,11 @@ function closeChapterSummary(): void {
   }
   el("game-container")?.removeAttribute("inert");
   syncJournalButton();
-  chapterFocusTarget()?.focus();
-  for (const { event, payload } of pendingStoryEvents.splice(0)) {
-    storylineService?.handleEvent(event, payload);
-  }
+  // A summary that arrived while this journal was open (e.g. manually opened
+  // during a jump to the Hub) reopens now that the previous dialog closed.
+  openPendingChapterSummary();
+  if (!chapterSummaryOpen) chapterFocusTarget()?.focus();
+  flushPendingStoryEvents();
 }
 
 function navigateJournal(delta: -1 | 1): void {
@@ -511,7 +529,6 @@ function navigateJournal(delta: -1 | 1): void {
 }
 
 function openChapterSummary(summary: ChapterSummary, page?: JournalPage): void {
-  if (chapterSummaryOpen) return;
   const phase = voyage.getPhase();
   if (phase === content.phases.dead || phase === content.phases.stranded) {
     pendingChapterSummary = null;
@@ -528,6 +545,13 @@ function openChapterSummary(summary: ChapterSummary, page?: JournalPage): void {
     pendingChapterSummary = { summary, page };
     return;
   }
+  if (chapterSummaryOpen) {
+    // Keep the newest arrival queued instead of dropping it; closeChapterSummary
+    // reopens it once the current journal dialog closes.
+    pendingChapterSummary = { summary, page };
+    return;
+  }
+  pendingChapterSummary = null;
   const stored = snap.journal ?? [];
   let pages = stored;
   if (page) {
@@ -626,7 +650,7 @@ for (const event of [
 ] as StoryEvent[]) {
   bus.on(event, (payload) => {
     const handle = (): void => {
-      if (chapterSummaryOpen) {
+      if (chapterSummaryOpen || pendingChapterSummary) {
         pendingStoryEvents.push({ event, payload });
         return;
       }
@@ -1262,9 +1286,7 @@ engine.attachHooks(phaseMachine.hooks);
       bus.emit(`onEnter:${phase}`, { phase });
     }
     if (phase === content.phases.idle && pendingChapterSummary) {
-      const pending = pendingChapterSummary;
-      pendingChapterSummary = null;
-      openChapterSummary(pending.summary, pending.page);
+      openPendingChapterSummary();
     }
   };
   voyage.hooks.onSound = (kind) => {
