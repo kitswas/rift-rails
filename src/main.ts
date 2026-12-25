@@ -470,9 +470,11 @@ function openJournal(pages: JournalPage[], index: number): void {
   journalIndex = pages.length === 0 ? -1 : Math.max(0, Math.min(pages.length - 1, index));
   chapterSummaryOpen = true;
   renderJournalPage("enter");
-  dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
-  btn("journal-continue")?.focus();
+  // Keep the opening view on the chapter page even when the mobile footer sits
+  // below the viewport; Continue stays the focused control without scrolling.
+  btn("journal-continue")?.focus({ preventScroll: true });
+  dialog.scrollTop = 0;
 }
 
 function flushPendingStoryEvents(): void {

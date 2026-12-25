@@ -223,7 +223,28 @@ async function expectFullText(
   expect(info.boxBottom).toBeLessThanOrEqual(info.stageBottom + 1);
 }
 
-async function expectContinueInView(page: Page): Promise<void> {
+async function expectContinueInView(
+  page: Page,
+  expectedPosition: "sticky" | "static" = "sticky",
+): Promise<void> {
+  // The footer must never sit on top of the closing note before any scroll.
+  const layout = await page.evaluate(() => {
+    const close = document.getElementById("chapter-close")!.getBoundingClientRect();
+    const footer = document.querySelector<HTMLElement>("#journal-dialog .wreck-footer")!;
+    const footerRect = footer.getBoundingClientRect();
+    return {
+      closeBottom: close.bottom,
+      footerTop: footerRect.top,
+      footerPosition: getComputedStyle(footer).position,
+    };
+  });
+  expect(layout.footerPosition).toBe(expectedPosition);
+  expect(layout.closeBottom).toBeLessThanOrEqual(layout.footerTop + 1);
+  if (expectedPosition === "static") {
+    await page.locator("#journal-dialog").evaluate((node) => {
+      (node as HTMLDialogElement).scrollTop = node.scrollHeight;
+    });
+  }
   const info = await page.locator("#journal-continue").evaluate((node) => {
     const el = node as HTMLButtonElement;
     const rect = el.getBoundingClientRect();
@@ -242,7 +263,7 @@ async function expectContinueInView(page: Page): Promise<void> {
   expect(info.height).toBeGreaterThan(20);
   expect(info.top).toBeGreaterThanOrEqual(0);
   expect(info.bottom).toBeLessThanOrEqual(info.viewportH - 8);
-  expect(info.parentPosition).toBe("sticky");
+  expect(info.parentPosition).toBe(expectedPosition);
 }
 
 test.describe("Realm Request Brief", () => {
@@ -715,7 +736,7 @@ test.describe("Voyage Journal", () => {
     ).toBe(1);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
-    await expectContinueInView(page);
+    await expectContinueInView(page, "static");
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-mid.png" });
@@ -733,7 +754,7 @@ test.describe("Voyage Journal", () => {
     ).toBe(1);
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
-    await expectContinueInView(page);
+    await expectContinueInView(page, "static");
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
     const stacked = await page.evaluate(() => {
@@ -786,7 +807,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-page")).toBeVisible();
     await expectFullText(page, "#journal-cause", CHAPTER_PREMISE);
     await expectFullText(page, "#chapter-close", CLOSE_UNRESOLVED);
-    await expectContinueInView(page);
+    await expectContinueInView(page, "static");
     await expectNoHorizontalOverflow(page);
     await settleJournalAnimation(page);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-short.png" });
@@ -1011,6 +1032,75 @@ test.describe("Voyage Journal", () => {
     expect(nextLeaf.holdText).toContain("Waypoint 5");
     await expect(page.locator("#journal-next")).toBeDisabled();
     await settleJournalAnimation(page);
+
+    // Mobile stacked flip: hinge is the horizontal spine between the pages.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileLayout = async () =>
+      page.locator("#journal-dialog .scrapbook-leaf").evaluate((node) => {
+        const panel = document.getElementById("journal-panel")!;
+        const left = document.getElementById("journal-page-left")!;
+        const right = document.getElementById("journal-page-right")!;
+        const hold = node.parentElement?.querySelector<HTMLElement>(".scrapbook-hold");
+        const pr = panel.getBoundingClientRect();
+        const rel = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return {
+            left: r.left - pr.left - panel.clientLeft,
+            top: r.top - pr.top - panel.clientTop,
+            width: r.width,
+            height: r.height,
+          };
+        };
+        const overlay = (el: HTMLElement) => ({
+          left: parseFloat(el.style.left),
+          top: parseFloat(el.style.top),
+          width: parseFloat(el.style.width),
+          height: parseFloat(el.style.height),
+        });
+        const style = getComputedStyle(node);
+        const [originX, originY] = style.transformOrigin.split(" ").map(parseFloat);
+        return {
+          animation: style.animationName,
+          leaf: overlay(node as HTMLElement),
+          hold: hold ? overlay(hold) : null,
+          left: rel(left),
+          right: rel(right),
+          originX,
+          originY,
+          width: (node as HTMLElement).offsetWidth,
+          height: (node as HTMLElement).offsetHeight,
+        };
+      });
+
+    await page.locator("#journal-prev").click();
+    await expect(page.locator("#journal-page")).toHaveText("Page 1 of 2");
+    const expectBoxClose = (
+      actual: { left: number; top: number; width: number; height: number },
+      expected: { left: number; top: number; width: number; height: number },
+    ): void => {
+      expect(actual.left).toBeCloseTo(expected.left, 1);
+      expect(actual.top).toBeCloseTo(expected.top, 1);
+      expect(actual.width).toBeCloseTo(expected.width, 1);
+      expect(actual.height).toBeCloseTo(expected.height, 1);
+    };
+    const mobilePrev = await mobileLayout();
+    expect(mobilePrev.animation).toBe("scrapbook-turn-prev-stack");
+    expectBoxClose(mobilePrev.leaf, mobilePrev.left);
+    expectBoxClose(mobilePrev.hold!, mobilePrev.right);
+    expect(mobilePrev.originX).toBeCloseTo(mobilePrev.width / 2, 0);
+    expect(mobilePrev.originY).toBeCloseTo(mobilePrev.height, 0);
+    await settleJournalAnimation(page);
+
+    await page.locator("#journal-next").click();
+    await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
+    const mobileNext = await mobileLayout();
+    expect(mobileNext.animation).toBe("scrapbook-turn-next-stack");
+    expectBoxClose(mobileNext.leaf, mobileNext.right);
+    expectBoxClose(mobileNext.hold!, mobileNext.left);
+    expect(mobileNext.originX).toBeCloseTo(mobileNext.width / 2, 0);
+    expect(mobileNext.originY).toBeCloseTo(0, 0);
+    await settleJournalAnimation(page);
+    await page.setViewportSize({ width: 1200, height: 800 });
 
     const tabStops: Array<{ id: string; inDialog: boolean; inBackground: boolean }> = [];
     for (let i = 0; i < 4; i++) {

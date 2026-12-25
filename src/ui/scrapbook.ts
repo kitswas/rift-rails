@@ -105,6 +105,18 @@ export function createScrapbook(
     );
   }
 
+  /** Pin an overlay to one live page's exact box (stacked mobile hinge math). */
+  function positionOverlay(overlay: HTMLElement, page: HTMLElement): void {
+    const panel = root.getBoundingClientRect();
+    const rect = page.getBoundingClientRect();
+    overlay.style.left = `${rect.left - panel.left - root.clientLeft}px`;
+    overlay.style.top = `${rect.top - panel.top - root.clientTop}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+    overlay.style.right = "auto";
+    overlay.style.bottom = "auto";
+  }
+
   /** Clone one live page for the turning leaf, safely inert and id-free. */
   function cloneLeafPage(page: HTMLElement): HTMLElement {
     const clone = page.cloneNode(true) as HTMLElement;
@@ -160,40 +172,33 @@ export function createScrapbook(
     front.className = "scrapbook-leaf-face scrapbook-leaf-face--front";
     const back = document.createElement("div");
     back.className = "scrapbook-leaf-face scrapbook-leaf-face--back";
-    if (stackedLayout()) {
-      // Stacked mobile album: flip the whole vertical spread from the top edge.
-      const frontSpread = document.createElement("div");
-      frontSpread.className = "scrapbook-leaf-spread";
-      frontSpread.append(oldLeft, oldRight);
-      const backSpread = document.createElement("div");
-      backSpread.className = "scrapbook-leaf-spread";
-      backSpread.append(cloneLeafPage(newLeft), cloneLeafPage(newRight));
-      front.append(frontSpread);
-      back.append(backSpread);
-      leaf.append(front, back);
-      root.append(leaf);
+    // The stationary half keeps the old spread visible until the turning leaf
+    // covers it; only then may the incoming base page show through.
+    const hold = document.createElement("div");
+    hold.setAttribute("aria-hidden", "true");
+    if (direction === "next") {
+      // Right page (front R) flips over the spine to become the next left page (back L).
+      hold.className = "scrapbook-hold scrapbook-hold--left";
+      hold.append(oldLeft);
+      front.append(oldRight);
+      back.append(cloneLeafPage(newLeft));
     } else {
-      // The stationary half keeps the old spread visible until the turning leaf
-      // covers it; only then may the incoming base page show through.
-      const hold = document.createElement("div");
-      hold.setAttribute("aria-hidden", "true");
-      if (direction === "next") {
-        // Right page (front R) flips over the spine to become the next left page (back L).
-        hold.className = "scrapbook-hold scrapbook-hold--left";
-        hold.append(oldLeft);
-        front.append(oldRight);
-        back.append(cloneLeafPage(newLeft));
-      } else {
-        // Left page (front L) flips back across the spine to become the prior right page (back R).
-        hold.className = "scrapbook-hold scrapbook-hold--right";
-        hold.append(oldRight);
-        front.append(oldLeft);
-        back.append(cloneLeafPage(newRight));
-      }
-      leaf.append(front, back);
-      root.append(hold, leaf);
-      currentHold = hold;
+      // Left page (front L) flips back across the spine to become the prior right page (back R).
+      hold.className = "scrapbook-hold scrapbook-hold--right";
+      hold.append(oldRight);
+      front.append(oldLeft);
+      back.append(cloneLeafPage(newRight));
     }
+    leaf.append(front, back);
+    if (stackedLayout() && leftPage && rightPage) {
+      // Mobile stacks left over right; the hinge is the horizontal spine between
+      // them. Next turns the bottom/right page upward; previous turns the
+      // top/left page downward.
+      positionOverlay(leaf, direction === "next" ? rightPage : leftPage);
+      positionOverlay(hold, direction === "next" ? leftPage : rightPage);
+    }
+    root.append(hold, leaf);
+    currentHold = hold;
     currentLeaf = leaf;
     leaf.addEventListener("animationend", (event) => {
       if (event.target === leaf) removeLeaf(leaf);

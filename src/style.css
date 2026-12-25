@@ -2639,23 +2639,6 @@ h2 {
   box-shadow: none;
 }
 
-.scrapbook-leaf-spread {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.scrapbook-leaf-spread .scrapbook-page--clone {
-  position: relative;
-  inset: auto;
-  flex: 0 0 auto;
-  width: 100%;
-  height: auto;
-  box-shadow: none;
-}
-
 @media (max-width: 760px) {
   #journal-dialog {
     --book-cover: 10px;
@@ -2716,6 +2699,12 @@ h2 {
     height: 19px;
   }
 
+  #journal-dialog .wreck-footer {
+    position: static;
+    border-radius: 0 0 6px 6px;
+    background: var(--panel-bg);
+  }
+
   .scrapbook-leaf {
     --leaf-face-front-radius: 6px;
     --leaf-face-back-radius: 6px;
@@ -2733,12 +2722,11 @@ h2 {
       transparent 84%,
       rgb(0 0 0 / 12%) 100%
     );
-    top: var(--book-cover);
-    right: var(--book-cover);
-    bottom: var(--book-cover);
-    left: var(--book-cover);
-    width: auto;
     transform-origin: center top;
+  }
+
+  .scrapbook-leaf--prev {
+    transform-origin: center bottom;
   }
 
   .scrapbook-leaf-face--back {
@@ -2746,7 +2734,7 @@ h2 {
   }
 
   .scrapbook-hold {
-    display: none;
+    display: block;
   }
 
   .scrapbook-photo {
@@ -2792,7 +2780,7 @@ h2 {
   }
 
   to {
-    transform: rotateX(-180deg);
+    transform: rotateX(180deg);
   }
 }
 
@@ -2802,7 +2790,7 @@ h2 {
   }
 
   to {
-    transform: rotateX(180deg);
+    transform: rotateX(-180deg);
   }
 }
 
