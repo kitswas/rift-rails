@@ -8,9 +8,10 @@ Three presets, chosen on the Departure Manifest and stored per Voyage.
 | Standard | `normal` | Baseline roguelike balance |
 | Survival | `hard` | High-pressure |
 
-Standard carries no overrides: it is the game exactly as configured. Ids stay
-`easy`/`normal`/`hard`; they are stable identifiers, not player-facing text -
-only the labels changed. There is no Iron Rail preset.
+Standard is the configured baseline with one calibrated override,
+`huntWinRateDelta` 0.11 (see Current state). Ids stay `easy`/`normal`/`hard`;
+they are stable identifiers, not player-facing text - only the labels changed.
+There is no Iron Rail preset.
 
 ## Model B levers
 
@@ -61,8 +62,8 @@ Final, 1000 runs, seed 1, with `TRAVEL_BASE_FUEL_COST` 3:
 | Cell | Median | wp20 | Cause split |
 | --- | --- | --- | --- |
 | Casual d0 | 19 | 49.1% | 652 stranded, 348 wreck |
-| Standard d1 | 19 | 49.0% | 702 stranded, 298 wreck |
-| Survival d2 | 20 | 50.0% | 576 stranded, 410 wreck, 14 stalled |
+| Standard d1 | 19 | 49.7% | 776 stranded, 224 wreck |
+| Survival d2 | 19 | 49.5% | 570 stranded, 410 wreck, 20 stalled |
 
 All matched cells are within one waypoint and 1.5 points of the target.
 
@@ -70,12 +71,17 @@ Preset values:
 
 - Casual: `startFuel` 13, `huntWinRateDelta` 0.19, `hubCostDelta` -1,
   `sectorPoolCounts` 4/3/2.
-- Standard: no overrides.
+- Standard: `huntWinRateDelta` 0.11.
 - Survival: `startFuel` 5, `huntWinRateDelta` -0.2, `hullDamageDelta` 2,
   `hubCostDelta` 2.
 
-Base: `TRAVEL_BASE_FUEL_COST` 3. It was the smallest single config change
-that put Standard on target (41/100% → 19/49.0%).
+Base: `TRAVEL_BASE_FUEL_COST` 3. After the 2026-12-25 Burner overhaul
+replaced Desperate Measure, Standard measured 19 / 43.7% because the Burner
+kept the old plating numbers; one preset field, `huntWinRateDelta` 0.11
+(plain +0.11 lands 60% → 71%; 0.12 overshoots median 21), moved Standard to
+19 / 49.7% without touching Casual or Survival. Config levers
+(`START_FUEL` 11, `RES_SIPHON_FUEL` 6, `HUB_REST_FLUX_COST` 2) overshot wp20
+or shifted other presets.
 
 Lever notes:
 

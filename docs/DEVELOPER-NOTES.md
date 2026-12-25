@@ -126,3 +126,9 @@ ruling yet). Citations give the date (IST) each decision was recorded.
 - **Burner overhaul.** 2026-12-25 replaced Desperate Measure with the Burner:
   Hull plating remains the direct Hull→Fuel feed, and an installed Module or
   Carriage can also be fed to the Burner for Fuel. Status: user-explicit.
+- **Burner recalibration.** 2026-12-25, after the Burner merge: matched cells
+  re-measured at 1000 runs seed 1 as Casual d0 19/49.1%, Standard d1
+  19/43.7%, Survival d2 19/49.5%. Standard gained `huntWinRateDelta` 0.11
+  (one preset field) → 19/49.7%; Casual and Survival unchanged. No config
+  numbers changed. Status: agent-accepted under maintainer recalibration
+  instruction.

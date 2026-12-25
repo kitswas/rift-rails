@@ -6,10 +6,10 @@ import { describeDifficulty } from "../src/ui/difficulty";
 const config = TEST_CONTENT.config;
 
 describe("describeDifficulty", () => {
-  it("shows no lines for Normal", () => {
+  it("shows only the calibrated hunt delta for Normal", () => {
     expect(
       describeDifficulty(TEST_CONTENT.difficulties.normal, config, TEST_CONTENT.sectorPoolCounts),
-    ).toEqual([]);
+    ).toEqual([expect.objectContaining({ label: "Hunt win chance", value: "+11%", tone: "boon" })]);
   });
 
   it("lists Easy's boosts with no Hull row", () => {

@@ -366,11 +366,12 @@ export function buildGameData(overrides?: {
   };
 
   const difficulties: Record<DifficultyId, DifficultyPreset> = {
-    // Standard carries no overrides: it is the game exactly as configured.
+    // Standard carries one calibration override: the post-Burner hunt delta.
     normal: {
       id: "normal",
       label: "Standard",
       identity: "Baseline Roguelike Balance",
+      huntWinRateDelta: 0.11,
       ...overrides?.difficulties?.normal,
     },
     easy: {

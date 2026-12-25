@@ -101,9 +101,9 @@ describe("resolveActionQuote", () => {
     expect(normal.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST);
     expect(easy.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST - 1);
     expect(hard.costs[0]?.amount).toBe(TEST_CONTENT.config.HUB_REST_FLUX_COST + 2);
-    expect(quote("hunt_solitary", { energy: 1 }, "easy").odds).toBe(
-      Math.min(1, (quote("hunt_solitary", { energy: 1 }).odds ?? 0) + 0.19),
-    );
+    expect(quote("hunt_solitary", { energy: 1 }, "normal").odds).toBe(0.71);
+    expect(quote("hunt_solitary", { energy: 1 }, "easy").odds).toBe(0.79);
+    expect(quote("hunt_solitary", { energy: 1 }, "hard").odds).toBe(0.4);
   });
 
   it("reports unmet requirements without blocking the other fields", () => {
@@ -130,7 +130,7 @@ describe("resolveActionQuote", () => {
   });
 
   it("keeps exact odds and fail costs for probabilistic actions", () => {
-    const result = quote("hunt_solitary", { energy: 1, weaponTier: 2 });
+    const result = quote("hunt_solitary", { energy: 1, weaponTier: 0 });
     expect(result.odds).toBeGreaterThan(0);
     expect(result.odds).toBeLessThan(1);
     expect(result.failCosts).toEqual([{ res: "hull", amount: 4 }]);

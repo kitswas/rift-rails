@@ -39,11 +39,11 @@ function makeVoyage(difficulty: DifficultyModule = makeModule()): {
 }
 
 describe("difficulty presets", () => {
-  it("Normal is the unmodified game", () => {
+  it("Normal carries only its calibration hunt delta", () => {
     const preset = TEST_CONTENT.difficulties.normal;
     expect(preset.startFuel).toBeUndefined();
     expect(preset.startHull).toBeUndefined();
-    expect(preset.huntWinRateDelta ?? 0).toBe(0);
+    expect(preset.huntWinRateDelta).toBe(0.11);
     expect(preset.hullDamageDelta ?? 0).toBe(0);
     expect(preset.hubCostDelta ?? 0).toBe(0);
     expect(preset.burnerHullCostDelta ?? 0).toBe(0);
@@ -91,15 +91,13 @@ describe("difficulty presets", () => {
     const { voyage } = makeVoyage();
     const action = TEST_CONTENT.actions.hunt_solitary as GameAction;
     if (!action.probability) throw new Error("hunt_solitary has no probability");
-    const base = action.probability(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
-    voyage.state.difficulty = "easy";
-    expect(
-      action.probability(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules()),
-    ).toBeCloseTo(base + (TEST_CONTENT.difficulties.easy.huntWinRateDelta ?? 0));
-    voyage.state.difficulty = "hard";
-    expect(
-      action.probability(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules()),
-    ).toBeCloseTo(base + (TEST_CONTENT.difficulties.hard.huntWinRateDelta ?? 0));
+    const odds = (difficulty: "normal" | "easy" | "hard"): number => {
+      voyage.state.difficulty = difficulty;
+      return action.probability!(voyage.state, TEST_CONTENT.config, voyage.getDifficultyRules());
+    };
+    expect(odds("normal")).toBe(0.71);
+    expect(odds("easy")).toBe(0.79);
+    expect(odds("hard")).toBe(0.4);
   });
 
   it("hazard Hull damage, Hub service costs, and Burner plating cost follow difficulty levers", () => {
