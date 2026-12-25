@@ -6,6 +6,7 @@
 // values the action in front of them; higher depths model sharper players.
 import type { ActionId, GameConfig, YardItem } from "../../src/game/types";
 import { resolveForgeQuote, resolveTravelQuote } from "../../src/game/actionQuote";
+import { RequestDeck } from "../../src/game/requests";
 import type { BalanceDriver, LegalAction } from "./harness";
 import { mulberry32 } from "./harness";
 
@@ -601,5 +602,34 @@ export class LookaheadPolicy implements Policy {
     // Progress dominates; resources break ties at equal waypoints.
     const tieBreak = (snap.fuel + snap.hull + snap.flux * 0.5) / 1000;
     return snap.jumpCount + tieBreak;
+  }
+}
+
+/**
+ * Request-aware player model: same lookahead as its band, but at an open
+ * Realm Request it reads the Brief and takes the matching affordable action
+ * when one exists. Without a match it falls back to the base band, so a
+ * mismatch happens only when the request is unsatisfiable with current Energy.
+ */
+export class RequestAwarePolicy implements Policy {
+  readonly name = "request";
+  private readonly inner: LookaheadPolicy;
+
+  constructor(options: LookaheadOptions) {
+    this.inner = new LookaheadPolicy(options);
+  }
+
+  choose(actions: LegalAction[], driver: BalanceDriver): LegalAction {
+    const snap = driver.snapshot();
+    const request = snap.realmRequest?.status === "open" ? snap.realmRequest : null;
+    if (request && driver.phase() === "ENCOUNTER") {
+      const match = actions.find((action) => {
+        if (action.kind !== "menu") return false;
+        const actId = driver.menu[action.index]?.actId;
+        return actId !== undefined && RequestDeck.judge(request, actId).kind === "match";
+      });
+      if (match) return match;
+    }
+    return this.inner.choose(actions, driver);
   }
 }
