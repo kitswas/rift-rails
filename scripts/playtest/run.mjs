@@ -358,13 +358,30 @@ async function handleOverlays(page, stats, friction) {
       continue;
     }
     if (screen.navVisible) {
-      const node = page.locator("#nav-vector .compass-node").first();
-      if (!(await clickStep(node))) {
+      // Click the painted hit circle: the <g> bounding-box centre can fall
+      // between its children and miss the pointer target.
+      const node = page.locator("#nav-vector .compass-node .compass-hit").first();
+      const clicked = await clickStep(node);
+      const after = await readScreen(page);
+      if (!after.navVisible) {
+        // The needle confirmed and the jump landed while we clicked.
+        if (clicked) stats.navChoicesPicked++;
+        continue;
+      }
+      if (!clicked) {
         friction.push("nav compass node click failed");
-        return screen;
+        return after;
       }
       stats.navChoicesPicked++;
-      await page.waitForTimeout(60);
+      await waitUntil(
+        page,
+        () => {
+          const nav = document.getElementById("nav-screen");
+          return !nav || getComputedStyle(nav).display === "none";
+        },
+        null,
+        1500,
+      );
       continue;
     }
     return screen;

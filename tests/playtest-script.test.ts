@@ -16,4 +16,9 @@ describe("playtest summary", () => {
     expect(source).toMatch(/distinct encounter verbs/);
     expect(source).toMatch(/burnerFeeds/);
   });
+
+  it("clicks the compass hit circle so Astrolabe routes do not stall", () => {
+    const source = readFileSync("scripts/playtest/run.mjs", "utf8");
+    expect(source).toMatch(/#nav-vector \.compass-node \.compass-hit/);
+  });
 });
