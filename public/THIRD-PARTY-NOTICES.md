@@ -97,7 +97,7 @@ Font License 1.1; the upstream copyright and license texts ship in
 | UI sans | Source Sans 3 | `assets/fonts/source-sans-3-latin.woff2` | `LICENSES/fonts/source-sans-3-OFL.txt` |
 | Display serif | Fraunces | `assets/fonts/fraunces-latin.woff2` | `LICENSES/fonts/fraunces-OFL.txt` |
 | Monospace | Azeret Mono | `assets/fonts/azeret-mono-latin.woff2` | `LICENSES/fonts/azeret-mono-OFL.txt` |
-| Handwriting | Playwrite FR Trad Guides | `assets/fonts/playwrite-fr-trad-guides.woff2` | `LICENSES/fonts/playwrite-fr-trad-guides-OFL.txt` |
+| Handwriting | Playwrite CL | `assets/fonts/playwrite-cl.woff2` | `LICENSES/fonts/playwrite-cl-OFL.txt` |
 
 ## Corresponding Source
 
