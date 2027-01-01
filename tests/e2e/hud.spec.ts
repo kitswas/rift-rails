@@ -13,8 +13,11 @@ async function hudFit(page: Page) {
     const bar = document.getElementById("hud-bar");
     if (!bar) return null;
     const cells = [...bar.querySelectorAll<HTMLElement>(".hud-cell")];
+    const tops = new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().top)));
     return {
       barOverflow: bar.scrollWidth - bar.clientWidth,
+      rows: tops.size,
+      labels: cells.map((cell) => cell.querySelector("span")?.textContent?.trim() ?? ""),
       cells: cells.map((cell) => {
         const rect = cell.getBoundingClientRect();
         const clippedSpans = [...cell.querySelectorAll<HTMLElement>("span")]
@@ -38,11 +41,13 @@ async function hudFit(page: Page) {
   });
 }
 
-async function expectHudFits(page: Page, width: number): Promise<void> {
+async function expectHudFits(page: Page, width: number, rows: number): Promise<void> {
   const fit = await hudFit(page);
   expect(fit).not.toBeNull();
   expect(fit?.barOverflow ?? 1).toBeLessThanOrEqual(1);
-  expect(fit?.cells).toHaveLength(5);
+  expect(fit?.cells).toHaveLength(6);
+  expect(fit?.rows).toBe(rows);
+  expect(fit?.labels).toEqual(["Hull", "Fuel", "Flux", "Energy", "Waypoint", "Reputation"]);
   for (const cell of fit?.cells ?? []) {
     expect(cell.left, cell.text).toBeGreaterThanOrEqual(-0.5);
     expect(cell.right, cell.text).toBeLessThanOrEqual(width + 0.5);
@@ -50,19 +55,17 @@ async function expectHudFits(page: Page, width: number): Promise<void> {
   }
 }
 
-test("HUD fits all five stats inside the viewport at every size and reduced motion", async ({
-  page,
-}) => {
+test("HUD fits six stats: one row desktop, two rows mobile, in fixed order", async ({ page }) => {
   await startVoyage(page, 1280, 800);
-  await expectHudFits(page, 1280);
+  await expectHudFits(page, 1280, 1);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectHudFits(page, 390);
+  await expectHudFits(page, 390, 2);
 
   await page.setViewportSize({ width: 320, height: 844 });
-  await expectHudFits(page, 320);
+  await expectHudFits(page, 320, 2);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expectHudFits(page, 390);
+  await expectHudFits(page, 390, 2);
 });
