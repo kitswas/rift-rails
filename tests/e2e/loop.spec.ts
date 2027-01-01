@@ -408,7 +408,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#pane-library")).toContainText("Voyage Journal");
     await expect(page.locator("#btn-open-journal")).toBeEnabled();
     await expect(page.locator("#btn-open-journal")).toHaveText("Voyage Journal");
-    await expect(page.locator(".library-storylines")).toBeHidden();
+    await expect(page.locator("#library-story-shelves .library-shelf")).toHaveCount(0);
   });
 
   test("waits for the jump to finish before opening the journal page", async ({ page }) => {

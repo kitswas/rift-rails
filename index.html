@@ -530,12 +530,9 @@
                     </button>
                   </li>
                 </ul>
+                <div class="library-story-shelves" id="library-story-shelves"></div>
               </div>
-              <div class="library-storylines">
-                <div id="story-journal" role="log" aria-live="polite">
-                  <p>Active storylines appear here.</p>
-                </div>
-              </div>
+              <div id="story-journal" class="visually-hidden" role="log" aria-live="polite"></div>
             </div>
           </div>
         </div>
@@ -742,6 +739,13 @@
                 • The <b>Conductor's Carriage</b> cannot be burned. Carriages required by an active
                 contract cannot be removed or burned.
               </p>
+            </section>
+            <section class="library-volume library-volume--story" data-library-panel="story" hidden>
+              <h1 class="library-leaf-title" id="library-title-story"></h1>
+              <p class="story-journal-status" id="library-story-status"></p>
+              <p id="library-story-description"></p>
+              <p id="library-story-step" hidden></p>
+              <ol class="story-journal-trace" id="library-story-trace" hidden></ol>
             </section>
           </div>
         </div>

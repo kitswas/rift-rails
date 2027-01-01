@@ -5,9 +5,23 @@ interface LibraryDebugWindow extends Window {
     voyage: {
       getPhase(): string;
       adjustResource(resource: string, amount: number): void;
+      state: {
+        storyProgress: Record<
+          string,
+          {
+            status: string;
+            nodeId: string;
+            waiting: boolean;
+            trace: Array<{ nodeId: string; choiceId: string }>;
+          }
+        >;
+      };
     };
     engine: {
       notePluginMutation(): void;
+    };
+    storylines?: {
+      register(pluginId: string, def: unknown): void;
     };
   };
 }
@@ -225,13 +239,250 @@ test("Library shelf and reader fit narrow, short, and reduced-motion viewports",
   await page.screenshot({ path: "artifacts/prototype-proof/library-reduced-motion.png" });
 });
 
+test("Library shelves active, completed, and waiting storylines as books", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await startVoyage(page);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const app = (window as LibraryDebugWindow).__rift;
+    if (!app?.storylines) throw new Error("storylines unavailable");
+    const story = (id: string, title: string, description: string) => ({
+      id,
+      title,
+      description,
+      start: { event: "afterAction", actionId: "res_harvest", success: true },
+      first: "n1",
+      nodes: [
+        {
+          id: "n1",
+          actor: "Keeper Halden",
+          verb: "inspects",
+          target: "the splintered tie",
+          outcome: "the rail is freed",
+          text: "Keeper Halden inspects the splintered tie.",
+          choices: [{ id: "c1", label: "Drill the splintered tie", next: null }],
+        },
+      ],
+    });
+    const definitions: Array<[string, string, string]> = [
+      [
+        "active-story",
+        "The Keeper's Oath",
+        "Keeper Halden chooses how to repair the old rail line after a splintered tie pinches the vapor vent.",
+      ],
+      [
+        "complete-story",
+        "The Unclaimed Crate That Waited Beneath the Depot Sign-Lamp",
+        "Courier Sable chooses how to earn her name when an unclaimed crate appears at the depot.",
+      ],
+      ["waiting-story", "The Glass Ledger", "Waiting for the depot crate."],
+      [
+        "active-two",
+        "The Second Watch",
+        "A second active storyline used to verify shelf wrapping.",
+      ],
+    ];
+    for (const [id, title, description] of definitions) {
+      app.storylines.register("e2e", story(id, title, description));
+    }
+    const progress = app.voyage.state.storyProgress;
+    progress["e2e:active-story"] = {
+      status: "active",
+      nodeId: "n1",
+      waiting: false,
+      trace: [],
+    };
+    progress["e2e:complete-story"] = {
+      status: "complete",
+      nodeId: "n1",
+      waiting: false,
+      trace: [{ nodeId: "n1", choiceId: "c1" }],
+    };
+    progress["e2e:active-two"] = {
+      status: "active",
+      nodeId: "n1",
+      waiting: false,
+      trace: [],
+    };
+    app.storylines.register("e2e", story("refresh-slot", "Refresh Slot", "Refresh slot."));
+  });
+
+  await openLibrary(page);
+  await expect(page.locator(".library-shelf--stories")).toHaveCount(2);
+  await expect(page.locator(".library-book--story")).toHaveCount(3);
+  await expect(page.locator(".library-undiscovered")).toHaveCount(2);
+  await expect(
+    page.locator(".library-story-shelves .library-shelf").first().locator("li"),
+  ).toHaveCount(3);
+  await expect(
+    page.locator(".library-story-shelves .library-shelf").nth(1).locator("li"),
+  ).toHaveCount(2);
+
+  const activeBook = page.locator('.library-book--story[data-library-story="e2e:active-story"]');
+  const completeBook = page.locator(
+    '.library-book--story[data-library-story="e2e:complete-story"]',
+  );
+  await expect(activeBook).toHaveAttribute("data-story-status", "active");
+  await expect(activeBook).toHaveAttribute("aria-label", "The Keeper's Oath, In progress");
+  await expect(activeBook.locator(".library-book-ribbon")).toHaveCount(1);
+  await expect(activeBook.locator(".library-book-stamp")).toHaveCount(0);
+  await expect(completeBook).toHaveAttribute("data-story-status", "complete");
+  await expect(completeBook).toHaveAttribute(
+    "aria-label",
+    "The Unclaimed Crate That Waited Beneath the Depot Sign-Lamp, Complete",
+  );
+  await expect(completeBook.locator(".library-book-ribbon")).toHaveCount(0);
+  await expect(completeBook.locator(".library-book-stamp")).toHaveText("Complete");
+
+  const ghost = page.locator(".library-undiscovered").first();
+  await expect(ghost).toHaveAttribute("data-story-status", "waiting");
+  await expect(ghost.locator(".library-undiscovered-mark")).toHaveText("?");
+  await expect(ghost.locator(".visually-hidden")).toHaveText("Waiting for Trigger");
+  await expect(ghost.locator("button")).toHaveCount(0);
+  expect(await ghost.evaluate((node) => (node as HTMLElement).tabIndex)).toBe(-1);
+  expect(
+    await page.evaluate(() => {
+      const ghostEl = document.querySelector<HTMLElement>(".library-undiscovered")!;
+      const mark = ghostEl.querySelector<HTMLElement>(".library-undiscovered-mark")!;
+      return {
+        text: ghostEl.textContent ?? "",
+        border: getComputedStyle(ghostEl).borderStyle,
+        background: getComputedStyle(ghostEl).backgroundColor,
+        markHidden: mark.getAttribute("aria-hidden"),
+      };
+    }),
+  ).toMatchObject({ border: "dotted", background: "rgba(0, 0, 0, 0)", markHidden: "true" });
+
+  const spines = await page.evaluate(() => {
+    const background = (selector: string) => {
+      const node = document.querySelector<HTMLElement>(selector);
+      return node ? getComputedStyle(node).backgroundImage : "";
+    };
+    return {
+      reference: background('.library-book[data-library-volume="turns"]'),
+      active: background('.library-book--story[data-story-status="active"]'),
+      complete: background('.library-book--story[data-story-status="complete"]'),
+    };
+  });
+  expect(spines.active).not.toBe(spines.reference);
+  expect(spines.complete).not.toBe(spines.reference);
+  expect(spines.complete).not.toBe(spines.active);
+
+  const order = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("#library-story-shelves li > *")).map((node) => {
+      const element = node as HTMLElement;
+      return element.dataset.libraryStory ?? element.dataset.storyStatus ?? "";
+    }),
+  );
+  expect(order).toEqual([
+    "e2e:active-story",
+    "e2e:complete-story",
+    "waiting",
+    "e2e:active-two",
+    "waiting",
+  ]);
+  await page.screenshot({ path: "artifacts/prototype-proof/library-stories-wide.png" });
+
+  await activeBook.click();
+  const dialog = page.locator("#library-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute("aria-labelledby", "library-title-story");
+  await expect(page.locator("#library-title-story")).toHaveText("The Keeper's Oath");
+  await expect(page.locator("#library-story-status")).toHaveText("In progress");
+  await expect(page.locator("#library-story-status")).toHaveClass(/story-active/);
+  await expect(page.locator("#library-story-description")).toContainText(
+    "Keeper Halden chooses how to repair the old rail line",
+  );
+  await expect(page.locator("#library-story-step")).toHaveText(
+    "Next: Keeper Halden inspects the splintered tie: the rail is freed",
+  );
+  await expect(page.locator("#library-story-trace")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(activeBook).toBeFocused();
+
+  await page.evaluate(() => {
+    const app = (window as LibraryDebugWindow).__rift;
+    if (!app?.storylines) throw new Error("storylines unavailable");
+    const progress = app.voyage.state.storyProgress["e2e:active-story"];
+    if (!progress) throw new Error("active storyline progress missing");
+    progress.status = "complete";
+    app.storylines.register("e2e", {
+      id: "refresh-two",
+      title: "Another Waiting Slot",
+      description: "Triggers a shelf refresh after completion.",
+      start: { event: "afterAction", actionId: "res_harvest", success: true },
+      first: "n1",
+      nodes: [
+        {
+          id: "n1",
+          actor: "Keeper Halden",
+          verb: "inspects",
+          target: "the splintered tie",
+          outcome: "the rail is freed",
+          text: "Keeper Halden inspects the splintered tie.",
+          choices: [{ id: "c1", label: "Continue", next: null }],
+        },
+      ],
+    });
+  });
+  await expect(activeBook).toHaveAttribute("data-story-status", "complete");
+  await expect(activeBook).toHaveAttribute("aria-label", "The Keeper's Oath, Complete");
+  await expect(activeBook.locator(".library-book-stamp")).toHaveText("Complete");
+  await expect(activeBook.locator(".library-book-ribbon")).toHaveCount(0);
+  await expect(activeBook).toBeFocused();
+  await expect(page.locator("#library-story-shelves li > *").first()).toHaveAttribute(
+    "data-library-story",
+    "e2e:active-story",
+  );
+  await expect(page.locator("#story-journal")).toContainText("The Keeper's Oath: Complete");
+
+  await completeBook.click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("#library-title-story")).toHaveText(
+    "The Unclaimed Crate That Waited Beneath the Depot Sign-Lamp",
+  );
+  await expect(page.locator("#library-story-status")).toHaveText("Complete");
+  await expect(page.locator("#library-story-status")).toHaveClass(/story-complete/);
+  await expect(page.locator("#library-story-trace")).toBeVisible();
+  await expect(page.locator("#library-story-trace li")).toHaveText(
+    "Keeper Halden inspects the splintered tie: the rail is freed. Choice: Drill the splintered tie",
+  );
+  await page.screenshot({ path: "artifacts/prototype-proof/library-stories-open.png" });
+  await page.locator("#library-close").click();
+  await expect(dialog).toBeHidden();
+  await expect(completeBook).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(80);
+  await expect(page.locator("#pane-library")).toBeInViewport({ ratio: 0.99 });
+  await page.locator("#library-story-shelves").scrollIntoViewIfNeeded();
+  const overflow = await page.evaluate(() => {
+    const pane = document.getElementById("pane-library")!;
+    const caseEl = pane.querySelector<HTMLElement>(".library-case")!;
+    const stories = pane.querySelector<HTMLElement>("#library-story-shelves")!;
+    return {
+      paneScroll: pane.scrollWidth,
+      paneClient: pane.clientWidth,
+      caseScroll: caseEl.scrollWidth,
+      caseClient: caseEl.clientWidth,
+      storyScroll: stories.scrollWidth,
+      storyClient: stories.clientWidth,
+    };
+  });
+  expect(overflow.paneScroll).toBeLessThanOrEqual(overflow.paneClient);
+  expect(overflow.caseScroll).toBeLessThanOrEqual(overflow.caseClient);
+  expect(overflow.storyScroll).toBeLessThanOrEqual(overflow.storyClient);
+  await page.screenshot({ path: "artifacts/prototype-proof/library-stories-narrow.png" });
+});
+
 test("Voyage Journal book opens the journal directly from the Library", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await startVoyage(page);
   await openLibrary(page);
   await expect(page.locator("#btn-open-journal")).toBeEnabled();
   await expect(page.locator("#btn-open-journal")).toHaveText("Voyage Journal");
-  await expect(page.locator(".library-storylines")).toBeHidden();
+  await expect(page.locator("#library-story-shelves .library-shelf")).toHaveCount(0);
 
   await page.locator("#btn-open-journal").click();
   const journal = page.locator("#journal-dialog");

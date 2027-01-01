@@ -23,7 +23,11 @@ import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { chooseOutfitRemoval } from "./ui/outfitDialog";
-import { dismissLibraryDialog, setupLibraryDialog } from "./ui/libraryDialog";
+import {
+  dismissLibraryDialog,
+  renderLibraryStorylines,
+  setupLibraryDialog,
+} from "./ui/libraryDialog";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
 import { describeDifficulty } from "./ui/difficulty";
@@ -98,50 +102,9 @@ function showDeparture(visible: boolean): void {
   else btn("btn-depart")?.focus();
 }
 
-function renderStoryJournal(): void {
-  const hostEl = el("story-journal");
-  if (!hostEl || !storylineService) return;
-  hostEl.replaceChildren();
-  const entries = storylineService.journal();
-  if (!entries.length) {
-    const empty = document.createElement("p");
-    empty.textContent = "Active storylines appear here.";
-    hostEl.appendChild(empty);
-    return;
-  }
-  for (const entry of entries) {
-    const section = document.createElement("section");
-    section.className = "story-journal-entry";
-    const title = document.createElement("h4");
-    title.textContent = entry.title;
-    const description = document.createElement("p");
-    description.textContent = entry.description;
-    const status = document.createElement("p");
-    status.className = `story-journal-status story-${entry.status}`;
-    status.textContent =
-      entry.status === "complete"
-        ? "Complete"
-        : entry.status === "active"
-          ? "In progress"
-          : "Waiting for Trigger";
-    section.append(title, description, status);
-    if (entry.step) {
-      const step = document.createElement("p");
-      step.textContent = `Next: ${entry.step}`;
-      section.appendChild(step);
-    }
-    if (entry.trace.length) {
-      const list = document.createElement("ol");
-      list.className = "story-journal-trace";
-      for (const item of entry.trace) {
-        const row = document.createElement("li");
-        row.textContent = `${item.actor} ${item.verb} ${item.target}: ${item.outcome}. Choice: ${item.choiceLabel}`;
-        list.appendChild(row);
-      }
-      section.appendChild(list);
-    }
-    hostEl.appendChild(section);
-  }
+function renderStoryLibrary(): void {
+  if (!storylineService) return;
+  renderLibraryStorylines(storylineService.journal(), voyage.getSnapshot().jumpCount);
 }
 
 const registry = Registry.from(content);
@@ -588,7 +551,7 @@ storylineService = new StorylineService(
   voyage,
   {
     show: (scene, choose) => cutscene.playStory(scene, choose),
-    changed: renderStoryJournal,
+    changed: renderStoryLibrary,
     save: () => void save.saveAsync(),
   },
   content.text,
@@ -1272,6 +1235,7 @@ export const app = {
   voyage,
   engine,
   host,
+  storylines: storylineService,
   save,
   sound,
   art,

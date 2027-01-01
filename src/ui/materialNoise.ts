@@ -171,7 +171,8 @@ const TARGETS: NoiseTarget[] = [
   {
     selector: ".library-book",
     profile: "sheet",
-    key: (node) => `library:${node.dataset.libraryVolume ?? compactText(node)}`,
+    key: (node) =>
+      `library:${node.dataset.libraryVolume ?? node.dataset.libraryStory ?? compactText(node)}`,
   },
   {
     selector: "#story-log",
