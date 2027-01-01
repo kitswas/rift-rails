@@ -923,8 +923,8 @@ test.describe("Voyage Journal", () => {
     expect(mobilePrev.animation).toBe("scrapbook-turn-prev-stack");
     expectBoxClose(mobilePrev.leaf, mobilePrev.left);
     expectBoxClose(mobilePrev.hold!, mobilePrev.right);
-    expect(mobilePrev.originX).toBeCloseTo(mobilePrev.width / 2, 0);
-    expect(mobilePrev.originY).toBeCloseTo(mobilePrev.height, 0);
+    expect(mobilePrev.originX).toBeCloseTo(mobilePrev.leaf.width / 2, 1);
+    expect(mobilePrev.originY).toBeCloseTo(mobilePrev.leaf.height, 1);
     await settleJournalAnimation(page);
 
     await page.locator("#journal-next").click();
@@ -933,8 +933,8 @@ test.describe("Voyage Journal", () => {
     expect(mobileNext.animation).toBe("scrapbook-turn-next-stack");
     expectBoxClose(mobileNext.leaf, mobileNext.right);
     expectBoxClose(mobileNext.hold!, mobileNext.left);
-    expect(mobileNext.originX).toBeCloseTo(mobileNext.width / 2, 0);
-    expect(mobileNext.originY).toBeCloseTo(0, 0);
+    expect(mobileNext.originX).toBeCloseTo(mobileNext.leaf.width / 2, 1);
+    expect(mobileNext.originY).toBeCloseTo(0, 1);
     await settleJournalAnimation(page);
     await page.setViewportSize({ width: 1200, height: 800 });
 
