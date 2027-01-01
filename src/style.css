@@ -1832,6 +1832,7 @@ h2 {
     repeating-linear-gradient(90deg, rgb(255 255 255 / 3%) 0 1px, transparent 1px 6px),
     linear-gradient(135deg, var(--wood) 0%, var(--wood-shadow) 100%);
   color: var(--paper-ink);
+  font-family: var(--font-hand);
   box-shadow:
     0 0 0 1px var(--wood-shadow),
     0 0 0 3px color-mix(in srgb, var(--gold) 42%, var(--wood-shadow)),
@@ -1840,6 +1841,25 @@ h2 {
   overflow: visible;
   isolation: isolate;
   transform-style: preserve-3d;
+}
+
+/* Journal progress notes are handwritten; printed mastheads, titles, labels,
+   values on physical objects, and controls stay in the UI/serif roles. */
+#journal-dialog #journal-cause,
+#journal-dialog .wreck-close,
+#journal-dialog .chapter-ledger dd {
+  font-family: var(--font-hand);
+  font-style: normal;
+}
+
+#journal-dialog .wreck-kicker,
+#journal-dialog .journal-chapter,
+#journal-dialog .chapter-ledger dt,
+#journal-dialog .journal-page,
+#journal-dialog .scrapbook-photo-caption,
+#journal-dialog .scrapbook-ticket-row,
+#journal-dialog .scrapbook-ticket-mark {
+  font-family: var(--font-ui);
 }
 
 #journal-dialog .wreck-panel::before {
@@ -2349,7 +2369,7 @@ h2 {
   color: var(--paper-ink);
   font-size: clamp(1.55em, 2.9vw, 2.1em);
   letter-spacing: 1px;
-  line-height: 1.08;
+  line-height: 1.15;
 }
 
 #journal-dialog #journal-cause {
@@ -2357,9 +2377,9 @@ h2 {
   max-width: 34ch;
   margin: 0 0 16px;
   color: var(--text-muted);
-  font-size: 0.94em;
-  font-style: italic;
-  line-height: 1.35;
+  font-size: 1em;
+  font-style: normal;
+  line-height: 2.2;
 }
 
 #journal-dialog .chapter-ledger {
@@ -2426,9 +2446,9 @@ h2 {
   border: 1px solid var(--border-bright);
   background: color-mix(in srgb, var(--panel-sheen) 72%, var(--paper));
   box-shadow: 2px 3px 0 rgb(52 40 28 / 16%);
-  font-size: 0.92em;
-  font-style: italic;
-  line-height: 1.4;
+  font-size: 1em;
+  font-style: normal;
+  line-height: 2.2;
   transform: rotate(-0.35deg);
 }
 
@@ -2469,6 +2489,11 @@ h2 {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+#journal-dialog .chapter-ledger dd {
+  font-size: 1.05em;
+  line-height: 1.25;
 }
 
 .wreck-close {
