@@ -3748,6 +3748,8 @@ button:disabled {
 
 .library-book {
   --library-spine: color-mix(in srgb, var(--action) 86%, var(--wood-shadow));
+  /* Books stand upright: a near-zero tilt stair-steps the hard spine edge. */
+  rotate: 0deg;
   position: relative;
   display: flex;
   align-items: center;
@@ -5501,7 +5503,6 @@ button:disabled {
 .hud-cell,
 #action-buttons > button,
 .outfit-card,
-.library-book,
 #encounter-choices > button,
 #bottom-nav .nav-tab,
 #story-log {

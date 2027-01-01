@@ -132,7 +132,7 @@ test("Library shelf opens each volume as a dialog and returns focus to its book"
         return { rotate: style.rotate, translate: style.translate, scale: style.scale };
       }),
       bookTilt: first.style.getPropertyValue("--paper-tilt").trim(),
-      bookRotate: getComputedStyle(first).rotate,
+      bookRotations: books.map((book) => getComputedStyle(book).rotate),
       bookBackground: getComputedStyle(first).backgroundImage,
       bookColor: getComputedStyle(first).color,
     };
@@ -144,8 +144,10 @@ test("Library shelf opens each volume as a dialog and returns focus to its book"
     expect(transform.translate).toBe("none");
     expect(transform.scale).toBe("none");
   }
-  expect(shelf.bookTilt).not.toBe("");
-  expect(shelf.bookRotate).not.toBe("none");
+  expect(shelf.bookTilt).toBe("0.00deg");
+  for (const rotate of shelf.bookRotations) {
+    expect(["none", "0deg"]).toContain(rotate);
+  }
   expect(shelf.bookBackground).not.toBe("none");
   expect(shelf.bookColor).not.toBe("rgb(255, 255, 255)");
 
@@ -367,6 +369,12 @@ test("Library shelves active, completed, and waiting storylines as books", async
   expect(spines.active).not.toBe(spines.reference);
   expect(spines.complete).not.toBe(spines.reference);
   expect(spines.complete).not.toBe(spines.active);
+  const storyRotations = await page
+    .locator(".library-book--story")
+    .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).rotate));
+  for (const rotate of storyRotations) {
+    expect(["none", "0deg"]).toContain(rotate);
+  }
 
   const order = await page.evaluate(() =>
     Array.from(document.querySelectorAll("#library-story-shelves li > *")).map((node) => {

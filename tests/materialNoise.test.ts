@@ -21,6 +21,20 @@ describe("material noise", () => {
     }
   });
 
+  it("keeps books upright while preserving offset and size noise", () => {
+    for (let jump = 0; jump < 8; jump++) {
+      const noise = materialNoise(`book-${jump}`, jump, "book");
+      expect(noise.tilt).toBe(0);
+      expect(Number.isFinite(noise.dx)).toBe(true);
+      expect(Number.isFinite(noise.dy)).toBe(true);
+      expect(noise.scale).toBeGreaterThan(0.98);
+      expect(noise.scale).toBeLessThanOrEqual(1.01);
+    }
+    const first = materialNoise("book", 1, "book");
+    const second = materialNoise("book", 2, "book");
+    expect([first.dx, first.dy, first.scale]).not.toEqual([second.dx, second.dy, second.scale]);
+  });
+
   it("writes paper custom properties and leaves wood boards untouched", () => {
     document.body.innerHTML = `
       <div id="hud-bar"><button class="hud-cell" data-inspect="hull"><span>Hull</span></button>

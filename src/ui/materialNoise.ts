@@ -2,7 +2,7 @@
 // Each object has a stable key; the waypoint jump count reseeds it so the
 // desk rearranges after every Rift Jump without changing mid-leg.
 
-export type MaterialProfile = "cell" | "ticket" | "docket" | "sheet" | "tab";
+export type MaterialProfile = "cell" | "ticket" | "docket" | "sheet" | "book" | "tab";
 
 export interface MaterialNoise {
   tilt: number;
@@ -55,6 +55,14 @@ const PROFILES: Record<MaterialProfile, ProfileRange> = {
     padTop: [0, 0],
     padBottom: [0, 0],
   },
+  book: {
+    tilt: 0,
+    dx: 0.8,
+    dy: [-0.75, 0.75],
+    scale: [0.994, 1.003],
+    padTop: [0, 0],
+    padBottom: [0, 0],
+  },
   tab: {
     tilt: 0.75,
     dx: 0.6,
@@ -90,6 +98,7 @@ function range(rng: () => number, [min, max]: [number, number]): number {
 }
 
 function signedTilt(rng: () => number, max: number): number {
+  if (max <= 0) return 0;
   const min = max * 0.35;
   const magnitude = min + rng() * (max - min);
   return rng() < 0.5 ? -magnitude : magnitude;
@@ -170,7 +179,7 @@ const TARGETS: NoiseTarget[] = [
   },
   {
     selector: ".library-book",
-    profile: "sheet",
+    profile: "book",
     key: (node) =>
       `library:${node.dataset.libraryVolume ?? node.dataset.libraryStory ?? compactText(node)}`,
   },
