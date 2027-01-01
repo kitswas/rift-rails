@@ -229,8 +229,6 @@ export function createScrapbook(
     if (next) next.disabled = true;
     setText("journalPage", "");
     setText("journalContinue", text.btnChapterContinue);
-    const ticket = root.querySelector<HTMLElement>("[data-journal-ticket]");
-    if (ticket) ticket.hidden = true;
     decorField("[data-journal-photo-realm]", "");
     decorField("[data-journal-photo-waypoint]", "");
     requestArt("");
@@ -297,12 +295,8 @@ export function createScrapbook(
       nav.setAttribute("aria-label", text.journalNavLabel);
     }
 
-    const ticket = root.querySelector<HTMLElement>("[data-journal-ticket]");
-    if (ticket) ticket.hidden = false;
     decorField("[data-journal-photo-realm]", page.realm || text.noneState);
     decorField("[data-journal-photo-waypoint]", waypoint);
-    decorField("[data-journal-ticket-chapter]", text.formatJournalChapter(page.chapter));
-    decorField("[data-journal-ticket-waypoint]", waypoint);
     requestArt(page.realm);
   }
 

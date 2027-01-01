@@ -21,10 +21,6 @@ function makeRoot(): HTMLElement {
             <span data-journal-photo-waypoint></span>
           </figcaption>
         </figure>
-        <span data-journal-ticket>
-          <span data-journal-ticket-chapter></span>
-          <span data-journal-ticket-waypoint></span>
-        </span>
       </div>
       <p id="journal-kicker"></p>
       <span id="journal-chapter" hidden></span>

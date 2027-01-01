@@ -1784,6 +1784,7 @@ h2 {
 #journal-dialog {
   --book-cover: 13px;
   --book-page-pad: clamp(22px, 3.2vw, 42px);
+  --journal-rule: 34px;
   position: fixed;
   inset: 0;
   width: auto;
@@ -1856,9 +1857,7 @@ h2 {
 #journal-dialog .journal-chapter,
 #journal-dialog .chapter-ledger dt,
 #journal-dialog .journal-page,
-#journal-dialog .scrapbook-photo-caption,
-#journal-dialog .scrapbook-ticket-row,
-#journal-dialog .scrapbook-ticket-mark {
+#journal-dialog .scrapbook-photo-caption {
   font-family: var(--font-ui);
 }
 
@@ -1886,9 +1885,18 @@ h2 {
   border-radius: 6px 0 0 6px;
   background:
     radial-gradient(circle at 18% 12%, rgb(255 255 255 / 38%), transparent 34%),
-    repeating-linear-gradient(0deg, transparent 0 26px, rgb(138 116 84 / 9%) 26px 27px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 calc(var(--journal-rule) - 1px),
+      rgb(138 116 84 / 9%) calc(var(--journal-rule) - 1px) var(--journal-rule)
+    ),
     repeating-linear-gradient(90deg, rgb(255 255 255 / 12%) 0 1px, transparent 1px 5px),
     linear-gradient(118deg, var(--panel-sheen) 0%, var(--panel-bg) 48%, var(--panel-sub-bg) 100%);
+  background-position:
+    0 0,
+    0 var(--book-page-pad),
+    0 0,
+    0 0;
   box-shadow:
     inset -16px 0 20px -18px rgb(52 40 28 / 55%),
     0 4px 0 -1px var(--panel-sub-bg),
@@ -1899,9 +1907,18 @@ h2 {
   border-radius: 0 6px 6px 0;
   background:
     linear-gradient(90deg, transparent 0 32px, rgb(140 59 50 / 12%) 32px 33px, transparent 33px),
-    repeating-linear-gradient(0deg, transparent 0 27px, rgb(138 116 84 / 13%) 27px 28px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 calc(var(--journal-rule) - 1px),
+      rgb(138 116 84 / 13%) calc(var(--journal-rule) - 1px) var(--journal-rule)
+    ),
     repeating-linear-gradient(90deg, rgb(255 255 255 / 12%) 0 1px, transparent 1px 5px),
     linear-gradient(118deg, var(--panel-bg) 0%, var(--panel-sheen) 52%, var(--panel-sub-bg) 100%);
+  background-position:
+    0 0,
+    0 var(--book-page-pad),
+    0 0,
+    0 0;
   box-shadow:
     inset 16px 0 20px -18px rgb(52 40 28 / 55%),
     0 4px 0 -1px var(--panel-sub-bg),
@@ -2202,61 +2219,6 @@ h2 {
   display: none;
 }
 
-.scrapbook-ticket {
-  position: relative;
-  align-self: flex-end;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 148px;
-  margin: -14px 4% 0 0;
-  padding: 8px 30px 8px 19px;
-  border: 1px solid var(--border-bright);
-  background: color-mix(in srgb, var(--gold-light) 38%, var(--panel-sheen));
-  color: var(--text);
-  font-size: 0.64em;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  box-shadow: 2px 3px 0 rgb(52 40 28 / 16%);
-  transform: rotate(2.5deg);
-}
-
-.scrapbook-ticket-punch {
-  position: absolute;
-  top: 50%;
-  left: 8px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--wood-shadow);
-  box-shadow: inset 0 1px 1px rgb(0 0 0 / 50%);
-  transform: translateY(-50%);
-}
-
-.scrapbook-ticket-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-left: 7px;
-  font-weight: 800;
-}
-
-.scrapbook-ticket-rule {
-  height: 1px;
-  margin-left: 7px;
-  border-top: 1px dashed var(--border-bright);
-}
-
-.scrapbook-ticket-mark {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  color: var(--stamp);
-  font-size: 1.25em;
-  opacity: 0.78;
-  transform: translateY(-50%) rotate(12deg);
-}
-
 .scrapbook-corner-fold {
   position: absolute;
   right: 0;
@@ -2355,31 +2317,31 @@ h2 {
 
 #journal-dialog .wreck-kicker {
   order: 1;
-  margin: 0 0 10px;
+  margin: 0;
   padding-right: 120px;
   font-size: 0.62em;
   letter-spacing: 1.1px;
-  line-height: 1.35;
+  line-height: var(--journal-rule);
 }
 
 #journal-dialog #journal-title {
   order: 2;
-  margin: 0 0 8px;
+  margin: 0;
   padding-right: 100px;
   color: var(--paper-ink);
   font-size: clamp(1.55em, 2.9vw, 2.1em);
   letter-spacing: 1px;
-  line-height: 1.15;
+  line-height: var(--journal-rule);
 }
 
 #journal-dialog #journal-cause {
   order: 3;
   max-width: 34ch;
-  margin: 0 0 16px;
+  margin: 0;
   color: var(--text-muted);
   font-size: 1em;
   font-style: normal;
-  line-height: 2.2;
+  line-height: var(--journal-rule);
 }
 
 #journal-dialog .chapter-ledger {
@@ -2387,11 +2349,15 @@ h2 {
   display: grid;
   gap: 0;
   margin: 4px 0 18px;
-  padding: 12px 12px 10px 16px;
+  padding: 0 12px 0 16px;
   border: 1px solid var(--border-bright);
   border-radius: 2px;
   background:
-    repeating-linear-gradient(0deg, transparent 0 31px, rgb(138 116 84 / 16%) 31px 32px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 calc(var(--journal-rule) - 1px),
+      rgb(138 116 84 / 16%) calc(var(--journal-rule) - 1px) var(--journal-rule)
+    ),
     color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
   box-shadow:
     3px 4px 0 rgb(52 40 28 / 14%),
@@ -2418,9 +2384,10 @@ h2 {
 
 #journal-dialog .chapter-ledger div {
   grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
-  align-items: baseline;
-  padding: 6px 0;
+  min-height: var(--journal-rule);
+  padding: 0;
   border-bottom: 1px dotted rgb(138 116 84 / 55%);
 }
 
@@ -2448,7 +2415,7 @@ h2 {
   box-shadow: 2px 3px 0 rgb(52 40 28 / 16%);
   font-size: 1em;
   font-style: normal;
-  line-height: 2.2;
+  line-height: var(--journal-rule);
   transform: rotate(-0.35deg);
 }
 
@@ -2491,9 +2458,13 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+#journal-dialog .chapter-ledger dt,
+#journal-dialog .chapter-ledger dd {
+  line-height: var(--journal-rule);
+}
+
 #journal-dialog .chapter-ledger dd {
   font-size: 1.05em;
-  line-height: 1.25;
 }
 
 .wreck-close {
@@ -2918,13 +2889,17 @@ h2 {
 
   #journal-dialog .chapter-ledger {
     background:
-      repeating-linear-gradient(0deg, transparent 0 31px, rgb(138 116 84 / 16%) 31px 32px),
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 calc(var(--journal-rule) - 1px),
+        rgb(138 116 84 / 16%) calc(var(--journal-rule) - 1px) var(--journal-rule)
+      ),
       color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
   }
 
   #journal-dialog .chapter-ledger div {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: 0;
   }
 
   .journal-tape {
@@ -2990,12 +2965,12 @@ h2 {
   }
 
   #journal-dialog #journal-title {
-    margin-bottom: 4px;
+    margin-bottom: 0;
     font-size: 1.35em;
   }
 
   #journal-dialog #journal-cause {
-    margin-bottom: 8px;
+    margin-bottom: 0;
     font-size: 0.86em;
   }
 
@@ -3007,7 +2982,7 @@ h2 {
 
   .chapter-ledger div {
     grid-template-columns: 110px 1fr;
-    gap: 8px;
+    gap: 0;
   }
 
   #journal-dialog .chapter-ledger div[data-row="difficulty"],
@@ -3026,11 +3001,11 @@ h2 {
 
   #journal-dialog .chapter-ledger {
     margin: 0 0 8px;
-    padding: 4px 8px;
+    padding: 0 8px;
   }
 
   #journal-dialog .chapter-ledger div {
-    padding: 4px 0;
+    padding: 0;
   }
 
   #journal-dialog .wreck-close {
