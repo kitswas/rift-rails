@@ -2352,13 +2352,7 @@ h2 {
   padding: 0 12px 0 16px;
   border: 1px solid var(--border-bright);
   border-radius: 2px;
-  background:
-    repeating-linear-gradient(
-      0deg,
-      transparent 0 calc(var(--journal-rule) - 1px),
-      rgb(138 116 84 / 16%) calc(var(--journal-rule) - 1px) var(--journal-rule)
-    ),
-    color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
+  background: color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
   box-shadow:
     3px 4px 0 rgb(52 40 28 / 14%),
     0 8px 16px rgb(0 0 0 / 12%);
@@ -2877,19 +2871,13 @@ h2 {
     --book-page-pad: 18px;
   }
 
-  #journal-dialog .chapter-ledger {
-    background:
-      repeating-linear-gradient(
-        0deg,
-        transparent 0 calc(var(--journal-rule) - 1px),
-        rgb(138 116 84 / 16%) calc(var(--journal-rule) - 1px) var(--journal-rule)
-      ),
-      color-mix(in srgb, var(--panel-sheen) 78%, var(--panel-bg));
-  }
-
   #journal-dialog .chapter-ledger div {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+
+  #journal-dialog .chapter-ledger dt {
+    border-bottom: 1px dotted rgb(138 116 84 / 55%);
   }
 
   .journal-tape {
@@ -2970,9 +2958,13 @@ h2 {
     padding: 8px;
   }
 
-  .chapter-ledger div {
+  #journal-dialog .chapter-ledger div {
     grid-template-columns: 110px 1fr;
     gap: 0;
+  }
+
+  #journal-dialog .chapter-ledger dt {
+    border-bottom: 0;
   }
 
   #journal-dialog .chapter-ledger div[data-row="difficulty"],
