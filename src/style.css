@@ -5132,10 +5132,9 @@ select,
 }
 
 #encounter-choices.shop-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  align-items: stretch;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 #encounter-choices.shop-grid > button {
@@ -5143,7 +5142,7 @@ select,
 }
 
 #encounter-choices.shop-grid > button:not(.shop-entry) {
-  grid-column: 1 / -1;
+  margin-top: 8px;
 }
 
 .shop-grid > * {
@@ -5280,6 +5279,113 @@ button.shop-entry:focus-visible {
   text-transform: uppercase;
   opacity: 0.8;
   pointer-events: none;
+}
+
+/* Mission Board and Depot: compact ledger rows on paper. */
+button.shop-entry.shop-entry--row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, auto);
+  grid-template-areas:
+    "head head"
+    "name fields"
+    "desc fields"
+    "stamp stamp";
+  align-items: start;
+  gap: 2px 14px;
+  aspect-ratio: auto;
+  padding: 10px 12px;
+  overflow: visible;
+  background: var(--panel-sheen);
+  border: 1px solid var(--paper-ink);
+  border-bottom-color: var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+button.shop-entry.shop-entry--row:hover:not(:disabled) {
+  border-color: var(--stamp);
+}
+
+button.shop-entry.shop-entry--row:disabled {
+  background: color-mix(in srgb, var(--panel-sheen) 70%, var(--paper));
+  border-color: var(--paper-ink);
+  border-bottom-color: var(--border);
+  box-shadow: none;
+}
+
+.shop-entry--row .shop-head {
+  grid-area: head;
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  font-size: 9px;
+}
+
+.shop-entry--row .shop-name {
+  grid-area: name;
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.shop-entry--row .shop-desc {
+  display: block;
+  grid-area: desc;
+  margin-top: 1px;
+  overflow: visible;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-line-clamp: unset;
+}
+
+.shop-entry--row .shop-fields {
+  grid-area: fields;
+  align-items: flex-end;
+  min-width: 0;
+  gap: 1px;
+}
+
+.shop-entry--row .shop-field {
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 1px 0 2px;
+  border-bottom: 1px dotted color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.shop-entry--row .shop-field-label {
+  font-size: 9px;
+}
+
+.shop-entry--row .shop-field-value {
+  font-size: 11px;
+}
+
+.shop-entry--row .shop-stamp {
+  position: static;
+  grid-area: stamp;
+  justify-self: start;
+  margin-top: 3px;
+  transform: rotate(-2deg);
+}
+
+@media (max-width: 600px) {
+  button.shop-entry.shop-entry--row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "name"
+      "desc"
+      "fields"
+      "stamp";
+    gap: 3px;
+    padding: 10px;
+  }
+
+  .shop-entry--row .shop-fields {
+    align-items: stretch;
+  }
+
+  .shop-entry--row .shop-field {
+    justify-content: space-between;
+  }
 }
 
 /* NEW BEST wreck stamp, shop-stamp visual language in wreck tokens. */

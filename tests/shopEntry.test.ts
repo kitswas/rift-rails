@@ -51,6 +51,14 @@ describe("renderShopEntry", () => {
     expect(button.querySelector(".shop-stamp")?.textContent).toBe("Locked");
   });
 
+  it("marks row-layout entries and clears the class on docket entries", () => {
+    const button = render({ kind: "Module", name: "Exoplating", layout: "row" });
+    expect(button.classList.contains("shop-entry--row")).toBe(true);
+
+    renderShopEntry(button, { kind: "Module", name: "Exoplating" });
+    expect(button.classList.contains("shop-entry--row")).toBe(false);
+  });
+
   it("shows a free route with its stop count in the header", () => {
     const button = render({
       kind: "Route · 4 stops",

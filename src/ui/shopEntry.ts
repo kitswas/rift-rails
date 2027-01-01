@@ -21,6 +21,8 @@ export interface ShopEntryData {
   status?: string;
   /** Draw the rotated stamp over the entry. */
   locked?: boolean;
+  /** Docket squares for Forge; compact ledger rows for Mission Board and Depot. */
+  layout?: "docket" | "row";
 }
 
 function span(cls: string, text?: string): HTMLSpanElement {
@@ -38,6 +40,8 @@ function field(label: string, value: string): HTMLSpanElement {
 
 export function renderShopEntry(button: HTMLButtonElement, entry: ShopEntryData): void {
   button.classList.add("shop-entry");
+  if (entry.layout === "row") button.classList.add("shop-entry--row");
+  else button.classList.remove("shop-entry--row");
 
   const head = span("shop-head");
   const status =
