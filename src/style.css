@@ -1847,7 +1847,7 @@ h2 {
 /* Journal progress notes are handwritten; printed mastheads, titles, labels,
    values on physical objects, and controls stay in the UI/serif roles. */
 #journal-dialog #journal-cause,
-#journal-dialog .wreck-close,
+#journal-dialog #chapter-close,
 #journal-dialog .chapter-ledger dd {
   font-family: var(--font-hand);
   font-style: normal;
@@ -2407,16 +2407,12 @@ h2 {
   vertical-align: 1px;
 }
 
-#journal-dialog .wreck-close {
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-bright);
-  background: color-mix(in srgb, var(--panel-sheen) 72%, var(--paper));
-  box-shadow: 2px 3px 0 rgb(52 40 28 / 16%);
+#journal-dialog #chapter-close {
+  margin: 0;
+  padding: 0;
   font-size: 1em;
   font-style: normal;
   line-height: var(--journal-rule);
-  transform: rotate(-0.35deg);
 }
 
 #wreck-cause,
@@ -2465,12 +2461,6 @@ h2 {
 
 #journal-dialog .chapter-ledger dd {
   font-size: 1.05em;
-}
-
-.wreck-close {
-  margin: 0 0 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 
 .wreck-footer {
@@ -2990,11 +2980,6 @@ h2 {
     display: none;
   }
 
-  .wreck-close {
-    margin-bottom: 8px;
-    padding-top: 8px;
-  }
-
   .wreck-footer {
     padding-top: 8px;
   }
@@ -3006,11 +2991,6 @@ h2 {
 
   #journal-dialog .chapter-ledger div {
     padding: 0;
-  }
-
-  #journal-dialog .wreck-close {
-    margin-bottom: 8px;
-    padding: 6px 8px;
   }
 
   #journal-dialog .wreck-footer {
