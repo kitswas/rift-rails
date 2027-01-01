@@ -55,6 +55,8 @@ This project is licensed under a dual-licensing scheme (see [LICENSE](LICENSE) f
 1. **Software & Algorithms:** All source code (`index.html`, `artwork-browser.html`, procedural generators, shaders, logic) is licensed under the [GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)](https://www.gnu.org/licenses/agpl-3.0).
 2. **Artwork, Graphics & Lore:** All assets (`assets/`), game lore, narrative, and aesthetic guidelines (`Artwork-rules.md`) are licensed under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
+Bundled fonts in `assets/fonts/` are licensed separately under the [SIL Open Font License 1.1](public/LICENSES/fonts/); see [Third-Party Notices](public/THIRD-PARTY-NOTICES.md).
+
 Third-party components in `public/sonic-pi/` are **not** covered by this dual
 scheme. They keep their own AGPL-3.0-or-later, GPL-3.0 and MIT licenses; see
 [Third-Party Notices](public/THIRD-PARTY-NOTICES.md).

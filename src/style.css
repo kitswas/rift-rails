@@ -1,3 +1,37 @@
+/* Local font roles. Swapping a family only requires replacing its file and
+   @font-face source; CSS uses these role aliases with no OS fallback stacks. */
+@font-face {
+  font-family: "Rift Sans";
+  src: url("../assets/fonts/source-sans-3-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Rift Serif";
+  src: url("../assets/fonts/source-serif-4-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Rift Mono";
+  src: url("../assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Rift Hand";
+  src: url("../assets/fonts/kalam-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+
 :root {
   --bg: #0d1118;
   --panel-bg: #efe4c8;
@@ -34,9 +68,10 @@
   --theme-glow: rgba(115, 172, 206, 0.25);
 
   --overlay-bg: rgb(13 17 24 / 88%);
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
-  --font-mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+  --font-ui: "Rift Sans";
+  --font-display: "Rift Serif";
+  --font-mono: "Rift Mono";
+  --font-hand: "Rift Hand";
   --radius: 8px;
   --safe-bottom: env(safe-area-inset-bottom, 8px);
 
@@ -206,6 +241,10 @@ body {
   transform: rotate(-3deg);
 }
 
+.brief-map text {
+  font-family: var(--font-display);
+}
+
 .brief-ledger {
   width: min(32cqw, 320px);
   right: 5%;
@@ -213,7 +252,7 @@ body {
   padding: 18px;
   background: var(--paper);
   transform: rotate(2deg);
-  font-family: ui-monospace, "SF Mono", monospace;
+  font-family: var(--font-mono);
 }
 
 .brief-ledger h2 {
@@ -298,10 +337,7 @@ body {
 
 .ticket-kicker {
   margin: 0;
-  font:
-    0.65rem ui-monospace,
-    "SF Mono",
-    monospace;
+  font: 0.65rem var(--font-mono);
   letter-spacing: 0.2em;
 }
 
@@ -325,10 +361,7 @@ body {
 .start-error {
   min-height: 1.2em;
   color: var(--stamp) !important;
-  font:
-    0.8em ui-monospace,
-    "SF Mono",
-    monospace !important;
+  font: 0.8em var(--font-mono) !important;
 }
 
 #start-screen .start-actions,
@@ -383,7 +416,7 @@ body {
   gap: 2px;
   pointer-events: none;
   color: var(--stamp);
-  font-family: "Segoe Print", "Bradley Hand", "Marker Felt", cursive;
+  font-family: var(--font-hand);
   font-size: 1rem;
   line-height: 1.15;
 }
@@ -4131,7 +4164,7 @@ button:disabled {
 
 .compass-degree {
   fill: var(--wood-text);
-  font-family: ui-monospace, "SF Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 1px;
 }
@@ -4659,10 +4692,7 @@ button:disabled {
   left: 8px;
   top: 4px;
   color: var(--rule);
-  font:
-    700 0.58rem ui-monospace,
-    "SF Mono",
-    monospace;
+  font: 700 0.58rem var(--font-mono);
   letter-spacing: 0.1em;
 }
 
@@ -4975,9 +5005,7 @@ button:disabled {
   padding: 2px 6px;
   border: 2px solid var(--action);
   color: var(--action);
-  font:
-    700 0.58rem/1 ui-monospace,
-    monospace;
+  font: 700 0.58rem/1 var(--font-mono);
   letter-spacing: 0.12em;
   opacity: 0.42;
   pointer-events: none;

@@ -84,6 +84,21 @@ The sound engine is loaded from jsDelivr at runtime, not distributed in
 - <https://github.com/samaaron/supersonic>
 - <https://github.com/samaaron/clockwork>
 
+## Bundled fonts
+
+Font files live in `assets/fonts/` and are referenced only through the four role
+aliases in `src/style.css`. They are unmodified Latin `.woff2` webfonts fetched
+from Google Fonts on 2027-01-01. All four families are licensed under the SIL
+Open Font License 1.1; the upstream copyright and license texts ship in
+`LICENSES/fonts/`.
+
+| Role | Family | File | License text |
+| --- | --- | --- | --- |
+| UI sans | Source Sans 3 | `assets/fonts/source-sans-3-latin.woff2` | `LICENSES/fonts/source-sans-3-OFL.txt` |
+| Display serif | Source Serif 4 | `assets/fonts/source-serif-4-latin.woff2` | `LICENSES/fonts/source-serif-4-OFL.txt` |
+| Monospace | JetBrains Mono | `assets/fonts/jetbrains-mono-latin.woff2` | `LICENSES/fonts/jetbrains-mono-OFL.txt` |
+| Handwriting | Kalam | `assets/fonts/kalam-latin.woff2` | `LICENSES/fonts/kalam-OFL.txt` |
+
 ## Corresponding Source
 
 For the AGPL object code (`sp_runtime.wasm`, `sp_runtime.mjs`) and the GPL-3.0
