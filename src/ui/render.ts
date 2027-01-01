@@ -144,6 +144,65 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     scrapbook.render(page, pageIndex, totalPages, difficulty, direction);
   }
 
+  function renderOutfit(s: SaveState): void {
+    const moduleCount = el("eqModuleCount");
+    if (moduleCount) {
+      moduleCount.textContent = text.formatModuleCapacity(
+        s.modules.length,
+        moduleCapacity(s.carriages, lookup),
+      );
+    }
+    const moduleBody = el("eqModule");
+    if (moduleBody) {
+      moduleBody.replaceChildren();
+      if (s.modules.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "outfit-empty";
+        empty.textContent = text.noneState;
+        moduleBody.append(empty);
+      } else {
+        s.modules.forEach((name, index) => {
+          if (index > 0) moduleBody.append(document.createTextNode(" "));
+          const chip = document.createElement("span");
+          chip.className = "outfit-chip";
+          chip.textContent = name;
+          moduleBody.append(chip);
+        });
+      }
+    }
+    const carriageCount = el("eqCarriageCount");
+    if (carriageCount) {
+      carriageCount.textContent = text.formatCarriageCapacity(
+        s.carriages.length,
+        maxCarriages(s.engineTier),
+      );
+    }
+    const carriageBody = el("eqCarriage");
+    if (carriageBody) {
+      carriageBody.replaceChildren();
+      if (s.carriages.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "outfit-empty";
+        empty.textContent = text.noneState;
+        carriageBody.append(empty);
+      } else {
+        s.carriages.forEach((name, index) => {
+          if (index > 0) carriageBody.append(document.createTextNode(" "));
+          const row = document.createElement("span");
+          row.className = "outfit-row";
+          const label = document.createElement("span");
+          label.className = "outfit-row-name";
+          label.textContent = name;
+          const mounts = document.createElement("span");
+          mounts.className = "outfit-row-mounts";
+          mounts.textContent = text.formatMountCount(lookup(name)?.moduleSlots ?? 0);
+          row.append(label, document.createTextNode(" "), mounts);
+          carriageBody.append(row);
+        });
+      }
+    }
+  }
+
   function renderVitals(
     s: SaveState,
     travel: ActionQuote,
@@ -164,8 +223,7 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
     set("statSector", text.formatSectorWaypoint(s.jumpCount));
     set("eqEngine", text.formatTier(s.engineTier));
     set("eqWeapon", text.formatTier(s.weaponTier));
-    set("eqModule", text.formatModuleCapacity(s.modules, moduleCapacity(s.carriages, lookup)));
-    set("eqCarriage", text.formatCarriageCapacity(s.carriages, maxCarriages(s.engineTier)));
+    renderOutfit(s);
     const node = deps?.getNode?.(s.dimId);
     const nodeLabel = node?.label ?? s.dimId;
     const cost = costOf(travel, "fuel");

@@ -56,17 +56,77 @@ async function openCarriages(page: Page, patch: Partial<VoyageState>): Promise<v
 }
 
 test.describe("Multi-carriage outfitting", () => {
-  test("shows installed gear and capacities in Train Configuration", async ({ page }) => {
+  test("shows installed gear as outfit slips with capacities and mounted slots", async ({
+    page,
+  }) => {
     await departNormal(page);
     await setVoyage(page, {
-      engineTier: 1,
-      modules: ["Exoplating", "Dimensional Map"],
-      carriages: [BASE, "Greenhouse"],
+      engineTier: 3,
+      modules: ["Exoplating", "Astrolabe", "Dimensional Map"],
+      carriages: [BASE, "Greenhouse", "Passenger Carriage", "Cargo Carrier"],
     });
-    await expect(page.locator("#equip-module")).toHaveText("Exoplating, Dimensional Map (2/2)");
-    await expect(page.locator("#equip-carriage")).toHaveText(
-      "Conductor's Carriage, Greenhouse (2/2)",
-    );
+    await expect(page.locator("#equip-module-count")).toHaveText("3 / 7 mounts");
+    await expect(page.locator("#equip-module .outfit-chip")).toHaveText([
+      "Exoplating",
+      "Astrolabe",
+      "Dimensional Map",
+    ]);
+    await expect(page.locator("#equip-carriage-count")).toHaveText("4 / 4 slots");
+    await expect(page.locator("#equip-carriage .outfit-row")).toHaveText([
+      "Conductor's Carriage 1 mount",
+      "Greenhouse 1 mount",
+      "Passenger Carriage 2 mounts",
+      "Cargo Carrier 3 mounts",
+    ]);
+
+    const desktop = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".outfit-card")!;
+      const manifest = document.querySelector<HTMLElement>(".outfit-manifest")!;
+      const style = getComputedStyle(card);
+      return {
+        display: style.display,
+        flexDirection: style.flexDirection,
+        width: Math.round(card.getBoundingClientRect().width),
+        manifestWidth: Math.round(manifest.getBoundingClientRect().width),
+        background: style.backgroundColor,
+        borderTopWidth: style.borderTopWidth,
+        boxShadow: style.boxShadow,
+        textAlign: style.textAlign,
+        overflow: card.scrollWidth - card.clientWidth,
+        manifestOverflow: manifest.scrollWidth - manifest.clientWidth,
+      };
+    });
+    expect(desktop).toMatchObject({
+      display: "flex",
+      flexDirection: "column",
+      width: desktop.manifestWidth,
+      background: "rgb(239, 228, 200)",
+      borderTopWidth: "1px",
+      textAlign: "left",
+      overflow: 0,
+      manifestOverflow: 0,
+    });
+    expect(desktop.boxShadow).not.toBe("none");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobile = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".outfit-card")!;
+      const manifest = document.querySelector<HTMLElement>(".outfit-manifest")!;
+      return {
+        display: getComputedStyle(card).display,
+        width: Math.round(card.getBoundingClientRect().width),
+        manifestWidth: Math.round(manifest.getBoundingClientRect().width),
+        overflow: card.scrollWidth - card.clientWidth,
+        manifestOverflow: manifest.scrollWidth - manifest.clientWidth,
+      };
+    });
+    expect(mobile).toMatchObject({
+      display: "flex",
+      width: mobile.manifestWidth,
+      overflow: 0,
+      manifestOverflow: 0,
+    });
+    await expect(page.locator("#equip-carriage .outfit-row")).toHaveCount(4);
   });
 
   test("cancelling a carriage replacement charges nothing and changes nothing", async ({
@@ -132,9 +192,12 @@ test.describe("Multi-carriage outfitting", () => {
     expect(
       await page.evaluate(() => (window as DebugWindow).__rift?.voyage.state.carriages),
     ).toEqual([BASE, "Cargo Carrier"]);
-    await expect(page.locator("#equip-carriage")).toHaveText(
-      "Conductor's Carriage, Cargo Carrier (2/2)",
-    );
+    await expect(page.locator("#equip-module-count")).toHaveText("1 / 4 mounts");
+    await expect(page.locator("#equip-carriage-count")).toHaveText("2 / 2 slots");
+    await expect(page.locator("#equip-carriage .outfit-row")).toHaveText([
+      "Conductor's Carriage 1 mount",
+      "Cargo Carrier 3 mounts",
+    ]);
     await expect(page.locator("#story-log")).toContainText("Installed: Cargo Carrier.");
     await expect(page.locator("#story-log")).toContainText("Removed: Greenhouse.");
   });

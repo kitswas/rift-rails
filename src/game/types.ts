@@ -396,8 +396,9 @@ export interface TextStrings {
   outfitReplaceCarriageTitle: (itemName: string) => string;
   outfitOverflowModuleTitle: (itemName: string) => string;
   outfitCancel: string;
-  formatModuleCapacity: (modules: readonly string[], capacity: number) => string;
-  formatCarriageCapacity: (carriages: readonly string[], capacity: number) => string;
+  formatModuleCapacity: (used: number, capacity: number) => string;
+  formatCarriageCapacity: (used: number, capacity: number) => string;
+  formatMountCount: (slots: number) => string;
   logMissionComplete?: (label: string, flux: number, rep: number) => string;
   logMissionAbandoned?: (label: string) => string;
   logMissionStep?: (label: string, done: number, total: number) => string;

@@ -29,7 +29,9 @@ const FIXTURE = `
   <span id="stat-sector"></span>
   <span id="eq-engine"></span>
   <span id="eq-weapon"></span>
+  <span id="equip-module-count"></span>
   <span id="equip-module"></span>
+  <span id="equip-carriage-count"></span>
   <span id="equip-carriage"></span>
   <button id="btn-explore"></button>
   <button id="btn-travel"></button>
@@ -175,19 +177,25 @@ describe("renderVitals", () => {
     expect(document.getElementById("stat-hull")?.textContent).toBe("0%");
   });
 
-  it("renders installed modules and carriages with their capacities", () => {
+  it("renders installed modules and carriages as outfit slips with capacities", () => {
     const state = makeState({
       modules: ["Exoplating", "Dimensional Map"],
       carriages: [BASE_CARRIAGE_NAME, "Greenhouse"],
       engineTier: 1,
     });
     renderVitals(state, quotesFor(state).travel, 2);
-    expect(document.getElementById("equip-module")?.textContent).toBe(
-      "Exoplating, Dimensional Map (2/2)",
-    );
-    expect(document.getElementById("equip-carriage")?.textContent).toBe(
-      "Conductor's Carriage, Greenhouse (2/2)",
-    );
+    expect(document.getElementById("equip-module-count")?.textContent).toBe("2 / 2 mounts");
+    expect(
+      Array.from(document.querySelectorAll("#equip-module .outfit-chip")).map(
+        (chip) => chip.textContent,
+      ),
+    ).toEqual(["Exoplating", "Dimensional Map"]);
+    expect(document.getElementById("equip-carriage-count")?.textContent).toBe("2 / 2 slots");
+    expect(
+      Array.from(document.querySelectorAll("#equip-carriage .outfit-row")).map(
+        (row) => row.textContent,
+      ),
+    ).toEqual(["Conductor's Carriage 1 mount", "Greenhouse 1 mount"]);
 
     const upgraded = makeState({
       modules: ["Astrolabe"],
@@ -195,19 +203,28 @@ describe("renderVitals", () => {
       engineTier: 2,
     });
     renderVitals(upgraded, quotesFor(upgraded).travel, 2);
-    expect(document.getElementById("equip-module")?.textContent).toBe("Astrolabe (1/4)");
-    expect(document.getElementById("equip-carriage")?.textContent).toBe(
-      "Conductor's Carriage, Cargo Carrier (2/3)",
-    );
+    expect(document.getElementById("equip-module-count")?.textContent).toBe("1 / 4 mounts");
+    expect(document.querySelector("#equip-module .outfit-chip")?.textContent).toBe("Astrolabe");
+    expect(document.getElementById("equip-carriage-count")?.textContent).toBe("2 / 3 slots");
+    expect(
+      Array.from(document.querySelectorAll("#equip-carriage .outfit-row")).map(
+        (row) => row.textContent,
+      ),
+    ).toEqual(["Conductor's Carriage 1 mount", "Cargo Carrier 3 mounts"]);
   });
 
   it("renders an empty module list and the base carriage capacity", () => {
     const state = makeState();
     renderVitals(state, quotesFor(state).travel, 2);
-    expect(document.getElementById("equip-module")?.textContent).toBe("None (0/1)");
-    expect(document.getElementById("equip-carriage")?.textContent).toBe(
-      "Conductor's Carriage (1/1)",
-    );
+    expect(document.getElementById("equip-module-count")?.textContent).toBe("0 / 1 mount");
+    expect(document.querySelector("#equip-module .outfit-empty")?.textContent).toBe("None");
+    expect(document.querySelectorAll("#equip-module .outfit-chip")).toHaveLength(0);
+    expect(document.getElementById("equip-carriage-count")?.textContent).toBe("1 / 1 slot");
+    expect(
+      Array.from(document.querySelectorAll("#equip-carriage .outfit-row")).map(
+        (row) => row.textContent,
+      ),
+    ).toEqual(["Conductor's Carriage 1 mount"]);
   });
 });
 

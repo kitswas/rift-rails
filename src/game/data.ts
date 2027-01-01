@@ -189,7 +189,9 @@ export function buildGameData(overrides?: {
       eqEngine: "equip-engine",
       eqWeapon: "equip-weapon",
       eqModule: "equip-module",
+      eqModuleCount: "equip-module-count",
       eqCarriage: "equip-carriage",
+      eqCarriageCount: "equip-carriage-count",
       btnExplore: "btn-explore",
       btnTravel: "btn-travel",
       burnerOffers: "burner-offers",
@@ -340,10 +342,11 @@ export function buildGameData(overrides?: {
     outfitOverflowModuleTitle: (itemName) =>
       `Module capacity exceeded: choose a module to remove (${itemName})`,
     outfitCancel: "Cancel",
-    formatModuleCapacity: (modules, capacity) =>
-      `${modules.length ? modules.join(", ") : "None"} (${modules.length}/${capacity})`,
-    formatCarriageCapacity: (carriages, capacity) =>
-      `${carriages.length ? carriages.join(", ") : "None"} (${carriages.length}/${capacity})`,
+    formatModuleCapacity: (used, capacity) =>
+      `${used} / ${capacity} ${capacity === 1 ? "mount" : "mounts"}`,
+    formatCarriageCapacity: (used, capacity) =>
+      `${used} / ${capacity} ${capacity === 1 ? "slot" : "slots"}`,
+    formatMountCount: (slots) => `${slots} ${slots === 1 ? "mount" : "mounts"}`,
     logMissionComplete: (label, flux, rep) =>
       `Mission complete: ${label}. +${flux} Flux, +${rep} Rep.`,
     logMissionAbandoned: (label) => `Route abandoned at the hub: ${label}. No pay.`,
