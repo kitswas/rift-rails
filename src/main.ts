@@ -23,6 +23,7 @@ import { DEFAULT_DIFFICULTY_ID } from "./game/types";
 import { createNav } from "./ui/nav";
 import { createMenu } from "./ui/menu";
 import { chooseOutfitRemoval } from "./ui/outfitDialog";
+import { dismissLibraryDialog, setupLibraryDialog } from "./ui/libraryDialog";
 import { getTabs, onScrollToPane, onSyncTabs, tabIds } from "./ui/tabs";
 import { el, btn } from "./ui/dom";
 import { describeDifficulty } from "./ui/difficulty";
@@ -560,9 +561,7 @@ function openJournalFromButton(): void {
 
 function syncJournalButton(): void {
   const open = btn("btn-open-journal") as HTMLButtonElement | null;
-  if (!open) return;
-  open.textContent = content.text.journalOpen;
-  open.disabled = false;
+  if (open) open.disabled = false;
 }
 
 cutscene = new CutsceneEngine({
@@ -786,7 +785,7 @@ const syncSettings = (): void => {
     ["tab-sensors", "Sensors"],
     ["tab-bridge", "Bridge"],
     ["tab-forge", "Improve"],
-    ["tab-manual", "Manual"],
+    ["tab-library", "Library"],
   ];
   for (const [id, label] of tabLabels) {
     const t = btn(id);
@@ -1078,6 +1077,7 @@ const deps: EngineDeps = {
     journalIndex = 0;
     pendingStoryEvents.length = 0;
     dismissJournalDialog();
+    dismissLibraryDialog();
     const snap = voyage.getSnapshot();
     const stranded = voyage.getPhase() === content.phases.stranded;
     // New-best is decided against the stored best before this voyage folds in.
@@ -1650,6 +1650,7 @@ function bind(): void {
   tabIds.forEach((id, idx) => {
     el(id)?.addEventListener("click", () => engine.scrollToPane(idx));
   });
+  setupLibraryDialog();
   el("snap-slider")?.addEventListener("scroll", () => engine.syncTabsWithScroll(), {
     passive: true,
   });

@@ -12,8 +12,8 @@ test("clicking an edge tab highlights the clicked tab", async ({ page }) => {
   await expect(page.locator("#tab-settings")).toHaveAttribute("aria-current", "true");
   await expect(page.locator("#tab-sensors")).not.toHaveClass(/active/);
 
-  await page.locator("#tab-manual").click();
-  await expect(page.locator("#tab-manual")).toHaveClass(/active/);
-  await expect(page.locator("#tab-manual")).toHaveAttribute("aria-current", "true");
+  await page.locator("#tab-library").click();
+  await expect(page.locator("#tab-library")).toHaveClass(/active/);
+  await expect(page.locator("#tab-library")).toHaveAttribute("aria-current", "true");
   await expect(page.locator("#tab-forge")).not.toHaveClass(/active/);
 });

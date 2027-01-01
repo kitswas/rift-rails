@@ -453,8 +453,8 @@ async function main() {
         scenario.states.settings = await capture(page, shots, "desktop-settings");
         await showPane(page, "tab-forge");
         scenario.states.forge = await capture(page, shots, "desktop-forge");
-        await showPane(page, "tab-manual");
-        scenario.states.manual = await capture(page, shots, "desktop-manual");
+        await showPane(page, "tab-library");
+        scenario.states.library = await capture(page, shots, "desktop-library");
       },
     );
 
@@ -498,8 +498,8 @@ async function main() {
         scenario.states.encounter = await capture(page, shots, "mobile-encounter");
         await showPane(page, "tab-settings");
         scenario.states.settings = await capture(page, shots, "mobile-settings");
-        await showPane(page, "tab-manual");
-        scenario.states.manual = await capture(page, shots, "mobile-manual");
+        await showPane(page, "tab-library");
+        scenario.states.library = await capture(page, shots, "mobile-library");
       },
     );
 

@@ -51,9 +51,9 @@ Screenshots are named `<desktop|mobile|reduced>-<state>.png` and use
 
 - `desktop`: `title`, `departure-difficulty`, `departure-cargo`, `bridge-idle`,
   `cutscene`, `bridge-idle-after-inspect` (metrics only), `encounter`,
-  `mission-board`, `settings`, `forge`, `manual`.
+  `mission-board`, `settings`, `forge`, `library`.
 - `mobile`: `title`, `departure-difficulty`, `departure-cargo`, `bridge-idle`,
-  `cutscene`, `encounter`, `settings`, `manual`.
+  `cutscene`, `encounter`, `settings`, `library`.
 - `reduced-motion`: `title`, `bridge-idle`, `cutscene`, `forge`, `settings`.
 
 The cutscene state plays an in-memory story (`The Lantern`) through

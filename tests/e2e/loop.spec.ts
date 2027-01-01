@@ -404,11 +404,11 @@ test.describe("Voyage Journal", () => {
     expect(await terminalCalls(page)).toEqual([]);
     // recordVoyage writes rift.records only on the terminal wreck path.
     expect(await page.evaluate(() => localStorage.getItem("rift.records"))).toBe(recordsBefore);
-    await page.locator("#tab-manual").click();
+    await page.locator("#tab-library").click();
+    await expect(page.locator("#pane-library")).toContainText("Voyage Journal");
     await expect(page.locator("#btn-open-journal")).toBeEnabled();
-    await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
-    await expect(page.locator("#pane-manual")).toContainText("Voyage Journal");
-    await expect(page.locator("#story-journal")).toContainText("Active storylines appear here.");
+    await expect(page.locator("#btn-open-journal")).toHaveText("Voyage Journal");
+    await expect(page.locator(".library-storylines")).toBeHidden();
   });
 
   test("waits for the jump to finish before opening the journal page", async ({ page }) => {
@@ -436,33 +436,33 @@ test.describe("Voyage Journal", () => {
     ).toBe(false);
   });
 
-  test("keeps a pending journal page when Manual Journal opens during the Hub jump", async ({
+  test("keeps a pending journal page when Journal opens from Library during the Hub jump", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     // Reduced motion keeps the jump timers but drops the pointer-blocking FX
-    // canvas and shake, so the Manual tab stays clickable mid-jump.
+    // canvas and shake, so the Library tab stays clickable mid-jump.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await departNormal(page);
     await setFuel(page, 100);
     const dialog = page.locator("#journal-dialog");
-    // First chapter closes at waypoint 5 so Manual Journal has a page to open.
+    // First chapter closes at waypoint 5 so the Library has a journal page to open.
     for (let waypoint = 2; waypoint <= 5; waypoint++) await jumpToWaypoint(page, waypoint);
     await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
     await closeJournalWithContinue(page);
 
-    // Jump 6..9, then open the journal manually while jumping to the Hub at 10.
+    // Jump 6..9, then open the journal from Library while jumping to the Hub at 10.
     for (let waypoint = 6; waypoint <= 9; waypoint++) await jumpToWaypoint(page, waypoint);
     await page.locator("#btn-travel").click();
     await page.waitForFunction(
       () => (window as DebugWindow).__rift?.voyage.getPhase() === "JUMPING",
     );
-    await page.locator("#tab-manual").click();
+    await page.locator("#tab-library").click();
     await page.locator("#btn-open-journal").click();
     await expect(dialog).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
-    // Wait for the jump's landing phase while the manual journal stays open.
+    // Wait for the jump's landing phase while the open journal stays up.
     await page.waitForFunction(() => (window as DebugWindow).__rift?.voyage.getPhase() === "IDLE");
     expect(
       await page.evaluate(
@@ -695,7 +695,7 @@ test.describe("Voyage Journal", () => {
     expect(await terminalCalls(page)).toEqual([]);
   });
 
-  test("keeps pages per Voyage, paginates by button and arrow, reopens from Manual, and restores after reload", async ({
+  test("keeps pages per Voyage, paginates by button and arrow, reopens from Library, and restores after reload", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
@@ -703,9 +703,9 @@ test.describe("Voyage Journal", () => {
     await spyTerminalCalls(page);
     await setFuel(page, 50);
     const screen = page.locator("#journal-dialog");
-    await page.locator("#tab-manual").click();
+    await page.locator("#tab-library").click();
     await expect(page.locator("#btn-open-journal")).toBeEnabled();
-    await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
+    await expect(page.locator("#btn-open-journal")).toHaveText("Voyage Journal");
     await page.locator("#btn-open-journal").click();
     await expect(screen).toBeVisible();
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
@@ -970,10 +970,9 @@ test.describe("Voyage Journal", () => {
     expect(await journalAnimationName(page)).toBe("scrapbook-turn-prev");
     await closeJournalWithContinue(page);
 
-    await page.locator("#tab-manual").click();
+    await page.locator("#tab-library").click();
     const openJournal = page.locator("#btn-open-journal");
     await expect(openJournal).toBeEnabled();
-    await expect(page.locator("#story-journal")).toBeVisible();
     await openJournal.click();
     await expect(screen).toBeVisible();
     await expect(page.locator("#journal-page")).toHaveText("Page 2 of 2");
@@ -1007,7 +1006,7 @@ test.describe("Voyage Journal", () => {
     await page.locator("#btn-ignite").click();
     await expect(page.locator("#start-screen")).toBeHidden({ timeout: 30_000 });
     await expect(page.locator("#game-container")).toBeVisible();
-    await page.locator("#tab-manual").click();
+    await page.locator("#tab-library").click();
     await expect(page.locator("#btn-open-journal")).toBeEnabled();
     await page.locator("#btn-open-journal").click();
     await expect(screen).toBeVisible();

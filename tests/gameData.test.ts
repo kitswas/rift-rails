@@ -106,7 +106,6 @@ describe("buildGameData", () => {
     expect(text.formatJournalPage(2, 5)).toBe("Page 2 of 5");
     expect(text.journalPrev).toBe("Previous page");
     expect(text.journalNext).toBe("Next page");
-    expect(text.journalOpen).toBe("Open Journal");
     expect(text.journalNavLabel).toBe("Journal pages");
     expect(text.formatChapterPremise("Wilds", "Waypoint 5")).toBe(
       "The Chapter closes at Wilds on Waypoint 5.",

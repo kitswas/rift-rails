@@ -127,11 +127,6 @@ function menuKey(node: HTMLElement, index: number): string {
   );
 }
 
-function headingKey(prefix: string, node: HTMLElement, index: number): string {
-  const heading = node.querySelector("h3, h4")?.textContent?.replace(/\s+/g, " ").trim();
-  return `${prefix}:${heading || node.id || index}`;
-}
-
 const TARGETS: NoiseTarget[] = [
   {
     selector: ".hud-cell",
@@ -174,9 +169,9 @@ const TARGETS: NoiseTarget[] = [
     key: (node) => `tab:${node.id}`,
   },
   {
-    selector: ".manual-section",
+    selector: ".library-book",
     profile: "sheet",
-    key: (node, index) => headingKey("manual", node, index),
+    key: (node) => `library:${node.dataset.libraryVolume ?? compactText(node)}`,
   },
   {
     selector: "#story-log",

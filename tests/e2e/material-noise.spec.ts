@@ -31,7 +31,7 @@ async function readNoise(page: Page): Promise<NoiseSample[]> {
       ".outfit-card[data-inspect='module']",
       ".outfit-card[data-inspect='carriage']",
       "#bottom-nav #tab-bridge",
-      ".manual-section",
+      ".library-book",
       "#story-log",
     ];
     return selectors.map((selector) => {
@@ -77,17 +77,19 @@ test("paper objects carry size/tilt noise that changes after a jump, wood stays 
   expect(new Set(scales).size).toBeGreaterThan(1);
 
   const wood = await page.evaluate(() =>
-    ["#hud-bar", "#bottom-nav", "#pane-bridge .panel-card"].map((selector) => {
-      const el = document.querySelector<HTMLElement>(selector)!;
-      const cs = getComputedStyle(el);
-      return {
-        selector,
-        rotate: cs.rotate,
-        translate: cs.translate,
-        scale: cs.scale,
-        tilt: el.style.getPropertyValue("--paper-tilt"),
-      };
-    }),
+    ["#hud-bar", "#bottom-nav", "#pane-bridge .panel-card", "#pane-library .library-shelf"].map(
+      (selector) => {
+        const el = document.querySelector<HTMLElement>(selector)!;
+        const cs = getComputedStyle(el);
+        return {
+          selector,
+          rotate: cs.rotate,
+          translate: cs.translate,
+          scale: cs.scale,
+          tilt: el.style.getPropertyValue("--paper-tilt"),
+        };
+      },
+    ),
   );
   for (const board of wood) {
     expect(board.rotate, board.selector).toBe("none");
@@ -104,6 +106,7 @@ test("paper objects carry size/tilt noise that changes after a jump, wood stays 
   expect(noiseValues(after.slice(0, 3))).not.toEqual(noiseValues(before.slice(0, 3)));
   expect(after[5]?.tilt).not.toBe(before[5]?.tilt);
   expect(after[7]?.tilt).not.toBe(before[7]?.tilt);
+  expect(after[8]?.tilt).not.toBe(before[8]?.tilt);
 });
 
 test("dynamic action tickets are each slightly off-square", async ({ page }) => {
@@ -122,15 +125,15 @@ test("dynamic action tickets are each slightly off-square", async ({ page }) => 
   }
 });
 
-test("manual pane keeps no horizontal scroll range with paper noise", async ({ page }) => {
+test("library pane keeps no horizontal scroll range with paper noise", async ({ page }) => {
   await startVoyage(page);
-  await page.locator("#tab-manual").click();
+  await page.locator("#tab-library").click();
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(100);
     const sizes = await page.evaluate(() => {
-      const pane = document.getElementById("pane-manual")!;
-      const content = pane.querySelector<HTMLElement>(".manual-content")!;
+      const pane = document.getElementById("pane-library")!;
+      const content = pane.querySelector<HTMLElement>(".library-case")!;
       return {
         pane: { client: pane.clientWidth, scroll: pane.scrollWidth },
         content: { client: content.clientWidth, scroll: content.scrollWidth },

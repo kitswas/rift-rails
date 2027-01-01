@@ -6,9 +6,9 @@ export const paneIds = [
   "pane-sensors",
   "pane-bridge",
   "pane-forge",
-  "pane-manual",
+  "pane-library",
 ];
-export const tabIds = ["tab-settings", "tab-sensors", "tab-bridge", "tab-forge", "tab-manual"];
+export const tabIds = ["tab-settings", "tab-sensors", "tab-bridge", "tab-forge", "tab-library"];
 
 export function getPanes(): HTMLElement[] {
   return paneIds

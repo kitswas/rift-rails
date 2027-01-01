@@ -427,7 +427,6 @@ export interface TextStrings {
   formatJournalPage: (n: number, total: number) => string;
   journalPrev: string;
   journalNext: string;
-  journalOpen: string;
   journalNavLabel: string;
   journalEmpty: string;
   journalEmptyHint: string;

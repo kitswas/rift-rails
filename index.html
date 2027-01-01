@@ -466,80 +466,74 @@
             </div>
           </div>
 
-          <!-- PANE 4: MANUAL -->
-          <div class="pane" id="pane-manual">
-            <div class="panel-card">
-              <h2>Operations Manual</h2>
-              <div class="manual-content">
-                <div class="manual-section">
-                  <h3>How a Turn Goes</h3>
-                  <p>1. <b>Survey:</b> Spend Energy to see what you can do here.</p>
-                  <p>
-                    2. <b>Resolve:</b> Get Fuel, collect Flux, hunt beasts, or trade at a Mission
-                    Hub.
-                  </p>
-                  <p>3. <b>Improve:</b> Spend Flux to improve the Train.</p>
-                  <p>
-                    4. <b>Rift Jump:</b> Spend Fuel to travel to a new Realm. Energy refills after
-                    each Rift Jump.
-                  </p>
-                </div>
-
-                <div class="manual-section">
-                  <h3>What the Gauges Mean</h3>
-                  <p>• <b>Hull:</b> The Train's outer shell. At zero, the Train is wrecked.</p>
-                  <p>
-                    • <b>Fuel:</b> What the Train spends on a Rift Jump. It does not refill on its
-                    own.
-                  </p>
-                  <p>
-                    • <b>Energy:</b> Points you spend on actions. Each Rift Jump refills them to your
-                    maximum.
-                  </p>
-                  <p>
-                    • <b>Flux:</b> The game's currency. Earn it from Encounters and Missions. Spend
-                    it on improvements, repairs, and Fuel.
-                  </p>
-                </div>
-
-                <div class="manual-section">
-                  <h3>Improving the Crucible Engine</h3>
-                  <p>
-                    • Each Engine Tier adds 1 max Energy. Each tier also raises the cost of every
-                    <b>Rift Jump</b> by 2 Fuel. Save Fuel before upgrading.
-                  </p>
-                  <p>
-                    • The Voyage starts with 1 Carriage slot for the <b>Conductor's Carriage</b>.
-                    Each Engine Tier adds 1 more slot. Carriages add Module mounts: Greenhouse adds
-                    1, Passenger Carriage 2, Cargo Carrier 3. The Conductor's Carriage supplies the
-                    base Module mount and cannot be removed or burned.
-                  </p>
-                </div>
-
-                <div class="manual-section">
-                  <h3>When You Are Stuck</h3>
-                  <p>
-                    • If Fuel is below the cost of a Rift Jump, the <b>Burner</b> offers ways to
-                    gain Fuel: scrap <b>Hull plating</b>, or burn an installed <b>Module</b> or
-                    <b>Carriage</b>. Plating can only be scrapped if enough Hull remains.
-                  </p>
-                  <p>
-                    • The <b>Conductor's Carriage</b> cannot be burned. Carriages required by an
-                    active contract cannot be removed or burned.
-                  </p>
-                </div>
-
-                <div class="manual-section">
-                  <h3>Voyage Journal</h3>
-                  <button
-                    id="btn-open-journal"
-                    class="btn-open-journal"
-                    type="button"
-                    aria-haspopup="dialog"
-                  ></button>
-                  <div id="story-journal" role="log" aria-live="polite">
-                    <p>Active storylines appear here.</p>
-                  </div>
+          <!-- PANE 4: LIBRARY -->
+          <div class="pane" id="pane-library">
+            <div class="panel-card library-panel">
+              <h2>Library</h2>
+              <div class="library-case">
+                <ul class="library-shelf library-shelf--upper">
+                  <li>
+                    <button
+                      type="button"
+                      class="library-book"
+                      data-library-volume="turns"
+                      aria-haspopup="dialog"
+                      aria-controls="library-dialog"
+                    >
+                      <span class="library-book-title">How a Turn Goes</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      class="library-book"
+                      data-library-volume="gauges"
+                      aria-haspopup="dialog"
+                      aria-controls="library-dialog"
+                    >
+                      <span class="library-book-title">What the Gauges Mean</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      class="library-book"
+                      data-library-volume="engine"
+                      aria-haspopup="dialog"
+                      aria-controls="library-dialog"
+                    >
+                      <span class="library-book-title">Improving the Crucible Engine</span>
+                    </button>
+                  </li>
+                </ul>
+                <ul class="library-shelf library-shelf--lower">
+                  <li>
+                    <button
+                      type="button"
+                      class="library-book"
+                      data-library-volume="stuck"
+                      aria-haspopup="dialog"
+                      aria-controls="library-dialog"
+                    >
+                      <span class="library-book-title">When You Are Stuck</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      id="btn-open-journal"
+                      type="button"
+                      class="library-book"
+                      aria-haspopup="dialog"
+                      aria-controls="journal-dialog"
+                    >
+                      <span class="library-book-title">Voyage Journal</span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <div class="library-storylines">
+                <div id="story-journal" role="log" aria-live="polite">
+                  <p>Active storylines appear here.</p>
                 </div>
               </div>
             </div>
@@ -552,7 +546,7 @@
         <button class="nav-tab" id="tab-sensors">Sensors</button>
         <button class="nav-tab active" id="tab-bridge" aria-current="page">Bridge</button>
         <button class="nav-tab" id="tab-forge">Improve</button>
-        <button class="nav-tab" id="tab-manual">Manual</button>
+        <button class="nav-tab" id="tab-library">Library</button>
       </nav>
     </div>
 
@@ -676,6 +670,79 @@
               <button id="journal-next" type="button"></button>
             </nav>
             <button id="journal-continue" class="btn-start" type="button"></button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- LIBRARY VOLUME -->
+    <dialog id="library-dialog" aria-labelledby="library-title-turns">
+      <div class="library-leaf">
+        <div class="library-leaf-page">
+          <header class="library-leaf-bar">
+            <form method="dialog" class="library-leaf-close-form">
+              <button id="library-close" class="library-leaf-close" type="submit" autofocus>
+                Close
+              </button>
+            </form>
+          </header>
+          <div class="library-leaf-body">
+            <section class="library-volume" data-library-panel="turns">
+              <h1 class="library-leaf-title" id="library-title-turns">How a Turn Goes</h1>
+              <p>1. <b>Survey:</b> Spend Energy to see what you can do here.</p>
+              <p>
+                2. <b>Resolve:</b> Get Fuel, collect Flux, hunt beasts, or trade at a Mission Hub.
+              </p>
+              <p>3. <b>Improve:</b> Spend Flux to improve the Train.</p>
+              <p>
+                4. <b>Rift Jump:</b> Spend Fuel to travel to a new Realm. Energy refills after each
+                Rift Jump.
+              </p>
+            </section>
+            <section class="library-volume" data-library-panel="gauges" hidden>
+              <h1 class="library-leaf-title" id="library-title-gauges">
+                What the Gauges Mean
+              </h1>
+              <p>• <b>Hull:</b> The Train's outer shell. At zero, the Train is wrecked.</p>
+              <p>
+                • <b>Fuel:</b> What the Train spends on a Rift Jump. It does not refill on its own.
+              </p>
+              <p>
+                • <b>Energy:</b> Points you spend on actions. Each Rift Jump refills them to your
+                maximum.
+              </p>
+              <p>
+                • <b>Flux:</b> The game's currency. Earn it from Encounters and Missions. Spend it
+                on improvements, repairs, and Fuel.
+              </p>
+            </section>
+            <section class="library-volume" data-library-panel="engine" hidden>
+              <h1 class="library-leaf-title" id="library-title-engine">
+                Improving the Crucible Engine
+              </h1>
+              <p>
+                • Each Engine Tier adds 1 max Energy. Each tier also raises the cost of every
+                <b>Rift Jump</b> by 2 Fuel. Save Fuel before upgrading.
+              </p>
+              <p>
+                • The Voyage starts with 1 Carriage slot for the <b>Conductor's Carriage</b>. Each
+                Engine Tier adds 1 more slot. Carriages add Module mounts: Greenhouse adds 1,
+                Passenger Carriage 2, Cargo Carrier 3. The Conductor's Carriage supplies the base
+                Module mount and cannot be removed or burned.
+              </p>
+            </section>
+            <section class="library-volume" data-library-panel="stuck" hidden>
+              <h1 class="library-leaf-title" id="library-title-stuck">When You Are Stuck</h1>
+              <p>
+                • If Fuel is below the cost of a Rift Jump, the <b>Burner</b> offers ways to gain
+                Fuel: scrap <b>Hull plating</b>, or burn an installed <b>Module</b> or
+                <b>Carriage</b>. Plating can only be scrapped if enough Hull remains.
+              </p>
+              <p>
+                • The <b>Conductor's Carriage</b> cannot be burned. Carriages required by an active
+                contract cannot be removed or burned.
+              </p>
+            </section>
           </div>
         </div>
       </div>
