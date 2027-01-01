@@ -716,6 +716,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#chapter-ledger")).toBeHidden();
     await expect(page.locator("#journal-nav")).toBeHidden();
     await expect(page.locator("#journal-chapter")).toBeHidden();
+    await expect(page.locator("#journal-decor")).toBeHidden();
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("journal-continue");
     await settleJournalAnimation(page);
     await page.screenshot({ path: "artifacts/prototype-proof/journal-empty.png" });

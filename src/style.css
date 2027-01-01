@@ -1517,11 +1517,10 @@ h2 {
   font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 600;
-  border-radius: 0 4px 4px 0;
+  border-radius: 4px;
   padding: 4px 8px;
   word-break: break-word;
   line-height: 1.45;
-  border-left: 3px solid oklch(var(--base-l) var(--c) var(--h));
   color: oklch(var(--text-l) calc(var(--c) * 0.5) var(--h));
   background-color: oklch(var(--bg-l) calc(var(--c) * 0.4) calc(var(--h) + 30));
   transition:
@@ -2138,8 +2137,8 @@ h2 {
   flex: 0 0 auto;
 }
 
-#journal-panel[data-journal-view="empty"] .scrapbook-photo {
-  filter: saturate(0.55);
+#journal-panel[data-journal-view="empty"] .journal-decor {
+  display: none;
 }
 
 .scrapbook-ticket {
@@ -2152,7 +2151,6 @@ h2 {
   margin: -14px 4% 0 0;
   padding: 8px 30px 8px 19px;
   border: 1px solid var(--border-bright);
-  border-left: 3px double var(--stamp);
   background: color-mix(in srgb, var(--gold-light) 38%, var(--panel-sheen));
   color: var(--text);
   font-size: 0.64em;
@@ -2384,13 +2382,13 @@ h2 {
 #journal-dialog .wreck-close {
   margin: 0 0 16px;
   padding: 10px 12px;
-  border: 1px dashed var(--border-bright);
-  border-left: 3px solid var(--stamp);
-  background: color-mix(in srgb, var(--panel-sheen) 52%, transparent);
-  box-shadow: 2px 2px 0 rgb(52 40 28 / 12%);
+  border: 1px solid var(--border-bright);
+  background: color-mix(in srgb, var(--panel-sheen) 72%, var(--paper));
+  box-shadow: 2px 3px 0 rgb(52 40 28 / 16%);
   font-size: 0.92em;
   font-style: italic;
   line-height: 1.4;
+  transform: rotate(-0.35deg);
 }
 
 #wreck-cause,
@@ -4649,7 +4647,6 @@ button:disabled {
 
 .log-entry {
   background-color: var(--wash);
-  border-left: 0;
   color: var(--ink);
   font-weight: 400;
   padding-left: 84px;
