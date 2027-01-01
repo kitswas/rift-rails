@@ -26,6 +26,7 @@
   --help: #34281c;
   --gold: #d6a343;
   --gold-light: #f1cf80;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* Dynamic Procedural Dimension Theme Colors */
   --theme-primary: #73acce;
@@ -33,7 +34,9 @@
   --theme-glow: rgba(115, 172, 206, 0.25);
 
   --overlay-bg: rgb(13 17 24 / 88%);
-  --font-mono: Georgia, "Times New Roman", serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
   --radius: 8px;
   --safe-bottom: env(safe-area-inset-bottom, 8px);
 
@@ -76,7 +79,7 @@ body {
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   margin: 0;
   padding: 0;
   height: 100dvh;
@@ -84,7 +87,9 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  font-variant-numeric: lining-nums tabular-nums;
   transition:
     filter 0.2s ease,
     background-color 0.8s ease;
@@ -182,7 +187,7 @@ body {
   box-shadow:
     inset 0 0 0 6px var(--panel-sub-bg),
     inset 0 0 24px rgb(0 0 0 / 60%);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   color: var(--paper-ink);
 }
 
@@ -218,7 +223,7 @@ body {
 
 .brief-ledger p {
   margin: 4px 0;
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 .brief-letter {
@@ -341,8 +346,10 @@ body {
   border: 2px solid var(--paper-ink);
   background: transparent;
   color: var(--paper-ink);
-  font-family: var(--font-mono);
-  letter-spacing: 0.1em;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: none;
   box-shadow: none;
 }
 
@@ -484,10 +491,10 @@ body {
   border: 0;
   background: transparent;
   color: var(--paper-ink);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -528,15 +535,15 @@ body {
   justify-content: space-between;
   gap: 10px;
   margin: 0 0 10px;
-  font-size: 0.72rem;
-  letter-spacing: 2.5px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .departure__zone-title span {
   color: var(--text-muted);
-  font-size: 0.62rem;
-  letter-spacing: 1px;
+  font-size: 12px;
+  letter-spacing: 0.01em;
   text-transform: none;
 }
 
@@ -555,15 +562,15 @@ body {
   width: 100%;
   margin: 0 0 10px;
   padding: 0;
-  font-size: 0.72rem;
-  letter-spacing: 2.5px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .difficulty-board__legend span:last-child {
   color: var(--text-muted);
-  font-size: 0.62rem;
-  letter-spacing: 1px;
+  font-size: 12px;
+  letter-spacing: 0.01em;
   text-transform: none;
 }
 
@@ -615,16 +622,16 @@ body {
 }
 
 .difficulty-card__name {
-  font-size: 0.82rem;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .difficulty-card__identity {
   color: var(--text-muted);
-  font-size: 0.66rem;
-  letter-spacing: 0.5px;
+  font-size: 12px;
+  letter-spacing: 0.01em;
 }
 
 .difficulty-card__badge {
@@ -632,7 +639,7 @@ body {
   padding: 1px 6px;
   border: 1px solid var(--stamp);
   color: var(--stamp);
-  font-size: 0.56rem;
+  font-size: 11px;
   text-transform: uppercase;
   transform: rotate(-2deg);
   visibility: hidden;
@@ -646,7 +653,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 0.7rem;
+  font-family: var(--font-ui);
+  font-size: 12px;
 }
 
 .difficulty-card__row {
@@ -698,9 +706,9 @@ body {
   border: 0;
   background: none;
   color: var(--paper-ink);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  letter-spacing: 1px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  letter-spacing: 0.02em;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -713,9 +721,10 @@ body {
   border: 2px solid var(--paper-ink);
   background: var(--paper-ink);
   color: var(--paper);
-  font-family: var(--font-mono);
-  font-size: 0.86rem;
-  letter-spacing: 2px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -1020,8 +1029,8 @@ body {
   margin: 0;
   padding: 8px 10px;
   border-bottom: 1px solid var(--paper-ink);
-  font-size: 0.68rem;
-  letter-spacing: 2px;
+  font-size: 12px;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   font-weight: 400;
 }
@@ -1049,8 +1058,8 @@ body {
 
 .scanner__hash {
   margin: 7px 0;
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.64rem;
+  font-family: var(--font-ui);
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -1096,9 +1105,10 @@ body {
   border: 2px solid var(--paper-ink);
   background: var(--paper-ink);
   color: var(--paper);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.8px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: none;
   cursor: pointer;
 }
 
@@ -1210,17 +1220,18 @@ body {
 }
 
 .hud-cell span:first-child {
-  font-size: 0.72em;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
   margin-bottom: 2px;
 }
 
 .hud-cell span:last-child {
-  font-size: 1.05em;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* ================= HORIZONTAL SNAP SLIDER ================= */
@@ -1390,31 +1401,17 @@ body {
 
 .hud-cell {
   position: relative;
-  padding-left: 17px;
   border-radius: 0;
 }
 
-.hud-cell::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  transform: translateY(-50%);
-  border: 1px solid var(--border-bright);
-  background: var(--panel-bg);
+h1,
+h2 {
+  font-family: var(--font-display);
 }
 
-.hud-cell::after {
-  content: "";
-  position: absolute;
-  left: 6.5px;
-  top: 50%;
-  width: 3px;
-  height: 3px;
-  transform: translateY(-50%);
-  background: var(--text-muted);
+h3,
+h4 {
+  font-family: var(--font-ui);
 }
 
 h2,
@@ -1501,10 +1498,12 @@ h2 {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 8px 10px;
-  line-height: 1.5;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
   font-size: 0.85em;
   margin-bottom: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   cursor: text;
 }
 
@@ -1514,6 +1513,8 @@ h2 {
   --bg-l: 0.16;
 
   margin-bottom: 5px;
+  font-family: var(--font-ui);
+  font-size: 14px;
   font-weight: 600;
   border-radius: 0 4px 4px 0;
   padding: 4px 8px;
@@ -1685,7 +1686,11 @@ h2 {
   font-weight: 600;
   border-radius: 4px;
   justify-content: flex-start;
-  transition: all 0.15s ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 140ms var(--ease-out);
   line-height: 1.35;
 }
 
@@ -3145,13 +3150,19 @@ button {
   padding: 9px 10px;
   width: 100%;
   cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 0.8em;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
   margin-bottom: 5px;
-  text-transform: uppercase;
-  transition: all 0.15s ease-out;
+  text-transform: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 140ms var(--ease-out);
   white-space: normal;
   line-height: 1.3;
   min-height: 42px;
@@ -3162,9 +3173,11 @@ button {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
-button:hover:not(:disabled) {
-  border-color: var(--text-muted);
-  filter: brightness(1.15);
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled) {
+    border-color: var(--text-muted);
+    filter: brightness(1.15);
+  }
 }
 
 button:active:not(:disabled) {
@@ -3261,7 +3274,38 @@ button:disabled {
 #action-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 8px;
+}
+
+#action-buttons button {
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--paper-ink);
+  border-radius: 2px;
+  background: var(--panel-sheen);
+  color: var(--paper-ink);
+  box-shadow: 2px 3px 0 rgb(0 0 0 / 22%);
+  font-weight: 600;
+}
+
+#action-buttons button.btn-energy {
+  background: var(--panel-sheen);
+  border-color: var(--paper-ink);
+  color: var(--paper-ink);
+}
+
+#action-buttons button.btn-travel {
+  background: var(--stamp);
+  border-color: var(--stamp);
+  color: var(--panel-sheen);
+  box-shadow: 3px 4px 0 rgb(0 0 0 / 26%);
+}
+
+#action-buttons button:disabled {
+  background: color-mix(in srgb, var(--panel-sheen) 70%, var(--paper));
+  border-color: var(--border);
+  color: var(--text-muted);
+  box-shadow: none;
 }
 
 #encounter-choices {
@@ -3283,7 +3327,7 @@ button:disabled {
 .manual-content,
 .settings-content {
   overflow-y: auto;
-  font-size: 0.82em;
+  font-size: 14px;
   line-height: 1.55;
   color: var(--text);
   cursor: default;
@@ -3306,7 +3350,9 @@ button:disabled {
 
 .manual-section h3,
 .settings-section h3 {
-  font-size: 0.86em;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  letter-spacing: 0.06em;
   color: var(--action);
   margin-bottom: 4px;
 }
@@ -3416,7 +3462,7 @@ button:disabled {
   border: 1px solid var(--border-bright);
   border-radius: 4px;
   padding: 6px 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.82em;
   outline: none;
   cursor: pointer;
@@ -3446,13 +3492,16 @@ button:disabled {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
-  font-size: 0.72em;
-  letter-spacing: 0.5px;
-  min-height: 34px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  min-height: 40px;
   margin: 0;
   padding: 4px 6px;
   border-radius: 4px;
-  transition: all 0.15s ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
   flex: 1;
 }
 
@@ -3739,7 +3788,7 @@ button:disabled {
 }
 
 .nav-carriage .carriage-tag {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.6em;
   letter-spacing: 1.2px;
   color: var(--text-muted);
@@ -3838,7 +3887,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.62em;
   letter-spacing: 1.2px;
   color: var(--text);
@@ -3855,7 +3904,7 @@ button:disabled {
 
 .dial-code {
   margin-left: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.58em;
   letter-spacing: 1px;
   color: var(--text-muted);
@@ -3992,7 +4041,7 @@ button:disabled {
 
 .compass-ordinal-text {
   fill: var(--wood-text);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 12px;
   text-anchor: middle;
   dominant-baseline: central;
@@ -4013,7 +4062,7 @@ button:disabled {
 }
 
 .compass-label text {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   letter-spacing: 1px;
 }
 
@@ -4061,7 +4110,7 @@ button:disabled {
 
 .compass-jump text {
   fill: var(--action);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 22px;
   font-weight: bold;
   letter-spacing: 6px;
@@ -4075,7 +4124,7 @@ button:disabled {
 
 .compass-caption {
   fill: var(--wood-text);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 11px;
   letter-spacing: 2px;
 }
@@ -4113,7 +4162,7 @@ button:disabled {
 
 .vector-slot text {
   fill: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 7px;
   letter-spacing: 0.5px;
 }
@@ -4268,15 +4317,16 @@ button:disabled {
   }
 
   #hud-bar .hud-cell {
-    padding: 6px 6px 6px 14px;
+    padding: 6px;
   }
 
   #hud-bar .hud-cell span:first-child {
-    font-size: 0.65em;
+    font-size: 11px;
+    letter-spacing: 0.02em;
   }
 
   #hud-bar .hud-cell span:last-child {
-    font-size: 0.92em;
+    font-size: 14px;
   }
 }
 
@@ -4298,6 +4348,12 @@ button:disabled {
 
   .screen-shake {
     animation: none !important;
+  }
+
+  button:active:not(:disabled),
+  .btn-cutscene-choice:hover,
+  .btn-cutscene-choice:focus-visible {
+    transform: none;
   }
 }
 
@@ -4349,7 +4405,7 @@ button:disabled {
 #plugins-panel input[type="file"],
 .audio-select[type="file"] {
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.82em;
   background: transparent;
   border: none;
@@ -4372,7 +4428,7 @@ button:disabled {
   border: 1px solid var(--border-bright);
   border-radius: 4px;
   padding: 6px 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.82em;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -4825,7 +4881,6 @@ button:disabled {
 .nav-tab,
 .manual-section,
 .settings-section,
-#action-buttons button,
 #encounter-choices button:not(.shop-entry),
 .btn-burner,
 #btn-forge-engine:not(.shop-entry),
@@ -4988,10 +5043,10 @@ select,
 
 .action-name {
   min-width: 0;
-  font-weight: 800;
-  font-size: 0.95em;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .action-chips {
@@ -4999,8 +5054,8 @@ select,
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 12px;
-  font-size: 0.78em;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .action-chip {
@@ -5061,14 +5116,15 @@ select,
 }
 
 .action-odds {
-  font-size: 1.1em;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
   letter-spacing: 0.5px;
 }
 
 .action-odds-label {
-  font-size: 0.58em;
-  letter-spacing: 1.5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
 }
 
@@ -5132,9 +5188,10 @@ select,
 }
 
 #encounter-choices.shop-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-items: stretch;
+  gap: 14px;
 }
 
 #encounter-choices.shop-grid > button {
@@ -5142,7 +5199,7 @@ select,
 }
 
 #encounter-choices.shop-grid > button:not(.shop-entry) {
-  margin-top: 8px;
+  grid-column: 1 / -1;
 }
 
 .shop-grid > * {
@@ -5211,8 +5268,9 @@ button.shop-entry:focus-visible {
   padding-bottom: 4px;
   border-bottom: 2px solid var(--paper-ink);
   color: var(--stamp);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -5221,7 +5279,8 @@ button.shop-entry:focus-visible {
 }
 
 .shop-name {
-  font-size: 14px;
+  font-family: var(--font-ui);
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.02em;
@@ -5239,17 +5298,20 @@ button.shop-entry:focus-visible {
   gap: 8px;
   padding: 2px 0;
   border-bottom: 1px dotted var(--border);
-  font-size: 11px;
+  font-family: var(--font-ui);
+  font-size: 13px;
 }
 
 .shop-field-label {
   color: var(--text-muted);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .shop-field-value {
+  font-size: 13px;
+  font-variant-numeric: lining-nums tabular-nums;
   font-weight: 700;
   text-align: right;
 }
@@ -5259,8 +5321,9 @@ button.shop-entry:focus-visible {
   margin-top: auto;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -5273,119 +5336,12 @@ button.shop-entry:focus-visible {
   transform: rotate(-10deg);
   border: 2px double var(--stamp);
   color: var(--stamp);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   opacity: 0.8;
   pointer-events: none;
-}
-
-/* Mission Board and Depot: compact ledger rows on paper. */
-button.shop-entry.shop-entry--row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(160px, auto);
-  grid-template-areas:
-    "head head"
-    "name fields"
-    "desc fields"
-    "stamp stamp";
-  align-items: start;
-  gap: 2px 14px;
-  aspect-ratio: auto;
-  padding: 10px 12px;
-  overflow: visible;
-  background: var(--panel-sheen);
-  border: 1px solid var(--paper-ink);
-  border-bottom-color: var(--border);
-  border-radius: 0;
-  box-shadow: none;
-}
-
-button.shop-entry.shop-entry--row:hover:not(:disabled) {
-  border-color: var(--stamp);
-}
-
-button.shop-entry.shop-entry--row:disabled {
-  background: color-mix(in srgb, var(--panel-sheen) 70%, var(--paper));
-  border-color: var(--paper-ink);
-  border-bottom-color: var(--border);
-  box-shadow: none;
-}
-
-.shop-entry--row .shop-head {
-  grid-area: head;
-  padding-bottom: 3px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  font-size: 9px;
-}
-
-.shop-entry--row .shop-name {
-  grid-area: name;
-  font-size: 16px;
-  line-height: 1.15;
-}
-
-.shop-entry--row .shop-desc {
-  display: block;
-  grid-area: desc;
-  margin-top: 1px;
-  overflow: visible;
-  font-size: 12px;
-  line-height: 1.35;
-  -webkit-line-clamp: unset;
-}
-
-.shop-entry--row .shop-fields {
-  grid-area: fields;
-  align-items: flex-end;
-  min-width: 0;
-  gap: 1px;
-}
-
-.shop-entry--row .shop-field {
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 1px 0 2px;
-  border-bottom: 1px dotted color-mix(in srgb, var(--border) 70%, transparent);
-}
-
-.shop-entry--row .shop-field-label {
-  font-size: 9px;
-}
-
-.shop-entry--row .shop-field-value {
-  font-size: 11px;
-}
-
-.shop-entry--row .shop-stamp {
-  position: static;
-  grid-area: stamp;
-  justify-self: start;
-  margin-top: 3px;
-  transform: rotate(-2deg);
-}
-
-@media (max-width: 600px) {
-  button.shop-entry.shop-entry--row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "head"
-      "name"
-      "desc"
-      "fields"
-      "stamp";
-    gap: 3px;
-    padding: 10px;
-  }
-
-  .shop-entry--row .shop-fields {
-    align-items: stretch;
-  }
-
-  .shop-entry--row .shop-field {
-    justify-content: space-between;
-  }
 }
 
 /* NEW BEST wreck stamp, shop-stamp visual language in wreck tokens. */

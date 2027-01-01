@@ -191,7 +191,6 @@ export function createMenu(deps: MenuDeps): MenuModule {
           requires: quote.requirements.map(formatRequirement),
           ...(quote.status === undefined ? {} : { status: STATUS_LABELS[quote.status] }),
           locked: quote.status === "locked",
-          layout: "row",
         });
       }
     } else if (snap.phase === yardCategory) {
@@ -216,7 +215,6 @@ export function createMenu(deps: MenuDeps): MenuModule {
           ...(quote.desc === undefined ? {} : { desc: quote.desc }),
           cost: formatCosts(quote.costs),
           ...(quote.status === undefined ? {} : { status: STATUS_LABELS[quote.status] }),
-          layout: "row",
         });
       }
     }

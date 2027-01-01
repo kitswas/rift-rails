@@ -44,6 +44,15 @@ function surfaceOf(card: import("@playwright/test").Locator): Promise<Surface> {
   });
 }
 
+/** Client widths of the content rows, top to bottom. */
+function rowWidths(card: import("@playwright/test").Locator): Promise<number[]> {
+  return card.evaluate((el) =>
+    [".shop-head", ".shop-name", ".shop-fields", ".shop-desc"].map(
+      (sel) => el.querySelector(sel)?.clientWidth ?? -1,
+    ),
+  );
+}
+
 const SHEEN = "rgb(247, 238, 215)";
 const INK = "rgb(52, 40, 28)";
 
@@ -56,37 +65,35 @@ async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(300);
 }
 
-test.describe("shop entry surface", () => {
-  test("mission board uses compact paper ledger rows, not square dockets", async ({ page }) => {
+test.describe("shop entry docket", () => {
+  test("enabled card uses the docket surface with rows justified to the edges", async ({
+    page,
+  }) => {
     await openMissionBoard(page);
     const card = page.locator("#encounter-choices .shop-entry").first();
     await settle(page);
-    await expect(card).toHaveClass(/shop-entry--row/);
 
     const surface = await surfaceOf(card);
     expect(surface.bg).toBe(SHEEN);
     expect(surface.borderColor).toBe(INK);
+    expect(surface.shadow).toContain("inset");
+    expect(surface.alignItems).toBe("stretch");
+    expect(justifyOf(surface)).toBe("flex-start");
     expect(surface.fontWeight).toBe("400");
 
-    const box = await card.evaluate((el) => {
-      const rect = el.getBoundingClientRect();
-      return { width: rect.width, height: rect.height };
-    });
-    expect(box.width).toBeGreaterThan(240);
-    expect(box.width).toBeGreaterThan(box.height * 2);
-    await expect(card.locator(".shop-name")).toBeVisible();
-    await expect(card.locator(".shop-desc")).toBeVisible();
-    await expect(card.locator(".shop-fields")).toBeVisible();
+    const inner = await card.evaluate((el) => el.clientWidth - 24);
+    expect(await rowWidths(card)).toEqual([inner, inner, inner, inner]);
   });
 
-  test("locked mission row stays washed with its stamp", async ({ page }) => {
+  test("locked card keeps the docket surface, washed, with its stamp", async ({ page }) => {
     await openMissionBoard(page);
     const card = page.locator("#encounter-choices .shop-entry:disabled").first();
     await expect(card).toBeVisible();
-    await expect(card).toHaveClass(/shop-entry--row/);
 
     const surface = await surfaceOf(card);
     expect(surface.borderColor).toBe(INK);
+    expect(surface.shadow).toContain("inset");
+    expect(surface.alignItems).toBe("stretch");
     // Washed opaque blend, not 50% opacity over the pane behind it.
     expect(surface.opacity).toBe("1");
     expect(surface.bg).not.toBe(SHEEN);
@@ -108,7 +115,7 @@ test.describe("shop entry surface", () => {
     await expect(route).toContainText("Route · 4 stops");
   });
 
-  test("forge entries keep the square docket surface", async ({ page }) => {
+  test("forge entries carry the docket surface and justified rows", async ({ page }) => {
     await page.goto("/?debug");
     await page.locator("#btn-new-game").click();
     await page.locator("#btn-depart").click();
@@ -117,7 +124,6 @@ test.describe("shop entry surface", () => {
     const forge = page.locator("#btn-forge-engine");
     await expect(forge).toBeVisible();
     await expect(forge).toHaveClass(/shop-entry/);
-    await expect(forge).not.toHaveClass(/shop-entry--row/);
 
     const surface = await surfaceOf(forge);
     expect(surface.borderColor).toBe(INK);
