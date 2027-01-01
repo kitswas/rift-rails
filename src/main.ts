@@ -40,6 +40,7 @@ import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
 import { loadPluginRegistry } from "./game/pluginRegistry";
 import type { PluginRegistry } from "./game/pluginRegistry";
 import { PluginSession } from "./game/pluginSession";
+import { applyMaterialNoise } from "./ui/materialNoise";
 
 // Composition root: one content graph feeds every service below.
 const content = buildGameData();
@@ -1144,7 +1145,10 @@ const deps: EngineDeps = {
   schedule,
   onSyncTabs,
   onScrollToPane,
-  afterUpdateUI: () => mentor.applyLocks(),
+  afterUpdateUI: () => {
+    applyMaterialNoise(voyage.getSnapshot().jumpCount);
+    mentor.applyLocks();
+  },
 };
 
 engine = new EngineService({

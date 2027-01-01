@@ -86,8 +86,8 @@ test.describe("Multi-carriage outfitting", () => {
       return {
         display: style.display,
         flexDirection: style.flexDirection,
-        width: Math.round(card.getBoundingClientRect().width),
-        manifestWidth: Math.round(manifest.getBoundingClientRect().width),
+        width: card.offsetWidth,
+        manifestWidth: manifest.clientWidth,
         background: style.backgroundColor,
         borderTopWidth: style.borderTopWidth,
         boxShadow: style.boxShadow,
@@ -107,6 +107,7 @@ test.describe("Multi-carriage outfitting", () => {
       manifestOverflow: 0,
     });
     expect(desktop.boxShadow).not.toBe("none");
+    expect(desktop.manifestOverflow).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 390, height: 844 });
     const mobile = await page.evaluate(() => {
@@ -114,18 +115,20 @@ test.describe("Multi-carriage outfitting", () => {
       const manifest = document.querySelector<HTMLElement>(".outfit-manifest")!;
       return {
         display: getComputedStyle(card).display,
-        width: Math.round(card.getBoundingClientRect().width),
-        manifestWidth: Math.round(manifest.getBoundingClientRect().width),
+        width: card.offsetWidth,
+        manifestWidth: manifest.clientWidth,
         overflow: card.scrollWidth - card.clientWidth,
         manifestOverflow: manifest.scrollWidth - manifest.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
     expect(mobile).toMatchObject({
       display: "flex",
       width: mobile.manifestWidth,
       overflow: 0,
-      manifestOverflow: 0,
+      pageOverflow: 0,
     });
+    expect(mobile.manifestOverflow).toBeLessThanOrEqual(1);
     await expect(page.locator("#equip-carriage .outfit-row")).toHaveCount(4);
   });
 

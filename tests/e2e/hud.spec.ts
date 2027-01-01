@@ -13,10 +13,18 @@ async function hudFit(page: Page) {
     const bar = document.getElementById("hud-bar");
     if (!bar) return null;
     const cells = [...bar.querySelectorAll<HTMLElement>(".hud-cell")];
-    const tops = new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().top)));
+    // Slight paper tilt/offset makes exact tops differ within a row; cluster by center.
+    const rowCenters: number[] = [];
+    for (const cell of cells) {
+      const rect = cell.getBoundingClientRect();
+      const center = rect.top + rect.height / 2;
+      if (!rowCenters.some((existing) => Math.abs(existing - center) < 20)) {
+        rowCenters.push(center);
+      }
+    }
     return {
       barOverflow: bar.scrollWidth - bar.clientWidth,
-      rows: tops.size,
+      rows: rowCenters.length,
       labels: cells.map((cell) => cell.querySelector("span")?.textContent?.trim() ?? ""),
       cells: cells.map((cell) => {
         const rect = cell.getBoundingClientRect();
