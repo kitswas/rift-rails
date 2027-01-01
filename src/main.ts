@@ -104,7 +104,7 @@ function showDeparture(visible: boolean): void {
 
 function renderStoryLibrary(): void {
   if (!storylineService) return;
-  renderLibraryStorylines(storylineService.journal(), voyage.getSnapshot().jumpCount);
+  renderLibraryStorylines(storylineService.journal());
 }
 
 const registry = Registry.from(content);

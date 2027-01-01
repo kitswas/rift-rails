@@ -3748,8 +3748,8 @@ button:disabled {
 
 .library-book {
   --library-spine: color-mix(in srgb, var(--action) 86%, var(--wood-shadow));
-  /* Books stand upright: a near-zero tilt stair-steps the hard spine edge. */
-  rotate: 0deg;
+  /* Bound volumes stay pixel-aligned: transforms and border-box backgrounds
+     bleed a hairline at fractional UI zoom levels. */
   position: relative;
   display: flex;
   align-items: center;
@@ -3774,15 +3774,14 @@ button:disabled {
       var(--panel-sub-bg) 55%,
       color-mix(in srgb, var(--border) 78%, var(--panel-sub-bg)) 100%
     );
+  background-clip: padding-box;
+  background-origin: padding-box;
   color: var(--paper-ink);
   filter: none;
   box-shadow:
     2px 3px 0 rgb(0 0 0 / 30%),
     0 7px 14px rgb(0 0 0 / 22%),
     inset 0 0 0 1px rgb(255 255 255 / 18%);
-  translate: var(--paper-dx, 0px) var(--paper-dy, 0px);
-  rotate: var(--paper-tilt, 0deg);
-  scale: var(--paper-scale, 1);
   transition:
     box-shadow 160ms ease,
     border-color 160ms ease;
@@ -3884,7 +3883,6 @@ button:disabled {
 
 .library-book:active:not(:disabled) {
   transform: none;
-  translate: var(--paper-dx, 0px) calc(var(--paper-dy, 0px) + 1px);
   box-shadow:
     1px 2px 0 rgb(0 0 0 / 30%),
     0 4px 8px rgb(0 0 0 / 22%);

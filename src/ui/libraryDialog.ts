@@ -1,7 +1,6 @@
 // Library shelf: native <dialog> owns focus trapping, Escape and stacking.
 // The browser restores focus to the chosen book when the dialog closes.
 import type { StoryJournalEntry } from "../game/storyline";
-import { applyMaterialNoise } from "./materialNoise";
 
 type StoryStatus = StoryJournalEntry["status"];
 
@@ -136,10 +135,7 @@ function openStoryBook(key: string): void {
 }
 
 /** Render every registered storyline in stable order; waiting entries are ghost volumes. */
-export function renderLibraryStorylines(
-  entries: readonly StoryJournalEntry[],
-  jumpCount: number,
-): void {
+export function renderLibraryStorylines(entries: readonly StoryJournalEntry[]): void {
   const host = document.getElementById("library-story-shelves");
   if (!host) return;
 
@@ -177,7 +173,6 @@ export function renderLibraryStorylines(
     shelves.push(shelf);
   }
   host.replaceChildren(...shelves);
-  applyMaterialNoise(jumpCount, host);
 
   if (focusedKey) {
     const target = Array.from(

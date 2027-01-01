@@ -21,31 +21,19 @@ describe("material noise", () => {
     }
   });
 
-  it("keeps books upright while preserving offset and size noise", () => {
-    for (let jump = 0; jump < 8; jump++) {
-      const noise = materialNoise(`book-${jump}`, jump, "book");
-      expect(noise.tilt).toBe(0);
-      expect(Number.isFinite(noise.dx)).toBe(true);
-      expect(Number.isFinite(noise.dy)).toBe(true);
-      expect(noise.scale).toBeGreaterThan(0.98);
-      expect(noise.scale).toBeLessThanOrEqual(1.01);
-    }
-    const first = materialNoise("book", 1, "book");
-    const second = materialNoise("book", 2, "book");
-    expect([first.dx, first.dy, first.scale]).not.toEqual([second.dx, second.dy, second.scale]);
-  });
-
-  it("writes paper custom properties and leaves wood boards untouched", () => {
+  it("writes paper custom properties and leaves wood boards and books untouched", () => {
     document.body.innerHTML = `
       <div id="hud-bar"><button class="hud-cell" data-inspect="hull"><span>Hull</span></button>
         <button class="hud-cell" data-inspect="fuel"><span>Fuel</span></button></div>
       <div id="bottom-nav"><button class="nav-tab" id="tab-bridge">Bridge</button></div>
       <button class="outfit-card" data-inspect="module">Modules</button>
+      <button class="library-book" data-library-volume="turns">How a Turn Goes</button>
       <div id="story-log"></div>
     `;
     applyMaterialNoise(1);
     const cell = document.querySelector<HTMLElement>(".hud-cell")!;
     const wood = document.getElementById("hud-bar")!;
+    const book = document.querySelector<HTMLElement>(".library-book")!;
     const firstTilt = cell.style.getPropertyValue("--paper-tilt");
     expect(firstTilt).toMatch(/^-?\d+\.\d+deg$/);
     expect(cell.style.getPropertyValue("--paper-scale")).toMatch(/^0\.\d+$/);
@@ -53,6 +41,9 @@ describe("material noise", () => {
       "",
     );
     expect(wood.style.getPropertyValue("--paper-tilt")).toBe("");
+    expect(book.style.getPropertyValue("--paper-tilt")).toBe("");
+    expect(book.style.getPropertyValue("--paper-dx")).toBe("");
+    expect(book.style.getPropertyValue("--paper-scale")).toBe("");
 
     applyMaterialNoise(2);
     expect(cell.style.getPropertyValue("--paper-tilt")).not.toBe(firstTilt);

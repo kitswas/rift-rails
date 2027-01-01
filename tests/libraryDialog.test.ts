@@ -55,7 +55,7 @@ describe("Library storyline books", () => {
     const waiting = entry({ storyId: "waiting", status: "waiting", step: null });
     const activeTwo = entry({ storyId: "active-two", title: "Second Watch" });
 
-    renderLibraryStorylines([active, complete, waiting, activeTwo], 3);
+    renderLibraryStorylines([active, complete, waiting, activeTwo]);
 
     const shelves = document.querySelectorAll("#library-story-shelves .library-shelf");
     expect(shelves).toHaveLength(2);
@@ -122,7 +122,7 @@ describe("Library storyline books", () => {
       status: "complete",
       step: null,
     });
-    renderLibraryStorylines([active, complete], 1);
+    renderLibraryStorylines([active, complete]);
 
     document
       .querySelector<HTMLButtonElement>(
@@ -169,8 +169,8 @@ describe("Library storyline books", () => {
 
   it("keeps a focused book in place when it completes and announces the change", () => {
     const active = entry({ storyId: "active", title: "The Keeper's Oath" });
-    renderLibraryStorylines([active], 2);
-    renderLibraryStorylines([active], 2);
+    renderLibraryStorylines([active]);
+    renderLibraryStorylines([active]);
     const book = document.querySelector<HTMLButtonElement>(
       '.library-book--story[data-library-story="test-plugin:active"]',
     )!;
@@ -178,7 +178,7 @@ describe("Library storyline books", () => {
     expect(document.activeElement).toBe(book);
 
     const completed = { ...active, status: "complete" as const, step: null };
-    renderLibraryStorylines([completed], 2);
+    renderLibraryStorylines([completed]);
 
     const updated = document.querySelector<HTMLButtonElement>(
       '.library-book--story[data-library-story="test-plugin:active"]',

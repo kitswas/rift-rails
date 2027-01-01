@@ -31,7 +31,6 @@ async function readNoise(page: Page): Promise<NoiseSample[]> {
       ".outfit-card[data-inspect='module']",
       ".outfit-card[data-inspect='carriage']",
       "#bottom-nav #tab-bridge",
-      ".library-book",
       "#story-log",
     ];
     return selectors.map((selector) => {
@@ -60,21 +59,41 @@ test("paper objects carry size/tilt noise that changes after a jump, wood stays 
 }) => {
   await startVoyage(page);
   const before = await readNoise(page);
-  expect(before).toHaveLength(10);
+  expect(before).toHaveLength(9);
 
   for (const sample of before) {
     expect(sample.scale, sample.selector).toMatch(/^[01]\.\d{3}$/);
     expect(Number.parseFloat(sample.scale), sample.selector).toBeLessThan(1.02);
     expect(sample.translate, sample.selector).not.toBe("none");
     expect(sample.cssScale, sample.selector).not.toBe("none");
-    if (sample.selector === ".library-book") continue;
     expect(sample.tilt, sample.selector).toMatch(/^-?\d+\.\d+deg$/);
     expect(Number.parseFloat(sample.tilt), sample.selector).not.toBe(0);
   }
 
-  const bookBefore = before.find((sample) => sample.selector === ".library-book")!;
-  expect(bookBefore.tilt).toBe("0.00deg");
-  expect(["0deg", "none"]).toContain(bookBefore.rotate);
+  const books = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".library-book")].map((book) => {
+      const cs = getComputedStyle(book);
+      return {
+        rotate: cs.rotate,
+        translate: cs.translate,
+        scale: cs.scale,
+        tilt: book.style.getPropertyValue("--paper-tilt"),
+        dx: book.style.getPropertyValue("--paper-dx"),
+        noiseScale: book.style.getPropertyValue("--paper-scale"),
+        backgroundClip: cs.backgroundClip,
+      };
+    }),
+  );
+  expect(books.length).toBeGreaterThan(0);
+  for (const book of books) {
+    expect(["none", "0deg"]).toContain(book.rotate);
+    expect(book.translate).toBe("none");
+    expect(book.scale).toBe("none");
+    expect(book.tilt).toBe("");
+    expect(book.dx).toBe("");
+    expect(book.noiseScale).toBe("");
+    expect(book.backgroundClip).toMatch(/^padding-box(, padding-box)*$/);
+  }
 
   const hudTilts = before.slice(0, 3).map((sample) => sample.tilt);
   expect(new Set(hudTilts).size).toBeGreaterThan(1);
@@ -111,13 +130,6 @@ test("paper objects carry size/tilt noise that changes after a jump, wood stays 
   expect(noiseValues(after.slice(0, 3))).not.toEqual(noiseValues(before.slice(0, 3)));
   expect(after[5]?.tilt).not.toBe(before[5]?.tilt);
   expect(after[7]?.tilt).not.toBe(before[7]?.tilt);
-  const bookAfter = after.find((sample) => sample.selector === ".library-book")!;
-  expect(bookAfter.tilt).toBe("0.00deg");
-  expect([bookAfter.dx, bookAfter.dy, bookAfter.scale]).not.toEqual([
-    bookBefore.dx,
-    bookBefore.dy,
-    bookBefore.scale,
-  ]);
 });
 
 test("dynamic action tickets are each slightly off-square", async ({ page }) => {

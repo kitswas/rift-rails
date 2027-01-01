@@ -131,8 +131,18 @@ test("Library shelf opens each volume as a dialog and returns focus to its book"
         const style = getComputedStyle(shelf);
         return { rotate: style.rotate, translate: style.translate, scale: style.scale };
       }),
-      bookTilt: first.style.getPropertyValue("--paper-tilt").trim(),
-      bookRotations: books.map((book) => getComputedStyle(book).rotate),
+      bookTransforms: books.map((book) => {
+        const style = getComputedStyle(book);
+        return {
+          rotate: style.rotate,
+          translate: style.translate,
+          scale: style.scale,
+          tilt: book.style.getPropertyValue("--paper-tilt"),
+          dx: book.style.getPropertyValue("--paper-dx"),
+          noiseScale: book.style.getPropertyValue("--paper-scale"),
+          backgroundClip: style.backgroundClip,
+        };
+      }),
       bookBackground: getComputedStyle(first).backgroundImage,
       bookColor: getComputedStyle(first).color,
     };
@@ -144,9 +154,14 @@ test("Library shelf opens each volume as a dialog and returns focus to its book"
     expect(transform.translate).toBe("none");
     expect(transform.scale).toBe("none");
   }
-  expect(shelf.bookTilt).toBe("0.00deg");
-  for (const rotate of shelf.bookRotations) {
-    expect(["none", "0deg"]).toContain(rotate);
+  for (const book of shelf.bookTransforms) {
+    expect(["none", "0deg"]).toContain(book.rotate);
+    expect(book.translate).toBe("none");
+    expect(book.scale).toBe("none");
+    expect(book.tilt).toBe("");
+    expect(book.dx).toBe("");
+    expect(book.noiseScale).toBe("");
+    expect(book.backgroundClip).toMatch(/^padding-box(, padding-box)*$/);
   }
   expect(shelf.bookBackground).not.toBe("none");
   expect(shelf.bookColor).not.toBe("rgb(255, 255, 255)");
@@ -369,11 +384,22 @@ test("Library shelves active, completed, and waiting storylines as books", async
   expect(spines.active).not.toBe(spines.reference);
   expect(spines.complete).not.toBe(spines.reference);
   expect(spines.complete).not.toBe(spines.active);
-  const storyRotations = await page
-    .locator(".library-book--story")
-    .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).rotate));
-  for (const rotate of storyRotations) {
-    expect(["none", "0deg"]).toContain(rotate);
+  const storyTransforms = await page.locator(".library-book--story").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const style = getComputedStyle(node);
+      return {
+        rotate: style.rotate,
+        translate: style.translate,
+        scale: style.scale,
+        backgroundClip: style.backgroundClip,
+      };
+    }),
+  );
+  for (const transform of storyTransforms) {
+    expect(["none", "0deg"]).toContain(transform.rotate);
+    expect(transform.translate).toBe("none");
+    expect(transform.scale).toBe("none");
+    expect(transform.backgroundClip).toMatch(/^padding-box(, padding-box)*$/);
   }
 
   const order = await page.evaluate(() =>
@@ -482,6 +508,41 @@ test("Library shelves active, completed, and waiting storylines as books", async
   expect(overflow.caseScroll).toBeLessThanOrEqual(overflow.caseClient);
   expect(overflow.storyScroll).toBeLessThanOrEqual(overflow.storyClient);
   await page.screenshot({ path: "artifacts/prototype-proof/library-stories-narrow.png" });
+});
+
+test("Library books stay untransformed and clipped at fractional UI zoom", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1.25,
+  });
+  const page = await context.newPage();
+  await startVoyage(page);
+  await openLibrary(page);
+
+  const books = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".library-book")].map((book) => {
+      const style = getComputedStyle(book);
+      return {
+        rotate: style.rotate,
+        translate: style.translate,
+        scale: style.scale,
+        noise: book.style.getPropertyValue("--paper-tilt"),
+        backgroundClip: style.backgroundClip,
+      };
+    }),
+  );
+  expect(books.length).toBe(5);
+  for (const book of books) {
+    expect(["none", "0deg"]).toContain(book.rotate);
+    expect(book.translate).toBe("none");
+    expect(book.scale).toBe("none");
+    expect(book.noise).toBe("");
+    expect(book.backgroundClip).toMatch(/^padding-box(, padding-box)*$/);
+  }
+  await page.screenshot({
+    path: "artifacts/prototype-proof/library-spine-fractional-zoom.png",
+  });
+  await context.close();
 });
 
 test("Voyage Journal book opens the journal directly from the Library", async ({ page }) => {
