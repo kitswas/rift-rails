@@ -42,7 +42,7 @@ type DebugWindow = Window & {
   __terminalCalls?: string[];
 };
 
-const CHAPTER_PREMISE = /^The leg closes at .+ on Waypoint \d+\.$/;
+const CHAPTER_PREMISE = /^The chapter closes at .+ on Waypoint \d+\.$/;
 const JOURNAL_TITLE = "Voyage Journal";
 
 async function settleJournalAnimation(page: Page): Promise<void> {
@@ -709,7 +709,7 @@ test.describe("Voyage Journal", () => {
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
     await expect(page.locator("#journal-cause")).toHaveText("No chapters recorded yet.");
     await expect(page.locator("#chapter-close")).toHaveText(
-      "Close a Hub-to-Hub leg to press the first page.",
+      "Close a Hub-to-Hub chapter to press the first page.",
     );
     await expect(page.locator("#chapter-ledger")).toBeHidden();
     await expect(page.locator("#journal-nav")).toBeHidden();

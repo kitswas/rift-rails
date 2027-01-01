@@ -195,7 +195,7 @@ describe("Scrapbook component artwork", () => {
 
     scrapbook.render(null, 0, 0, DIFFICULTY);
     expect(close.hidden).toBe(false);
-    expect(close.textContent).toBe("Close a Hub-to-Hub leg to press the first page.");
+    expect(close.textContent).toBe("Close a Hub-to-Hub chapter to press the first page.");
   });
 
   it("paints pending art into the turning leaf's new page", () => {
