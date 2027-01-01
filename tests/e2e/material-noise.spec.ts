@@ -121,3 +121,22 @@ test("dynamic action tickets are each slightly off-square", async ({ page }) => 
     expect(tilt).not.toBe("0deg");
   }
 });
+
+test("manual pane keeps no horizontal scroll range with paper noise", async ({ page }) => {
+  await startVoyage(page);
+  await page.locator("#tab-manual").click();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(100);
+    const sizes = await page.evaluate(() => {
+      const pane = document.getElementById("pane-manual")!;
+      const content = pane.querySelector<HTMLElement>(".manual-content")!;
+      return {
+        pane: { client: pane.clientWidth, scroll: pane.scrollWidth },
+        content: { client: content.clientWidth, scroll: content.scrollWidth },
+      };
+    });
+    expect(sizes.pane.scroll, `pane at ${width}`).toBeLessThanOrEqual(sizes.pane.client);
+    expect(sizes.content.scroll, `content at ${width}`).toBeLessThanOrEqual(sizes.content.client);
+  }
+});

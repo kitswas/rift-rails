@@ -1297,6 +1297,7 @@ body {
   width: 100%;
   height: 100%;
   scroll-snap-align: center;
+  overflow-x: hidden;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -3480,6 +3481,11 @@ button:disabled {
   line-height: 1.55;
   color: var(--text);
   cursor: default;
+}
+
+/* Rotated paper notes need a few pixels of gutter inside the scroll box. */
+.manual-content {
+  padding-inline: 3px;
 }
 
 .manual-content button,
