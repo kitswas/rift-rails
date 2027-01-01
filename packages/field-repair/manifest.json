@@ -2,7 +2,7 @@
   "id": "field-repair",
   "name": "Field Repair",
   "version": "1.0.0",
-  "description": "Deploys a single-use emergency hull stabilizer when hull is critical.",
+  "description": "Adds a single-use emergency stabilizer that repairs 5 Hull when Hull is 6 or lower.",
   "defaultEnabled": true,
   "minApi": 6,
   "entry": "main.js",

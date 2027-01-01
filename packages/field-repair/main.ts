@@ -38,7 +38,7 @@ const plugin: PluginLifecycle = {
         if (readUsed(saved)) expended = true;
       })
       .catch((err: unknown) => {
-        api.log(`field-repair: stabilizer seed error (${errText(err)})`);
+        api.log(`Field Repair: could not load the saved stabilizer state (${errText(err)}).`);
       });
 
     function isTerminal(phase: string): boolean {
@@ -75,7 +75,7 @@ const plugin: PluginLifecycle = {
         });
         if (!result || result.ok !== true) {
           api.log(
-            `field-repair: stabilizer failed to deploy (${(result && result.reason) || "unknown"}); it stays armed while hull is critical`,
+            `Field Repair: emergency stabilizer failed to deploy (${(result && result.reason) || "unknown"}); the charge stays armed.`,
           );
           return;
         }
@@ -86,10 +86,10 @@ const plugin: PluginLifecycle = {
           hullBefore: during.hull,
         });
         api.log(
-          `field-repair: emergency hull stabilizer deployed at jump ${during.jumpCount} (hull ${during.hull}, +${REPAIR_AMOUNT} hull)`,
+          `Field Repair: emergency stabilizer deployed (+${REPAIR_AMOUNT} Hull at jump ${during.jumpCount}).`,
         );
       } catch (err) {
-        api.log(`field-repair: stabilizer error (${errText(err)})`);
+        api.log(`Field Repair: emergency stabilizer stopped with an error (${errText(err)}).`);
       } finally {
         inFlight = false;
       }
@@ -105,9 +105,9 @@ const plugin: PluginLifecycle = {
       await maybeDeploy();
       if (expended) {
         const s = api.state();
-        api.log(`field-repair: stabilizer spent (jump ${s ? s.jumpCount : "?"})`);
+        api.log(`Field Repair: emergency stabilizer spent (jump ${s ? s.jumpCount : "?"}).`);
       } else {
-        api.log("field-repair: stabilizer ready");
+        api.log("Field Repair: emergency stabilizer ready.");
       }
     });
   },

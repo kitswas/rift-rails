@@ -13,7 +13,7 @@ const plugin: PluginLifecycle = {
     api.registerMission({
       id: "escort-corvus",
       label: "Escort Master Corvus",
-      desc: "Carry Corvus to the Sanctuary: two salvage stops, one wild hunt, pay on arrival.",
+      desc: "Escort Corvus to the Sanctuary through two Supply Site stops and one Wilds stop. The reward pays on arrival.",
       repReq: 0,
       costFuel: 0,
       steps: ["res", "res", "hunt"],

@@ -194,7 +194,7 @@ describe("glass-courier storyline", () => {
     await fireMission(first.listeners, "vip_escort");
     await fireMission(first.listeners, "vip_escort");
     expect(first.logs).toEqual([
-      "glass-courier: Sable escorted the marked crate; the consignee signed in silence.",
+      "Glass Courier: Sable escorted the marked crate. The consignee signed in silence.",
     ]);
     expect(first.storage.get(STORAGE_KEY)).toEqual(["vip_escort"]);
 
@@ -203,7 +203,7 @@ describe("glass-courier storyline", () => {
     expect(second.logs).toEqual([]);
     await fireAction(second.listeners, "hub_rest");
     expect(second.logs).toEqual([
-      "glass-courier: Sable repaired the depot sign-lamp; the yard glowed through the night.",
+      "Glass Courier: Sable repaired the depot sign-lamp. The yard glowed through the night.",
     ]);
     expect(first.grant).not.toHaveBeenCalled();
     expect(second.grant).not.toHaveBeenCalled();

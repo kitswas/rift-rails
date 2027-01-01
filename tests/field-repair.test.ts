@@ -241,7 +241,7 @@ describe("field-repair behaviour", () => {
     const h = await makeHarness();
     expect(h.events).toEqual(new Set(["afterAction", "afterJump"]));
     await h.fire("afterJump");
-    expect(h.logs).toContain("field-repair: stabilizer ready");
+    expect(h.logs).toContain("Field Repair: emergency stabilizer ready.");
   });
 
   it("deploys +5 hull once at critical hull and persists the use", async () => {
@@ -253,9 +253,7 @@ describe("field-repair behaviour", () => {
     expect(h.grants).toEqual([{ kind: "adjustResource", resource: "hull", amount: 5 }]);
     expect(h.voyageState.hull).toBe(10);
     expect(h.storage.get("stabilizer")).toEqual({ used: true, jump: 3, hullBefore: 5 });
-    expect(h.logs).toContain(
-      "field-repair: emergency hull stabilizer deployed at jump 3 (hull 5, +5 hull)",
-    );
+    expect(h.logs).toContain("Field Repair: emergency stabilizer deployed (+5 Hull at jump 3).");
   });
 
   it("never fires twice in one session, even when hull dives again", async () => {
@@ -269,7 +267,7 @@ describe("field-repair behaviour", () => {
     await h.fire("afterJump");
     expect(h.grants).toHaveLength(1);
     expect(h.voyageState.hull).toBe(1);
-    expect(h.logs).toContain("field-repair: stabilizer spent (jump 3)");
+    expect(h.logs).toContain("Field Repair: emergency stabilizer spent (jump 3).");
   });
 
   it("honours persisted usage across a plugin reload", async () => {

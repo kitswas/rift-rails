@@ -7,8 +7,8 @@ import type { PluginLifecycle } from "../../src/game/workerProtocol";
 const STORAGE_KEY = "logged-branches";
 
 const BRANCH_LOGS: Record<string, string> = {
-  res_drill: "rail-keeper: Halden drilled the splintered tie; the old oath holds.",
-  res_siphon: "rail-keeper: Halden siphoned the vapor vent; he keeps his watch.",
+  res_drill: "Rail Keeper: Halden drilled the splintered tie. The old oath holds.",
+  res_siphon: "Rail Keeper: Halden siphoned the vapor vent. He keeps his watch.",
 };
 
 const plugin: PluginLifecycle = {
@@ -16,7 +16,7 @@ const plugin: PluginLifecycle = {
     api.registerStoryline({
       id: "rail-keeper-oath",
       title: "The Keeper's Oath",
-      description: "A splintered tie and a vapor vent ask which repair the line will remember.",
+      description: "Keeper Halden chooses how to repair the old rail line after a splintered tie pinches the vapor vent.",
       start: { event: "afterAction", actionId: "res_harvest", success: true },
       first: "keeper-verdict",
       nodes: [
@@ -26,16 +26,16 @@ const plugin: PluginLifecycle = {
           verb: "pinches",
           target: "the vapor vent",
           outcome: "Keeper Halden waits for the next pass",
-          text: "A splintered tie pinches the vapor vent shut. Keeper Halden kneels, running a gloved hand over the warped iron. 'This line carried my father's freight,' he says. 'It will carry yours — if we choose the right repair.'",
+          text: "A splintered tie pinches the vapor vent shut. Keeper Halden kneels and runs a gloved hand over the warped iron. 'This line carried my father's freight,' he says. 'It will carry yours — if we choose the right repair.'",
           choices: [
             {
               id: "wait-drill",
-              label: "Wait for Halden to drill the splintered tie",
+              label: "Drill the splintered tie",
               next: "drill-tie",
             },
             {
               id: "wait-siphon",
-              label: "Wait for Halden to siphon the vapor vent",
+              label: "Siphon the vapor vent",
               next: "siphon-vent",
             },
           ],
@@ -46,7 +46,7 @@ const plugin: PluginLifecycle = {
           verb: "drills",
           target: "the splintered tie",
           outcome: "the rail is freed and the oath is renewed",
-          text: "Halden sets the bit against the splintered tie and bores through the split grain. The rail gives with a groan. 'There,' he breathes. 'The old line still has a pulse.'",
+          text: "Halden sets the drill bit against the splintered tie and bores through the split grain. The rail gives with a groan. 'There,' he says. 'The old line still has a pulse.'",
           trigger: { event: "afterAction", actionId: "res_drill", success: true },
           choices: [{ id: "renew-oath", label: "Renew the oath", next: null }],
         },
@@ -56,9 +56,9 @@ const plugin: PluginLifecycle = {
           verb: "siphons",
           target: "the vapor vent",
           outcome: "the vent clears and Halden keeps his watch",
-          text: "Halden couples the siphon to the vapor vent and draws off the trapped vapor. The pressure hiss fades. 'Better than a burst line,' he says. 'I'll keep watch from here.'",
+          text: "Halden attaches the siphon to the vapor vent and draws out the trapped vapor. The hiss of pressure fades. 'Better than a burst line,' he says. 'I'll keep watch from here.'",
           trigger: { event: "afterAction", actionId: "res_siphon", success: true },
-          choices: [{ id: "keep-watch", label: "Let him keep watch", next: null }],
+          choices: [{ id: "keep-watch", label: "Let Halden keep watch", next: null }],
         },
       ],
     });
@@ -68,7 +68,7 @@ const plugin: PluginLifecycle = {
     api.registerMission({
       id: "keepers-round",
       label: "The Keeper's Round",
-      desc: "Walk the old line with Halden and see that it holds.",
+      desc: "Travel the old rail line with Halden and make sure it holds.",
       repReq: 0,
       steps: ["res", "res", "hunt", "res"],
       rewardFlux: 6,

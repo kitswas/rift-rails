@@ -2,7 +2,7 @@
   "id": "corvus-tutorial",
   "name": "Corvus Tutorial",
   "version": "1.0.0",
-  "description": "Escort Master Corvus to the Sanctuary; the core mentor panel guides the standalone tutorial voyage.",
+  "description": "Escort Master Corvus to the Sanctuary in the standalone tutorial voyage, guided by the mentor panel.",
   "defaultEnabled": false,
   "hidden": true,
   "sessionOnly": true,

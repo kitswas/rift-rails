@@ -19,19 +19,19 @@ const plugin: PluginLifecycle = {
     api.registerAction({
       id: "salvage_melt",
       label: "Salvage Melt",
-      desc: "Smelt 2 Fuel and 1 Energy into 4 Flux. Lossy, but works away from hub contracts.",
+      desc: "Melt 2 Fuel and 1 Energy into 4 Flux. The rate is poor, but you can use it away from Mission Hub contracts.",
       consumes: [
         { res: "energy", amount: 1 },
         { res: "fuel", amount: 2 },
       ],
       produces: [{ res: "flux", amount: 4 }],
-      logSuccess: "Salvage furnace melted fuel canisters into 4 Flux.",
+      logSuccess: "The salvage furnace melted 2 Fuel and 1 Energy into 4 Flux.",
     });
 
     api.registerNode({
       id: "salvage_yard",
       label: "Salvage Yard",
-      desc: "A drifting yard where wreck cores are smelted for flux.",
+      desc: "A drifting yard where wreck cores are melted into Flux.",
       exploreCost: 1,
       isHub: false,
       actions: ["salvage_melt"],
@@ -60,9 +60,13 @@ const plugin: PluginLifecycle = {
         const current = await seedMelts();
         meltsThisJump = current + 1;
         await api.storage.set("meltsThisJump", meltsThisJump);
-        api.log(`rift-salvager: melt ${meltsThisJump} this jump`);
+        api.log(
+          `Rift Salvager: Salvage Melt used ${meltsThisJump} ${meltsThisJump === 1 ? "time" : "times"} this jump.`,
+        );
       } catch (err) {
-        api.log(`rift-salvager: afterAction error (${errText(err)})`);
+        api.log(
+          `Rift Salvager: could not update the Salvage Melt count for this jump (${errText(err)}).`,
+        );
       }
     });
 
@@ -75,7 +79,9 @@ const plugin: PluginLifecycle = {
         await api.storage.set("meltsThisJump", 0);
         await api.storage.set("lastJump", jumpCount);
       } catch (err) {
-        api.log(`rift-salvager: afterJump error (${errText(err)})`);
+        api.log(
+          `Rift Salvager: could not reset the Salvage Melt count for the new jump (${errText(err)}).`,
+        );
       }
     });
   },

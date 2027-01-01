@@ -23,7 +23,7 @@ Rates are taken from the baseline economy in `src/game/data.ts`:
 | Supply Delivery               | 2 Fuel                | 2 Flux + 1 Rep | Mission Board      |
 | Safe Harvest (`res_harvest`)  | 1 Energy              | 6 Flux         | Resource node only |
 | **Salvage Melt**              | **1 Energy + 2 Fuel** | **4 Flux**     | **Salvage Yard**   |
-| Refuel Canisters (`hub_fuel`) | 4 Flux                | 4 Fuel         | Hub only           |
+| Buy Fuel (`hub_fuel`)         | 4 Flux                | 4 Fuel         | Hub only           |
 
 Salvage Melt is worse per energy than Safe Harvest, and it does not
 beat the Safe Harvest → Refuel chain as an energy→fuel loop. Its only

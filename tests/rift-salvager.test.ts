@@ -120,6 +120,10 @@ describe("rift-salvager worker entry", () => {
     await afterAction?.({ actionId: "rift-salvager:salvage_melt", success: true });
     await afterAction?.({ actionId: "rift-salvager:salvage_melt", success: true });
     expect(mock.store.get("meltsThisJump")).toBe(2);
+    expect(mock.logs).toEqual([
+      "Rift Salvager: Salvage Melt used 1 time this jump.",
+      "Rift Salvager: Salvage Melt used 2 times this jump.",
+    ]);
 
     // Other actions and failures do not count.
     await afterAction?.({ actionId: "res_harvest", success: true });

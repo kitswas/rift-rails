@@ -213,7 +213,7 @@ describe("rail-keeper storyline", () => {
     await fire(first.listeners, "res_drill");
     await fire(first.listeners, "res_drill");
     expect(first.logs).toEqual([
-      "rail-keeper: Halden drilled the splintered tie; the old oath holds.",
+      "Rail Keeper: Halden drilled the splintered tie. The old oath holds.",
     ]);
     expect(first.storage.get(STORAGE_KEY)).toEqual(["res_drill"]);
 
@@ -222,7 +222,7 @@ describe("rail-keeper storyline", () => {
     expect(second.logs).toEqual([]);
     await fire(second.listeners, "res_siphon");
     expect(second.logs).toEqual([
-      "rail-keeper: Halden siphoned the vapor vent; he keeps his watch.",
+      "Rail Keeper: Halden siphoned the vapor vent. He keeps his watch.",
     ]);
     expect(first.grant).not.toHaveBeenCalled();
     expect(second.grant).not.toHaveBeenCalled();

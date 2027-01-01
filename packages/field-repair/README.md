@@ -14,11 +14,13 @@ costs nothing, and then it is gone.
   reloads. The durable flag is stored under the `stabilizer` storage key;
   an in-memory latch does the fast per-session guard.
 - **No resurrection:** it never fires in the `DEAD` or `STRANDED` phases.
-  If the host rejects the grant, the charge is not burned and the plugin
+  If the host rejects the grant, the charge stays armed and the plugin
   logs the failure.
-- **Visible log:** the deploy line (`... deployed at jump N (hull H, +5
-  hull)`) plus a `ready` / `spent` status line on every `afterJump`, so the
-  player can always see whether the one charge remains.
+- **Visible log:** the deploy line (`Field Repair: emergency stabilizer deployed
+  (+5 Hull at jump N).`) plus a `ready` / `spent` status line on every `afterJump`
+  (`Field Repair: emergency stabilizer ready.` / `Field Repair: emergency
+  stabilizer spent (jump N).`), so the player can always see whether the one
+  charge remains.
 
 Placement matters: `afterAction` fires after an action's costs and yields
 have been applied, so this snaps back exactly the hull lost to failed hunts,
