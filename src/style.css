@@ -3286,6 +3286,9 @@ button:disabled {
   color: var(--paper-ink);
   box-shadow: 2px 3px 0 rgb(0 0 0 / 22%);
   font-weight: 600;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
 }
 
 #action-buttons button.btn-energy {
@@ -3295,10 +3298,34 @@ button:disabled {
 }
 
 #action-buttons button.btn-travel {
-  background: var(--stamp);
-  border-color: var(--stamp);
-  color: var(--panel-sheen);
+  background: var(--panel-sheen);
+  border: 2px solid var(--stamp);
+  color: var(--paper-ink);
   box-shadow: 3px 4px 0 rgb(0 0 0 / 26%);
+}
+
+.action-button-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-button-cost {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid var(--border-bright);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+#action-buttons button.btn-travel .action-button-cost {
+  border-color: var(--stamp);
+  background: var(--stamp);
+  color: var(--panel-sheen);
 }
 
 #action-buttons button:disabled {
@@ -3306,6 +3333,12 @@ button:disabled {
   border-color: var(--border);
   color: var(--text-muted);
   box-shadow: none;
+}
+
+#action-buttons button:disabled .action-button-cost {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-muted);
 }
 
 #encounter-choices {

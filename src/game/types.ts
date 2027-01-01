@@ -364,11 +364,9 @@ export interface TextStrings {
   formatDimType: (type: string) => string;
   formatSectorWaypoint: (jump: number) => string;
   exploreName: (isHub: boolean) => string;
-  btnExploreClosed: (cost: number) => string;
-  btnExploreHub: (cost: number) => string;
+  travelName: string;
   formatCutsceneProgress: (beat: number, total: number) => string;
   formatChainLine: (actor: string, verb: string, target: string, outcome: string) => string;
-  btnJump: (cost: number) => string;
   burnerTitle: string;
   btnBurnPlating: (costPct: number, fuel: number) => string;
   btnBurnModule: (itemName: string, fuel: number) => string;

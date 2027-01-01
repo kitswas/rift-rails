@@ -11,7 +11,9 @@ import type { JournalDirection, ScrapbookArt, ScrapbookModule } from "./scrapboo
 import { renderShopEntry } from "./shopEntry";
 
 /** Content slices the renderer reads; main.ts passes them from the content graph. */
-export type RenderContent = DeepReadonly<Pick<GameData, "dom" | "text" | "config" | "yard">>;
+export type RenderContent = DeepReadonly<
+  Pick<GameData, "dom" | "text" | "config" | "yard" | "resources">
+>;
 
 export interface RenderDeps {
   getNode?: (id: string) => { label?: string; exploreCost?: number; isHub?: boolean } | undefined;
@@ -66,6 +68,7 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
   const cls = content.dom.classes;
   const text = content.text;
   const config = content.config;
+  const resources = content.resources;
   const yardItems = Object.values(content.yard);
   const lookup = (name: string) => yardItems.find((item) => item.name === name);
   let scrapbook: ScrapbookModule | null = null;
@@ -183,16 +186,25 @@ export function createRender(content: RenderContent, options: RenderOptions = {}
   function renderActionButtons(s: SaveState, quotes: ActionButtonQuotes, deps?: RenderDeps): void {
     const node = deps?.getNode?.(s.dimId);
     const isHub = node?.isHub ?? s.dimId === "hub";
+    const labelCost = (button: HTMLElement, label: string, cost: string): void => {
+      const action = document.createElement("span");
+      action.className = "action-button-label";
+      action.textContent = label;
+      const stub = document.createElement("span");
+      stub.className = "action-button-cost";
+      stub.textContent = cost;
+      button.replaceChildren(action, document.createTextNode(" "), stub);
+    };
     const ex = el("btnExplore");
     if (ex) {
       const exploreCost = costOf(quotes.survey, "energy");
-      ex.textContent = isHub ? text.btnExploreHub(exploreCost) : text.btnExploreClosed(exploreCost);
+      labelCost(ex, text.exploreName(isHub), `${exploreCost} ${resources.energy}`);
       (ex as HTMLButtonElement).disabled = !quotes.survey.available;
     }
     const travelCost = costOf(quotes.travel, "fuel");
     const tr = el("btnTravel");
     if (tr) {
-      tr.textContent = text.btnJump(travelCost);
+      labelCost(tr, text.travelName, `${travelCost} ${resources.fuel}`);
       (tr as HTMLButtonElement).disabled = !quotes.travel.available;
     }
     const burner = el("burnerOffers");

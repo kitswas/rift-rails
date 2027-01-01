@@ -220,8 +220,10 @@ describe("quote-driven controls", () => {
     const rich = makeState({ dimId: "hub", dimName: "Scrapyard Outpost" });
     renderControls(rich, quotesFor(rich));
     expect(buttons()).toMatchObject({
-      explore: '<button id="btn-explore">Look around (-1 EN)</button>',
-      travel: '<button id="btn-travel">Rift Jump (-3 Fuel)</button>',
+      explore:
+        '<button id="btn-explore"><span class="action-button-label">Look around</span> <span class="action-button-cost">1 EN</span></button>',
+      travel:
+        '<button id="btn-travel"><span class="action-button-label">Rift Jump</span> <span class="action-button-cost">3 Fuel</span></button>',
       burnerHidden: true,
       burnerTitle: TITLE,
       burnButtons: [
@@ -244,8 +246,10 @@ describe("quote-driven controls", () => {
     const short = makeState({ dimId: "res", dimName: "Supply Site", fuel: 1, energy: 0 });
     renderControls(short, quotesFor(short));
     expect(buttons()).toMatchObject({
-      explore: '<button id="btn-explore" disabled="">Survey Realm (-1 EN)</button>',
-      travel: '<button id="btn-travel" disabled="">Rift Jump (-3 Fuel)</button>',
+      explore:
+        '<button id="btn-explore" disabled=""><span class="action-button-label">Survey Realm</span> <span class="action-button-cost">1 EN</span></button>',
+      travel:
+        '<button id="btn-travel" disabled=""><span class="action-button-label">Rift Jump</span> <span class="action-button-cost">3 Fuel</span></button>',
       burnerHidden: false,
       burnButtons: [{ kind: "plating", item: "", id: "btn-burn-plating", text: PLATING_TEXT }],
     });

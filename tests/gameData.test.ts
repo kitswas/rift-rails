@@ -37,7 +37,9 @@ describe("buildGameData", () => {
     expect(TEST_CONTENT.difficulties.easy.huntWinRateDelta).toBe(0.19);
     expect(TEST_CONTENT.difficulties.hard.hullDamageDelta).toBe(2);
     expect(TEST_CONTENT.actions.hunt_solitary?.label).toBe("Engage Solitary Beast");
-    expect(TEST_CONTENT.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
+    expect(TEST_CONTENT.text.exploreName(false)).toBe("Survey Realm");
+    expect(TEST_CONTENT.text.exploreName(true)).toBe("Look around");
+    expect(TEST_CONTENT.text.travelName).toBe("Rift Jump");
   });
 
   it("deep-freezes every built graph", () => {
@@ -89,8 +91,8 @@ describe("buildGameData", () => {
     expect(a.actions).not.toBe(b.actions);
     expect(a.config).toEqual(b.config);
     expect(a.difficulties).toEqual(b.difficulties);
-    expect(a.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
-    expect(b.text.btnExploreClosed(1)).toBe("Survey Realm (-1 EN)");
+    expect(a.text.travelName).toBe("Rift Jump");
+    expect(b.text.travelName).toBe("Rift Jump");
   });
 
   it("formats journal labels without raw keys", () => {
