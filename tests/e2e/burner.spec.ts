@@ -22,10 +22,10 @@ type DebugWindow = Window & {
 };
 
 const BASE = "Conductor's Carriage";
-const BURNER_TITLE = "Out of fuel? Worry not: chop up your train and feed it to the Burner.";
-const PLATING_LABEL = "Scrap Hull Plating (-10% Hull, +4 Fuel)";
-const MODULE_LABEL = "Burn Module: Astrolabe (+4 Fuel)";
-const CARRIAGE_LABEL = "Burn Carriage: Greenhouse (+12 Fuel)";
+const BURNER_TITLE = "Not enough Fuel for a Rift Jump. Feed the Burner to gain Fuel.";
+const PLATING_LABEL = "Scrap Hull Plating (lose 10% Hull, gain 4 Fuel)";
+const MODULE_LABEL = "Burn Module: Astrolabe (gain 4 Fuel)";
+const CARRIAGE_LABEL = "Burn Carriage: Greenhouse (gain 12 Fuel)";
 
 async function departNormal(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
@@ -133,9 +133,7 @@ test.describe("Burner", () => {
     );
     await expect(page.locator("#burner-offers")).toBeHidden();
     expect(await activeElementId(page)).toBe("btn-travel");
-    await expect(page.locator("#story-log")).toContainText(
-      "BURNER: Fed Astrolabe to the Burner for 4 Fuel.",
-    );
+    await expect(page.locator("#story-log")).toContainText("Burner: burned Astrolabe for 4 Fuel.");
   });
 
   test("burning a carriage with orphaned modules asks before mutating", async ({ page }) => {
@@ -150,7 +148,7 @@ test.describe("Burner", () => {
     const dialog = page.locator("#outfit-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("#outfit-dialog-title")).toHaveText(
-      "Module capacity exceeded: choose a module to remove (Greenhouse)",
+      "Install Greenhouse: choose a Module to remove",
     );
     await expect(dialog.locator("#outfit-choices button")).toHaveText(["Exoplating", "Astrolabe"]);
     await expect(page.locator("#outfit-cancel")).toHaveText("Cancel");
@@ -179,7 +177,7 @@ test.describe("Burner", () => {
     );
     expect(await page.evaluate(() => (window as DebugWindow).__rift?.voyage.state.fuel)).toBe(13);
     await expect(page.locator("#story-log")).toContainText(
-      "BURNER: Fed Greenhouse to the Burner for 12 Fuel.",
+      "Burner: burned Greenhouse for 12 Fuel.",
     );
     await expect(page.locator("#story-log")).toContainText("Removed: Exoplating.");
   });

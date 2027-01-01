@@ -248,39 +248,39 @@ export function buildGameData(overrides?: {
       name: "Astrolabe",
       type: "module",
       cost: 10,
-      desc: "Lets you choose your path when the rails split during a Rift Jump.",
+      desc: "Lets you choose your Realm when the rails split during a Rift Jump.",
     },
     exo: {
       name: "Exoplating",
       type: "module",
       cost: 24,
-      desc: "All Hull damage is reduced by 30%.",
+      desc: "Reduces all Hull damage by 30%.",
     },
     map: {
       name: "Dimensional Map",
       type: "module",
       cost: 30,
-      desc: "Lets you salvage ruins without taking damage.",
+      desc: "Lets you salvage Ruins without taking Hull damage.",
     },
     green: {
       name: "Greenhouse",
       type: "carriage",
       cost: 36,
-      desc: "Makes Fuel after every Rift Jump.",
+      desc: "Produces Fuel after every Rift Jump. Adds 1 Module mount.",
       moduleSlots: 1,
     },
     cargo: {
       name: "Cargo Carrier",
       type: "carriage",
       cost: 32,
-      desc: "Three module mounts; no special systems.",
+      desc: "Adds 3 Module mounts. No special systems.",
       moduleSlots: 3,
     },
     passenger: {
       name: "Passenger Carriage",
       type: "carriage",
       cost: 24,
-      desc: "Two module mounts; no special systems.",
+      desc: "Adds 2 Module mounts. No special systems.",
       moduleSlots: 2,
     },
   };
@@ -295,29 +295,31 @@ export function buildGameData(overrides?: {
     btnNewGame: "New Game",
     formatVoyageRecord: (best, voyages) =>
       best > 0
-        ? `Best voyage: Waypoint ${best} · ${voyages} ${voyages === 1 ? "voyage" : "voyages"}`
-        : "No completed voyages yet",
+        ? `Best Voyage: Waypoint ${best} · ${voyages} ${voyages === 1 ? "voyage" : "voyages"}`
+        : "No finished voyages yet",
     noneState: "None",
     formatTier: (val) => `Tier ${val}`,
     formatPct: (val) => `${val}%`,
     formatStatPair: (val, max) => `${val} / ${max}`,
-    formatDimName: (name) => `Realm: The ${name}`,
-    formatDimType: (type) => `Type: ${type}`,
+    formatDimName: (name) => name,
+    formatDimType: (type) => type,
     formatSectorWaypoint: (jump) => `Waypoint ${jump}`,
     exploreName: (isHub) => (isHub ? "Look around" : "Survey Realm"),
     travelName: "Rift Jump",
-    formatCutsceneProgress: (beat, total) => `Beat ${beat} of ${total}`,
+    formatCutsceneProgress: (beat, total) => `Scene ${beat} of ${total}`,
     formatChainLine: (actor, verb, target, outcome) => `${actor} ${verb} ${target}: ${outcome}`,
-    burnerTitle: "Out of fuel? Worry not: chop up your train and feed it to the Burner.",
-    btnBurnPlating: (costPct, fuel) => `Scrap Hull Plating (-${costPct}% Hull, +${fuel} Fuel)`,
-    btnBurnModule: (itemName, fuel) => `Burn Module: ${itemName} (+${fuel} Fuel)`,
-    btnBurnCarriage: (itemName, fuel) => `Burn Carriage: ${itemName} (+${fuel} Fuel)`,
+    burnerTitle: "Not enough Fuel for a Rift Jump. Feed the Burner to gain Fuel.",
+    btnBurnPlating: (costPct, fuel) =>
+      `Scrap Hull Plating (lose ${costPct}% Hull, gain ${fuel} Fuel)`,
+    btnBurnModule: (itemName, fuel) => `Burn Module: ${itemName} (gain ${fuel} Fuel)`,
+    btnBurnCarriage: (itemName, fuel) => `Burn Carriage: ${itemName} (gain ${fuel} Fuel)`,
     forgeEngineName: "Improve Crucible Engine",
     forgeWeaponName: "Improve Weapon Tier",
-    forgeEngineDesc: (jumpCost) => `More Energy per Realm. Every jump costs ${jumpCost} more Fuel.`,
-    forgeLowFuel: (nextJumpCost) => `Low Fuel: the next jump costs ${nextJumpCost}.`,
-    forgeWeaponDesc: "Better odds in every fight.",
-    forgeMaxed: "At the apex.",
+    forgeEngineDesc: (jumpCost) => `Adds 1 max Energy. Each Rift Jump costs ${jumpCost} more Fuel.`,
+    forgeLowFuel: (nextJumpCost) =>
+      `Low Fuel: after this upgrade, a Rift Jump will cost ${nextJumpCost} Fuel.`,
+    forgeWeaponDesc: "Improves hunt win chance.",
+    forgeMaxed: "Fully upgraded.",
 
     btnYardModules: "Browse Modules",
     btnYardCarriages: "Browse Carriages",
@@ -329,18 +331,16 @@ export function buildGameData(overrides?: {
     missionLockedNote: (label, repReq) => `${label} requires Reputation ${repReq}.`,
     logMissionStart: (label) => `Mission accepted: ${label}.`,
     yardItemLabelMenu: (name, desc, cost) => `${name} - ${cost} Flux\n(${desc})`,
-    yardReplaceWarning: (currentEq) => `[WARNING: Replaces ${currentEq}]`,
-    yardOwned: `[ALREADY INSTALLED]`,
+    yardReplaceWarning: (currentEq) => `Warning: replaces ${currentEq}.`,
+    yardOwned: "Already installed.",
     logYardPurchase: (name) => `Installed: ${name}.`,
 
-    logLocEnter: (name, label, jump) =>
-      `Rift Jump #${jump} complete. Arrived at The ${name}: ${label}`,
+    logLocEnter: (name, label, jump) => `Rift Jump #${jump} complete. Arrived at ${name}: ${label}`,
     logEncounterTitle: (label, desc) => `<b>${label}:</b> ${desc}`,
-    logGreenhouse: (yieldAmount) => `Greenhouse made +${yieldAmount} Fuel.`,
+    logGreenhouse: (yieldAmount) => `Greenhouse produced ${yieldAmount} Fuel.`,
     logYardRemoved: (name) => `Removed: ${name}.`,
-    outfitReplaceCarriageTitle: (itemName) => `Install ${itemName}: choose a carriage to remove`,
-    outfitOverflowModuleTitle: (itemName) =>
-      `Module capacity exceeded: choose a module to remove (${itemName})`,
+    outfitReplaceCarriageTitle: (itemName) => `Install ${itemName}: choose a Carriage to remove`,
+    outfitOverflowModuleTitle: (itemName) => `Install ${itemName}: choose a Module to remove`,
     outfitCancel: "Cancel",
     formatModuleCapacity: (used, capacity) =>
       `${used} / ${capacity} ${capacity === 1 ? "mount" : "mounts"}`,
@@ -348,13 +348,13 @@ export function buildGameData(overrides?: {
       `${used} / ${capacity} ${capacity === 1 ? "slot" : "slots"}`,
     formatMountCount: (slots) => `${slots} ${slots === 1 ? "mount" : "mounts"}`,
     logMissionComplete: (label, flux, rep) =>
-      `Mission complete: ${label}. +${flux} Flux, +${rep} Rep.`,
-    logMissionAbandoned: (label) => `Route abandoned at the hub: ${label}. No pay.`,
-    logMissionStep: (label, done, total) => `Route ${label}: ${done} of ${total} stops walked.`,
-    logBurnPlating: (fuel) => `BURNER: Scrapped Hull plating for ${fuel} Fuel.`,
-    logBurnPart: (itemName, fuel) => `BURNER: Fed ${itemName} to the Burner for ${fuel} Fuel.`,
-    logDead: "TRAIN WRECKED. The voyage ends here.",
-    logStranded: "STRANDED. No Fuel, Hull, or Energy.",
+      `Mission complete: ${label}. +${flux} Flux, +${rep} Reputation.`,
+    logMissionAbandoned: (label) => `Route abandoned at the Mission Hub: ${label}. No reward.`,
+    logMissionStep: (label, done, total) => `Route ${label}: ${done} of ${total} stops visited.`,
+    logBurnPlating: (fuel) => `Burner: scrapped Hull plating for ${fuel} Fuel.`,
+    logBurnPart: (itemName, fuel) => `Burner: burned ${itemName} for ${fuel} Fuel.`,
+    logDead: "TRAIN WRECKED. The Voyage ends here.",
+    logStranded: "STRANDED. No Fuel for a Rift Jump and no way to continue.",
     formatActionBtn: (label, costStrs, prodStrs, reqStrs = [], noteStrs = []) => {
       const costs = costStrs.length ? `-${costStrs.join(", -")}` : "";
       const prods = prodStrs.length ? `+${prodStrs.join(", +")}` : "";
@@ -369,22 +369,22 @@ export function buildGameData(overrides?: {
     formatFail: (strs) => `FAIL: -${strs.join(", -")}`,
     wreckTitleDead: "TRAIN WRECKED",
     wreckTitleStranded: "STRANDED",
-    btnNewVoyage: "NEW VOYAGE",
+    btnNewVoyage: "New Voyage",
     formatWreckBuild: (engineTier, weaponTier, gear) =>
       `Engine Tier ${engineTier} · Weapon Tier ${weaponTier}${gear.length ? ` · ${gear.join(" · ")}` : ""}`,
-    wreckKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED",
+    wreckKicker: "Aethelgard Transit Authority",
     journalTitle: "Voyage Journal",
-    journalKicker: "AETHELGARD TRANSIT AUTHORITY // VOYAGE JOURNAL",
+    journalKicker: "Aethelgard Transit Authority",
     formatJournalChapter: (n) => `Chapter ${n}`,
     formatJournalPage: (n, total) => `Page ${n} of ${total}`,
     journalPrev: "Previous page",
     journalNext: "Next page",
     journalOpen: "Open Journal",
     journalNavLabel: "Journal pages",
-    journalEmpty: "No chapters recorded yet.",
-    journalEmptyHint: "Close a Hub-to-Hub chapter to press the first page.",
+    journalEmpty: "No Chapters recorded yet.",
+    journalEmptyHint: "Finish a Hub-to-Hub Chapter to record the first page.",
     btnChapterContinue: "Continue Voyage",
-    formatChapterPremise: (realm, waypoint) => `The chapter closes at ${realm} on ${waypoint}.`,
+    formatChapterPremise: (realm, waypoint) => `The Chapter closes at ${realm} on ${waypoint}.`,
     journalRowWaypoint: "Waypoint",
     journalRowRealm: "Realm",
     journalRowDifficulty: "Difficulty",
@@ -395,14 +395,14 @@ export function buildGameData(overrides?: {
     normal: {
       id: "normal",
       label: "Standard",
-      identity: "Baseline Roguelike Balance",
+      identity: "Balanced rules",
       huntWinRateDelta: 0.21,
       ...overrides?.difficulties?.normal,
     },
     easy: {
       id: "easy",
       label: "Casual",
-      identity: "Scenic storyline",
+      identity: "Extra Fuel, cheaper Hub",
       startFuel: 13,
       huntWinRateDelta: 0.19,
       hubCostDelta: -1,
@@ -413,7 +413,7 @@ export function buildGameData(overrides?: {
     hard: {
       id: "hard",
       label: "Survival",
-      identity: "High-Pressure",
+      identity: "Scarce Fuel, harsher fights",
       startFuel: 5,
       huntWinRateDelta: -0.25,
       hullDamageDelta: 2,
@@ -433,7 +433,7 @@ export function buildGameData(overrides?: {
       produces: [],
     },
     hub_mission: {
-      label: "Visit the mission board",
+      label: "Visit the Mission Board",
       uiClass: dom.classes.btnEnergy,
       isMenu: true,
       menuTarget: phases.mission_board,
@@ -487,7 +487,7 @@ export function buildGameData(overrides?: {
         },
       ],
       produces: [{ res: "flux", amount: (_s, c) => c.MAZE_BLAST_FLUX }],
-      logSuccess: "Blasted through the wreckage and took some Hull damage.",
+      logSuccess: "Blasted through the wreckage for Flux.",
     },
     maze_map_fuel: {
       label: "Extract Core [Map]",
@@ -495,7 +495,7 @@ export function buildGameData(overrides?: {
       requires: { modules: yard.map!.name },
       consumes: [{ res: "energy", amount: (_s, c) => c.MAZE_MAP_ENERGY }],
       produces: [{ res: "fuel", amount: (_s, c) => c.MAZE_MAP_FUEL_YIELD }],
-      logSuccess: "Dimensional Map found a safe way to a Power Core.",
+      logSuccess: "Dimensional Map led to a Power Core and yielded Fuel.",
     },
     maze_map_flux: {
       label: "Extract Artifact [Map]",
@@ -503,7 +503,7 @@ export function buildGameData(overrides?: {
       requires: { modules: yard.map!.name },
       consumes: [{ res: "energy", amount: (_s, c) => c.MAZE_MAP_ENERGY }],
       produces: [{ res: "flux", amount: (_s, c) => c.MAZE_MAP_FLUX_YIELD }],
-      logSuccess: "Dimensional Map found a safe path to an Eldritch Artifact.",
+      logSuccess: "Dimensional Map led to an Eldritch Artifact and yielded Flux.",
     },
     hunt_solitary: {
       label: "Engage Solitary Beast",
@@ -571,11 +571,11 @@ export function buildGameData(overrides?: {
           amount: (_s, c, d) => Math.max(1, c.HUNT_DEEP_HULL_DMG + d.hullDamageDelta),
         },
       ],
-      logSuccess: "The big beast fell. Collected lots of Flux and Fuel.",
+      logSuccess: "The big beast fell. Collected Flux and Fuel.",
       logFail: "The big beast crushed the outer Hull.",
     },
     hub_rest: {
-      label: "Dockyard Repairs",
+      label: "Repair Hull",
       requires: {},
       consumes: [
         {
@@ -587,7 +587,7 @@ export function buildGameData(overrides?: {
       logSuccess: "The Mission Hub repaired your Hull.",
     },
     hub_fuel: {
-      label: "Refuel Canisters",
+      label: "Buy Fuel",
       requires: {},
       consumes: [
         {
@@ -607,7 +607,7 @@ export function buildGameData(overrides?: {
             c.HUB_FUEL_JUMPS_RESTORED,
         },
       ],
-      logSuccess: "Purchased Crucible-calibrated Fuel canisters.",
+      logSuccess: "Bought Fuel canisters.",
     },
   };
 
@@ -763,7 +763,7 @@ export function buildGameData(overrides?: {
       hub: {
         id: "hub",
         label: "Mission Hub",
-        desc: "A safe depot. Open it to trade, repair, or take contracts.",
+        desc: "A safe Mission Hub. Repair Hull, buy Fuel, visit the depot, or check the Mission Board.",
         exploreCost: 1,
         isHub: true,
         // Contracts live on the Mission Board; the hub itself is services.
@@ -772,7 +772,7 @@ export function buildGameData(overrides?: {
       hunt: {
         id: "hunt",
         label: "Wilds",
-        desc: "Movement in the mist. Beasts are nesting near the rails.",
+        desc: "Beasts nest near the rails. Hunt them for Flux and Fuel.",
         exploreCost: 1,
         isHub: false,
         actions: ["hunt_solitary", "hunt_pack", "hunt_deep"],
@@ -780,7 +780,7 @@ export function buildGameData(overrides?: {
       res: {
         id: "res",
         label: "Supply Site",
-        desc: "Vapors and veins of Flux in the rock.",
+        desc: "Siphon vapors for Fuel, or mine Flux from the rock.",
         exploreCost: 1,
         isHub: false,
         actions: ["res_siphon", "res_harvest", "res_drill"],
@@ -788,7 +788,7 @@ export function buildGameData(overrides?: {
       maze: {
         id: "maze",
         label: "Ruins",
-        desc: "Old Train cars and spatial tears. Dangerous, but full of salvage.",
+        desc: "Old Train cars and spatial tears. Search them for Flux and Fuel.",
         exploreCost: 1,
         isHub: false,
         actions: ["maze_blast", "maze_map_fuel", "maze_map_flux"],
@@ -801,7 +801,7 @@ export function buildGameData(overrides?: {
       supply_delivery: {
         id: "supply_delivery",
         label: "Supply Delivery",
-        desc: "Run supplies to the next station.",
+        desc: "A short delivery job. Pays on acceptance.",
         repReq: 0,
         costFuel: 2,
         steps: [],
@@ -811,7 +811,7 @@ export function buildGameData(overrides?: {
       vip_escort: {
         id: "vip_escort",
         label: "VIP Escort Contract",
-        desc: "A paying passenger needs a safe road.",
+        desc: "Carry a paying passenger. Requires a Passenger Carriage; pays on acceptance.",
         repReq: 2,
         costFuel: 5,
         steps: [],
@@ -822,7 +822,7 @@ export function buildGameData(overrides?: {
       supply_run: {
         id: "supply_run",
         label: "The Old Supply Line",
-        desc: "Ride the abandoned supply line to the next hub.",
+        desc: "Follow the abandoned supply line to the next Mission Hub.",
         repReq: 0,
         costFuel: 0,
         // Four steps fit every hub-to-hub gap, including the short one after the runway.
@@ -833,7 +833,7 @@ export function buildGameData(overrides?: {
       relic_run: {
         id: "relic_run",
         label: "Relic Run",
-        desc: "The Archive pays well for what is buried in the ruins.",
+        desc: "The Archive pays for relics from the Ruins.",
         repReq: 5,
         costFuel: 0,
         steps: ["maze", "hunt", "maze", "res"],
@@ -843,7 +843,7 @@ export function buildGameData(overrides?: {
       long_haul: {
         id: "long_haul",
         label: "Long Haul",
-        desc: "A sealed cargo that only a trusted conductor may carry.",
+        desc: "Haul sealed cargo to the next Mission Hub.",
         repReq: 10,
         costFuel: 0,
         steps: ["hunt", "maze", "hunt", "maze"],

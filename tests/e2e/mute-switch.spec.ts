@@ -27,7 +27,7 @@ test("mute switch slides between volume and muted icons", async ({ page }) => {
   await expect(muteSwitch).toHaveAttribute("role", "switch");
   await expect(muteSwitch).toHaveAttribute("aria-checked", "true");
   await expect(muteSwitch).toHaveAttribute("aria-label", "Master audio");
-  await expect(muteSwitch).toContainText("Master Audio");
+  await expect(muteSwitch).toContainText("Master audio");
   const labelOffCenter = await muteSwitch.evaluate((track) => {
     const label = track.querySelector<HTMLElement>(".mute-label")?.getBoundingClientRect();
     const t = track.getBoundingClientRect();

@@ -194,7 +194,7 @@ export class PhaseMachine {
                 const pick = await pickRemoval(dialog(), {
                   title:
                     text?.outfitReplaceCarriageTitle(itemName) ??
-                    `Install ${itemName}: choose a carriage to remove`,
+                    `Install ${itemName}: choose a Carriage to remove`,
                   candidates: result.candidates,
                   cancelLabel: text?.outfitCancel ?? "Cancel",
                 });
@@ -205,7 +205,7 @@ export class PhaseMachine {
               const pick = await pickRemoval(dialog(), {
                 title:
                   text?.outfitOverflowModuleTitle(itemName) ??
-                  `Module capacity exceeded: choose a module to remove (${itemName})`,
+                  `Install ${itemName}: choose a Module to remove`,
                 candidates: result.candidates,
                 cancelLabel: text?.outfitCancel ?? "Cancel",
               });
@@ -301,7 +301,7 @@ export class PhaseMachine {
               if (jumpResult.greenhouseYield > 0) {
                 deps.log(
                   text?.logGreenhouse(jumpResult.greenhouseYield) ??
-                    `Greenhouse made +${jumpResult.greenhouseYield} Fuel.`,
+                    `Greenhouse produced ${jumpResult.greenhouseYield} Fuel.`,
                   classes.logSuccess,
                 );
               }
@@ -320,7 +320,7 @@ export class PhaseMachine {
                 const mission = jumpResult.missionAbandoned;
                 deps.log(
                   text?.logMissionAbandoned?.(mission.label) ??
-                    `Route abandoned at the hub: ${mission.label}. No pay.`,
+                    `Route abandoned at the Mission Hub: ${mission.label}. No reward.`,
                 );
               }
               const activeMission = voyage.getSnapshot().mission;
@@ -331,14 +331,14 @@ export class PhaseMachine {
                     activeMission.index,
                     activeMission.steps.length,
                   ) ??
-                    `Route ${activeMission.label}: ${activeMission.index} of ${activeMission.steps.length} stops walked.`,
+                    `Route ${activeMission.label}: ${activeMission.index} of ${activeMission.steps.length} stops visited.`,
                   classes.logSuccess,
                 );
               }
               const nodeLabel = registry.getNode(targetDimId)?.label ?? targetDimId;
               deps.log(
                 text?.logLocEnter(targetDimName, nodeLabel, jumpResult.jumpCount) ??
-                  `Rift Jump #${jumpResult.jumpCount} complete. Arrived at The ${targetDimName}: ${nodeLabel}`,
+                  `Rift Jump #${jumpResult.jumpCount} complete. Arrived at ${targetDimName}: ${nodeLabel}`,
               );
             },
             () => {
@@ -353,7 +353,9 @@ export class PhaseMachine {
       },
       [phases.stranded]: {
         onEnter: () =>
-          deps.lockdownGameOver(text?.logStranded ?? "STRANDED. No Fuel, Hull, or Energy."),
+          deps.lockdownGameOver(
+            text?.logStranded ?? "STRANDED. No Fuel for a Rift Jump and no way to continue.",
+          ),
       },
     };
   }

@@ -12,7 +12,7 @@ export const BASE_CARRIAGE: DeepReadonly<YardItem> = {
   name: "Conductor's Carriage",
   type: "carriage",
   cost: 0,
-  desc: "The protected lead carriage; carries the base module mount.",
+  desc: "The starting Carriage. It supplies the base Module mount and cannot be removed or burned.",
   moduleSlots: 1,
   base: true,
 };

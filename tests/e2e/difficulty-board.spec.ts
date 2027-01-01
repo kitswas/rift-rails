@@ -24,8 +24,14 @@ test.describe("difficulty board", () => {
       page.locator('#difficulty-grid .difficulty-card[data-preset="normal"]'),
     ).toHaveAttribute("data-selected", "true");
     await expect(
+      page.locator('#difficulty-grid .difficulty-card[data-preset="normal"]'),
+    ).toContainText("Balanced rules");
+    await expect(
       page.locator('#difficulty-grid .difficulty-card[data-preset="easy"]'),
-    ).toContainText("Scenic storyline");
+    ).toContainText("Extra Fuel, cheaper Hub");
+    await expect(
+      page.locator('#difficulty-grid .difficulty-card[data-preset="hard"]'),
+    ).toContainText("Scarce Fuel, harsher fights");
     await expect(
       page.locator('#difficulty-grid .difficulty-card[data-preset="hard"]'),
     ).toContainText("Hunt win chance");

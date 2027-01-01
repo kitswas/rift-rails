@@ -62,6 +62,9 @@ describe("difficulty presets", () => {
       expect(preset.label.length).toBeGreaterThan(0);
       expect(preset.identity?.length).toBeGreaterThan(0);
     }
+    expect(TEST_CONTENT.difficulties.normal.identity).toBe("Balanced rules");
+    expect(TEST_CONTENT.difficulties.easy.identity).toBe("Extra Fuel, cheaper Hub");
+    expect(TEST_CONTENT.difficulties.hard.identity).toBe("Scarce Fuel, harsher fights");
   });
 
   it("resetState applies starting fuel, hull and difficulty", () => {

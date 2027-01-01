@@ -85,107 +85,102 @@ function mentorSteps({ astro, phases }: MentorContent): MentorStep[] {
   return [
     {
       request:
-        "The Crucible needs Fuel, Conductor. Watch the gauges, or the cold between Realms will crack the Train. Look around this Mission Hub first.",
-      react:
-        "Hardly inspiring. The board and depot stand open — we need supplies before the next jump.",
+        "The Crucible needs Fuel, Conductor. Keep an eye on the gauges. Look around this Mission Hub first.",
+      react: "The board and depot are open. We need supplies before the next Rift Jump.",
       targets: ["#btn-explore"],
       done: (s) => s.isSurveyed,
     },
     {
       request:
-        "Now the Mission Board. My escort card is pinned there — three stops of road, pay at the Sanctuary.",
-      react: "Corvus taps the board. There — Escort Master Corvus, free to take.",
+        "Now open the Mission Board. My escort card is pinned there: three stops, paid at the Sanctuary.",
+      react: "Corvus points to his card. Escort Master Corvus costs no Fuel.",
       targets: ['[data-act-id="hub_mission"]'],
       done: (s) => s.phase === phases.mission_board,
     },
     {
       request:
-        "Take my card. Three stops walk themselves — salvage, salvage, the wilds — then the Mission Hub pays us both.",
-      react: "Corvus seals it with a bow. Contract ours; the road decides the rest.",
+        "Accept my contract. Two Supply Site stops, then one Wilds stop. The Mission Hub pays when we arrive.",
+      react: "Corvus stamps the contract. Our route is set.",
       targets: [`[data-mission-id="${ESCORT_MISSION_ID}"]`],
       done: (s) => s.mission?.id === ESCORT_MISSION_ID,
     },
     {
-      request:
-        "Do make haste. When your Energy runs out, only a Rift Jump will refill it — and this one costs Fuel.",
-      react: "Corvus braces as the rails split. Energy returns with the landing.",
+      request: "Make the Rift Jump. It costs Fuel, and Energy refills when you land.",
+      react: "Corvus braces as the Train jumps. Energy refills on landing.",
       targets: ["#btn-travel"],
       done: (s, base) => s.jumpCount > base.jumpCount,
     },
     {
-      request: "New realm, same law: survey before you spend. One Energy to see, then act.",
-      react:
-        "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
+      request: "New Realm. Survey it first: 1 Energy shows what you can do here.",
+      react: "These vapors can become Fuel, and the rock holds Flux. Choose what you need.",
       targets: ["#btn-explore"],
       done: (s) => s.isSurveyed,
     },
     {
-      request:
-        "Ignorance is rampant in this cab. Siphon the vapors for Fuel. Do not leave a Sector Node empty-handed.",
-      react: "Corvus counts the take. The road onward is bought.",
+      request: "Siphon the vapors for Fuel. We will need it for the next Rift Jump.",
+      react: "Corvus counts the Fuel. We can afford the next Rift Jump.",
       targets: ['[data-act-id="res_siphon"]'],
       done: (s, base) => s.fuel > base.fuel,
     },
     {
-      request: "Stop worked, bunkers counted. Jump again — salvage country once more.",
-      react: "Corvus rides quiet through the jump.",
+      request: "Fuel secured. Make the next Rift Jump to another Supply Site.",
+      react: "Corvus keeps watch during the Rift Jump.",
       targets: ["#btn-travel"],
       done: (s, base) => s.jumpCount > base.jumpCount,
     },
     {
-      request: "Another realm. Survey before you spend.",
+      request: "Another Realm. Survey before you spend Energy.",
       react:
-        "Smell that stench? Those vapors burn as Fuel; the Flux stays in the rock. Do not take everything at once.",
+        "This Supply Site has vapors for Fuel and Flux in the rock. Spend Energy on what you need.",
       targets: ["#btn-explore"],
       done: (s) => s.isSurveyed,
     },
     {
-      request: "Siphon the vapors for Fuel again — the jumps ahead are long.",
-      react: "Corvus counts the take. The road onward is bought.",
+      request: "Siphon the vapors again. The Rift Jumps ahead are long.",
+      react: "Corvus counts the Fuel. We can afford the next Rift Jump.",
       targets: ['[data-act-id="res_siphon"]'],
       done: (s, base) => s.fuel > base.fuel,
     },
     {
-      request: "Wilds ahead. Hold course — jump onward.",
-      react: "Corvus rides quiet through the jump.",
+      request: "Wilds ahead. Keep course and make the next Rift Jump.",
+      react: "Corvus rides in silence through the Rift Jump.",
       targets: ["#btn-travel"],
       done: (s, base) => s.jumpCount > base.jumpCount,
     },
     {
-      request:
-        "Wilds. Survey the Realm before the last jump — one Energy buys the lay of the land.",
-      react: "Corvus reads the mist. The last jump waits.",
+      request: "Wilds. Survey the Realm before the last Rift Jump: 1 Energy shows what is here.",
+      react: "Corvus studies the Wilds. The last Rift Jump waits.",
       targets: ["#btn-explore"],
       done: (s) => s.isSurveyed,
     },
     {
       request:
-        "Last jump of the escort. The Sanctuary Mission Hub pays on arrival — this one comes early; every tenth Waypoint brings the next. Steel yourself, then go.",
-      react: "Corvus gathers his veil. Home ground, at last.",
+        "Last Rift Jump of the escort. The Sanctuary Mission Hub pays on arrival. This Hub comes early; after it, every tenth Waypoint brings the next Mission Hub.",
+      react: "Corvus folds his veil as the Sanctuary comes into view.",
       targets: ["#btn-travel"],
       done: (s, base) => s.jumpCount > base.jumpCount,
     },
     {
       request: "Sanctuary at last. Look around the Mission Hub, then visit the depot.",
-      react: "The depot stands open — modules next.",
+      react: "The depot stands open. Modules next.",
       targets: ["#btn-explore"],
       done: (s) => s.isSurveyed,
     },
     {
       request: "Visit the depot.",
-      react: "Browse the modules aboard.",
+      react: "The depot is open. Browse the Modules.",
       targets: ['[data-act-id="hub_yard"]'],
       done: (s) => s.phase === phases.yard_root,
     },
     {
       request: "Browse Modules.",
-      react: "The Astrolabe steers when the rails split.",
+      react: "The Astrolabe lets you choose a Realm when the rails split.",
       targets: ['[data-act-id="hub_yard_module"]'],
       done: (s) => s.phase === phases.yard_category,
     },
     {
       request: "Buy the Astrolabe.",
-      react: "Steering secured.",
+      react: "The Astrolabe is installed.",
       targets: ['[data-yard-id="astro"]'],
       done: (s) => s.modules.includes(astro.name),
     },
@@ -335,11 +330,11 @@ export function createMentorTutorial(deps: MentorDeps): MentorTutorial {
     if (panel) panel.hidden = false;
     if (req) {
       req.textContent =
-        "The spires of the Sanctuary. My ticket is stamped, and my business with this soot-stained cab is concluded. Delivered intact, Conductor.";
+        "The Sanctuary. My ticket is stamped and our contract is complete. You brought me here intact, Conductor.";
     }
     if (react) {
       react.hidden = false;
-      react.textContent = "Steering secured. The rails are yours, Conductor.";
+      react.textContent = "The Astrolabe is installed. The rails are yours, Conductor.";
     }
     if (step) step.textContent = "Tutorial complete";
     deps.onFinish?.();

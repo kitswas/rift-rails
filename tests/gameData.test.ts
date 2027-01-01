@@ -40,6 +40,9 @@ describe("buildGameData", () => {
     expect(TEST_CONTENT.text.exploreName(false)).toBe("Survey Realm");
     expect(TEST_CONTENT.text.exploreName(true)).toBe("Look around");
     expect(TEST_CONTENT.text.travelName).toBe("Rift Jump");
+    expect(TEST_CONTENT.difficulties.normal.identity).toBe("Balanced rules");
+    expect(TEST_CONTENT.difficulties.easy.identity).toBe("Extra Fuel, cheaper Hub");
+    expect(TEST_CONTENT.difficulties.hard.identity).toBe("Scarce Fuel, harsher fights");
   });
 
   it("deep-freezes every built graph", () => {
@@ -98,7 +101,7 @@ describe("buildGameData", () => {
   it("formats journal labels without raw keys", () => {
     const text = buildGameData().text;
     expect(text.journalTitle).toBe("Voyage Journal");
-    expect(text.journalKicker).toContain("VOYAGE JOURNAL");
+    expect(text.journalKicker).toBe("Aethelgard Transit Authority");
     expect(text.formatJournalChapter(3)).toBe("Chapter 3");
     expect(text.formatJournalPage(2, 5)).toBe("Page 2 of 5");
     expect(text.journalPrev).toBe("Previous page");
@@ -106,8 +109,27 @@ describe("buildGameData", () => {
     expect(text.journalOpen).toBe("Open Journal");
     expect(text.journalNavLabel).toBe("Journal pages");
     expect(text.formatChapterPremise("Wilds", "Waypoint 5")).toBe(
-      "The chapter closes at Wilds on Waypoint 5.",
+      "The Chapter closes at Wilds on Waypoint 5.",
     );
+  });
+
+  it("formats plain location labels and player-facing action copy", () => {
+    const data = buildGameData();
+    const text = data.text;
+    expect(text.formatDimName("Crimson Wastes")).toBe("Crimson Wastes");
+    expect(text.formatDimType("Supply Site")).toBe("Supply Site");
+    expect(text.logLocEnter("Crimson Wastes", "Supply Site", 3)).toBe(
+      "Rift Jump #3 complete. Arrived at Crimson Wastes: Supply Site",
+    );
+    expect(text.burnerTitle).toBe("Not enough Fuel for a Rift Jump. Feed the Burner to gain Fuel.");
+    expect(text.btnBurnPlating(10, 4)).toBe("Scrap Hull Plating (lose 10% Hull, gain 4 Fuel)");
+    expect(text.btnBurnModule("Astrolabe", 4)).toBe("Burn Module: Astrolabe (gain 4 Fuel)");
+    expect(text.btnBurnCarriage("Greenhouse", 12)).toBe("Burn Carriage: Greenhouse (gain 12 Fuel)");
+    expect(text.forgeEngineDesc(2)).toBe("Adds 1 max Energy. Each Rift Jump costs 2 more Fuel.");
+    expect(text.forgeMaxed).toBe("Fully upgraded.");
+    expect(data.missions.vip_escort?.desc).toContain("Passenger Carriage");
+    expect(text.formatVoyageRecord(0, 0)).toBe("No finished voyages yet");
+    expect(text.formatVoyageRecord(5, 1)).toBe("Best Voyage: Waypoint 5 · 1 voyage");
   });
 
   it("sources journal ledger row copy from the text strings", () => {

@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="Rift Rails: The Infinite Express — command the Aethelgard Express across the infinite Ley-Rails. Keep the train fueled and intact."
+      content="Rift Rails: The Infinite Express — command the Aethelgard Express across the infinite Ley-Rails. Keep the Train fueled and intact."
     />
     <meta name="theme-color" content="#07090e" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -64,24 +64,22 @@
           </text>
         </svg>
         <div class="brief-ledger" aria-hidden="true">
-          <h2>Fare Table</h2>
-          <p>DISTANCE · FUEL · RISK</p>
-          <p>Near · 2 · Low</p>
-          <p>Deep · 5 · High</p>
+          <h2>Rift Jump Fare</h2>
+          <p>Base cost: 3 Fuel</p>
+          <p>+2 Fuel per Engine Tier</p>
+          <p>Hazards and failed hunts can damage Hull</p>
         </div>
         <div class="brief-letter" aria-hidden="true">
-          <p>To the new conductor —</p>
-          <p>The rails remember every stop. Yours will be no different.</p>
+          <p>To the new Conductor —</p>
+          <p>Keep the Train fueled and the Hull intact.</p>
         </div>
         <div class="brief-stamp brief-stamp-one" aria-hidden="true">✦</div>
         <div class="brief-stamp brief-stamp-two" aria-hidden="true">R</div>
         <section class="brief-ticket" aria-label="Operations briefing">
-          <p class="ticket-kicker">AETHELGARD TRANSIT AUTHORITY</p>
+          <p class="ticket-kicker">Aethelgard Transit Authority</p>
           <h1 id="start-title">Rift Rails</h1>
           <p class="ticket-sub">The Infinite Express</p>
-          <p class="ticket-copy">
-            A crossing of infinite rails. Keep the Train fueled and intact.
-          </p>
+          <p class="ticket-copy">Guide the Train across infinite rails. Keep it fueled and intact.</p>
           <p id="start-record" class="ticket-copy"></p>
           <p id="start-error" class="start-error" role="alert"></p>
           <div class="start-actions">
@@ -90,7 +88,7 @@
             <span class="tutorial-wrap">
               <button class="btn-start" id="btn-tutorial" type="button">Tutorial</button>
               <span class="tutorial-note" aria-hidden="true">
-                new here?
+                Start here
                 <svg
                   class="tutorial-arrow"
                   viewBox="0 0 48 72"
@@ -115,9 +113,9 @@
       <main class="title-bulkhead" aria-labelledby="departure-title">
         <section class="brief-ticket departure" aria-label="Departure manifest">
           <header class="departure__head">
-            <p class="ticket-kicker">AETHELGARD TRANSIT AUTHORITY</p>
+            <p class="ticket-kicker">Aethelgard Transit Authority</p>
             <h1 id="departure-title">Departure Manifest</h1>
-            <p class="ticket-sub">Outfit the Express before it rolls</p>
+            <p class="ticket-sub">Choose a difficulty and load cargo before departure.</p>
           </header>
 
           <div class="departure__switch" id="departure-switch" role="group" aria-label="Departure sections">
@@ -143,12 +141,12 @@
             <section class="departure__pane" id="pane-cargo" aria-label="Cargo">
               <div class="departure__body">
                 <section class="departure__bay" aria-label="Cargo bay">
-                  <h2 class="departure__zone-title">Cargo Bay <span>select a crate to scan</span></h2>
+                  <h2 class="departure__zone-title">Cargo Bay <span>Select a crate to scan</span></h2>
                   <div id="plugin-crates" class="plugin-crates"></div>
                 </section>
                 <section id="plugin-scanner" class="scanner" aria-label="Cargo scanner">
                   <h2 class="scanner__head">
-                    <span>Cargo Scanner</span><span id="scanner-id">idle</span>
+                    <span>Cargo Scanner</span><span id="scanner-id">No crate selected</span>
                   </h2>
                   <div id="scanner-body" aria-live="polite"></div>
                 </section>
@@ -168,15 +166,15 @@
     <div id="nav-screen">
       <h1 id="lbl-nav-title"></h1>
       <div id="nav-choices"></div>
-      <div id="nav-vector" class="instrument" role="group" aria-label="Rift vector compass">
+      <div id="nav-vector" class="instrument" role="group" aria-label="Rift Jump choices">
         <div class="dial-plate-head">
           <span class="dial-badge" aria-hidden="true">
             <svg viewBox="0 0 8 8"><path d="M0 1h8v1H0zM0 3h8v1H0zM0 5h8v1H0zM0 7h5v1H0z" /></svg>
           </span>
-          <span class="dial-title">RIFT VECTOR</span>
+          <span class="dial-title">Rift vector</span>
         </div>
         <div class="dial-face"></div>
-        <span id="nav-vector-status" aria-live="polite">Vector idle</span>
+        <span id="nav-vector-status" aria-live="polite">Vector ready</span>
       </div>
     </div>
 
@@ -216,9 +214,7 @@
               <h2>Conduit Settings</h2>
               <div class="settings-content">
                 <div class="settings-section">
-                  <h3 style="color: var(--action); letter-spacing: 1px">
-                    [ ACOUSTIC LEY SOUNDSCAPES ]
-                  </h3>
+                  <h3 style="color: var(--action); letter-spacing: 1px">Soundscape</h3>
                   <div class="audio-control-row">
                     <label for="select-ambient-mode">Soundscape</label>
                     <select id="select-ambient-mode" class="audio-select">
@@ -227,11 +223,11 @@
                       <option value="rift-drift">Rift Drift (Ambient)</option>
                       <option value="waypoint-pulse">Waypoint Pulse (Rhythmic)</option>
                       <option value="event-horizon">Event Horizon (Sparse)</option>
-                      <option value="none">Mute Ambient (Off)</option>
+                      <option value="none">Silence</option>
                     </select>
                   </div>
                   <div class="audio-control-row">
-                    <label for="slider-ambient-vol">Ambient Vol</label>
+                    <label for="slider-ambient-vol">Ambient volume</label>
                     <input
                       type="range"
                       id="slider-ambient-vol"
@@ -243,7 +239,7 @@
                     <span id="lbl-ambient-vol">100%</span>
                   </div>
                   <div class="audio-control-row">
-                    <label for="slider-sfx-vol">Subsystem SFX</label>
+                    <label for="slider-sfx-vol">Sound effects</label>
                     <input
                       type="range"
                       id="slider-sfx-vol"
@@ -278,7 +274,7 @@
                       <path d="M15.5 8.5a5 5 0 0 1 0 7" />
                       <path d="M18.6 5.4a9.5 9.5 0 0 1 0 13.2" />
                     </svg>
-                    <span class="mute-label" aria-hidden="true">Master Audio</span>
+                    <span class="mute-label" aria-hidden="true">Master audio</span>
                     <svg
                       class="mute-icon mute-icon-off"
                       viewBox="0 0 24 24"
@@ -299,19 +295,16 @@
                 </div>
 
                 <div class="settings-section">
-                  <h3 style="color: var(--success); letter-spacing: 1px">
-                    [ LOCAL ARCHIVE // ONLINE ]
-                  </h3>
+                  <h3 style="color: var(--success); letter-spacing: 1px">Local archive</h3>
                   <p class="archive-status-line">
                     <span class="archive-dot" aria-hidden="true"></span>
                     <span
-                      ><b>Auto-Save Active</b>
-                      <span class="archive-muted">Stored after every Rift Jump</span></span
+                      ><b>Auto-save on</b>
+                      <span class="archive-muted">Saved after every Rift Jump</span></span
                     >
                   </p>
                   <p class="archive-muted">
-                    Wreck or stranding ends the voyage. The archive is cleared when you
-                    start a New Voyage.
+                    A wreck or stranding ends the Voyage. Starting New Game clears the archive.
                   </p>
                   <button
                     id="btn-reset-save"
@@ -399,8 +392,8 @@
             <div class="panel-card">
               <h2>Sensors & Telemetry</h2>
               <div id="art-display">
-                <div id="art-glyph">:: SCANNING ::</div>
-                <span id="art-label">SIGNAL LOCKED</span>
+                <div id="art-glyph">Scanning</div>
+                <span id="art-label">Signal locked</span>
               </div>
               <h2>Atmospheric Reading</h2>
               <div class="telemetry-grid">
@@ -479,59 +472,65 @@
               <h2>Operations Manual</h2>
               <div class="manual-content">
                 <div class="manual-section">
-                  <h3>[1] How a Turn Goes</h3>
-                  <p>1. <b>SURVEY:</b> Spend Energy to see what you can do here.</p>
+                  <h3>How a Turn Goes</h3>
+                  <p>1. <b>Survey:</b> Spend Energy to see what you can do here.</p>
                   <p>
-                    2. <b>RESOLVE:</b> Get Fuel, collect Flux, hunt beasts, or trade at a Mission
+                    2. <b>Resolve:</b> Get Fuel, collect Flux, hunt beasts, or trade at a Mission
                     Hub.
                   </p>
-                  <p>3. <b>IMPROVE:</b> Spend Flux to improve the Train.</p>
+                  <p>3. <b>Improve:</b> Spend Flux to improve the Train.</p>
                   <p>
-                    4. <b>RIFT JUMP:</b> When Energy runs out, spend Fuel to travel to a new Realm.
-                    Energy refills after each jump.
+                    4. <b>Rift Jump:</b> Spend Fuel to travel to a new Realm. Energy refills after
+                    each Rift Jump.
                   </p>
                 </div>
 
                 <div class="manual-section">
-                  <h3>[2] What the Gauges Mean</h3>
+                  <h3>What the Gauges Mean</h3>
                   <p>• <b>Hull:</b> The Train's outer shell. At zero, the Train is wrecked.</p>
                   <p>
-                    • <b>Fuel:</b> What the Train spends to travel. It does not refill on its own.
+                    • <b>Fuel:</b> What the Train spends on a Rift Jump. It does not refill on its
+                    own.
                   </p>
                   <p>
-                    • <b>Energy:</b> Points you spend on actions. They refill after every Rift Jump.
+                    • <b>Energy:</b> Points you spend on actions. Each Rift Jump refills them to your
+                    maximum.
                   </p>
                   <p>
-                    • <b>Flux:</b> The game's currency. Earn it from Encounters. Spend it on
-                    improvements, repairs, and Fuel.
+                    • <b>Flux:</b> The game's currency. Earn it from Encounters and Missions. Spend
+                    it on improvements, repairs, and Fuel.
                   </p>
                 </div>
 
                 <div class="manual-section">
-                  <h3>[3] Improving the Crucible Engine</h3>
-                  <p>• A stronger <b>Crucible Engine</b> gives you more Energy.</p>
+                  <h3>Improving the Crucible Engine</h3>
                   <p>
-                    • It also makes every <b>Rift Jump</b> cost more Fuel. Save Fuel before
-                    improving it.
+                    • Each Engine Tier adds 1 max Energy. Each tier also raises the cost of every
+                    <b>Rift Jump</b> by 2 Fuel. Save Fuel before upgrading.
                   </p>
                   <p>
-                    • Each Engine Tier adds one carriage slot. Carriages carry module mounts:
-                    Greenhouse 1, Passenger Carriage 2, Cargo Carrier 3. The Conductor's
-                    Carriage supplies the base module mount and cannot be sold or burned.
-                  </p>
-                </div>
-
-                <div class="manual-section">
-                  <h3>[4] When You Are Stuck</h3>
-                  <p>
-                    • If you cannot pay for a Rift Jump, chop up the train and feed it to the
-                    <b>Burner</b>: scrap <b>Hull plating</b>, or burn an installed <b>Module</b> or
-                    <b>Carriage</b>. The <b>Conductor's Carriage</b> cannot be burned.
+                    • The Voyage starts with 1 Carriage slot for the <b>Conductor's Carriage</b>.
+                    Each Engine Tier adds 1 more slot. Carriages add Module mounts: Greenhouse adds
+                    1, Passenger Carriage 2, Cargo Carrier 3. The Conductor's Carriage supplies the
+                    base Module mount and cannot be removed or burned.
                   </p>
                 </div>
 
                 <div class="manual-section">
-                  <h3>[5] Story Journal</h3>
+                  <h3>When You Are Stuck</h3>
+                  <p>
+                    • If Fuel is below the cost of a Rift Jump, the <b>Burner</b> offers ways to
+                    gain Fuel: scrap <b>Hull plating</b>, or burn an installed <b>Module</b> or
+                    <b>Carriage</b>. Plating can only be scrapped if enough Hull remains.
+                  </p>
+                  <p>
+                    • The <b>Conductor's Carriage</b> cannot be burned. Carriages required by an
+                    active contract cannot be removed or burned.
+                  </p>
+                </div>
+
+                <div class="manual-section">
+                  <h3>Voyage Journal</h3>
                   <button
                     id="btn-open-journal"
                     class="btn-open-journal"
@@ -539,7 +538,7 @@
                     aria-haspopup="dialog"
                   ></button>
                   <div id="story-journal" role="log" aria-live="polite">
-                    <p>Stories installed by active plugins appear here.</p>
+                    <p>Active storylines appear here.</p>
                   </div>
                 </div>
               </div>
@@ -568,9 +567,7 @@
       hidden
     >
       <div class="wreck-panel" id="wreck-panel">
-        <p class="wreck-kicker" id="wreck-kicker">
-          AETHELGARD TRANSIT AUTHORITY // VOYAGE CLOSED
-        </p>
+        <p class="wreck-kicker" id="wreck-kicker">Aethelgard Transit Authority</p>
         <!-- NEW BEST stamp, shown only when this voyage set a new best. -->
         <p id="wreck-stamp" class="wreck-stamp" hidden>NEW BEST</p>
         <h1 id="wreck-title"></h1>
@@ -663,9 +660,7 @@
             </span>
             <span class="scrapbook-corner-fold" aria-hidden="true"></span>
           </div>
-          <p class="wreck-kicker" id="journal-kicker">
-            AETHELGARD TRANSIT AUTHORITY // VOYAGE JOURNAL
-          </p>
+          <p class="wreck-kicker" id="journal-kicker">Aethelgard Transit Authority</p>
           <!-- Chapter stamp is real content (announced), not decorative dressing. -->
           <span id="journal-chapter" class="journal-chapter" hidden></span>
           <h1 id="journal-title"></h1>
@@ -713,14 +708,14 @@
       aria-describedby="tutorial-resume-body"
     >
       <div class="wreck-panel">
-        <p class="wreck-kicker">AETHELGARD TRANSIT AUTHORITY // UNSCHEDULED STOP</p>
-        <h1 id="tutorial-resume-title">Unfinished tutorial voyage</h1>
+        <p class="wreck-kicker">Aethelgard Transit Authority</p>
+        <h1 id="tutorial-resume-title">Unfinished tutorial Voyage</h1>
         <p id="tutorial-resume-body">
-          This archive belongs to the Corvus tutorial, which is completed in one sitting. Its
-          mentor steps cannot resume.
+          This archive is from the Corvus tutorial Voyage. The tutorial must be finished in one
+          sitting and cannot resume.
         </p>
         <form method="dialog" class="resume-actions">
-          <button class="btn-start" value="normal" type="submit">Continue as normal</button>
+          <button class="btn-start" value="normal" type="submit">Continue without tutorial</button>
           <button class="btn-new-game" value="restart" type="submit">Restart tutorial</button>
           <button class="btn-new-game" value="cancel" type="submit" autofocus>Cancel</button>
         </form>
@@ -732,7 +727,7 @@
       <div class="mentor-head">
         <img class="mentor-portrait" src="assets/corvus.svg" alt="" aria-hidden="true" />
         <div>
-          <p class="mentor-tag">MASTER CORVUS</p>
+          <p class="mentor-tag">Master Corvus</p>
           <h3 class="mentor-name">Veiled Scholar</h3>
         </div>
       </div>

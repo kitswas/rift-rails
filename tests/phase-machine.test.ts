@@ -119,8 +119,8 @@ describe("PhaseMachine jumping", () => {
   it("logs the Greenhouse Fuel yield and announces an abandoned route", () => {
     const { machine, logs } = makeMachine();
     machine.hooks[PHASES.jumping]?.onEnter?.();
-    expect(logs.some((line) => line.includes("Greenhouse made +2 Fuel."))).toBe(true);
-    expect(logs).toContain("Route abandoned at the hub: Supply Run. No pay.");
+    expect(logs.some((line) => line.includes("Greenhouse produced 2 Fuel."))).toBe(true);
+    expect(logs).toContain("Route abandoned at the Mission Hub: Supply Run. No reward.");
   });
 });
 

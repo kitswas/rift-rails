@@ -68,6 +68,9 @@ test.describe("standalone Corvus tutorial", () => {
     // Only Corvus's card is offered while the tutorial runs at waypoint 1.
     await expect(page.locator('[data-mission-id="corvus-tutorial:escort-corvus"]')).toBeVisible();
     await page.locator('[data-mission-id="corvus-tutorial:escort-corvus"]').click();
+    await expect(page.locator("#mentor-request")).toContainText(
+      "Make the Rift Jump. It costs Fuel, and Energy refills when you land.",
+    );
 
     await page.locator("#btn-travel").click();
     await page.locator("#btn-explore").click();

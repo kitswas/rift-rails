@@ -42,7 +42,7 @@ type DebugWindow = Window & {
   __terminalCalls?: string[];
 };
 
-const CHAPTER_PREMISE = /^The chapter closes at .+ on Waypoint \d+\.$/;
+const CHAPTER_PREMISE = /^The Chapter closes at .+ on Waypoint \d+\.$/;
 const JOURNAL_TITLE = "Voyage Journal";
 
 async function settleJournalAnimation(page: Page): Promise<void> {
@@ -287,7 +287,7 @@ test.describe("Voyage Journal", () => {
     });
     await expect(page.locator("#wreck-screen")).toBeHidden();
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
-    await expect(page.locator("#journal-kicker")).toContainText("VOYAGE JOURNAL");
+    await expect(page.locator("#journal-kicker")).toHaveText("Aethelgard Transit Authority");
     await expect(page.locator("#journal-dialog #wreck-stamp")).toHaveCount(0);
     await expect(page.locator("#journal-dialog #wreck-ledger")).toHaveCount(0);
     await expect(page.locator("#chapter-ledger")).toBeVisible();
@@ -407,6 +407,8 @@ test.describe("Voyage Journal", () => {
     await page.locator("#tab-manual").click();
     await expect(page.locator("#btn-open-journal")).toBeEnabled();
     await expect(page.locator("#btn-open-journal")).toHaveText("Open Journal");
+    await expect(page.locator("#pane-manual")).toContainText("Voyage Journal");
+    await expect(page.locator("#story-journal")).toContainText("Active storylines appear here.");
   });
 
   test("waits for the jump to finish before opening the journal page", async ({ page }) => {
@@ -517,7 +519,7 @@ test.describe("Voyage Journal", () => {
     // Wide (>=601): all journal rows visible, full prose, sticky Continue.
     await openSyntheticJournalPage(page);
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
-    await expect(page.locator("#journal-kicker")).toContainText("VOYAGE JOURNAL");
+    await expect(page.locator("#journal-kicker")).toHaveText("Aethelgard Transit Authority");
     await expect(page.locator("#journal-decor")).toBeVisible();
     await expect(page.locator("#journal-chapter")).toHaveText("Chapter 1");
     await expect(page.locator("#journal-page")).toHaveText("Page 1 of 1");
@@ -707,9 +709,9 @@ test.describe("Voyage Journal", () => {
     await page.locator("#btn-open-journal").click();
     await expect(screen).toBeVisible();
     await expect(page.locator("#journal-title")).toHaveText(JOURNAL_TITLE);
-    await expect(page.locator("#journal-cause")).toHaveText("No chapters recorded yet.");
+    await expect(page.locator("#journal-cause")).toHaveText("No Chapters recorded yet.");
     await expect(page.locator("#chapter-close")).toHaveText(
-      "Close a Hub-to-Hub chapter to press the first page.",
+      "Finish a Hub-to-Hub Chapter to record the first page.",
     );
     await expect(page.locator("#chapter-ledger")).toBeHidden();
     await expect(page.locator("#journal-nav")).toBeHidden();

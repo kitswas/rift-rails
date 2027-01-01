@@ -70,7 +70,7 @@ let bundledPluginsReady: Promise<string[]> = Promise.resolve([]);
 let refreshPluginsPanel = (): void => {};
 // Plugin cargo is fixed once a voyage starts; the registry is loaded at boot.
 let voyageActive = false;
-const PURGE_CONFIRM_TEXT = "Purge the archived voyage and depart anew?";
+const PURGE_CONFIRM_TEXT = "Delete the archived Voyage and start over?";
 let pluginRegistryRef: PluginRegistry = { version: 1 as const, plugins: [] };
 const pluginHooks = {
   onLog: (m: string) => appendLog(m, content.dom.classes.logSystem),
@@ -104,7 +104,7 @@ function renderStoryJournal(): void {
   const entries = storylineService.journal();
   if (!entries.length) {
     const empty = document.createElement("p");
-    empty.textContent = "Stories installed by active plugins appear here.";
+    empty.textContent = "Active storylines appear here.";
     hostEl.appendChild(empty);
     return;
   }
@@ -122,7 +122,7 @@ function renderStoryJournal(): void {
         ? "Complete"
         : entry.status === "active"
           ? "In progress"
-          : "Waiting for signal";
+          : "Waiting for Trigger";
     section.append(title, description, status);
     if (entry.step) {
       const step = document.createElement("p");
@@ -134,7 +134,7 @@ function renderStoryJournal(): void {
       list.className = "story-journal-trace";
       for (const item of entry.trace) {
         const row = document.createElement("li");
-        row.textContent = `${item.actor} ${item.verb} ${item.target}: ${item.outcome} — ${item.choiceLabel}`;
+        row.textContent = `${item.actor} ${item.verb} ${item.target}: ${item.outcome}. Choice: ${item.choiceLabel}`;
         list.appendChild(row);
       }
       section.appendChild(list);
@@ -321,7 +321,7 @@ const artDeps: ArtDeps = {
         iframe.id = "art-bridge";
         iframe.src = "artwork-browser.html?bridge=1";
         iframe.style.display = "none";
-        iframe.title = "Artwork bridge";
+        iframe.title = "Artwork renderer";
         document.body.appendChild(iframe);
       }
       const frame = iframe;
@@ -709,10 +709,10 @@ const syncSensors = (): void => {
     if (vectorMarkup) artDisplay.innerHTML = vectorMarkup;
   } else {
     if (!document.getElementById("art-glyph") || !document.getElementById("art-label")) {
-      artDisplay.innerHTML = '<div id="art-glyph"></div><span id="art-label">SIGNAL LOCKED</span>';
+      artDisplay.innerHTML = '<div id="art-glyph"></div><span id="art-label">Signal locked</span>';
     } else {
       const lbl = document.getElementById("art-label");
-      if (lbl) lbl.textContent = "SIGNAL LOCKED";
+      if (lbl) lbl.textContent = "Signal locked";
     }
     fx.bindArtGlyph(el("art-glyph"));
     fx.applyThemeStyles(snap.dimName.split(" ")[0] ?? "");
@@ -772,7 +772,7 @@ const syncSettings = (): void => {
     ignite.disabled = !saved;
     // No archive means no Continue: a dead primary CTA reads as a broken game.
     ignite.hidden = !saved;
-    ignite.title = saved ? "" : "No voyage in the archive yet.";
+    ignite.title = saved ? "" : "No archived Voyage yet.";
   }
   const resetBtn = btn("btn-reset-save");
   const resetLabel = resetBtn?.querySelector<HTMLElement>(".archive-btn-label");
@@ -918,7 +918,7 @@ const createDifficultyCard = (id: DifficultyId, preset: DifficultyPreset): HTMLL
   if (lines.length === 0) {
     const empty = document.createElement("span");
     empty.className = "difficulty-card__empty";
-    empty.textContent = "No modifiers.";
+    empty.textContent = "No extra modifiers.";
     mods.append(empty);
   } else {
     for (const line of lines) {
@@ -1103,7 +1103,7 @@ const deps: EngineDeps = {
   resetNav,
   appendLog: (msg, cls) => appendLog(msg, cls),
   logError: (msg) => devLog.error("engine", msg),
-  confirmReset: () => window.confirm("Purge all voyage telemetry and restart from Waypoint 1?"),
+  confirmReset: () => window.confirm("Delete the archived Voyage and reload the game?"),
   reload: () => {
     // The tutorial's unload guard must not block an app-initiated reload; the
     // archive is already cleared at this point, so a cancelled prompt would
@@ -1360,7 +1360,7 @@ function bind(): void {
     save.save();
     const data = save.exportSave();
     if (!data) {
-      setArchiveStatus("No archived voyage to export.");
+      setArchiveStatus("No archived Voyage to export.");
       return;
     }
     const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
@@ -1379,7 +1379,7 @@ function bind(): void {
     if (!file) return;
     void file.text().then((raw) => {
       importSaveInput.value = "";
-      if (!window.confirm("Replace the archived voyage with this save file?")) return;
+      if (!window.confirm("Replace the archived Voyage with this save file?")) return;
       const result = save.importSave(raw);
       if (result === "ok") {
         deps.reload?.();
@@ -1387,10 +1387,10 @@ function bind(): void {
       }
       setArchiveStatus(
         result === "too-large"
-          ? "Save file is too large."
+          ? "The save file is too large to import. Choose a smaller file."
           : result === "write-failed"
-            ? "Save could not be stored."
-            : "That file is not a valid Rift Rails save.",
+            ? "Could not store the save file in this browser. Check browser storage and try again."
+            : "That file is not a valid Rift Rails save. Choose a save file exported from Rift Rails.",
       );
     });
   });
@@ -1431,7 +1431,7 @@ function bind(): void {
     if (!dialog || typeof dialog.showModal !== "function") {
       return Promise.resolve(
         window.confirm(
-          "This archive belongs to the unfinished tutorial voyage. Continue as a normal voyage? Cancel keeps the archive.",
+          "This archive is an unfinished tutorial Voyage. Continue as a normal Voyage? Cancel keeps the archive.",
         )
           ? "normal"
           : "cancel",
@@ -1457,7 +1457,7 @@ function bind(): void {
     const tutorialLabel = tutorialBtn?.textContent ?? "Tutorial";
     if (tutorialBtn) {
       tutorialBtn.disabled = true;
-      tutorialBtn.textContent = "Loading cargo...";
+      tutorialBtn.textContent = "Loading cargo…";
     }
     void (async () => {
       try {
@@ -1478,7 +1478,7 @@ function bind(): void {
     // Cargo finishes loading before the voyage starts; say so while it does.
     if (depart) {
       depart.disabled = true;
-      depart.textContent = "Loading cargo...";
+      depart.textContent = "Loading cargo…";
     }
     void (async () => {
       try {
@@ -1580,7 +1580,7 @@ function bind(): void {
     const igniteLabel = ignite?.textContent ?? "";
     if (ignite) {
       ignite.disabled = true;
-      ignite.textContent = "Loading cargo...";
+      ignite.textContent = "Loading cargo…";
     }
     void (async () => {
       try {

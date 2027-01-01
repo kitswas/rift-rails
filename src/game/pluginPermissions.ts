@@ -12,18 +12,18 @@ interface PermissionSpec {
 export const PLUGIN_PERMISSIONS = {
   "voyage:adjustResource": {
     grant: "adjustResource",
-    note: "can add or remove Hull, Fuel, Energy, Flux or Reputation",
+    note: "Can add or remove Hull, Fuel, Energy, Flux, or Reputation",
   },
   "voyage:executeAction": {
     grant: "executeAction",
-    note: "can trigger a voyage action on your behalf",
+    note: "Can trigger a Voyage action for you",
   },
-  "voyage:explore": { grant: "explore", note: "can survey the current Realm" },
+  "voyage:explore": { grant: "explore", note: "Can survey the current Realm" },
   "voyage:desperate": {
     grant: "desperateScavenge",
-    note: "can feed Hull plating to the Burner",
+    note: "Can feed Hull plating to the Burner",
   },
-  "net:fetch": { note: "can reach the network" },
+  "net:fetch": { note: "Can access the network" },
 } as const satisfies Record<string, PermissionSpec>;
 
 /** Wildcard: the manifest grants every capability. */
@@ -54,7 +54,7 @@ export const GRANT_PERMISSIONS: Record<GrantOp["kind"], Permission> = {
 };
 
 export const PERMISSION_NOTES: Record<string, string> = {
-  [WILDCARD_PERMISSION]: "can request every permission",
+  [WILDCARD_PERMISSION]: "Can request every permission",
   ...Object.fromEntries(
     Object.entries(PLUGIN_PERMISSIONS).map(([permission, spec]) => [permission, spec.note]),
   ),

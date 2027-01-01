@@ -216,6 +216,7 @@ describe("renderVitals", () => {
   it("renders an empty module list and the base carriage capacity", () => {
     const state = makeState();
     renderVitals(state, quotesFor(state).travel, 2);
+    expect(document.getElementById("location-name")?.textContent).toBe("Scrapyard Outpost");
     expect(document.getElementById("equip-module-count")?.textContent).toBe("0 / 1 mount");
     expect(document.querySelector("#equip-module .outfit-empty")?.textContent).toBe("None");
     expect(document.querySelectorAll("#equip-module .outfit-chip")).toHaveLength(0);
@@ -229,8 +230,8 @@ describe("renderVitals", () => {
 });
 
 describe("quote-driven controls", () => {
-  const PLATING_TEXT = "Scrap Hull Plating (-10% Hull, +4 Fuel)";
-  const TITLE = "Out of fuel? Worry not: chop up your train and feed it to the Burner.";
+  const PLATING_TEXT = "Scrap Hull Plating (lose 10% Hull, gain 4 Fuel)";
+  const TITLE = "Not enough Fuel for a Rift Jump. Feed the Burner to gain Fuel.";
 
   it("renders explore, travel, Burner and forge controls from quotes", () => {
     document.body.innerHTML = FIXTURE;
@@ -256,6 +257,9 @@ describe("quote-driven controls", () => {
     });
     expect(document.getElementById("btn-forge-engine")?.textContent).toContain(
       "Improve Crucible Engine",
+    );
+    expect(document.getElementById("btn-forge-engine")?.textContent).toContain(
+      "Adds 1 max Energy. Each Rift Jump costs 2 more Fuel.",
     );
     expect(document.getElementById("btn-forge-engine")?.textContent).toContain("15 Flux");
 
@@ -374,28 +378,28 @@ describe("quote-driven controls", () => {
         kind: "plating",
         item: "",
         id: "btn-burn-plating",
-        text: "Scrap Hull Plating (-10% Hull, +4 Fuel)",
+        text: "Scrap Hull Plating (lose 10% Hull, gain 4 Fuel)",
         className: "btn-burner",
       },
       {
         kind: "module",
         item: "Exoplating",
         id: "",
-        text: "Burn Module: Exoplating (+8 Fuel)",
+        text: "Burn Module: Exoplating (gain 8 Fuel)",
         className: "btn-burner",
       },
       {
         kind: "module",
         item: "Astrolabe",
         id: "",
-        text: "Burn Module: Astrolabe (+4 Fuel)",
+        text: "Burn Module: Astrolabe (gain 4 Fuel)",
         className: "btn-burner",
       },
       {
         kind: "carriage",
         item: "Greenhouse",
         id: "",
-        text: "Burn Carriage: Greenhouse (+12 Fuel)",
+        text: "Burn Carriage: Greenhouse (gain 12 Fuel)",
         className: "btn-burner",
       },
     ]);
@@ -414,7 +418,7 @@ describe("quote-driven controls", () => {
         kind: "module",
         item: "Exoplating",
         id: "",
-        text: "Burn Module: Exoplating (+8 Fuel)",
+        text: "Burn Module: Exoplating (gain 8 Fuel)",
         className: "btn-burner",
       },
     ]);
@@ -476,7 +480,7 @@ describe("renderWreck", () => {
     expect(document.getElementById("wreck-voyages")?.textContent).toBe("1");
     expect(document.getElementById("wreck-best-row")?.hidden).toBe(true);
     expect(document.getElementById("wreck-stamp")?.hidden).toBe(false);
-    expect(document.getElementById("btn-new-voyage")?.textContent).toBe("NEW VOYAGE");
+    expect(document.getElementById("btn-new-voyage")?.textContent).toBe("New Voyage");
   });
 
   it("marks a stranding", () => {

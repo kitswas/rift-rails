@@ -146,7 +146,7 @@ test.describe("Multi-carriage outfitting", () => {
     const dialog = page.locator("#outfit-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.locator("#outfit-dialog-title")).toHaveText(
-      "Install Cargo Carrier: choose a carriage to remove",
+      "Install Cargo Carrier: choose a Carriage to remove",
     );
     await expect(dialog.locator("#outfit-choices button")).toHaveText(["Greenhouse"]);
     // Safe default focus: Cancel owns initial focus, not the destructive choice.
@@ -218,7 +218,7 @@ test.describe("Multi-carriage outfitting", () => {
     await expect(dialog).toBeVisible();
     await dialog.locator("#outfit-choices button", { hasText: "Cargo Carrier" }).click();
     await expect(dialog.locator("#outfit-dialog-title")).toHaveText(
-      "Module capacity exceeded: choose a module to remove (Greenhouse)",
+      "Install Greenhouse: choose a Module to remove",
     );
     await expect(dialog.locator("#outfit-choices button")).toHaveText([
       "Exoplating",

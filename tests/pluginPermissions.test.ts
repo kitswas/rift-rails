@@ -29,6 +29,17 @@ describe("plugin vocabulary tables", () => {
     expect(PERMISSION_NOTES[WILDCARD_PERMISSION]).toBeTruthy();
   });
 
+  it("describes each permission in plain language", () => {
+    expect(PERMISSION_NOTES).toEqual({
+      "*": "Can request every permission",
+      "voyage:adjustResource": "Can add or remove Hull, Fuel, Energy, Flux, or Reputation",
+      "voyage:executeAction": "Can trigger a Voyage action for you",
+      "voyage:explore": "Can survey the current Realm",
+      "voyage:desperate": "Can feed Hull plating to the Burner",
+      "net:fetch": "Can access the network",
+    });
+  });
+
   it("has one home for adjustable resources", () => {
     expect([...NUMERIC_RESOURCES].sort()).toEqual(["energy", "flux", "fuel", "hull", "rep"]);
   });

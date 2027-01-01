@@ -4,9 +4,9 @@ Three presets, chosen on the Departure Manifest and stored per Voyage.
 
 | Preset | Id | Identity |
 | --- | --- | --- |
-| Casual | `easy` | Scenic storyline |
-| Standard | `normal` | Baseline roguelike balance |
-| Survival | `hard` | High-pressure |
+| Casual | `easy` | Extra Fuel, cheaper Hub |
+| Standard | `normal` | Balanced rules |
+| Survival | `hard` | Scarce Fuel, harsher fights |
 
 Standard is the configured baseline with one calibrated override,
 `huntWinRateDelta` 0.21 (see Current state). Ids stay `easy`/`normal`/`hard`;

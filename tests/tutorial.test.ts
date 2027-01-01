@@ -166,7 +166,9 @@ describe("createMentorTutorial", () => {
     state.phase = "ENCOUNTER";
     emit("onEnter");
     expect(document.getElementById("mentor-request")?.textContent).toContain("Mission Board");
-    expect(document.getElementById("mentor-reaction")?.textContent).toContain("Hardly inspiring");
+    expect(document.getElementById("mentor-reaction")?.textContent).toContain(
+      "The board and depot are open",
+    );
     expect(
       document
         .querySelector('[data-act-id="hub_mission"]')

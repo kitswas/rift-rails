@@ -30,7 +30,7 @@ describe("chooseOutfitRemoval", () => {
   it("opens on Cancel, not the first destructive candidate", async () => {
     const dialog = mountDialog();
     const pending = chooseOutfitRemoval(dialog, {
-      title: "Install Cargo Carrier: choose a carriage to remove",
+      title: "Install Cargo Carrier: choose a Carriage to remove",
       candidates: ["Greenhouse", "Passenger Carriage"],
       cancelLabel: "Cancel",
     });
@@ -54,7 +54,7 @@ describe("chooseOutfitRemoval", () => {
     const focusSpy = vi.spyOn(opener, "focus");
     const dialog = mountDialog();
     const pending = chooseOutfitRemoval(dialog, {
-      title: "Module capacity exceeded: choose a module to remove (Greenhouse)",
+      title: "Install Greenhouse: choose a Module to remove",
       candidates: ["Exoplating", "Astrolabe"],
       cancelLabel: "Cancel",
     });

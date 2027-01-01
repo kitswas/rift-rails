@@ -35,7 +35,7 @@ export function mountPluginsPanel(
   const section = document.createElement("section");
   section.className = "settings-section";
   section.id = "plugins-panel";
-  section.innerHTML = `<h3 style="color: var(--info); letter-spacing: 1px">[ PLUGINS // LEYRIG ]</h3><p id="plugin-status" aria-live="polite"></p><p id="plugin-lock" class="plugin-lock" hidden></p><div id="plugin-list"></div>`;
+  section.innerHTML = `<h3 style="color: var(--info); letter-spacing: 1px">Plugins</h3><p id="plugin-status" aria-live="polite"></p><p id="plugin-lock" class="plugin-lock" hidden></p><div id="plugin-list"></div>`;
 
   parent.appendChild(section);
 
@@ -51,7 +51,7 @@ export function mountPluginsPanel(
       // The panel is only reachable mid-voyage, where cargo is fixed: read-only.
       lockEl.hidden = false;
       lockEl.textContent =
-        "Cargo is fixed for this voyage. Manage plugins from the departure manifest.";
+        "Cargo is fixed for this Voyage. Manage plugins from the departure manifest.";
     }
     listEl.replaceChildren();
     for (const entry of registry.plugins) {
@@ -157,6 +157,14 @@ function formatCargoSize(bytes: number): string {
   return `${Math.round(bytes / 1024)} KB`;
 }
 
+/** Player-facing label for a plugin's verification status. */
+function statusLabel(status: string): string {
+  if (status === "verified") return "Verified";
+  if (status === "failed") return "Failed";
+  if (status === "incompatible") return "Incompatible";
+  return "Unverified";
+}
+
 // ---- cargo barcode ---------------------------------------------------------
 // Code 39: nine elements per character, alternating bar/space, three wide.
 // Enough to look and read like a real label without a dependency.
@@ -239,11 +247,11 @@ function renderScanner(
 ): void {
   container.replaceChildren();
   const idLabel = document.getElementById("scanner-id");
-  if (idLabel) idLabel.textContent = entry ? entry.id : "idle";
+  if (idLabel) idLabel.textContent = entry ? entry.id : "No crate selected";
   if (!entry) {
     const empty = document.createElement("div");
     empty.className = "scanner__empty";
-    empty.innerHTML = `<svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="21" cy="21" r="12"/><path d="M30 30l10 10"/></svg><span>Select a crate from the cargo bay to inspect its manifest.</span>`;
+    empty.innerHTML = `<svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="21" cy="21" r="12"/><path d="M30 30l10 10"/></svg><span>Select a crate in the cargo bay to see its manifest.</span>`;
     container.appendChild(empty);
     return;
   }
@@ -264,10 +272,10 @@ function renderScanner(
   facts.className = "scanner__facts";
   const rows: [string, string][] = [
     ["Cargo", entry.name],
-    ["Issue", `v${entry.version}`],
-    ["Weight", formatCargoSize(entry.bytes)],
-    ["Seal", `${sealGlyph(status)} ${status}`],
-    ["Default", entry.defaultEnabled ? "boarded on first run" : "opt-in"],
+    ["Version", `v${entry.version}`],
+    ["Size", formatCargoSize(entry.bytes)],
+    ["Seal", `${sealGlyph(status)} ${statusLabel(status)}`],
+    ["Default", entry.defaultEnabled ? "On by default" : "Optional"],
   ];
   for (const [term, value] of rows) {
     const div = document.createElement("div");
@@ -287,12 +295,12 @@ function renderScanner(
   perms.className = "scanner__perms";
   if (entry.permissions.length === 0) {
     const none = document.createElement("li");
-    none.textContent = "No permits requested.";
+    none.textContent = "No permissions requested.";
     perms.appendChild(none);
   }
   for (const permission of entry.permissions) {
     const item = document.createElement("li");
-    item.textContent = `${permission} - ${PERMISSION_NOTES[permission] ?? "requested by the plugin"}`;
+    item.textContent = `${permission}: ${PERMISSION_NOTES[permission] ?? "Requested by the plugin"}`;
     perms.appendChild(item);
   }
 
@@ -307,11 +315,11 @@ function renderScanner(
   // A failed crate stays retryable: the failure is evidence, not a dead end.
   action.disabled = locked || !compatible;
   action.textContent = loaded
-    ? "Offload this crate"
+    ? "Offload crate"
     : failed
       ? "Retry verification"
       : verified
-        ? "Onboard this crate"
+        ? "Onboard crate"
         : "Download and verify";
   action.addEventListener("click", () => {
     const done = (): void => {
@@ -328,7 +336,7 @@ function renderScanner(
   reason.textContent = !compatible
     ? `Requires host API ${entry.minApi}; this build is older.`
     : locked
-      ? "Cargo is sealed for this voyage."
+      ? "Cargo is locked for this Voyage."
       : status === "failed"
         ? session.view(entry.id).reason || "This crate failed verification."
         : "";
@@ -399,7 +407,7 @@ export function mountPluginCrates(
       crate.setAttribute("aria-pressed", String(selected));
       crate.setAttribute(
         "aria-label",
-        `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}, ${status}`,
+        `Cargo crate ${entry.name}, ${loaded ? "onboarded" : "not onboarded"}, ${statusLabel(status)}`,
       );
       crate.style.gridColumn = `${placement.col + 1} / span ${placement.spanW}`;
       crate.style.gridRow = `${placement.row + 1} / span ${placement.spanH}`;

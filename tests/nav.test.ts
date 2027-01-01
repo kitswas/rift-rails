@@ -14,7 +14,7 @@ function seedDom(): void {
     <div id="nav-choices"></div>
     <div id="nav-vector">
       <div class="dial-face"></div>
-      <span id="nav-vector-status">Vector idle</span>
+      <span id="nav-vector-status">Vector ready</span>
     </div>
     <svg id="rift-vector-needle"></svg>
   `;
@@ -85,7 +85,7 @@ describe("createNav", () => {
     expect(nodes[0]!.getAttribute("aria-pressed")).toBe("true");
     expect(deps.conduit.commitTrajectory).toHaveBeenCalledTimes(1);
     expect(deps.finalizeJump).toHaveBeenCalledWith("committed-id", "Committed Dim");
-    expect(document.getElementById("nav-vector-status")!.textContent).toBe("Vector breaching");
+    expect(document.getElementById("nav-vector-status")!.textContent).toBe("Breaching vector 1");
   });
 
   it("cannot commit twice while locked", () => {
@@ -107,7 +107,7 @@ describe("createNav", () => {
     nav.bindDial(document.getElementById("nav-vector")!);
     nav.resetNav();
     expect(document.querySelectorAll(".compass-node")).toHaveLength(0);
-    expect(document.getElementById("nav-vector-status")!.textContent).toBe("Vector idle");
+    expect(document.getElementById("nav-vector-status")!.textContent).toBe("Vector ready");
   });
 
   it("accepts keyboard activation on a compass node", () => {

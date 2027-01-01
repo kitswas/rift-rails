@@ -52,8 +52,8 @@ test.describe("plugin smoke", () => {
     const action = page.locator("#scanner-onboard");
     await expect(action).toHaveText("Download and verify");
     await action.click();
-    await expect(action).toHaveText(/Onboard this crate|Offload this crate/);
-    await expect(page.locator("#scanner-body")).toContainText("verified");
+    await expect(action).toHaveText(/Onboard crate|Offload crate/);
+    await expect(page.locator("#scanner-body")).toContainText(/verified/i);
   });
 
   test("in-voyage panel is a read-only status list", async ({ page }) => {
@@ -77,6 +77,6 @@ test.describe("plugin smoke", () => {
       await page.locator(`#plugin-list .plugin-row[data-plugin-id="${firstActive.id}"]`).click();
       await expect(page.locator("#story-log")).toContainText(firstActive.description);
     }
-    await expect(page.locator("#plugin-lock")).toContainText("fixed for this voyage");
+    await expect(page.locator("#plugin-lock")).toContainText("fixed for this Voyage");
   });
 });

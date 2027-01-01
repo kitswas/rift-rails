@@ -80,7 +80,7 @@ export function createNav(deps: NavDeps): NavModule {
     svg.setAttribute("class", "compass-svg");
     svg.setAttribute("viewBox", "0 0 520 520");
     svg.setAttribute("role", "group");
-    svg.setAttribute("aria-label", "Rift vector compass");
+    svg.setAttribute("aria-label", "Rift Jump choices");
 
     const ticks = Array.from({ length: 24 }, (_, index) => {
       const deg = index * 15;
@@ -174,9 +174,9 @@ export function createNav(deps: NavDeps): NavModule {
     setNeedle(armedSlot >= 0 ? needleAngle(armedSlot, navChoices.length) : 0);
     const status = el("nav-vector-status");
     if (status) {
-      if (lockSlot >= 0) status.textContent = "Vector breaching";
-      else if (armedSlot >= 0) status.textContent = `Vector ${armedSlot + 1} — aligning`;
-      else status.textContent = "Vector idle";
+      if (lockSlot >= 0) status.textContent = `Breaching vector ${lockSlot + 1}`;
+      else if (armedSlot >= 0) status.textContent = `Aligning vector ${armedSlot + 1}`;
+      else status.textContent = "Vector ready";
     }
   }
   function armNavSlot(index: number): void {
@@ -236,7 +236,7 @@ export function createNav(deps: NavDeps): NavModule {
     }
     setNeedle(0);
     const status = el("nav-vector-status");
-    if (status) status.textContent = "Vector idle";
+    if (status) status.textContent = "Vector ready";
   };
 
   const handleReducedMotionChange = (): void => {
@@ -247,7 +247,7 @@ export function createNav(deps: NavDeps): NavModule {
     el("nav-vector")?.removeAttribute("data-jumped");
     setNeedle(0);
     const status = el("nav-vector-status");
-    if (status) status.textContent = "Vector idle";
+    if (status) status.textContent = "Vector ready";
   };
 
   const bindDial = (dial: HTMLElement): void => {
