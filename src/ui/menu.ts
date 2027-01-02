@@ -6,6 +6,12 @@ import type { ActionQuote, QuoteAmount, QuoteRequirement, QuoteStatus } from "..
 import { resolveMissionQuote, resolveYardQuote } from "../game/actionQuote";
 import { el } from "./dom";
 import { renderShopEntry } from "./shopEntry";
+import { sceneMark, sceneMarkSuffix } from "./sceneMark";
+
+export interface MenuSceneMarkers {
+  action(actionId: string, odds: number | null): boolean;
+  mission(missionId: string): boolean;
+}
 
 export interface MenuDeps {
   voyage: Pick<Voyage, "getSnapshot">;
@@ -13,6 +19,8 @@ export interface MenuDeps {
   getQuote: (actionId: ActionId) => ActionQuote;
   /** Content slices the menu renders with; main.ts passes them from the content graph. */
   content: DeepReadonly<Pick<GameData, "text" | "resources" | "phases">>;
+  /** Storyline queries for the guaranteed-scene marker. */
+  sceneMarkers?: MenuSceneMarkers;
 }
 
 export interface MenuModule {
@@ -35,6 +43,7 @@ interface ActionTicket {
   odds: number | null;
   fail: string | null;
   req: string | null;
+  scene?: boolean;
 }
 
 function span(cls: string, ...children: (Node | string)[]): HTMLSpanElement {
@@ -57,7 +66,9 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
   if (parts.req) chips.append(chip("req", parts.req));
 
   const head = span("action-head");
+  if (parts.scene) head.append(sceneMark());
   head.append(span("action-name", parts.name));
+  if (parts.scene) head.append(sceneMarkSuffix());
   const body = span("action-body", head, chips);
   button.classList.add("action-ticket");
   if (parts.odds === null) {
@@ -71,7 +82,7 @@ function renderActionTicket(button: HTMLButtonElement, parts: ActionTicket): voi
 }
 
 export function createMenu(deps: MenuDeps): MenuModule {
-  const { voyage, registry, getQuote } = deps;
+  const { voyage, registry, getQuote, sceneMarkers } = deps;
   const { text, resources, phases } = deps.content;
   let menuSeq = 0;
 
@@ -171,6 +182,9 @@ export function createMenu(deps: MenuDeps): MenuModule {
           odds,
           fail,
           req: reqStrs.length ? reqStrs.join(", ") : null,
+          scene: Boolean(
+            quote.available && !quote.menuTarget && sceneMarkers?.action(quote.id, quote.odds),
+          ),
         });
         b.disabled = !quote.available;
       }
@@ -191,6 +205,7 @@ export function createMenu(deps: MenuDeps): MenuModule {
           requires: quote.requirements.map(formatRequirement),
           ...(quote.status === undefined ? {} : { status: STATUS_LABELS[quote.status] }),
           locked: quote.status === "locked",
+          scene: Boolean(quote.available && sceneMarkers?.mission(mission.id)),
         });
       }
     } else if (snap.phase === yardCategory) {

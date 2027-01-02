@@ -102,9 +102,12 @@ function showDeparture(visible: boolean): void {
   else btn("btn-depart")?.focus();
 }
 
+let refreshSceneMarkers = (): void => {};
+
 function renderStoryLibrary(): void {
   if (!storylineService) return;
   renderLibraryStorylines(storylineService.journal());
+  refreshSceneMarkers();
 }
 
 const registry = Registry.from(content);
@@ -628,8 +631,13 @@ const menu = createMenu({
   registry,
   getQuote: (actionId) => voyage.getQuote(actionId),
   content,
+  sceneMarkers: {
+    action: (actionId, odds) => storylineService?.marksActionScene(actionId, odds) ?? false,
+    mission: (missionId) => storylineService?.marksMissionScene(missionId) ?? false,
+  },
 });
 const { addMenuItem, clearMenu, syncActiveMenu } = menu;
+refreshSceneMarkers = syncActiveMenu;
 const syncSensors = (): void => {
   const renderSeq = ++artRenderSeq;
   const artDisplay = el("art-display");

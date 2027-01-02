@@ -365,6 +365,39 @@ export class StorylineService {
     });
   }
 
+  marksActionScene(actionId: string, odds: number | null): boolean {
+    if (!this.started) return false;
+    for (const trigger of this.pendingTriggers()) {
+      if (trigger.event !== "afterAction" || trigger.actionId !== actionId) continue;
+      if (trigger.success === undefined) return true;
+      if (trigger.success === true && (odds === null || odds >= 1)) return true;
+      if (trigger.success === false && odds !== null && odds <= 0) return true;
+    }
+    return false;
+  }
+
+  marksMissionScene(missionId: string): boolean {
+    if (!this.started) return false;
+    return this.pendingTriggers().some(
+      (trigger) => trigger.event === "afterMission" && trigger.missionId === missionId,
+    );
+  }
+
+  private pendingTriggers(): StoryTrigger[] {
+    const triggers: StoryTrigger[] = [];
+    for (const [key, { definition }] of this.stories) {
+      const progress = this.voyage.state.storyProgress[key];
+      if (!progress) {
+        triggers.push(definition.start);
+        continue;
+      }
+      if (progress.status !== "active" || !progress.waiting) continue;
+      const node = definition.nodes.find((item) => item.id === progress.nodeId);
+      if (node?.trigger) triggers.push(node.trigger);
+    }
+    return triggers;
+  }
+
   private key(pluginId: string, storyId: string): string {
     return pluginKey(pluginId, storyId);
   }

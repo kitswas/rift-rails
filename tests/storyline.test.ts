@@ -270,4 +270,81 @@ describe("storyline progression", () => {
     service.register("fixture-plugin", story);
     expect(service.journal()[0]).toMatchObject({ status: "complete" });
   });
+
+  it("marks only pending action triggers with a guaranteed matching outcome", () => {
+    const voyage = makeVoyage();
+    const scenes: StoryScene[] = [];
+    const service = new StorylineService(
+      voyage,
+      { show: (scene) => scenes.push(scene) },
+      TEST_CONTENT.text,
+    );
+    service.register("fixture-plugin", {
+      ...story,
+      start: { event: "afterAction", actionId: "res_harvest", success: true },
+    });
+    expect(service.marksActionScene("res_harvest", null)).toBe(false);
+    service.start();
+    expect(service.marksActionScene("res_harvest", null)).toBe(true);
+    expect(service.marksActionScene("res_harvest", 1)).toBe(true);
+    expect(service.marksActionScene("res_harvest", 0.5)).toBe(false);
+    expect(service.marksActionScene("other", null)).toBe(false);
+
+    service.handleEvent("afterAction", { actionId: "res_harvest", success: true });
+    expect(scenes).toHaveLength(1);
+    expect(service.marksActionScene("res_harvest", null)).toBe(false);
+
+    service.choose("fixture-plugin", "lost-lantern", 0);
+    expect(service.marksActionScene("res_harvest", null)).toBe(true);
+    service.handleEvent("afterAction", { actionId: "res_harvest", success: true });
+    expect(scenes).toHaveLength(2);
+    expect(service.marksActionScene("res_harvest", null)).toBe(false);
+    service.choose("fixture-plugin", "lost-lantern", 0);
+    expect(service.marksActionScene("res_harvest", null)).toBe(false);
+  });
+
+  it("handles any-outcome and failure-only action triggers", () => {
+    const anyOutcome = new StorylineService(makeVoyage(), { show: () => {} }, TEST_CONTENT.text);
+    anyOutcome.register("fixture-plugin", {
+      ...story,
+      id: "any-outcome",
+      start: { event: "afterAction", actionId: "res_harvest" },
+    });
+    anyOutcome.start();
+    expect(anyOutcome.marksActionScene("res_harvest", 0.5)).toBe(true);
+
+    const failure = new StorylineService(makeVoyage(), { show: () => {} }, TEST_CONTENT.text);
+    failure.register("fixture-plugin", {
+      ...story,
+      id: "failure-only",
+      start: { event: "afterAction", actionId: "res_harvest", success: false },
+    });
+    failure.start();
+    expect(failure.marksActionScene("res_harvest", null)).toBe(false);
+    expect(failure.marksActionScene("res_harvest", 0.5)).toBe(false);
+    expect(failure.marksActionScene("res_harvest", 0)).toBe(true);
+  });
+
+  it("marks mission acceptance triggers but not mission-completion triggers", () => {
+    const accepted = new StorylineService(makeVoyage(), { show: () => {} }, TEST_CONTENT.text);
+    accepted.register("fixture-plugin", {
+      ...story,
+      id: "accept",
+      start: { event: "afterMission", missionId: "supply_delivery" },
+    });
+    accepted.start();
+    expect(accepted.marksMissionScene("supply_delivery")).toBe(true);
+    expect(accepted.marksMissionScene("supply_run")).toBe(false);
+    accepted.handleEvent("afterMission", { missionId: "supply_delivery" });
+    expect(accepted.marksMissionScene("supply_delivery")).toBe(false);
+
+    const completed = new StorylineService(makeVoyage(), { show: () => {} }, TEST_CONTENT.text);
+    completed.register("fixture-plugin", {
+      ...story,
+      id: "complete",
+      start: { event: "afterMissionComplete", missionId: "supply_run" },
+    });
+    completed.start();
+    expect(completed.marksMissionScene("supply_run")).toBe(false);
+  });
 });

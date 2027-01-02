@@ -1,6 +1,7 @@
 // One reusable entry for every shop-like list: encounter actions, depot
 // categories, the Mission Board and the Forge. The layout is the approved
 // "wanted docket" prototype: header, name, a field list and an optional stamp.
+import { sceneMark, sceneMarkSuffix } from "./sceneMark";
 
 export interface ShopEntryData {
   /** Header left: what kind of thing this is, e.g. "Module" or "Wilds". */
@@ -21,6 +22,8 @@ export interface ShopEntryData {
   status?: string;
   /** Draw the rotated stamp over the entry. */
   locked?: boolean;
+  /** The next action presents a guaranteed story scene. */
+  scene?: boolean;
 }
 
 function span(cls: string, text?: string): HTMLSpanElement {
@@ -52,7 +55,14 @@ export function renderShopEntry(button: HTMLButtonElement, entry: ShopEntryData)
   if (entry.fails?.length) fields.append(field("Fail", entry.fails.join(" ")));
   if (entry.requires?.length) fields.append(field("Requires", entry.requires.join(" · ")));
 
-  const children: (Node | string)[] = [head, span("shop-name", entry.name)];
+  const children: (Node | string)[] = [head];
+  if (entry.scene) {
+    const row = span("shop-name-row");
+    row.append(sceneMark(), span("shop-name", entry.name), sceneMarkSuffix());
+    children.push(row);
+  } else {
+    children.push(span("shop-name", entry.name));
+  }
   if (fields.childElementCount > 0) children.push(fields);
   if (entry.desc) children.push(span("shop-desc", entry.desc));
   if (entry.locked) children.push(span("shop-stamp", "Locked"));

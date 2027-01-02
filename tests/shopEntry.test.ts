@@ -23,6 +23,19 @@ describe("renderShopEntry", () => {
     expect(button.textContent).not.toContain("Requires");
     expect(button.textContent).not.toContain("Fail");
     expect(button.querySelector(".shop-stamp")).toBeNull();
+    expect(button.querySelector(".scene-mark")).toBeNull();
+  });
+
+  it("puts the story-scene mark on the title line with a screen-reader suffix", () => {
+    const button = render({ kind: "Contract", name: "Supply Delivery", scene: true });
+    const mark = button.querySelector(".shop-name-row .scene-mark");
+    expect(mark?.textContent).toBe("!");
+    expect(mark?.getAttribute("aria-hidden")).toBe("true");
+    expect(mark?.nextElementSibling?.className).toBe("shop-name");
+    expect(button.querySelector(".shop-name")?.textContent).toBe("Supply Delivery");
+    expect(button.querySelector(".shop-name-row .visually-hidden")?.textContent).toContain(
+      "story scene",
+    );
   });
 
   it("shows odds in the header and hides the impossible fail branch", () => {

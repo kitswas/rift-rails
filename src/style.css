@@ -5655,6 +5655,25 @@ select,
   min-width: 0;
 }
 
+.scene-mark {
+  display: inline-flex;
+  flex: 0 0 18px;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--stamp);
+  color: var(--panel-sheen);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  transform: rotate(-2deg);
+  box-shadow: 1px 1px 0 rgb(52 40 28 / 22%);
+  pointer-events: none;
+}
+
 .action-name {
   min-width: 0;
   font-weight: 700;
@@ -5892,7 +5911,16 @@ button.shop-entry:focus-visible {
   color: inherit;
 }
 
+.shop-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
 .shop-name {
+  min-width: 0;
   font-family: var(--font-ui);
   font-size: 16px;
   font-weight: 700;

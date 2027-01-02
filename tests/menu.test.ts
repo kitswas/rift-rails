@@ -95,6 +95,83 @@ describe("createMenu", () => {
     expect(b.textContent).toContain("+6 Flux");
   });
 
+  it("marks available action tickets whose next action guarantees a scene", () => {
+    const action = vi.fn((actionId: string, odds: number | null) => {
+      return actionId === "harvest" && odds === null;
+    });
+    const deps = makeDeps({
+      sceneMarkers: { action, mission: vi.fn(() => false) },
+    });
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
+      id: "harvest",
+      label: "Safe Harvest",
+      odds: null,
+    });
+    const menu = createMenu(deps);
+    menu.addMenuItem("Safe Harvest", () => {}, undefined, "harvest");
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    const mark = b.querySelector(".action-head .scene-mark");
+    expect(mark?.textContent).toBe("!");
+    expect(mark?.nextElementSibling?.className).toBe("action-name");
+    expect(b.querySelector(".action-head .visually-hidden")?.textContent).toContain("story scene");
+    expect(action).toHaveBeenCalledWith("harvest", null);
+
+    action.mockClear();
+    deps.getQuote.mockReturnValue({ ...QUOTE, id: "harvest", available: false });
+    menu.syncActiveMenu();
+    expect(b.querySelector(".scene-mark")).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+
+    action.mockClear();
+    deps.getQuote.mockReturnValue({
+      ...QUOTE,
+      id: "hub_mission",
+      menuTarget: "MISSION_BOARD",
+    });
+    menu.syncActiveMenu();
+    expect(b.querySelector(".scene-mark")).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("marks an available mission docket whose acceptance guarantees a scene", () => {
+    const supply = TEST_CONTENT.missions.supply_delivery!;
+    const missionSnap = {
+      ...SNAP,
+      phase: "MISSION_BOARD",
+      fuel: 10,
+      rep: 0,
+      mission: null,
+      carriages: [],
+    } as unknown as SaveState;
+    const missionMarker = vi.fn((missionId: string) => missionId === supply.id);
+    const deps = makeDeps({
+      voyage: { getSnapshot: vi.fn(() => missionSnap) },
+      sceneMarkers: { action: vi.fn(() => false), mission: missionMarker },
+    });
+    deps.registry.getMission.mockReturnValue(supply);
+    const menu = createMenu(deps);
+    menu.addMenuItem("", () => {}, undefined, undefined, undefined, supply.id);
+    menu.syncActiveMenu();
+    const b = document.querySelector<HTMLButtonElement>("#encounter-choices button")!;
+    const mark = b.querySelector(".shop-name-row .scene-mark");
+    expect(mark?.textContent).toBe("!");
+    expect(mark?.nextElementSibling?.className).toBe("shop-name");
+    expect(b.querySelector(".shop-name")?.textContent).toBe("Supply Delivery");
+    expect(b.querySelector(".shop-name-row .visually-hidden")?.textContent).toContain(
+      "story scene",
+    );
+    expect(missionMarker).toHaveBeenCalledWith(supply.id);
+
+    // Unavailable dockets never show the marker.
+    missionMarker.mockClear();
+    deps.voyage.getSnapshot.mockReturnValue({ ...missionSnap, fuel: 0 });
+    menu.syncActiveMenu();
+    expect(b.querySelector(".scene-mark")).toBeNull();
+    expect(missionMarker).not.toHaveBeenCalled();
+  });
+
   it("renders win odds clamped to 100 and hides the impossible fail branch", () => {
     const deps = makeDeps();
     deps.getQuote.mockReturnValue({
