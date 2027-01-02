@@ -3788,25 +3788,76 @@ button:disabled {
   --library-spine: color-mix(in srgb, var(--warning) 84%, var(--wood-shadow));
 }
 
-.library-book--story[data-story-status="complete"],
-.library-book--story[data-story-status="abandoned"] {
-  align-items: flex-start;
-  padding-top: 14px;
-  padding-bottom: 30px;
-}
-
 .library-book--story[data-story-status="complete"] {
   --library-spine: color-mix(in srgb, var(--success) 82%, var(--wood-shadow));
 }
 
 .library-book--story[data-story-status="abandoned"] {
   --library-spine: color-mix(in srgb, var(--border-bright) 68%, var(--wood-shadow));
+  align-items: flex-start;
+  padding-top: 14px;
+  padding-bottom: 30px;
 }
 
 .library-book--story[data-story-status="abandoned"] .library-book-stamp {
   border-color: color-mix(in srgb, var(--border-bright) 80%, var(--border));
   background: color-mix(in srgb, var(--panel-sub-bg) 78%, transparent);
   color: var(--text-muted);
+}
+
+.library-book-latch {
+  position: absolute;
+  right: 0;
+  bottom: 22px;
+  z-index: 2;
+  width: 30px;
+  height: 17px;
+  border: 1px solid color-mix(in srgb, var(--wood-shadow) 82%, var(--success));
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--success) 72%, var(--panel-sheen)) 0%,
+    var(--library-spine) 46%,
+    color-mix(in srgb, var(--library-spine) 74%, var(--wood-shadow)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 26%),
+    -1px 2px 2px rgb(0 0 0 / 28%);
+  pointer-events: none;
+}
+
+.library-book-latch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border: 1px solid color-mix(in srgb, var(--wood-shadow) 78%, var(--success));
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--panel-sheen) 0%,
+    color-mix(in srgb, var(--panel-sheen) 78%, var(--gold-light)) 48%,
+    color-mix(in srgb, var(--gold) 46%, var(--border-bright)) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 40%),
+    inset 0 0 2px rgb(0 0 0 / 55%),
+    0 1px 0 rgb(255 255 255 / 30%);
+}
+
+.library-book-latch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  bottom: 3px;
+  width: 1px;
+  background: rgb(0 0 0 / 28%);
+  box-shadow: 1px 0 0 rgb(255 255 255 / 12%);
 }
 
 .library-book-ribbon {

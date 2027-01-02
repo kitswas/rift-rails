@@ -102,7 +102,13 @@ function createStoryBook(entry: StoryJournalEntry): HTMLButtonElement {
   if (entry.title.length > 28) title.classList.add("library-book-title--long");
   title.textContent = displayStoryTitle(entry.title);
   book.appendChild(title);
-  if (entry.status === "complete" || entry.status === "abandoned") {
+  if (entry.status === "complete") {
+    const latch = document.createElement("span");
+    latch.className = "library-book-latch";
+    latch.setAttribute("aria-hidden", "true");
+    book.appendChild(latch);
+  }
+  if (entry.status === "abandoned") {
     const stamp = document.createElement("span");
     stamp.className = "library-book-stamp";
     stamp.setAttribute("aria-hidden", "true");

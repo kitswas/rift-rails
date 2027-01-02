@@ -343,13 +343,16 @@ test("Library shelves active, completed, and waiting storylines as books", async
   await expect(activeBook).toHaveAttribute("aria-label", "The Keeper's Oath, In progress");
   await expect(activeBook.locator(".library-book-ribbon")).toHaveCount(1);
   await expect(activeBook.locator(".library-book-stamp")).toHaveCount(0);
+  await expect(activeBook.locator(".library-book-latch")).toHaveCount(0);
   await expect(completeBook).toHaveAttribute("data-story-status", "complete");
   await expect(completeBook).toHaveAttribute(
     "aria-label",
     "The Unclaimed Crate That Waited Beneath the Depot Sign-Lamp, Complete",
   );
   await expect(completeBook.locator(".library-book-ribbon")).toHaveCount(0);
-  await expect(completeBook.locator(".library-book-stamp")).toHaveText("Complete");
+  await expect(completeBook.locator(".library-book-stamp")).toHaveCount(0);
+  await expect(completeBook.locator(".library-book-latch")).toHaveCount(1);
+  await expect(completeBook.locator(".library-book-latch")).toHaveAttribute("aria-hidden", "true");
 
   const ghost = page.locator(".library-undiscovered").first();
   await expect(ghost).toHaveAttribute("data-story-status", "waiting");
@@ -462,7 +465,8 @@ test("Library shelves active, completed, and waiting storylines as books", async
   });
   await expect(activeBook).toHaveAttribute("data-story-status", "complete");
   await expect(activeBook).toHaveAttribute("aria-label", "The Keeper's Oath, Complete");
-  await expect(activeBook.locator(".library-book-stamp")).toHaveText("Complete");
+  await expect(activeBook.locator(".library-book-stamp")).toHaveCount(0);
+  await expect(activeBook.locator(".library-book-latch")).toHaveCount(1);
   await expect(activeBook.locator(".library-book-ribbon")).toHaveCount(0);
   await expect(activeBook).toBeFocused();
   await expect(page.locator("#library-story-shelves li > *").first()).toHaveAttribute(
