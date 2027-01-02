@@ -122,7 +122,24 @@ test("Rift Jump abandons a pending stop-scoped branch and records it in the Libr
   await expect(book).toHaveAttribute("data-story-status", "abandoned");
   await expect(book).toHaveAttribute("aria-label", "The Keeper's Oath, Abandoned");
   await expect(book.locator(".library-book-ribbon")).toHaveCount(0);
-  await expect(book.locator(".library-book-stamp")).toHaveText("Abandoned");
+  await expect(book.locator(".library-book-wear")).toHaveCount(1);
+  await expect(book.locator(".library-book-wear")).toHaveAttribute("aria-hidden", "true");
+  const weathered = await book.evaluate((node) => {
+    const wear = node.querySelector<HTMLElement>(".library-book-wear")!;
+    const label = node.querySelector<HTMLElement>(".library-book-title")!;
+    const wearStyle = getComputedStyle(wear);
+    const wearBox = wear.getBoundingClientRect();
+    return {
+      mask: wearStyle.maskImage,
+      wearMatchesBook:
+        Math.abs(wearBox.width - node.clientWidth) < 1 &&
+        Math.abs(wearBox.height - node.clientHeight) < 1,
+      labelBackground: getComputedStyle(label).backgroundImage,
+    };
+  });
+  expect(weathered.mask).toContain("radial-gradient");
+  expect(weathered.wearMatchesBook).toBe(true);
+  expect(weathered.labelBackground).toContain("radial-gradient");
   await page.screenshot({ path: "artifacts/prototype-proof/library-abandoned.png" });
 
   await book.click();

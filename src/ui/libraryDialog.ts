@@ -109,11 +109,10 @@ function createStoryBook(entry: StoryJournalEntry): HTMLButtonElement {
     book.appendChild(latch);
   }
   if (entry.status === "abandoned") {
-    const stamp = document.createElement("span");
-    stamp.className = "library-book-stamp";
-    stamp.setAttribute("aria-hidden", "true");
-    stamp.textContent = statusLabel(entry.status);
-    book.appendChild(stamp);
+    const wear = document.createElement("span");
+    wear.className = "library-book-wear";
+    wear.setAttribute("aria-hidden", "true");
+    book.appendChild(wear);
   }
   book.addEventListener("click", () => openStoryBook(key));
   return book;

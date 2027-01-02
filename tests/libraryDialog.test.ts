@@ -76,7 +76,7 @@ describe("Library storyline books", () => {
     expect(activeBook.dataset.storyStatus).toBe("active");
     expect(activeBook.getAttribute("aria-label")).toBe("The Keeper's Oath, In progress");
     expect(activeBook.querySelector(".library-book-ribbon")).not.toBeNull();
-    expect(activeBook.querySelector(".library-book-stamp")).toBeNull();
+    expect(activeBook.querySelector(".library-book-wear")).toBeNull();
     expect(activeBook.querySelector(".library-book-latch")).toBeNull();
 
     const completeBook = books[1]!;
@@ -85,7 +85,7 @@ describe("Library storyline books", () => {
       "The Unclaimed Crate That Waited Beneath the Depot Sign-Lamp, Complete",
     );
     expect(completeBook.querySelector(".library-book-ribbon")).toBeNull();
-    expect(completeBook.querySelector(".library-book-stamp")).toBeNull();
+    expect(completeBook.querySelector(".library-book-wear")).toBeNull();
     const latch = completeBook.querySelector(".library-book-latch");
     expect(latch).not.toBeNull();
     expect(latch?.getAttribute("aria-hidden")).toBe("true");
@@ -210,7 +210,10 @@ describe("Library storyline books", () => {
     expect(book.getAttribute("aria-label")).toBe("The Keeper's Oath, Abandoned");
     expect(book.querySelector(".library-book-ribbon")).toBeNull();
     expect(book.querySelector(".library-book-latch")).toBeNull();
-    expect(book.querySelector(".library-book-stamp")?.textContent).toBe("Abandoned");
+    const wear = book.querySelector(".library-book-wear");
+    expect(wear).not.toBeNull();
+    expect(wear?.getAttribute("aria-hidden")).toBe("true");
+    expect(wear?.textContent).toBe("");
 
     book.click();
     expect(dialog.hasAttribute("open")).toBe(true);
