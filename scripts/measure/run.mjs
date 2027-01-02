@@ -451,6 +451,8 @@ async function main() {
         scenario.states["mission-board"] = await capture(page, shots, "desktop-mission-board");
         await showPane(page, "tab-settings");
         scenario.states.settings = await capture(page, shots, "desktop-settings");
+        await showPane(page, "tab-sensors");
+        scenario.states.sensors = await capture(page, shots, "desktop-sensors");
         await showPane(page, "tab-forge");
         scenario.states.forge = await capture(page, shots, "desktop-forge");
         await showPane(page, "tab-library");
@@ -498,6 +500,8 @@ async function main() {
         scenario.states.encounter = await capture(page, shots, "mobile-encounter");
         await showPane(page, "tab-settings");
         scenario.states.settings = await capture(page, shots, "mobile-settings");
+        await showPane(page, "tab-sensors");
+        scenario.states.sensors = await capture(page, shots, "mobile-sensors");
         await showPane(page, "tab-library");
         scenario.states.library = await capture(page, shots, "mobile-library");
       },

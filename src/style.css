@@ -1368,7 +1368,6 @@ body {
   }
 
   #story-log {
-    max-height: 300px !important;
     font-size: 0.9em !important;
   }
 
@@ -1527,13 +1526,13 @@ h2 {
   display: grid;
   grid-template-columns: 1fr;
   gap: 6px;
+  margin-bottom: 10px;
 }
 
 /* ================= JOURNEY LOG ================= */
 #story-log {
-  flex: 1;
+  flex: 1 1 160px;
   min-height: 160px;
-  max-height: 220px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   background: var(--panel-sub-bg);
@@ -1541,11 +1540,9 @@ h2 {
   border-radius: var(--radius);
   padding: 8px 10px;
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.45;
   font-size: 0.85em;
-  margin-bottom: 8px;
-  font-family: var(--font-ui);
+  line-height: 1.45;
+  margin-bottom: 0;
   cursor: text;
 }
 
