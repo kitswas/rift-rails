@@ -67,7 +67,13 @@ function isStoryProgress(v: unknown): v is Record<string, StoryProgress> {
   for (const [key, progress] of Object.entries(v)) {
     if (key.length > 100) return false;
     if (!isRecord(progress)) return false;
-    if (progress["status"] !== "active" && progress["status"] !== "complete") return false;
+    if (
+      progress["status"] !== "active" &&
+      progress["status"] !== "complete" &&
+      progress["status"] !== "abandoned"
+    ) {
+      return false;
+    }
     if (typeof progress["nodeId"] !== "string" || progress["nodeId"].length > 32) return false;
     if (typeof progress["waiting"] !== "boolean") return false;
     if (!Array.isArray(progress["trace"]) || progress["trace"].length > MAX_STORY_TRACE) {

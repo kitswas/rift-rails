@@ -347,4 +347,132 @@ describe("storyline progression", () => {
     completed.start();
     expect(completed.marksMissionScene("supply_run")).toBe(false);
   });
+
+  it("abandons stop-scoped waiting branches on a Rift Jump without presenting them", () => {
+    const voyage = makeVoyage();
+    const scenes: StoryScene[] = [];
+    const service = new StorylineService(
+      voyage,
+      { show: (scene) => scenes.push(scene) },
+      TEST_CONTENT.text,
+    );
+    service.register("fixture-plugin", story);
+    service.start();
+    service.handleEvent("afterJump", { jumpCount: 2 });
+    service.choose("fixture-plugin", "lost-lantern", 0);
+    const key = "fixture-plugin:lost-lantern";
+    expect(voyage.state.storyProgress[key]?.waiting).toBe(true);
+    expect(service.journal()[0]).toMatchObject({
+      status: "active",
+      pendingTrigger: { event: "afterAction", actionId: "res_harvest", success: true },
+    });
+    expect(service.marksActionScene("res_harvest", null)).toBe(true);
+
+    service.handleEvent("afterJump", { jumpCount: 3 });
+    expect(voyage.state.storyProgress[key]).toMatchObject({
+      status: "abandoned",
+      waiting: false,
+      trace: [{ nodeId: "signal", choiceId: "answer" }],
+    });
+    expect(service.journal()[0]).toMatchObject({
+      status: "abandoned",
+      step: null,
+      pendingTrigger: null,
+    });
+    expect(scenes).toHaveLength(1);
+    expect(service.marksActionScene("res_harvest", null)).toBe(false);
+
+    service.handleEvent("afterAction", { actionId: "res_harvest", success: true });
+    expect(scenes).toHaveLength(1);
+    expect(voyage.state.storyProgress[key]?.status).toBe("abandoned");
+  });
+
+  it("keeps afterMissionComplete and afterJump waits active across jumps", () => {
+    const missionStory = {
+      ...story,
+      id: "mission-wait",
+      nodes: story.nodes.map((node) =>
+        node.id === "answer"
+          ? {
+              ...node,
+              trigger: { event: "afterMissionComplete" as const, missionId: "supply_run" },
+            }
+          : node,
+      ),
+    };
+    const missionVoyage = makeVoyage();
+    const missionScenes: StoryScene[] = [];
+    const missionService = new StorylineService(
+      missionVoyage,
+      { show: (scene) => missionScenes.push(scene) },
+      TEST_CONTENT.text,
+    );
+    missionService.register("fixture-plugin", missionStory);
+    missionService.start();
+    missionService.handleEvent("afterJump", { jumpCount: 2 });
+    missionService.choose("fixture-plugin", "mission-wait", 0);
+    missionService.handleEvent("afterJump", { jumpCount: 3 });
+    expect(missionVoyage.state.storyProgress["fixture-plugin:mission-wait"]?.status).toBe("active");
+    expect(missionService.journal()[0]?.pendingTrigger).toEqual({
+      event: "afterMissionComplete",
+      missionId: "supply_run",
+    });
+    missionService.handleEvent("afterMissionComplete", { missionId: "supply_run" });
+    expect(missionScenes.map((scene) => scene.node.id)).toEqual(["signal", "answer"]);
+
+    const jumpStory = {
+      ...story,
+      id: "jump-wait",
+      nodes: story.nodes.map((node) =>
+        node.id === "answer"
+          ? { ...node, trigger: { event: "afterJump" as const, jumpCount: 4 } }
+          : node,
+      ),
+    };
+    const jumpVoyage = makeVoyage();
+    const jumpScenes: StoryScene[] = [];
+    const jumpService = new StorylineService(
+      jumpVoyage,
+      { show: (scene) => jumpScenes.push(scene) },
+      TEST_CONTENT.text,
+    );
+    jumpService.register("fixture-plugin", jumpStory);
+    jumpService.start();
+    jumpService.handleEvent("afterJump", { jumpCount: 2 });
+    jumpService.choose("fixture-plugin", "jump-wait", 0);
+    jumpService.handleEvent("afterJump", { jumpCount: 3 });
+    expect(jumpVoyage.state.storyProgress["fixture-plugin:jump-wait"]?.status).toBe("active");
+    jumpService.handleEvent("afterJump", { jumpCount: 4 });
+    expect(jumpVoyage.state.storyProgress["fixture-plugin:jump-wait"]?.status).toBe("active");
+    expect(jumpScenes.map((scene) => scene.node.id)).toEqual(["signal", "answer"]);
+  });
+
+  it("abandons afterMission branches on a jump but leaves unstarted stories waiting", () => {
+    const voyage = makeVoyage();
+    const service = new StorylineService(voyage, { show: () => {} }, TEST_CONTENT.text);
+    service.register("fixture-plugin", {
+      ...story,
+      id: "mission-branch",
+      start: { event: "afterJump", jumpCount: 2 },
+      nodes: story.nodes.map((node) =>
+        node.id === "answer"
+          ? { ...node, trigger: { event: "afterMission" as const, missionId: "supply_run" } }
+          : node,
+      ),
+    });
+    service.register("fixture-plugin", {
+      ...story,
+      id: "unstarted",
+      start: { event: "afterMission", missionId: "supply_delivery" },
+    });
+    service.start();
+    service.handleEvent("afterJump", { jumpCount: 2 });
+    service.choose("fixture-plugin", "mission-branch", 0);
+    service.handleEvent("afterJump", { jumpCount: 3 });
+    expect(voyage.state.storyProgress["fixture-plugin:mission-branch"]?.status).toBe("abandoned");
+    expect(voyage.state.storyProgress["fixture-plugin:unstarted"]).toBeUndefined();
+    expect(service.journal().find((entry) => entry.storyId === "unstarted")?.status).toBe(
+      "waiting",
+    );
+  });
 });

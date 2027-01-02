@@ -36,8 +36,8 @@
       "description": "Follow Courier Sable as she decides what to do with an unclaimed crate at the depot.",
       "defaultEnabled": false,
       "source": "./glass-courier.zip",
-      "sha256": "bab9d453ffc828bf244c04d82d0c392d7425eee548bdaccef09edc7dfcd60c8e",
-      "bytes": 1675,
+      "sha256": "f94c35a5518694a42d42a5944c4088067cfb452362405a6fb3c8d543c2e1c6a9",
+      "bytes": 1223,
       "minApi": 6,
       "permissions": []
     },

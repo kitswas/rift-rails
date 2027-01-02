@@ -193,7 +193,7 @@ export interface SerializedVoyage {
 }
 
 export interface StoryProgress {
-  status: "active" | "complete";
+  status: "active" | "complete" | "abandoned";
   nodeId: string;
   waiting: boolean;
   trace: { nodeId: string; choiceId: string }[];

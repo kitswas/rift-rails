@@ -38,7 +38,7 @@ import type { ArtBridgeHandle, ArtDeps } from "./game/art";
 import { TransitionFXService } from "./game/fx";
 import { CutsceneEngine } from "./game/cutscene";
 import { StorylineService } from "./game/storyline";
-import type { StoryEvent } from "./game/storyline";
+import type { StoryEvent, StoryTrigger } from "./game/storyline";
 import { RiftMotionService } from "./game/motion";
 import { createRender } from "./ui/render";
 import { mountPluginCrates, mountPluginsPanel } from "./ui/panels";
@@ -104,9 +104,28 @@ function showDeparture(visible: boolean): void {
 
 let refreshSceneMarkers = (): void => {};
 
+function storyRequirementLabel(trigger: StoryTrigger): string {
+  if (trigger.event === "afterAction") {
+    return (
+      registry.getAction(trigger.actionId)?.label ??
+      content.actions[trigger.actionId]?.label ??
+      trigger.actionId
+    );
+  }
+  if (trigger.event === "afterMission" || trigger.event === "afterMissionComplete") {
+    return (
+      registry.getMission(trigger.missionId)?.label ??
+      content.missions[trigger.missionId]?.label ??
+      trigger.missionId
+    );
+  }
+  if (trigger.event === "afterJump") return content.text.travelName;
+  return "";
+}
+
 function renderStoryLibrary(): void {
   if (!storylineService) return;
-  renderLibraryStorylines(storylineService.journal());
+  renderLibraryStorylines(storylineService.journal(), storyRequirementLabel);
   refreshSceneMarkers();
 }
 

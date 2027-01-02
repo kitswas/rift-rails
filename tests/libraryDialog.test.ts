@@ -9,6 +9,7 @@ function entry(overrides: Partial<StoryJournalEntry> & { storyId: string }): Sto
     description: "Keeper Halden chooses how to repair the old rail line.",
     status: "active",
     step: "Keeper Halden inspects the splintered tie",
+    pendingTrigger: null,
     trace: [],
     ...overrides,
   };
@@ -24,6 +25,7 @@ function mount(): HTMLDialogElement {
         <h1 id="library-title-story" class="library-leaf-title"></h1>
         <p id="library-story-status" class="story-journal-status"></p>
         <p id="library-story-description"></p>
+        <p id="library-story-waiting" hidden></p>
         <p id="library-story-step" hidden></p>
         <ol id="library-story-trace" class="story-journal-trace" hidden></ol>
       </section>
@@ -104,6 +106,7 @@ describe("Library storyline books", () => {
     const active = entry({
       storyId: "active",
       step: "Keeper Halden inspects the splintered tie",
+      pendingTrigger: { event: "afterAction", actionId: "res_harvest", success: true },
       trace: [
         {
           nodeId: "keeper-verdict",
@@ -122,7 +125,9 @@ describe("Library storyline books", () => {
       status: "complete",
       step: null,
     });
-    renderLibraryStorylines([active, complete]);
+    renderLibraryStorylines([active, complete], (trigger) =>
+      trigger.event === "afterAction" ? "Deep Drill" : "",
+    );
 
     document
       .querySelector<HTMLButtonElement>(
@@ -141,6 +146,10 @@ describe("Library storyline books", () => {
     );
     expect(document.getElementById("library-story-description")?.textContent).toBe(
       "Keeper Halden chooses how to repair the old rail line.",
+    );
+    expect(document.getElementById("library-story-waiting")?.hidden).toBe(false);
+    expect(document.getElementById("library-story-waiting")?.textContent).toBe(
+      "Waiting for: Deep Drill",
     );
     expect(document.getElementById("library-story-step")?.hidden).toBe(false);
     expect(document.getElementById("library-story-step")?.textContent).toBe(
@@ -164,7 +173,49 @@ describe("Library storyline books", () => {
       "story-journal-status story-complete",
     );
     expect(document.getElementById("library-story-step")?.hidden).toBe(true);
+    expect(document.getElementById("library-story-waiting")?.hidden).toBe(true);
     expect(document.getElementById("library-story-trace")?.hidden).toBe(true);
+  });
+
+  it("renders abandoned storylines as closed books with an archived leaf", () => {
+    const dialog = document.getElementById("library-dialog") as HTMLDialogElement;
+    const abandoned = entry({
+      storyId: "abandoned",
+      title: "The Keeper's Oath",
+      status: "abandoned",
+      step: null,
+      trace: [
+        {
+          nodeId: "keeper-verdict",
+          choiceId: "wait-drill",
+          actor: "Keeper Halden",
+          verb: "drills",
+          target: "the splintered tie",
+          outcome: "the rail is freed",
+          choiceLabel: "Drill the splintered tie",
+        },
+      ],
+    });
+    renderLibraryStorylines([abandoned]);
+
+    const book = document.querySelector<HTMLButtonElement>(
+      '.library-book--story[data-library-story="test-plugin:abandoned"]',
+    )!;
+    expect(book.dataset.storyStatus).toBe("abandoned");
+    expect(book.getAttribute("aria-label")).toBe("The Keeper's Oath, Abandoned");
+    expect(book.querySelector(".library-book-ribbon")).toBeNull();
+    expect(book.querySelector(".library-book-stamp")?.textContent).toBe("Abandoned");
+
+    book.click();
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(document.getElementById("library-story-status")?.textContent).toBe("Abandoned");
+    expect(document.getElementById("library-story-status")?.className).toBe(
+      "story-journal-status story-abandoned",
+    );
+    expect(document.getElementById("library-story-waiting")?.hidden).toBe(true);
+    expect(document.getElementById("library-story-step")?.hidden).toBe(true);
+    expect(document.getElementById("library-story-trace")?.hidden).toBe(false);
+    expect(document.querySelectorAll("#library-story-trace li")).toHaveLength(1);
   });
 
   it("keeps a focused book in place when it completes and announces the change", () => {

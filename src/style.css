@@ -3788,11 +3788,25 @@ button:disabled {
   --library-spine: color-mix(in srgb, var(--warning) 84%, var(--wood-shadow));
 }
 
-.library-book--story[data-story-status="complete"] {
-  --library-spine: color-mix(in srgb, var(--success) 82%, var(--wood-shadow));
+.library-book--story[data-story-status="complete"],
+.library-book--story[data-story-status="abandoned"] {
   align-items: flex-start;
   padding-top: 14px;
   padding-bottom: 30px;
+}
+
+.library-book--story[data-story-status="complete"] {
+  --library-spine: color-mix(in srgb, var(--success) 82%, var(--wood-shadow));
+}
+
+.library-book--story[data-story-status="abandoned"] {
+  --library-spine: color-mix(in srgb, var(--border-bright) 68%, var(--wood-shadow));
+}
+
+.library-book--story[data-story-status="abandoned"] .library-book-stamp {
+  border-color: color-mix(in srgb, var(--border-bright) 80%, var(--border));
+  background: color-mix(in srgb, var(--panel-sub-bg) 78%, transparent);
+  color: var(--text-muted);
 }
 
 .library-book-ribbon {
@@ -4007,6 +4021,11 @@ button:disabled {
   font-weight: 700;
 }
 
+#library-dialog #library-story-waiting {
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+
 #library-dialog .library-volume--story .story-journal-trace {
   margin: 12px 0 0;
 }
@@ -4018,6 +4037,10 @@ button:disabled {
 
 .story-complete {
   color: var(--success) !important;
+}
+
+.story-abandoned {
+  color: var(--text-muted) !important;
 }
 
 .story-active {

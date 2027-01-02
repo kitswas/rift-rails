@@ -15,15 +15,10 @@ import { Voyage } from "../src/game/voyage";
 import type { RegisteredStoryline } from "../src/game/workerProtocol";
 
 const PLUGIN_ID = "glass-courier";
-const STORAGE_KEY = "logged-branches";
-
-type Listener = (payload: unknown) => void;
 
 function fireTrigger(service: StorylineService, trigger: StoryTrigger | undefined): void {
   if (!trigger) return;
-  if (trigger.event === "afterAction") {
-    service.handleEvent("afterAction", { actionId: trigger.actionId, success: true });
-  } else if (trigger.event === "afterMission") {
+  if (trigger.event === "afterMission") {
     service.handleEvent("afterMission", { missionId: trigger.missionId });
   }
 }
@@ -46,45 +41,28 @@ function makeVoyage(): Voyage {
   );
 }
 
-function mountPlugin(storage = new Map<string, unknown>()) {
+function mountPlugin() {
   const definitions: RegisteredStoryline[] = [];
-  const listeners = new Map<string, Listener[]>();
-  const logs: string[] = [];
+  const on = vi.fn();
+  const log = vi.fn();
+  const storageGet = vi.fn(async () => undefined);
+  const storageSet = vi.fn(async () => true);
+  const grant = vi.fn(async () => ({ ok: false as const, reason: "narrative-only" }));
   const api = {
-    on: (event: string, fn: Listener) => {
-      listeners.set(event, [...(listeners.get(event) ?? []), fn]);
-    },
+    on,
     registerAction: () => {},
     registerNode: () => {},
     registerStoryline: (def: RegisteredStoryline) => {
       definitions.push(def);
     },
     registerCutscene: () => {},
-    grant: vi.fn(async () => ({ ok: false as const, reason: "narrative-only" })),
+    grant,
     state: () => ({ phase: "IDLE" }),
-    log: (msg: unknown) => {
-      logs.push(String(msg));
-    },
-    storage: {
-      get: async (key: string) => storage.get(key),
-      set: async (key: string, value: unknown) => {
-        storage.set(key, value);
-        return true;
-      },
-    },
+    log,
+    storage: { get: storageGet, set: storageSet },
   };
   glassCourier.mount(api as unknown as Parameters<typeof glassCourier.mount>[0]);
-  return { definitions, listeners, logs, storage, grant: api.grant };
-}
-
-async function fireMission(listeners: Map<string, Listener[]>, missionId: string) {
-  for (const fn of listeners.get("afterMission") ?? []) fn({ missionId });
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-async function fireAction(listeners: Map<string, Listener[]>, actionId: string, success = true) {
-  for (const fn of listeners.get("afterAction") ?? []) fn({ actionId, success });
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  return { definitions, on, log, storageGet, storageSet, grant };
 }
 
 describe("glass-courier manifest and bundle", () => {
@@ -110,7 +88,7 @@ describe("glass-courier manifest and bundle", () => {
 });
 
 describe("glass-courier storyline", () => {
-  it("registers a valid definition using real actions and missions", () => {
+  it("registers a mission-started story whose branches resolve immediately", () => {
     const { definitions } = mountPlugin();
     expect(definitions).toHaveLength(1);
     const definition = validateStoryline(definitions[0]);
@@ -120,22 +98,15 @@ describe("glass-courier storyline", () => {
     expect(definition.start).toEqual({ event: "afterMission", missionId: "supply_delivery" });
     const first = definition.nodes.find((node) => node.id === definition.first);
     expect(first?.choices).toHaveLength(2);
-    const triggers = (first?.choices ?? []).map(
-      (choice) => definition.nodes.find((node) => node.id === choice.next)?.trigger,
-    );
-    expect(triggers).toContainEqual({ event: "afterMission", missionId: "vip_escort" });
-    expect(triggers).toContainEqual({ event: "afterAction", actionId: "hub_rest", success: true });
-
-    const missions = new Set(Object.keys(TEST_CONTENT.missions));
-    const actions = new Set(Object.keys(TEST_CONTENT.actions));
-    for (const trigger of [definition.start, ...triggers]) {
-      if (!trigger) continue;
-      if (trigger.event === "afterMission") expect(missions.has(trigger.missionId)).toBe(true);
-      if (trigger.event === "afterAction") expect(actions.has(trigger.actionId)).toBe(true);
+    for (const choice of first?.choices ?? []) {
+      const branch = definition.nodes.find((node) => node.id === choice.next);
+      expect(branch).toBeDefined();
+      expect(branch?.trigger).toBeUndefined();
+      expect(branch?.choices).toHaveLength(1);
     }
   });
 
-  it("resolves both branches from their real events", () => {
+  it("resolves both branches into their follow-up scene without extra events", () => {
     const { definitions } = mountPlugin();
     const definition = validateStoryline(definitions[0]);
     expect(definition).not.toBeNull();
@@ -147,7 +118,6 @@ describe("glass-courier storyline", () => {
     for (const [choiceIndex, choice] of first.choices.entries()) {
       const branch = definition.nodes.find((node) => node.id === choice.next);
       expect(branch).toBeDefined();
-      expect(branch?.choices).toHaveLength(1);
       if (!branch) continue;
 
       const voyage = makeVoyage();
@@ -166,7 +136,6 @@ describe("glass-courier storyline", () => {
       service.register(PLUGIN_ID, definition);
       service.start();
 
-      // An unrelated event never starts the story.
       service.handleEvent("afterAction", { actionId: "hub_rest", success: true });
       expect(scenes).toHaveLength(0);
       fireTrigger(service, definition.start);
@@ -174,11 +143,8 @@ describe("glass-courier storyline", () => {
 
       choices[0]?.(choiceIndex);
       const key = `${PLUGIN_ID}:${definition.id}`;
-      expect(voyage.state.storyProgress[key]?.waiting).toBe(true);
-      service.handleEvent("afterJump", { jumpCount: 2 });
-      expect(scenes).toHaveLength(1);
-      fireTrigger(service, branch.trigger);
-      expect(scenes.at(-1)?.node.id).toBe(branch.id);
+      expect(voyage.state.storyProgress[key]?.waiting).toBe(false);
+      expect(scenes.map((scene) => scene.node.id)).toEqual([first.id, branch.id]);
 
       choices[1]?.(0);
       expect(service.journal()[0]).toMatchObject({ status: "complete", pluginId: PLUGIN_ID });
@@ -189,23 +155,12 @@ describe("glass-courier storyline", () => {
     }
   });
 
-  it("logs each branch once and remembers it across a remount", async () => {
-    const first = mountPlugin();
-    await fireMission(first.listeners, "vip_escort");
-    await fireMission(first.listeners, "vip_escort");
-    expect(first.logs).toEqual([
-      "Glass Courier: Sable escorted the marked crate. The consignee signed in silence.",
-    ]);
-    expect(first.storage.get(STORAGE_KEY)).toEqual(["vip_escort"]);
-
-    const second = mountPlugin(first.storage);
-    await fireMission(second.listeners, "vip_escort");
-    expect(second.logs).toEqual([]);
-    await fireAction(second.listeners, "hub_rest");
-    expect(second.logs).toEqual([
-      "Glass Courier: Sable repaired the depot sign-lamp. The yard glowed through the night.",
-    ]);
-    expect(first.grant).not.toHaveBeenCalled();
-    expect(second.grant).not.toHaveBeenCalled();
+  it("registers no action or mission side-effect listeners", () => {
+    const mounted = mountPlugin();
+    expect(mounted.on).not.toHaveBeenCalled();
+    expect(mounted.log).not.toHaveBeenCalled();
+    expect(mounted.storageGet).not.toHaveBeenCalled();
+    expect(mounted.storageSet).not.toHaveBeenCalled();
+    expect(mounted.grant).not.toHaveBeenCalled();
   });
 });

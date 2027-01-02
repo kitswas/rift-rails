@@ -739,7 +739,7 @@ describe("serializeVoyage / restoreVoyageSave round-trip", () => {
   const storyProgressArb = fc.dictionary(
     fc.string({ maxLength: 10 }),
     fc.record({
-      status: fc.constantFrom("active", "complete"),
+      status: fc.constantFrom("active", "complete", "abandoned"),
       nodeId: fc.string({ maxLength: 10 }),
       waiting: fc.boolean(),
       trace: fc.array(

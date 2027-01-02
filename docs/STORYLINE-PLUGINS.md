@@ -62,20 +62,26 @@ Example (`rail-keeper`):
 
 ## Branch-by-next-verb pattern
 
-1. Pick three distinct real actions: one for `start`, one per branch.
-2. Give `first` exactly two choices pointing at the two branch nodes. The
-   overlay choice selects **which verb to wait for**; it does not resolve the
-   branch by itself.
-3. Each branch node carries `trigger: { event: "afterAction", actionId: <real
-   action id>, success: true }` and exactly one terminal choice (`next: null`).
-4. `StorylineService` marks progress `waiting` when the player picks a branch.
-   An unrelated action or a failed action does nothing; the first matching
-   successful `afterAction` presents the branch node, whose terminal choice
-   completes the story and records the outcome trace.
-5. In an `api.on("afterAction", ...)` listener, call `api.log` once when a
-   branch action fires, guarding the write with `api.storage` (seed from
-   storage at mount, serialize writes, keep an in-memory `Set`). Never grant
-   resources or mutate the voyage.
+1. Pick one real action for `start`, plus one per branch if the branch should
+   wait for a real action. If a narrative-only branch should resolve at once,
+   leave its node without a trigger.
+2. Give `first` exactly two choices pointing at the two branch nodes. A choice
+   with an untriggered node presents that node immediately; a choice whose node
+   has a trigger selects **which event to wait for**.
+3. A waiting branch node carries `trigger: { event: "afterAction", actionId:
+   <real action id>, success: true }` (or an `afterMission` trigger) and exactly
+   one terminal choice (`next: null`).
+4. `StorylineService` marks progress `waiting` when a triggered branch is
+   chosen. Unrelated or failed actions do nothing; the first matching event
+   presents the branch node, whose terminal choice completes the story and
+   records the outcome trace.
+5. Pending `afterAction` and `afterMission` branches are stop-scoped: an
+   unmatched branch is marked `abandoned` when the next `afterJump` resolves.
+   `afterJump`, `afterMissionComplete`, and `onEnter` waits stay active across
+   jumps.
+6. Never derive branch log lines from generic `api.on("afterAction", ...)` or
+   `api.on("afterMission", ...)` listeners: those fire whether or not the branch
+   was chosen. Present outcomes in the story scenes instead.
 
 ## Missions
 
@@ -155,10 +161,11 @@ Citations give the date (IST) each decision was recorded in session.
    the registry and computes the zip's SHA-256.
 2. Create `packages/<id>/main.ts`: import the `PluginLifecycle` type, declare a
    top-level `const plugin`, call `api.registerStoryline(...)` exactly once in
-   `mount`, add the narrative `afterAction` listener, export the plugin as
-   default. The host concatenates the bootstrap, built output, and kickoff, so
-   the top-level `plugin` binding is required. The bootstrap source is generated
-   from `src/game/worker/bootstrap.ts` by `pnpm worker:build`; CI checks it with
+   `mount`, and export the plugin as default. Do not attach action/mission
+   listeners for branch outcomes; those fire for unrelated choices. The host
+   concatenates the bootstrap, built output, and kickoff, so the top-level
+   `plugin` binding is required. The bootstrap source is generated from
+   `src/game/worker/bootstrap.ts` by `pnpm worker:build`; CI checks it with
    `pnpm check:worker`.
 3. Add `<id>` to `PLUGINS` in `scripts/build-plugins.mjs` and run
    `pnpm plugins:build`. The build is deterministic (fixed entry order, fixed
@@ -167,9 +174,9 @@ Citations give the date (IST) each decision was recorded in session.
    manual install list in `src/ui/panels.ts`.
 4. Add `tests/<id>.test.ts`: import the real lifecycle and manifest, assert the
    captured definition passes `validateStoryline`, check every trigger action
-   is real and distinct, drive `StorylineService` with `afterAction` events to
-   prove both branches resolve, and check log deduplication. Avoid brittle
-   snapshots.
+   or mission is real, drive `StorylineService` to prove immediate branches
+   present and triggered branches resolve, and assert no side-effect listeners
+   were registered. Avoid brittle snapshots.
 5. Run `pnpm plugins:build`, then `pnpm format:check`, `pnpm typecheck`,
    `pnpm lint`, `pnpm check:docs` and `pnpm test`.
 

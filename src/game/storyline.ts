@@ -59,8 +59,10 @@ export interface StoryJournalEntry {
   storyId: string;
   title: string;
   description: string;
-  status: "waiting" | "active" | "complete";
+  status: "waiting" | "active" | "complete" | "abandoned";
   step: string | null;
+  /** The raw event still awaited by an active, waiting branch. */
+  pendingTrigger: StoryTrigger | null;
   trace: StoryTraceEntry[];
 }
 
@@ -214,6 +216,10 @@ export function validateStoryline(value: unknown): StorylineDefinition | null {
   };
 }
 
+function isStopScopedTrigger(trigger: StoryTrigger | undefined): boolean {
+  return trigger?.event === "afterAction" || trigger?.event === "afterMission";
+}
+
 function matches(trigger: StoryTrigger, event: StoryEvent, payload: unknown): boolean {
   if (trigger.event !== event || !isRecord(payload)) return false;
   if (trigger.event === "afterAction") {
@@ -306,6 +312,19 @@ export class StorylineService {
       this.changed();
       this.present(key, pluginId, definition);
     }
+    if (event === "afterJump") {
+      let abandoned = false;
+      for (const [key, { definition }] of this.stories) {
+        const progress = this.voyage.state.storyProgress[key];
+        if (progress?.status !== "active" || !progress.waiting) continue;
+        const node = definition.nodes.find((item) => item.id === progress.nodeId);
+        if (!isStopScopedTrigger(node?.trigger)) continue;
+        progress.status = "abandoned";
+        progress.waiting = false;
+        abandoned = true;
+      }
+      if (abandoned) this.changed();
+    }
     for (const key of this.stories.keys()) this.resume(key);
   }
 
@@ -356,10 +375,18 @@ export class StorylineService {
         storyId: definition.id,
         title: definition.title,
         description: definition.description,
-        status: progress?.status === "complete" ? "complete" : progress ? "active" : "waiting",
+        status:
+          progress?.status === "complete"
+            ? "complete"
+            : progress?.status === "abandoned"
+              ? "abandoned"
+              : progress
+                ? "active"
+                : "waiting",
         step: node
           ? this.text.formatChainLine(node.actor, node.verb, node.target, node.outcome)
           : null,
+        pendingTrigger: progress?.status === "active" ? (node?.trigger ?? null) : null,
         trace,
       };
     });
